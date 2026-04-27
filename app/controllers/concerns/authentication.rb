@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Authentication
+module ControllerConcerns::Authentication
   extend ActiveSupport::Concern
 
   included do

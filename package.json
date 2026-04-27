@@ -1,0 +1,15 @@
+{
+  "name": "codaset",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "sourdough-toast": "github:mikker/sourdough-toast#016c3d8"
+  }
+}

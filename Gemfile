@@ -16,6 +16,12 @@ gem 'solid_cable'
 gem 'solid_cache'
 gem 'solid_queue'
 
+gem 'literal'
+gem 'phlex'
+gem 'phlexible'
+gem 'proscenium-phlex'
+gem 'responders'
+
 group :development, :test do
   gem 'brakeman', require: false
   gem 'bundler-audit', require: false
@@ -37,7 +43,7 @@ end
 group :test do
   gem 'capybara'
   gem 'maxitest'
-  gem 'minitest', '~> 5.0'
+  gem 'minitest'
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
 end
