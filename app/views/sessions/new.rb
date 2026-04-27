@@ -8,7 +8,7 @@ module Views
     include Phlex::Rails::Helpers::LinkTo
 
     def view_template
-      main class: 'container' do
+      main do
         form_with url: session_path do |form|
           whitespace
           form.email_field :email_address,

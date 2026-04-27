@@ -1,0 +1,382 @@
+/*
+ * Theming tokens.
+ *
+ * Hex/rgb literals belong here only. All other CSS must consume tokens via var(--color-*).
+ *
+ * Resolution order:
+ *   1. :root sets the "default" theme, light scheme.
+ *   2. @media (prefers-color-scheme: dark) flips to dark when no override is set.
+ *   3. :root[data-theme="..."] selects an alternate palette.
+ *   4. :root[data-color-scheme="light|dark"] forces a scheme regardless of OS.
+ *
+ * Adding a theme: copy a block, rename the data-theme value, and override every
+ * --color-* token in both the light and dark sections.
+ */
+
+:root {
+  --radius: 0.375rem;
+  --space: 1rem;
+  --measure: 65ch;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f5f6f8;
+  --color-fg: #1a1d21;
+  --color-fg-muted: #5b6470;
+  --color-border: #d8dde3;
+  --color-accent: #2563eb;
+  --color-accent-fg: #ffffff;
+  --color-danger: #dc2626;
+  --color-success: #15803d;
+  --color-focus-ring: #2563eb;
+  --color-selection-bg: #2563eb;
+  --color-selection-fg: #ffffff;
+  --color-overlay: rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-bg: #0e1116;
+    --color-bg-subtle: #161b22;
+    --color-fg: #e6edf3;
+    --color-fg-muted: #8b949e;
+    --color-border: #30363d;
+    --color-accent: #58a6ff;
+    --color-accent-fg: #0e1116;
+    --color-danger: #f85149;
+    --color-success: #3fb950;
+    --color-focus-ring: #58a6ff;
+    --color-selection-bg: #58a6ff;
+    --color-selection-fg: #0e1116;
+  }
+}
+
+/* sepia — warm reading theme */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+
+  --color-bg: #f4ecd8;
+  --color-bg-subtle: #ebe1c5;
+  --color-fg: #3a2f1f;
+  --color-fg-muted: #6b5a3f;
+  --color-border: #c8b48a;
+  --color-accent: #8a5a2b;
+  --color-accent-fg: #f4ecd8;
+  --color-danger: #a83232;
+  --color-success: #4a6b1f;
+  --color-focus-ring: #8a5a2b;
+  --color-selection-bg: #d4a868;
+  --color-selection-fg: #3a2f1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="sepia"] {
+    color-scheme: dark;
+
+    --color-bg: #2a1f12;
+    --color-bg-subtle: #3a2d1c;
+    --color-fg: #e8d9b8;
+    --color-fg-muted: #b09a72;
+    --color-border: #5a4530;
+    --color-accent: #d4a868;
+    --color-accent-fg: #2a1f12;
+    --color-danger: #e07a5a;
+    --color-success: #b8c97a;
+    --color-focus-ring: #d4a868;
+    --color-selection-bg: #d4a868;
+    --color-selection-fg: #2a1f12;
+  }
+}
+
+/* ocean — cool slate + teal */
+:root[data-theme="ocean"] {
+  color-scheme: light;
+
+  --color-bg: #f0f5f9;
+  --color-bg-subtle: #dde8f0;
+  --color-fg: #0f2733;
+  --color-fg-muted: #4a6072;
+  --color-border: #b4c7d4;
+  --color-accent: #0d9488;
+  --color-accent-fg: #ffffff;
+  --color-danger: #be123c;
+  --color-success: #0f766e;
+  --color-focus-ring: #0d9488;
+  --color-selection-bg: #5eead4;
+  --color-selection-fg: #0f2733;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="ocean"] {
+    color-scheme: dark;
+
+    --color-bg: #0b1a23;
+    --color-bg-subtle: #15252f;
+    --color-fg: #d6e4ec;
+    --color-fg-muted: #7d96a5;
+    --color-border: #2a3f4d;
+    --color-accent: #2dd4bf;
+    --color-accent-fg: #0b1a23;
+    --color-danger: #f43f5e;
+    --color-success: #34d399;
+    --color-focus-ring: #2dd4bf;
+    --color-selection-bg: #2dd4bf;
+    --color-selection-fg: #0b1a23;
+  }
+}
+
+/* contrast — high-contrast accessibility theme */
+:root[data-theme="contrast"] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f0f0f0;
+  --color-fg: #000000;
+  --color-fg-muted: #2a2a2a;
+  --color-border: #000000;
+  --color-accent: #b45309;
+  --color-accent-fg: #ffffff;
+  --color-danger: #b91c1c;
+  --color-success: #166534;
+  --color-focus-ring: #b45309;
+  --color-selection-bg: #fde047;
+  --color-selection-fg: #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="contrast"] {
+    color-scheme: dark;
+
+    --color-bg: #000000;
+    --color-bg-subtle: #0a0a0a;
+    --color-fg: #ffffff;
+    --color-fg-muted: #d4d4d4;
+    --color-border: #ffffff;
+    --color-accent: #fde047;
+    --color-accent-fg: #000000;
+    --color-danger: #fca5a5;
+    --color-success: #86efac;
+    --color-focus-ring: #fde047;
+    --color-selection-bg: #fde047;
+    --color-selection-fg: #000000;
+  }
+}
+
+/* solarized — Ethan Schoonover's palette */
+:root[data-theme="solarized"] {
+  color-scheme: light;
+
+  --color-bg: #fdf6e3;
+  --color-bg-subtle: #eee8d5;
+  --color-fg: #586e75;
+  --color-fg-muted: #93a1a1;
+  --color-border: #d3cbb0;
+  --color-accent: #268bd2;
+  --color-accent-fg: #fdf6e3;
+  --color-danger: #dc322f;
+  --color-success: #859900;
+  --color-focus-ring: #268bd2;
+  --color-selection-bg: #b58900;
+  --color-selection-fg: #fdf6e3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="solarized"] {
+    color-scheme: dark;
+
+    --color-bg: #002b36;
+    --color-bg-subtle: #073642;
+    --color-fg: #93a1a1;
+    --color-fg-muted: #657b83;
+    --color-border: #094352;
+    --color-accent: #268bd2;
+    --color-accent-fg: #002b36;
+    --color-danger: #dc322f;
+    --color-success: #859900;
+    --color-focus-ring: #b58900;
+    --color-selection-bg: #b58900;
+    --color-selection-fg: #002b36;
+  }
+}
+
+/*
+ * Explicit scheme overrides — beat the OS media query.
+ * Order matters: these come last, and the data-theme variant comes after the
+ * default so it wins when both attributes are set.
+ */
+:root[data-color-scheme="light"] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f5f6f8;
+  --color-fg: #1a1d21;
+  --color-fg-muted: #5b6470;
+  --color-border: #d8dde3;
+  --color-accent: #2563eb;
+  --color-accent-fg: #ffffff;
+  --color-danger: #dc2626;
+  --color-success: #15803d;
+  --color-focus-ring: #2563eb;
+  --color-selection-bg: #2563eb;
+  --color-selection-fg: #ffffff;
+}
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #0e1116;
+  --color-bg-subtle: #161b22;
+  --color-fg: #e6edf3;
+  --color-fg-muted: #8b949e;
+  --color-border: #30363d;
+  --color-accent: #58a6ff;
+  --color-accent-fg: #0e1116;
+  --color-danger: #f85149;
+  --color-success: #3fb950;
+  --color-focus-ring: #58a6ff;
+  --color-selection-bg: #58a6ff;
+  --color-selection-fg: #0e1116;
+}
+
+:root[data-theme="sepia"][data-color-scheme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f4ecd8;
+  --color-bg-subtle: #ebe1c5;
+  --color-fg: #3a2f1f;
+  --color-fg-muted: #6b5a3f;
+  --color-border: #c8b48a;
+  --color-accent: #8a5a2b;
+  --color-accent-fg: #f4ecd8;
+  --color-danger: #a83232;
+  --color-success: #4a6b1f;
+  --color-focus-ring: #8a5a2b;
+  --color-selection-bg: #d4a868;
+  --color-selection-fg: #3a2f1f;
+}
+
+:root[data-theme="sepia"][data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #2a1f12;
+  --color-bg-subtle: #3a2d1c;
+  --color-fg: #e8d9b8;
+  --color-fg-muted: #b09a72;
+  --color-border: #5a4530;
+  --color-accent: #d4a868;
+  --color-accent-fg: #2a1f12;
+  --color-danger: #e07a5a;
+  --color-success: #b8c97a;
+  --color-focus-ring: #d4a868;
+  --color-selection-bg: #d4a868;
+  --color-selection-fg: #2a1f12;
+}
+
+:root[data-theme="ocean"][data-color-scheme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f0f5f9;
+  --color-bg-subtle: #dde8f0;
+  --color-fg: #0f2733;
+  --color-fg-muted: #4a6072;
+  --color-border: #b4c7d4;
+  --color-accent: #0d9488;
+  --color-accent-fg: #ffffff;
+  --color-danger: #be123c;
+  --color-success: #0f766e;
+  --color-focus-ring: #0d9488;
+  --color-selection-bg: #5eead4;
+  --color-selection-fg: #0f2733;
+}
+
+:root[data-theme="ocean"][data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #0b1a23;
+  --color-bg-subtle: #15252f;
+  --color-fg: #d6e4ec;
+  --color-fg-muted: #7d96a5;
+  --color-border: #2a3f4d;
+  --color-accent: #2dd4bf;
+  --color-accent-fg: #0b1a23;
+  --color-danger: #f43f5e;
+  --color-success: #34d399;
+  --color-focus-ring: #2dd4bf;
+  --color-selection-bg: #2dd4bf;
+  --color-selection-fg: #0b1a23;
+}
+
+:root[data-theme="contrast"][data-color-scheme="light"] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f0f0f0;
+  --color-fg: #000000;
+  --color-fg-muted: #2a2a2a;
+  --color-border: #000000;
+  --color-accent: #b45309;
+  --color-accent-fg: #ffffff;
+  --color-danger: #b91c1c;
+  --color-success: #166534;
+  --color-focus-ring: #b45309;
+  --color-selection-bg: #fde047;
+  --color-selection-fg: #000000;
+}
+
+:root[data-theme="contrast"][data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-bg-subtle: #0a0a0a;
+  --color-fg: #ffffff;
+  --color-fg-muted: #d4d4d4;
+  --color-border: #ffffff;
+  --color-accent: #fde047;
+  --color-accent-fg: #000000;
+  --color-danger: #fca5a5;
+  --color-success: #86efac;
+  --color-focus-ring: #fde047;
+  --color-selection-bg: #fde047;
+  --color-selection-fg: #000000;
+}
+
+:root[data-theme="solarized"][data-color-scheme="light"] {
+  color-scheme: light;
+
+  --color-bg: #fdf6e3;
+  --color-bg-subtle: #eee8d5;
+  --color-fg: #586e75;
+  --color-fg-muted: #93a1a1;
+  --color-border: #d3cbb0;
+  --color-accent: #268bd2;
+  --color-accent-fg: #fdf6e3;
+  --color-danger: #dc322f;
+  --color-success: #859900;
+  --color-focus-ring: #268bd2;
+  --color-selection-bg: #b58900;
+  --color-selection-fg: #fdf6e3;
+}
+
+:root[data-theme="solarized"][data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #002b36;
+  --color-bg-subtle: #073642;
+  --color-fg: #93a1a1;
+  --color-fg-muted: #657b83;
+  --color-border: #094352;
+  --color-accent: #268bd2;
+  --color-accent-fg: #002b36;
+  --color-danger: #dc322f;
+  --color-success: #859900;
+  --color-focus-ring: #b58900;
+  --color-selection-bg: #b58900;
+  --color-selection-fg: #002b36;
+}
