@@ -1,34 +1,43 @@
-source "https://rubygems.org"
+# frozen_string_literal: true
 
-gem "rails", "~> 8.1.3"
-gem "pg", "~> 1.1"
-gem "puma", ">= 5.0"
-gem "bootsnap", require: false
-gem "bcrypt", "~> 3.1.7"
+source 'https://rubygems.org'
+
+gem 'bcrypt', '~> 3.1.7'
+gem 'bootsnap', require: false
+gem 'pg', '~> 1.1'
+gem 'puma', '>= 5.0'
+gem 'rails', '~> 8.1.3'
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
-gem "tzinfo-data", platforms: %i[ windows jruby ]
+gem 'tzinfo-data', platforms: %i[windows jruby]
 
 # Use the database-backed adapters for Rails.cache, Active Job, and Action Cable
-gem "solid_cache"
-gem "solid_queue"
-gem "solid_cable"
-
+gem 'solid_cable'
+gem 'solid_cache'
+gem 'solid_queue'
 
 group :development, :test do
-  gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
-  gem "bundler-audit", require: false
-  gem "brakeman", require: false
-  gem "rubocop-rails-omakase", require: false
+  gem 'brakeman', require: false
+  gem 'bundler-audit', require: false
+  gem 'debug', platforms: %i[mri windows], require: 'debug/prelude'
+  gem 'rubocop-rails-omakase', require: false
 end
 
 group :development do
-  gem "rails_caddy_dev"
-  gem "web-console"
+  gem 'rails_caddy_dev'
+  gem 'web-console'
+
+  gem 'rubocop-disable_syntax', require: false
+  gem 'rubocop-minitest', require: false
+  gem 'rubocop-performance', require: false
+  gem 'rubocop-rails', require: false
+  gem 'rubocop-rake', require: false
 end
 
 group :test do
-  # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
-  gem "capybara"
-  gem "selenium-webdriver"
+  gem 'capybara'
+  gem 'maxitest'
+  gem 'minitest', '~> 5.0'
+  gem 'minitest-focus'
+  gem 'minitest-spec-rails'
 end
