@@ -30,7 +30,10 @@ group :development, :test do
 end
 
 group :development do
-  gem 'letter_thief'
+  # keep letter_thief pinned as per https://github.com/coorasse/letter_thief/issues/73
+  # until https://github.com/coorasse/letter_thief/pull/72 is merged and released
+  gem 'letter_thief', '~> 0.3.0'
+
   gem 'rails_caddy_dev'
   gem 'web-console'
 

@@ -15,31 +15,33 @@ module UuidV7Defaults
   UUID_V7 = -> { 'uuidv7()' }
 
   module SchemaStatements
-    def create_table(table_name, **options, &block)
-      options[:id] = :uuid unless options.key?(:id)
-      options[:default] = UuidV7Defaults::UUID_V7 if options[:id] == :uuid && !options.key?(:default)
+    def create_table(table_name, **options, &)
+      options[:id] = :uuid if !options.key?(:id)
+      if options[:id] == :uuid && !options.key?(:default)
+        options[:default] = UuidV7Defaults::UUID_V7
+      end
       super
     end
 
     def add_reference(table_name, ref_name, **options)
-      options[:type] = :uuid unless options.key?(:type)
+      options[:type] = :uuid if !options.key?(:type)
       super
     end
 
     def add_belongs_to(table_name, ref_name, **options)
-      options[:type] = :uuid unless options.key?(:type)
+      options[:type] = :uuid if !options.key?(:type)
       super
     end
   end
 
   module TableReferences
     def references(*args, **options)
-      options[:type] = :uuid unless options.key?(:type)
+      options[:type] = :uuid if !options.key?(:type)
       super
     end
 
     def belongs_to(*args, **options)
-      options[:type] = :uuid unless options.key?(:type)
+      options[:type] = :uuid if !options.key?(:type)
       super
     end
   end

@@ -1,24 +1,66 @@
 # frozen_string_literal: true
 
 class SessionsController < ApplicationController
-  allow_unauthenticated_access only: %i[new create]
-  rate_limit to: 10, within: 3.minutes, only: :create, with: lambda {
-    redirect_to new_session_path, alert: 'Try again later.'
+  class InvalidAuthentication < StandardError; end
+
+  allow_unauthenticated_access only: %i[new verify create]
+  rate_limit to: 5, within: 3.minutes, only: :create, with: lambda {
+    redirect_to verify_session_path, alert: invalid_code_message
   }
 
   def new; end
 
+  def verify
+    redirect_to new_session_path if session[:pending_otp_id].blank?
+  end
+
   def create
-    if (user = User.authenticate_by(params.permit(:email_address, :password)))
-      start_new_session_for user
+    otp = one_time_passcode
+    authenticated = false
+
+    otp.with_lock do
+      raise InvalidAuthentication if !otp.verifiable?
+
+      if valid_credential?(otp)
+        user = User.find_or_create_by!(email_address: otp.email_address)
+        otp.consume!
+        start_new_session_for(user)
+        authenticated = true
+      end
+    end
+
+    if authenticated
+      session.delete(:pending_otp_id)
       redirect_to after_authentication_url
     else
-      redirect_to new_session_path, alert: 'Try another email address or password.'
+      redirect_to verify_session_path, alert: invalid_code_message
     end
+  rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid,
+         ActiveSupport::MessageVerifier::InvalidSignature, InvalidAuthentication
+    redirect_to verify_session_path, alert: invalid_code_message
   end
 
   def destroy
+    session.delete(:pending_otp_id)
     terminate_session
     redirect_to new_session_path, status: :see_other
   end
+
+  private
+
+    def one_time_passcode
+      if params[:token].present?
+        OneTimePasscode.find_by_token_for!(:magic_link, params[:token])
+      else
+        OneTimePasscode.find(session[:pending_otp_id])
+      end
+    end
+
+    def valid_credential?(otp)
+      params[:token].present? || otp.verify(params[:code])
+    end
+
+    def invalid_code_message
+      I18n.t('authentication.invalid_code')
+    end
 end

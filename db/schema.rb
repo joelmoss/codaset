@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_30_223414) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_30_230001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -31,6 +31,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_30_223414) do
     t.index ["intercepted_at"], name: "index_letter_thief_email_messages_on_intercepted_at"
   end
 
+  create_table "one_time_passcodes", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.integer "attempts", default: 0, null: false
+    t.string "code_digest", null: false
+    t.datetime "created_at", null: false
+    t.string "email_address", null: false
+    t.datetime "expires_at", null: false
+    t.string "ip_address"
+    t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.string "user_agent"
+    t.index ["email_address"], name: "index_one_time_passcodes_on_email_address"
+    t.index ["expires_at"], name: "index_one_time_passcodes_on_expires_at"
+  end
+
   create_table "sessions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -43,7 +57,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_30_223414) do
   create_table "users", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
-    t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end

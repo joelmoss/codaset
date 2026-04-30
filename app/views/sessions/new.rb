@@ -4,12 +4,13 @@ module Views
   class Sessions::New < Application
     include Phlex::Rails::Helpers::FormWith
     include Phlex::Rails::Helpers::EmailField
-    include Phlex::Rails::Helpers::PasswordField
-    include Phlex::Rails::Helpers::LinkTo
 
     def view_template
       main do
-        form_with url: session_path do |form|
+        h1 { 'Sign in' }
+        p { "We'll email you a sign-in code." }
+
+        form_with url: one_time_passcodes_path do |form|
           whitespace
           form.email_field :email_address,
                            required: true,
@@ -20,19 +21,8 @@ module Views
 
           br
 
-          form.password_field :password,
-                              required: true,
-                              autocomplete: 'current-password',
-                              placeholder: 'Enter your password',
-                              maxlength: 72
-
-          br
-
-          plain form.submit 'Sign in'
+          plain form.submit 'Email me a code'
         end
-
-        br
-        link_to 'Forgot password?', new_password_path
       end
     end
   end

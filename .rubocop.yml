@@ -12,6 +12,7 @@ AllCops:
   Exclude:
     - "gemfiles/**/*"
     - "vendor/**/*"
+    - "db/schema.rb"
 
 Naming/FileName:
   Exclude:

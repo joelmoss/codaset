@@ -1,0 +1,10 @@
+<p>Use this code to sign in:</p>
+
+<p style="font-size: 32px; font-weight: 700; letter-spacing: 4px;"><%= @code %></p>
+
+<p>
+  Or use this secure link:
+  <%= link_to "Sign in", @magic_url %>
+</p>
+
+<p>This code and link expire in <%= @expires_in_minutes %> minutes.</p>

@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  resource :session
-  resources :passwords, param: :token
-
   if Rails.env.development?
     mount LetterThief::Engine => '/letter_thief'
     get 'demo' => 'demo#show', as: :demo
   end
+
+  resource :session, only: %i[new create destroy] do
+    get :verify
+    get 'verify/:token', to: 'sessions#create', as: :magic
+  end
+  resources :one_time_passcodes, only: :create
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
@@ -19,5 +22,5 @@ Rails.application.routes.draw do
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
   # Defines the root path route ("/")
-  # root "posts#index"
+  root 'home#show'
 end

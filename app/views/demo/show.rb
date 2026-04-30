@@ -32,7 +32,7 @@ module Views
             label do
               plain 'Theme '
               select(name: 'theme', data: { theme_picker: true }) do
-                %w[default sepia ocean contrast solarized].each do |t|
+                %w[default sepia ocean contrast solarized].each do |t| # rubocop:disable Performance/CollectionLiteralInLoop
                   option(value: t == 'default' ? '' : t) { t.capitalize }
                 end
               end
