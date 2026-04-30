@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # This file is auto-generated from the current state of the database. Instead
 # of editing this file, please use the migrations feature of Active Record to
 # incrementally modify your database, and then regenerate this schema definition.
@@ -12,26 +10,43 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 20_260_427_201_331) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_30_223414) do
   # These are extensions that must be enabled in order to support this database
-  enable_extension 'pg_catalog.plpgsql'
+  enable_extension "pg_catalog.plpgsql"
 
-  create_table 'sessions', id: :uuid, default: -> { 'uuidv7()' }, force: :cascade do |t|
-    t.datetime 'created_at', null: false
-    t.string 'ip_address'
-    t.datetime 'updated_at', null: false
-    t.string 'user_agent'
-    t.uuid 'user_id', null: false
-    t.index ['user_id'], name: 'index_sessions_on_user_id'
+  create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.string "bcc", array: true
+    t.text "body_html"
+    t.text "body_text"
+    t.string "cc", array: true
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "from", array: true
+    t.text "headers"
+    t.datetime "intercepted_at"
+    t.string "sender", array: true
+    t.string "subject"
+    t.string "to", array: true
+    t.datetime "updated_at", null: false
+    t.index ["intercepted_at"], name: "index_letter_thief_email_messages_on_intercepted_at"
   end
 
-  create_table 'users', id: :uuid, default: -> { 'uuidv7()' }, force: :cascade do |t|
-    t.datetime 'created_at', null: false
-    t.string 'email_address', null: false
-    t.string 'password_digest', null: false
-    t.datetime 'updated_at', null: false
-    t.index ['email_address'], name: 'index_users_on_email_address', unique: true
+  create_table "sessions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "ip_address"
+    t.datetime "updated_at", null: false
+    t.string "user_agent"
+    t.uuid "user_id", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
-  add_foreign_key 'sessions', 'users'
+  create_table "users", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email_address", null: false
+    t.string "password_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
+  add_foreign_key "sessions", "users"
 end

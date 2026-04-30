@@ -30,6 +30,7 @@ group :development, :test do
 end
 
 group :development do
+  gem 'letter_thief'
   gem 'rails_caddy_dev'
   gem 'web-console'
 
