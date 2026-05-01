@@ -1,0 +1,42 @@
+.base {
+  background: var(--color-bg-subtle);
+  padding: calc(var(--space) / 3) calc(var(--space) / 2);
+  display: flex;
+  gap: calc(var(--space) * 2);
+}
+
+.wordmark {
+  color: var(--color-accent);
+  font-weight: 500;
+  font-family: var(--font-mono);
+
+  a {
+    text-decoration: none;
+  }
+}
+
+pui-breadcrumbs {
+  font-size: calc(var(--space) - 26%);
+  color: var(--color-fg-muted);
+}
+
+pui-breadcrumbs-element {
+  font-weight: 200;
+
+  &:last-child {
+    color: var(--color-fg);
+    a {
+      color: var(--color-fg);
+    }
+  }
+
+  a {
+    font-weight: 200;
+    color: var(--color-fg-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--color-fg);
+    }
+  }
+}

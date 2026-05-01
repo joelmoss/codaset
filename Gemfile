@@ -5,7 +5,7 @@ source 'https://rubygems.org'
 gem 'bcrypt', '~> 3.1.7'
 gem 'bootsnap', require: false
 gem 'pg', '~> 1.1'
-gem 'puma', '>= 5.0'
+gem 'puma'
 gem 'rails', '~> 8.1.3'
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
@@ -20,6 +20,7 @@ gem 'literal'
 gem 'phlex'
 gem 'phlexible'
 gem 'proscenium-phlex'
+gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'
 
 group :development, :test do

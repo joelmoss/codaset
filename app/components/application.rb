@@ -4,6 +4,7 @@ class Components::Application < Phlex::HTML
   include Proscenium::Phlex::IncludeAssets
   include Proscenium::Phlex::CssModules
   include Proscenium::Phlex::Sideload
+  include Phlexible::Rails::AElement
 
   self.abstract_class = true
 

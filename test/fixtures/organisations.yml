@@ -1,0 +1,7 @@
+one:
+  name: Acme
+  creator: one
+
+two:
+  name: Globex
+  creator: two

@@ -36,3 +36,11 @@ en:
   one_time_passcodes_mailer:
     sign_in:
       subject: "Your sign-in code"
+
+  flash:
+    organisations:
+      create:
+        notice: "Organisation created."
+    projects:
+      create:
+        notice: "Project created."

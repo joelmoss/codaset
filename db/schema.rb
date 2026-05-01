@@ -10,9 +10,16 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_30_230001) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_01_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "description"
+    t.string "title"
+    t.datetime "updated_at", null: false
+  end
 
   create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.string "bcc", array: true
@@ -45,6 +52,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_30_230001) do
     t.index ["expires_at"], name: "index_one_time_passcodes_on_expires_at"
   end
 
+  create_table "organisation_memberships", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "organisation_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["organisation_id"], name: "index_organisation_memberships_on_organisation_id"
+    t.index ["user_id", "organisation_id"], name: "index_organisation_memberships_on_user_id_and_organisation_id", unique: true
+    t.index ["user_id"], name: "index_organisation_memberships_on_user_id"
+  end
+
+  create_table "organisations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "creator_id", null: false
+    t.string "name"
+    t.datetime "updated_at", null: false
+    t.index ["creator_id"], name: "index_organisations_on_creator_id"
+  end
+
+  create_table "projects", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name"
+    t.uuid "organisation_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_id"], name: "index_projects_on_organisation_id"
+  end
+
   create_table "sessions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -61,5 +94,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_30_230001) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  add_foreign_key "organisation_memberships", "organisations"
+  add_foreign_key "organisation_memberships", "users"
+  add_foreign_key "organisations", "users", column: "creator_id"
+  add_foreign_key "projects", "organisations"
   add_foreign_key "sessions", "users"
 end

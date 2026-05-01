@@ -34,7 +34,7 @@ class Views::Layouts::Base < Phlex::HTML
     end
   end
 
-  def page_title = Rails.application.class.name.deconstantize
+  def page_title = helpers.breadcrumbs_for_title(primary: true).presence || 'Codaset'
 
   def head
     super do
