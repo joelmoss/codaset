@@ -8,6 +8,9 @@ module Components
           a(href: :root) { 'Codaset' }
         end
         Proscenium::UI::Breadcrumbs with_home: false
+        div class: :@actions do
+          a(href: :new_card, class: :@create_card) { 'Create card' }
+        end
       end
     end
   end
