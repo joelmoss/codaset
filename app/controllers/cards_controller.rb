@@ -7,6 +7,6 @@ class CardsController < ApplicationController
 
     def collection = Card.all
 
-    def creatable_params = params.expect card: %i[title description]
-    def updatable_params = params.expect card: %i[title description]
+    def creatable_params = params.expect card: %i[title description organisation_id]
+    def updatable_params = params.expect card: %i[title description organisation_id]
 end

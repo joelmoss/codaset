@@ -13,6 +13,7 @@
 
 html {
   font-family: var(--font-sans);
+  font-size: 81.25%;
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   tab-size: 4;
@@ -22,7 +23,7 @@ body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-fg);
-  font-size: var(--space);
+  font-size: 1rem;
 }
 
 ::selection {
@@ -86,7 +87,7 @@ figure {
 
 figcaption {
   color: var(--color-fg-muted);
-  font-size: 0.875em;
+  font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 
@@ -147,16 +148,16 @@ h6 {
 }
 
 h1 {
-  font-size: 2rem;
+  font-size: 1.4rem;
 }
 h2 {
-  font-size: 1.5rem;
+  font-size: 1.3rem;
 }
 h3 {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
 }
 h4 {
-  font-size: 1.125rem;
+  font-size: 1.1rem;
 }
 h5,
 h6 {
@@ -169,7 +170,7 @@ p {
 
 small {
   color: var(--color-fg-muted);
-  font-size: 0.875em;
+  font-size: 0.875rem;
 }
 
 strong,
@@ -338,7 +339,7 @@ select {
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  padding: 0.5rem 0.75rem;
+  padding: 0.3rem 0.5rem;
   width: 100%;
   max-width: 100%;
   margin-bottom: 0.25rem;
@@ -419,7 +420,7 @@ input[type="reset"] {
   color: var(--color-accent-fg);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius);
-  padding: 0.5rem 1rem;
+  padding: 0.2rem 0.6rem;
   width: auto;
   margin: 0;
 }

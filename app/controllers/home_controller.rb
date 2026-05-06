@@ -2,6 +2,6 @@
 
 class HomeController < ApplicationController
   def show
-    redirect_to organisation_path(Current.user.organisations.order(:created_at).first)
+    @cards = Card.all
   end
 end

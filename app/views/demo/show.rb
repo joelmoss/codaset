@@ -16,7 +16,6 @@ module Views
         progress_section
         loading_section
       end
-      footer_section
       modal_dialog
     end
 
@@ -324,15 +323,6 @@ module Views
         section(id: 'loading') do
           h2 { 'Loading' }
           button(type: 'button', disabled: true) { 'Please wait…' }
-        end
-      end
-
-      def footer_section
-        footer do
-          small do
-            plain 'Codaset classless theming demo · view source at '
-            code { 'app/views/demo/show.rb' }
-          end
         end
       end
 

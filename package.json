@@ -10,6 +10,6 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "sourdough-toast": "github:mikker/sourdough-toast#016c3d8"
+    "@rubygems/proscenium-ui": "link:proscenium-ui"
   }
 }

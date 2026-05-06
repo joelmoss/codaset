@@ -2,7 +2,7 @@
 
 module Views
   class Organisations::Show < Application
-    controller_variable :organisation
+    controller_variable resource: :organisation
 
     def view_template
       main do

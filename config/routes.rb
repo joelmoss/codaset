@@ -12,11 +12,11 @@ Rails.application.routes.draw do
   end
   resources :one_time_passcodes, only: :create
 
-  resources :organisations, only: %i[new create show] do
+  resources :organisations, only: %i[index new create show] do
     resources :projects, only: %i[new create show]
   end
 
-  resources :cards, only: %i[show new create edit update]
+  resources :cards
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.

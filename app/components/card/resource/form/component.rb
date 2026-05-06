@@ -20,6 +20,9 @@ module Components
         form.label :description
         form.text_area :description
 
+        form.label :organisation
+        form.collection_select :organisation, Organisation.all, :id, :name
+
         hr
 
         form.submit

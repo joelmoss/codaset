@@ -16,13 +16,12 @@
   background: var(--color-accent);
   color: var(--color-bg);
   border-radius: calc(var(--space) / 6);
-  font-size: calc(var(--space) - 26%);
   text-decoration: none;
 }
 
 .wordmark {
   color: var(--color-accent);
-  font-weight: 500;
+  font-weight: 600;
   font-family: var(--font-mono);
 
   a {
@@ -30,28 +29,26 @@
   }
 }
 
-pui-breadcrumbs {
-  font-size: calc(var(--space) - 26%);
+.breadcrumbs {
+  font-size: 0.9rem;
   color: var(--color-fg-muted);
-}
+  display: flex;
+  gap: var(--space);
 
-pui-breadcrumbs-element {
-  font-weight: 200;
+  .slash:last-child {
+    display: none;
+  }
 
-  &:last-child {
+  > div:last-child {
     color: var(--color-fg);
-    a {
-      color: var(--color-fg);
-    }
   }
 
   a {
-    font-weight: 200;
-    color: var(--color-fg-muted);
+    color: inherit;
     text-decoration: none;
 
     &:hover {
-      color: var(--color-fg);
+      text-decoration: underline;
     }
   }
 }

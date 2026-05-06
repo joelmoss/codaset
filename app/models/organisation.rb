@@ -6,6 +6,7 @@ class Organisation < ApplicationRecord
   has_many :organisation_memberships, dependent: :destroy
   has_many :members, through: :organisation_memberships, source: :user
   has_many :projects, dependent: :destroy
+  has_many :cards, dependent: :destroy
 
   validates :name, presence: true
 

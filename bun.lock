@@ -5,7 +5,7 @@
     "": {
       "name": "codaset",
       "dependencies": {
-        "sourdough-toast": "github:mikker/sourdough-toast#016c3d8",
+        "@rubygems/proscenium-ui": "link:proscenium-ui",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -16,13 +16,13 @@
     },
   },
   "packages": {
+    "@rubygems/proscenium-ui": ["proscenium-ui@link:proscenium-ui", {}],
+
     "@types/bun": ["@types/bun@1.3.13", "", { "dependencies": { "bun-types": "1.3.13" } }, "sha512-9fqXWk5YIHGGnUau9TEi+qdlTYDAnOj+xLCmSTwXfAIqXr2x4tytJb43E9uCvt09zJURKXwAtkoH4nLQfzeTXw=="],
 
     "@types/node": ["@types/node@25.6.0", "", { "dependencies": { "undici-types": "~7.19.0" } }, "sha512-+qIYRKdNYJwY3vRCZMdJbPLJAtGjQBudzZzdzwQYkEPQd+PJGixUL5QfvCLDaULoLv+RhT3LDkwEfKaAkgSmNQ=="],
 
     "bun-types": ["bun-types@1.3.13", "", { "dependencies": { "@types/node": "*" } }, "sha512-QXKeHLlOLqQX9LgYaHJfzdBaV21T63HhFJnvuRCcjZiaUDpbs5ED1MgxbMra71CsryN/1dAoXuJJJwIv/2drVA=="],
-
-    "sourdough-toast": ["sourdough-toast@github:mikker/sourdough-toast#016c3d8", {}, "mikker-sourdough-toast-016c3d8", "sha512-851EbgTN6beAEG8tNc/EJJmb5UI3UtK+I+SsV4TzBmK0GO6e3Ue7lUD7HI1SRWmGG4fkTD+bz+3jkJYFAB6i3w=="],
 
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 

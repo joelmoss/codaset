@@ -6,7 +6,7 @@ module Views
       super do
         render Components::SiteHeader::Component
         yield
-        render Components::Flash::Component
+        render Proscenium::UI::Flash
       end
     end
   end

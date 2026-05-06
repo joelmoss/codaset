@@ -4,7 +4,7 @@ module Views
   class Organisations::New < Application
     include Phlex::Rails::Helpers::FormWith
 
-    controller_variable :organisation
+    controller_variable resource: :organisation
 
     def view_template
       main do

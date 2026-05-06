@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/joelmoss/proscenium-ui.git
-  revision: 3cf50c3abb6660853c2d6d6b957351d796349c9c
+  revision: 502f18513af3133e9e4d4ee9006635ea434c79e1
   specs:
     proscenium-ui (0.1.0)
       countries (~> 8.1.0)

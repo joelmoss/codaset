@@ -23,7 +23,7 @@ class Views::Layouts::Base < Phlex::HTML
   # Helper method to get the CSP nonce for the current request. Rails automatically generates and
   # includes this in the CSP header.
   def csp_nonce
-    @csp_nonce ||= helpers.content_security_policy_nonce
+    @csp_nonce ||= view_context.content_security_policy_nonce
   end
 
   def view_template(&)
@@ -34,7 +34,7 @@ class Views::Layouts::Base < Phlex::HTML
     end
   end
 
-  def page_title = helpers.breadcrumbs_for_title(primary: true).presence || 'Codaset'
+  def page_title = view_context.breadcrumbs_for_title(primary: true).presence || 'Codaset'
 
   def head
     super do
@@ -51,9 +51,9 @@ class Views::Layouts::Base < Phlex::HTML
       render Phlexible::Rails::MetaTagsComponent
 
       link rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png'
-      link rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png'
-      link rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png'
-      link rel: 'shortcut icon', href: '/favicon.ico', type: 'image/x-icon'
+      # link rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png'
+      # link rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png'
+      # link rel: 'shortcut icon', href: '/favicon.ico', type: 'image/x-icon'
 
       include_common_styles
       include_assets
