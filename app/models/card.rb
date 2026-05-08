@@ -5,13 +5,21 @@ class Card < ApplicationRecord
 
   belongs_to :project, optional: true
 
-  stateful initial: 'pending',
+  stateful initial: 'triage',
            graph: {
-             'pending' => %w[pending_submission failed],
-             'pending_submission' => %w[submitted failed],
-             'submitted' => %w[paid_out failed],
-             'paid_out' => [],
-             'failed' => []
+             'triage' => :any,
+             'plan:todo' => :any,
+             'plan:doing' => :any,
+             'plan:done' => :any,
+             'dev:todo' => :any,
+             'dev:doing' => :any,
+             'dev:done' => :any,
+             'qa:todo' => :any,
+             'qa:doing' => :any,
+             'qa:done' => :any,
+             'closed:duplicate' => [],
+             'closed:unplanned' => [],
+             'closed:complete' => []
            }
 
   validates :title, presence: true

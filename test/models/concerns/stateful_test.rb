@@ -163,4 +163,51 @@ class StatefulTest < ActiveSupport::TestCase
     assert_equal(%w[pending_submission failed], StatefulRecord.state_graph.fetch('pending'))
     assert(StatefulRecord.state_graph.frozen?)
   end
+
+  class WildcardTest < ActiveSupport::TestCase
+    with_model :WildcardRecord do
+      table id: :uuid, default: -> { 'uuidv7()' } do |t|
+        t.string :title
+        t.timestamps
+      end
+
+      model do
+        include ModelConcerns::Stateful
+
+        stateful initial: 'draft',
+                 graph: {
+                   'draft' => :any,
+                   'review' => %w[draft published],
+                   'published' => [],
+                   'archived' => []
+                 }
+      end
+    end
+
+    setup do
+      @record = WildcardRecord.create!(title: 'Wildcard record')
+    end
+
+    test 'can_transition_to? is true for any state defined in the graph' do
+      assert(@record.can_transition_to?('review'))
+      assert(@record.can_transition_to?('published'))
+      assert(@record.can_transition_to?('archived'))
+    end
+
+    test 'can_transition_to? is false for states not defined in the graph' do
+      assert_not(@record.can_transition_to?('nonexistent'))
+    end
+
+    test 'transition_to! permits any state defined in the graph' do
+      @record.transition_to!('published')
+
+      assert_equal('published', @record.current_state)
+    end
+
+    test 'transition_to! raises InvalidTransition for states not in the graph' do
+      assert_raises(ModelConcerns::Stateful::InvalidTransition) do
+        @record.transition_to!('nonexistent')
+      end
+    end
+  end
 end

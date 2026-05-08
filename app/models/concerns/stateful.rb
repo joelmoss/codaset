@@ -1,14 +1,68 @@
 # frozen_string_literal: true
 
+# Adds an event-sourced state machine to a model.
+#
+# State is not stored on the model itself — every transition is recorded as a row in the
+# polymorphic `transitions` table, and the latest one (flagged `most_recent: true`) defines the
+# model's `current_state`. This means the full audit trail of every state change is preserved with
+# timestamps and metadata, and `current_state` is always derived from history rather than mutated
+# in place.
+#
+# The state graph is declared up front and frozen, so allowed transitions are part of the class
+# definition (not data) and can't be mutated at runtime.
+#
+# Example:
+#
+#   class Invoice < ApplicationRecord
+#     include ModelConcerns::Stateful
+#
+#     stateful initial: 'pending',
+#              graph: {
+#                'pending'    => %w[submitted cancelled],
+#                'submitted'  => %w[paid failed],
+#                'draft'      => :any,        # wildcard — see below
+#                'paid'       => [],          # terminal
+#                'failed'     => [],          # terminal
+#                'cancelled'  => []           # terminal
+#              }
+#   end
+#
+#   invoice.current_state          # => "pending"
+#   invoice.transition_to!('submitted', metadata: { actor_id: user.id, source: 'web' })
+#   invoice.can_transition_to?('paid')
+#
+# A graph value of `:any` permits transitions to any other state declared as a key in the graph.
+# Unknown target states still raise `InvalidTransition`, so typos cannot slip through. A value of
+# `[]` makes the state terminal.
+#
+# ## Metadata
+#
+# Each transition row carries a `metadata` jsonb column (defaults to `{}`) that is opaque to the
+# concern — it is never read or validated here. Use it to capture *why* a transition happened, so
+# the audit trail is more than a list of state names. Typical contents:
+#
+#   * `actor_id` / `actor_type` — who triggered the change
+#   * `source`                  — `"web"`, `"api"`, `"job:cleanup"`, etc.
+#   * `reason`                  — human-readable explanation, error message
+#   * correlation IDs           — request_id, job_id for cross-system tracing
+#
+# Because the column is jsonb, anything JSON-serializable works. Treat it as write-once history:
+# don't mutate metadata after a transition is recorded — add another transition (even to the same
+# target state) instead.
 module ModelConcerns::Stateful
   extend ActiveSupport::Concern
 
+  # Raised when `transition_to!` is called with a target not allowed by the graph for the current
+  # state. The graph itself is the source of truth — this error reflects a programming error, not
+  # a recoverable runtime condition.
   class InvalidTransition < StandardError; end
 
   class_methods do
-    # Usage:
-    #   stateful initial: "pending",
-    #            graph: { "pending" => %w[confirmed cancelled], ... }
+    # Declare the state machine for this model.
+    #
+    # @param initial [String] the state assumed before any transition exists
+    # @param graph   [Hash{String => Array<String>, :any}] adjacency map of from_state => permitted
+    #   targets. Use `:any` for a wildcard, `[]` for a terminal state. Frozen at declaration time.
     def stateful(initial:, graph:)
       class_attribute :state_graph,   instance_writer: false, default: graph.freeze
       class_attribute :initial_state, instance_writer: false, default: initial
@@ -18,26 +72,46 @@ module ModelConcerns::Stateful
     end
   end
 
-  def current_transition
-    transitions.find_by(most_recent: true)
-  end
+  # The latest transition row, or nil if the model has never transitioned.
+  def current_transition = transitions.find_by(most_recent: true)
 
-  def current_state
-    current_transition&.to_state || self.class.initial_state
-  end
+  # Derives the current state from the transition history, falling back to `initial_state` when no
+  # transitions exist yet. Never reads from a column.
+  def current_state = current_transition&.to_state || self.class.initial_state
 
+  # Whether `to_state` is reachable from the current state per the graph. Returns false for unknown
+  # target states even when the current state has the `:any` wildcard — wildcards still require the
+  # target to be a known state.
   def can_transition_to?(to_state)
-    self.class.state_graph.fetch(current_state, []).include?(to_state)
+    permitted = self.class.state_graph.fetch(current_state, [])
+    permitted == :any ? self.class.state_graph.key?(to_state) : permitted.include?(to_state)
   end
 
+  # Records a transition to `to_state` and returns the new transition row.
+  #
+  # Wrapped in a transaction with a row lock to prevent two concurrent callers from each appending
+  # a `most_recent: true` row (the lock serializes the read-current-state / clear-most-recent /
+  # insert sequence). `sort_key` is monotonically increasing so the history can be replayed
+  # deterministically even when timestamps collide.
+  #
+  # @param to_state [String] target state, must be reachable per the graph
+  # @param metadata [Hash] arbitrary context for the audit trail (actor, source, reason,
+  #   correlation IDs). Persisted as jsonb on the transition row; opaque to this concern. See
+  #   module-level docs for conventions.
+  # @raise [InvalidTransition] if the target is not permitted by the graph
   def transition_to!(to_state, metadata: {})
     self.class.transaction do
       lock!
 
       from_state = current_state
       permitted  = self.class.state_graph.fetch(from_state, [])
+      rejected   = if permitted == :any
+                     !self.class.state_graph.key?(to_state)
+                   else
+                     permitted.exclude?(to_state)
+                   end
 
-      if permitted.exclude?(to_state)
+      if rejected
         raise InvalidTransition,
               "Cannot transition #{self.class.name}##{id} from #{from_state} to #{to_state}"
       end
@@ -45,19 +119,20 @@ module ModelConcerns::Stateful
       transitions.where(most_recent: true).update_all(most_recent: nil) # rubocop:disable Rails/SkipsModelValidations
 
       transitions.create!(
-        to_state: to_state,
+        to_state:,
         most_recent: true,
         sort_key: (transitions.maximum(:sort_key) || 0) + 1,
-        metadata: metadata
+        metadata:
       )
     end
   end
 
+  # Elapsed time since entering the current state, or nil before any transition.
   def time_in_current_state
     Time.current - current_transition.created_at if current_transition
   end
 
-  def entered_state_at(state)
-    transitions.where(to_state: state).minimum(:created_at)
-  end
+  # Timestamp of the *first* time `state` was entered, or nil if never entered. Useful when a state
+  # can be entered more than once and you want the original.
+  def entered_state_at(state) = transitions.where(to_state: state).minimum(:created_at)
 end
