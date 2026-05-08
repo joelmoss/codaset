@@ -2,17 +2,23 @@
 
 module Views
   class Cards::Index < Application
-    controller_variable resource: :cards
+    controller_variable :phase, :kanban_columns
 
     def view_template
       main do
-        @cards.each do |card|
-          h1 { card.title }
+        h1 { "Kanban — #{@phase}" }
 
-          p { card.description } if card.description.present?
-
-          a(href: edit_card_path(card)) { 'Edit' }
+        nav do
+          CardsController::PHASES.each do |p|
+            current = p == @phase ? 'page' : nil
+            a(href: cards_path(phase: p), aria: { current: current }) { p }
+          end
         end
+
+        render Components::Kanban::Board::Component.new(
+          phase: @phase,
+          columns: @kanban_columns
+        )
       end
     end
   end

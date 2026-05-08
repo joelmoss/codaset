@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "devDependencies": {
+    "@happy-dom/global-registrator": "latest",
     "@types/bun": "latest"
   },
   "peerDependencies": {

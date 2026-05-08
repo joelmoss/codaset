@@ -62,4 +62,133 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal 'triage', @card.reload.current_state
   end
+
+  test 'update accepts the kanban drag PATCH request shape (form-encoded XHR)' do
+    # This is the exact request shape app/components/kanban/board/component.js
+    # sends. If Rails ever changes its format negotiation here, the kanban
+    # drag-and-drop UX breaks (406 / UnknownFormat) — this test fails first.
+    @card.transition_to!('dev:todo')
+
+    patch card_path(@card),
+          params: { card: { state: 'dev:doing' } },
+          headers: {
+            'Accept' => 'text/html',
+            'X-Requested-With' => 'XMLHttpRequest'
+          }
+
+    assert_response :redirect
+    assert_equal 'dev:doing', @card.reload.current_state
+  end
+
+  test 'index defaults to phase=dev and renders only dev:* cards' do
+    todo  = create_card_in('Dev todo card',  'dev:todo')
+    doing = create_card_in('Dev doing card', 'dev:doing')
+    done  = create_card_in('Dev done card',  'dev:done')
+    plan  = create_card_in('Plan only',      'plan:todo')
+    qa    = create_card_in('QA only',        'qa:todo')
+    closed = create_card_in('Closed card',   'closed:complete')
+
+    get cards_path
+
+    assert_response :success
+    assert_match todo.title,   response.body
+    assert_match doing.title,  response.body
+    assert_match done.title,   response.body
+    assert_no_match(/#{Regexp.escape(plan.title)}/,   response.body)
+    assert_no_match(/#{Regexp.escape(qa.title)}/,     response.body)
+    assert_no_match(/#{Regexp.escape(closed.title)}/, response.body)
+    assert_no_match(/#{Regexp.escape(@card.title)}/,  response.body) # @card is in triage
+  end
+
+  test 'index renders cards as draggable items with the data attributes the JS needs' do
+    card = create_card_in('Drag me', 'dev:todo')
+
+    get cards_path
+
+    assert_response :success
+    # `draggable` is an enumerated HTML attribute, not boolean: `<article draggable>`
+    # (empty value) is invalid and falls back to `auto`, which makes <article> NOT
+    # draggable. The literal string "true" is required.
+    assert_match(/<article[^>]+draggable="true"/, response.body,
+                 'cards must render with draggable="true" (string), not bare draggable')
+    assert_match(/data-card-id="#{card.id}"/, response.body)
+    assert_match(/data-card-state="dev:todo"/, response.body)
+    assert_match(/<kanban-column[^>]+data-state="dev:todo"/, response.body)
+    assert_match(/data-target="dropzone"/, response.body)
+  end
+
+  test 'index honours ?phase=plan and renders only plan:* cards' do
+    plan_todo = create_card_in('Plan todo', 'plan:todo')
+    dev_todo  = create_card_in('Dev todo',  'dev:todo')
+
+    get cards_path(phase: 'plan')
+
+    assert_response :success
+    assert_match plan_todo.title, response.body
+    assert_no_match(/#{Regexp.escape(dev_todo.title)}/, response.body)
+  end
+
+  test 'index honours ?phase=qa and renders only qa:* cards' do
+    qa_doing  = create_card_in('QA doing',  'qa:doing')
+    dev_doing = create_card_in('Dev doing', 'dev:doing')
+
+    get cards_path(phase: 'qa')
+
+    assert_response :success
+    assert_match qa_doing.title, response.body
+    assert_no_match(/#{Regexp.escape(dev_doing.title)}/, response.body)
+  end
+
+  test 'index falls back to phase=dev for unknown phase values' do
+    dev_card  = create_card_in('Dev fallback card',  'dev:todo')
+    plan_card = create_card_in('Plan no-show card',  'plan:todo')
+
+    get cards_path(phase: 'junk')
+
+    assert_response :success
+    assert_match dev_card.title, response.body
+    assert_no_match(/#{Regexp.escape(plan_card.title)}/, response.body)
+  end
+
+  test 'index renders an empty board with response 200 when no cards match' do
+    # @card from setup is in triage; no other cards exist.
+    get cards_path
+
+    assert_response :success
+  end
+
+  test 'index returns top 50 per column with total count preserved in the badge' do
+    51.times { |i| create_card_in("Filler #{i}", 'dev:todo') }
+
+    get cards_path
+
+    assert_response :success
+    assert_match(/50 of 51/, response.body)
+  end
+
+  test 'index orders cards within a column by created_at DESC' do
+    older = Card.create!(title: 'Older dev card')
+    # update_columns intentionally skips callbacks/validations to backdate created_at
+    # without re-running save logic.
+    older.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
+    older.transition_to!('dev:todo')
+
+    newer = create_card_in('Newer dev card', 'dev:todo')
+
+    get cards_path
+
+    assert_response :success
+    older_pos = response.body.index(older.title)
+    newer_pos = response.body.index(newer.title)
+    assert_not_nil older_pos, 'older card should be rendered'
+    assert_not_nil newer_pos, 'newer card should be rendered'
+    assert_operator newer_pos, :<, older_pos,
+                    'newer card should appear before older card (created_at DESC)'
+  end
+
+  private
+
+    def create_card_in(title, state)
+      Card.create!(title: title).tap { it.transition_to!(state) }
+    end
 end
