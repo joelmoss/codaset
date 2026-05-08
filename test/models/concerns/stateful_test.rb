@@ -164,6 +164,71 @@ class StatefulTest < ActiveSupport::TestCase
     assert(StatefulRecord.state_graph.frozen?)
   end
 
+  test 'state reads as current_state when nothing is pending' do
+    assert_equal('pending', @record.state)
+
+    @record.transition_to!('pending_submission')
+
+    assert_equal('pending_submission', @record.state)
+  end
+
+  test 'state reads as the pending value once assigned, until save clears it' do
+    @record.state = 'pending_submission'
+
+    assert_equal('pending_submission', @record.state)
+    assert_equal('pending', @record.current_state)
+  end
+
+  test 'state= followed by save records a transition' do
+    assert_difference -> { @record.transitions.count }, 1 do
+      @record.state = 'pending_submission'
+      assert(@record.save)
+    end
+
+    assert_equal('pending_submission', @record.current_state)
+    assert_nil(@record.instance_variable_get(:@pending_state))
+  end
+
+  test 'update can change attributes and state in a single call' do
+    assert(@record.update(title: 'Renamed', state: 'pending_submission'))
+
+    assert_equal('Renamed', @record.reload.title)
+    assert_equal('pending_submission', @record.current_state)
+  end
+
+  test 'save fails with a validation error when the target state is unreachable' do
+    @record.state = 'paid_out'
+
+    assert_not(@record.valid?)
+    assert_includes(@record.errors[:state],
+                    'cannot transition from pending to paid_out')
+
+    assert_no_difference -> { @record.transitions.count } do
+      assert_not(@record.save)
+    end
+
+    assert_equal('pending', @record.reload.current_state)
+  end
+
+  test 'state= to the current state is a no-op on save' do
+    @record.transition_to!('pending_submission')
+
+    assert_no_difference -> { @record.transitions.count } do
+      @record.state = 'pending_submission'
+      assert(@record.save)
+    end
+  end
+
+  test 'state= passes transition_metadata from the host model' do
+    StatefulRecord.define_method(:transition_metadata) { { 'reason' => 'attr-api' } }
+
+    @record.update!(state: 'pending_submission')
+
+    assert_equal({ 'reason' => 'attr-api' }, @record.current_transition.metadata)
+  ensure
+    StatefulRecord.remove_method(:transition_metadata)
+  end
+
   class WildcardTest < ActiveSupport::TestCase
     with_model :WildcardRecord do
       table id: :uuid, default: -> { 'uuidv7()' } do |t|

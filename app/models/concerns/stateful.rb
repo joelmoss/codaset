@@ -31,6 +31,17 @@
 #   invoice.transition_to!('submitted', metadata: { actor_id: user.id, source: 'web' })
 #   invoice.can_transition_to?('paid')
 #
+# State also behaves as a regular attribute. Assigning `state=` queues a transition that fires in
+# an `after_save` callback, so the standard `assign_attributes` / `update` API works:
+#
+#   invoice.state = 'submitted'
+#   invoice.save                                  # records the transition iff the row saves
+#   invoice.update(state: 'paid', amount: 99_00)  # combined attribute + state change in one call
+#
+# Validation rejects unreachable targets before save, so `valid?` and the `errors` hash work as
+# expected and the host model never half-persists. To attach audit metadata to transitions made
+# via the attributes API, override the private `transition_metadata` method on the host model.
+#
 # A graph value of `:any` permits transitions to any other state declared as a key in the graph.
 # Unknown target states still raise `InvalidTransition`, so typos cannot slip through. A value of
 # `[]` makes the state terminal.
@@ -69,6 +80,9 @@ module ModelConcerns::Stateful
 
       has_many :transitions, -> { order(sort_key: :asc) }, # rubocop:disable Rails/InverseOf
                as: :stateable, dependent: :destroy
+
+      validate :pending_state_must_be_reachable
+      after_save :apply_pending_state_change
     end
   end
 
@@ -135,4 +149,38 @@ module ModelConcerns::Stateful
   # Timestamp of the *first* time `state` was entered, or nil if never entered. Useful when a state
   # can be entered more than once and you want the original.
   def entered_state_at(state) = transitions.where(to_state: state).minimum(:created_at)
+
+  # The pending state assigned via `state=` if any, otherwise the persisted `current_state`. Lets
+  # form helpers and other ActiveModel-aware code treat this like a regular attribute.
+  def state = @pending_state || current_state
+
+  # Queues a state change. Persists when the record is saved — `apply_pending_state_change` fires
+  # in `after_save` and records the transition. Validation prevents the save when the target is
+  # not reachable from the current state. Blank values clear the pending change.
+  def state=(value)
+    @pending_state = value.presence
+  end
+
+  private
+
+    # Hook for host models to attach audit context (actor, source, reason, correlation IDs) to
+    # transitions performed via the attributes API. Defaults to an empty hash so the concern stays
+    # decoupled from web/job context. Override on the host model when you have a Current-style
+    # source of actor info.
+    def transition_metadata = {}
+
+    def pending_state_must_be_reachable
+      return if @pending_state.nil? || @pending_state == current_state
+      return if can_transition_to?(@pending_state)
+
+      errors.add(:state, "cannot transition from #{current_state} to #{@pending_state}")
+    end
+
+    def apply_pending_state_change
+      pending = @pending_state
+      @pending_state = nil
+      return if pending.nil? || pending == current_state
+
+      transition_to!(pending, metadata: transition_metadata)
+    end
 end

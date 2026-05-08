@@ -25,4 +25,11 @@ class Card < ApplicationRecord
   validates :title, presence: true
 
   def to_s = title
+
+  private
+
+    # Captures the signed-in user's id on transitions made through the attributes API so the audit
+    # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
+    # session is active — the concern persists whatever this returns without inspecting it.
+    def transition_metadata = { actor_id: Current.user&.id }
 end

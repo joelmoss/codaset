@@ -23,10 +23,30 @@ module Components
         form.label :organisation
         form.collection_select :organisation, Organisation.all, :id, :name
 
+        if (states = state_options)
+          form.label :state
+          form.select :state, states
+        end
+
         hr
 
         form.submit
       end
     end
+
+    private
+
+      # Returns the list of states the card can currently transition to (plus its own current
+      # state), or nil when no state field should be rendered. Hidden for unsaved records and for
+      # cards in a terminal state, where the graph permits no further transitions.
+      def state_options
+        return nil if @card.new_record?
+
+        case ::Card.state_graph.fetch(@card.current_state, [])
+        in :any         then ::Card.state_graph.keys
+        in []           then nil
+        in [*permitted] then (permitted + [@card.current_state]).uniq
+        end
+      end
   end
 end
