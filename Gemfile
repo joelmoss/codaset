@@ -52,4 +52,5 @@ group :test do
   gem 'minitest'
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
+  gem 'with_model'
 end
