@@ -47,6 +47,7 @@ end
 
 group :test do
   gem 'capybara'
+  gem 'fixture_kit'
   gem 'maxitest'
   gem 'minitest'
   gem 'minitest-focus'

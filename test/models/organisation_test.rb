@@ -3,6 +3,8 @@
 require 'test_helper'
 
 class OrganisationTest < ActiveSupport::TestCase
+  fixture 'default'
+
   test 'requires a creator' do
     org = Organisation.new(name: 'Initech')
     assert_not(org.valid?)
@@ -10,8 +12,8 @@ class OrganisationTest < ActiveSupport::TestCase
   end
 
   test 'lists members through memberships' do
-    acme = organisations(:one)
-    assert_includes(acme.members, users(:one))
-    assert_includes(acme.members, users(:two))
+    acme = fixture.organisation_one
+    assert_includes(acme.members, fixture.user_one)
+    assert_includes(acme.members, fixture.user_two)
   end
 end
