@@ -1,0 +1,99 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Install + prepare DB + start dev server | `bin/setup` |
+| Start dev server (Rails + Caddy HTTPS via `rails_caddy_dev`) | `bin/dev` |
+| Run full test suite | `bin/rails test` |
+| Run a single file | `bin/rails test test/models/concerns/stateful_test.rb` |
+| Run a single test by name | `bin/rails test path/to/file.rb -n /pattern/` |
+| Lint | `bin/rubocop` |
+| Auto-correct lint | `bin/rubocop -A` |
+| Security: gem audit | `bin/bundler-audit` |
+| Security: code analysis | `bin/brakeman` |
+| Full CI (setup + rubocop + audits + tests + seed replant) | `bin/ci` |
+| Reset + reseed DB | `bin/rails db:reset` / `bin/rails db:seed:replant` |
+
+`bin/setup` accepts `--reset` (drop+recreate DB) and `--skip-server` (don't `exec bin/dev` after).
+
+Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
+`/demo` in development only.
+
+## Stack
+
+* **Ruby 4.0.3 / Rails 8.1.3 / PostgreSQL.** Schema defaults all primary keys to UUID v7
+  (`uuidv7()` Postgres function). Set in `config/application.rb` and `db/schema.rb`.
+* **Solid Queue / Solid Cache / Solid Cable** — DB-backed adapters for jobs, cache, and Action
+  Cable. No Redis dependency. Each lives in its own DB per `config/database.yml`.
+* **Phlex + Phlexible** for views. **No ERB.** Views are Ruby classes in `app/views/<controller>/`,
+  and controllers auto-render via `Phlexible::Rails::ActionController::ImplicitRender`. Reusable UI
+  lives under `app/components/<component>/`. `layout false` is set globally on
+  `ApplicationController`; layout composition is handled by `Phlexible::Rails::AutoLayout`.
+* **Proscenium** for assets, with sideloaded CSS modules — components colocate `component.rb` with
+  `component.module.css`. Bundling is JS-side via **bun**.
+* **Auth is passwordless** — magic link + 6-digit OTP, delivered via mailer
+  (`OneTimePasscode.generate_for`). Sessions live in `sessions` table. `Current.session` /
+  `Current.user` are `ActiveSupport::CurrentAttributes`. The `Authentication` concern is included
+  in `ApplicationController`; controllers opt out with `allow_unauthenticated_access`.
+* **Org membership gate** — `ControllerConcerns::EnsureMembership` redirects authenticated users
+  with no `OrganisationMembership` to `new_organisation_path`. Opt out with
+  `allow_without_membership`.
+* **Tests** — minitest + maxitest, parallelized at the worker count. `with_model` for throwaway
+  models (use it when testing concerns), `fixture_kit` (in `test/fixture_kit/default.rb`) instead
+  of YAML fixtures — recreated once per test run via `FixtureKit.define { ... }`. Capybara is
+  available for system tests.
+
+## Architecture
+
+### Domain model
+
+`User` ↔ `OrganisationMembership` ↔ `Organisation` → `Project` → `Card`. Membership is enforced as
+a controller-level redirect, not at the model layer. Cards optionally belong to a project.
+
+### Stateful concern (event-sourced state machine)
+
+`app/models/concerns/stateful.rb` adds a state machine that **doesn't store state on the model
+row**. Every transition is appended to the polymorphic `transitions` table; the row flagged
+`most_recent: true` defines `current_state`, falling back to `initial_state` when no transitions
+exist. Read its module-level docs before using or extending it — the design intent (audit trail,
+frozen graph, `:any` wildcard, opaque `metadata` jsonb) is documented inline. `Card` is the first
+adopter; its graph treats every workflow lane (`triage`, `plan:*`, `dev:*`, `qa:*`) as `:any`
+(free movement) and only `closed:*` as terminal.
+
+### CRUD controllers
+
+`ControllerConcerns::Crud` provides a generic `index`/`show`/`new`/`create`/`edit`/`update`/
+`destroy` set wired through the `responders` gem. Concrete controllers (e.g. `CardsController`)
+just declare `creatable_params`/`updatable_params` and `collection`. `params[:validate_only]`
+short-circuits create/update for client-side validation flows.
+
+### View resolution
+
+`ApplicationController#phlex_view_path` maps `controller_path/action_name` → `views/.../action`,
+so `cards#index` renders `Views::Cards::Index`. View classes inherit from `Views::Application`,
+which mixes in Proscenium asset sideloading + CSS modules + Phlexible's auto-layout. Controller
+instance variables flow into views via `Phlexible::Rails::ControllerVariables` + the
+`controller_variable :name` declaration in the view class.
+
+## Conventions
+
+These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`). Read the file —
+deviations from defaults matter:
+
+* **`# frozen_string_literal: true` is implicit** (`StringLiteralsFrozenByDefault: true`). Don't
+  add the magic comment; rubocop will require it gone.
+* **Disabled syntax** (`Style/DisableSyntax`): no `unless`, no `and`/`or`/`not` keywords, no
+  numbered block parameters (`_1`, `_2`). Use `if` (with restructured/negated conditions or a
+  positively-named flag), `&&`/`||`/`!`, and named block params or the `it` shorthand.
+* **Modern Ruby syntax is the project style** — endless method definitions (`def foo = bar`),
+  hash value shorthand (`{ user:, role: }`), pattern matching where it clarifies. Card and the
+  Stateful concern are reference examples.
+* **Phlex views use block element methods** — `div { ... }`, `h1 { card.title }`, not `tag.div(...)`.
+* **Comments wrap to ~99 chars**, not 80. Match the code line-length budget.
+* **Documentation cop is off**, but module/class docstrings are still expected on non-trivial
+  shared infrastructure (see Stateful for the bar).
+* **Metrics cop is off** — long methods are tolerated when they read well.
