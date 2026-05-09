@@ -13,26 +13,57 @@ module Components
           a(href: :root) { 'Codaset' }
         end
 
-        div class: :@breadcrumbs do
-          if @organisation
-            div class: :@organisation do
-              a(href: @organisation) { @organisation.name }
+        if Current.user
+          div class: :@selectors do
+            render_org_selector
+
+            if @organisation&.persisted?
+              div(class: :@slash, aria_hidden: true) { '/' }
+              render_project_selector
             end
           end
 
-          div(class: :@slash) { '/' }
-
-          if @project
-            div class: :@project do
-              a(href: [@organisation, @project]) { @project.name }
-            end
+          div class: :@actions do
+            a(href: :new_card, class: :@create_card) { 'Create card' }
           end
-        end
-
-        div class: :@actions do
-          a(href: :new_card, class: :@create_card) { 'Create card' }
         end
       end
     end
+
+    private
+
+      def render_org_selector
+        organisations = Current.user.organisations.order(:name).to_a
+        selected = @organisation if @organisation&.persisted?
+
+        if selected
+          div class: :@split do
+            a(href: view_context.organisation_path(selected),
+              class: :@split_link) { span { selected.name } }
+            render SiteHeader::OrgDropdown.new(selected:, organisations:)
+          end
+        else
+          render SiteHeader::OrgDropdown.new(selected: nil, organisations:)
+        end
+      end
+
+      def render_project_selector
+        projects = @organisation.projects.order(:name).to_a
+        selected = @project if @project&.persisted?
+
+        if selected
+          div class: :@split do
+            a(href: view_context.organisation_project_path(@organisation, selected),
+              class: :@split_link) { span { selected.name } }
+            render SiteHeader::ProjectDropdown.new(
+              organisation: @organisation, selected:, projects:
+            )
+          end
+        else
+          render SiteHeader::ProjectDropdown.new(
+            organisation: @organisation, selected: nil, projects:
+          )
+        end
+      end
   end
 end

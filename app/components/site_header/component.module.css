@@ -1,8 +1,9 @@
 .base {
-  background: var(--color-bg-subtle);
+  background: var(--bg-0);
+  border-bottom: 1px solid var(--line-1);
   padding: calc(var(--space) / 3) calc(var(--space) / 2);
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: calc(var(--space) * 2);
 }
 
@@ -13,14 +14,14 @@
 .create_card {
   display: inline-block;
   padding: calc(var(--space) / 4) calc(var(--space) / 1.5);
-  background: var(--color-accent);
-  color: var(--color-bg);
-  border-radius: calc(var(--space) / 6);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius);
   text-decoration: none;
 }
 
 .wordmark {
-  color: var(--color-accent);
+  color: var(--accent);
   font-weight: 600;
   font-family: var(--font-mono);
 
@@ -29,26 +30,251 @@
   }
 }
 
-.breadcrumbs {
+.selectors {
+  /*
+   * Local design tokens for the selector cluster. Lifted from inline literals
+   * so the tuning of "how dark does hover / open / press feel" lives in one
+   * place. Three discrete fade strengths keep the visual hierarchy legible:
+   * hover (soft) < open (strong) < press (stronger still).
+   */
+  --selector-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --selector-fade-hover: var(--line-1);
+  --selector-fade-open: var(--line-2);
+  --selector-fade-press: var(--line-3);
+
   font-size: 0.9rem;
-  color: var(--color-fg-muted);
   display: flex;
-  gap: var(--space);
+  align-items: stretch;
+  gap: calc(var(--space) / 2);
+  color: var(--text-1);
 
-  .slash:last-child {
-    display: none;
+  .slash {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-4);
   }
 
-  > div:last-child {
-    color: var(--color-fg);
-  }
-
-  a {
-    color: inherit;
-    text-decoration: none;
+  /*
+   * Standalone trigger (no selection): a small bordered "select" widget so
+   * it's obvious it opens a menu. Placeholder text stays muted; on hover the
+   * border darkens and text resolves to fg.
+   */
+  pui-dropdown-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: var(--radius);
+    color: var(--text-2);
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      border-color 100ms var(--selector-ease),
+      color 100ms var(--selector-ease),
+      background 100ms var(--selector-ease);
 
     &:hover {
-      text-decoration: underline;
+      background: var(--selector-fade-hover);
+      color: var(--text-1);
     }
+
+    &:active {
+      background: var(--selector-fade-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  pui-dropdown[data-open] pui-dropdown-trigger {
+    border-color: var(--line-3);
+    color: var(--text-1);
+  }
+}
+
+/*
+ * Split mode: link to the entity on the left, caret-only dropdown on the
+ * right. The outer .split shell owns the border + radius; the inner trigger
+ * resets its standalone border and uses a single divider line so we don't
+ * end up with a border-inside-a-border.
+ */
+.split {
+  display: inline-flex;
+  align-items: stretch;
+  line-height: 1.2;
+  border-radius: var(--radius);
+  overflow: hidden;
+
+  /*
+   * Focus ring lives on the parent, not the child, because .split has
+   * overflow:hidden and would clip an inner outline. :has(:focus-visible)
+   * lets the chip glow whichever side the user has tabbed to.
+   */
+  &:has(:focus-visible) {
+    box-shadow: 0 0 0 2px var(--accent-line);
+  }
+
+  > .split_link {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 0 3px 5px;
+    max-width: 18ch;
+    color: var(--text-1);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 100ms var(--selector-ease);
+
+    /* The inner span carries the truncation; a flex spacer after it provides a
+       5px breathing gap before the chevron. The spacer's high flex-shrink lets
+       it collapse to 0 first when text overflows, so the ellipsis ends flush
+       with the divider instead of leaving a visual hole. */
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    &::after {
+      content: "";
+      width: 5px;
+      flex-shrink: 999;
+    }
+
+    &:hover {
+      background: var(--selector-fade-hover);
+    }
+
+    &:active {
+      background: var(--selector-fade-press);
+    }
+
+    /* Browser default outline would be clipped by the chip's overflow:hidden;
+       the parent :has(:focus-visible) ring above replaces it. */
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  /* The <pui-dropdown> wrapper is the flex child that .split stretches; we
+     need it to actually be a flex container so its trigger can fill the chip's
+     full height — otherwise the trigger sits at its content height and the
+     border-left divider becomes a short top-aligned line. */
+  pui-dropdown {
+    display: flex;
+  }
+
+  pui-dropdown-trigger {
+    /* Reset the chrome that .selectors pui-dropdown-trigger applies — in split
+       mode the outer chip is the border, the trigger only needs a divider.
+       Stretch + justify-content: center put the caret on both axes' midpoint
+       and let the divider span the chip's full height. */
+    flex: 1;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    padding: 0 3px;
+    color: var(--text-2);
+    cursor: pointer;
+    transition:
+      background 100ms var(--selector-ease),
+      color 100ms var(--selector-ease);
+
+    &:hover {
+      background: var(--selector-fade-hover);
+      color: var(--text-1);
+    }
+
+    &:active {
+      background: var(--selector-fade-press);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  pui-dropdown[data-open] pui-dropdown-trigger {
+    background: var(--selector-fade-open);
+    color: var(--text-1);
+  }
+}
+
+/*
+ * Chevron icon used inside both standalone and split triggers. Rendered as a
+ * masked span so it scales cleanly and inherits currentColor.
+ */
+[data-caret] {
+  --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask-image: var(--icon-chevron-down);
+  mask-image: var(--icon-chevron-down);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+/*
+ * Menu rules use bare element + role/attribute selectors so they apply to the
+ * pui-dropdown-container after the popover lifts it out of our header subtree.
+ */
+pui-dropdown-container ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  min-width: 12rem;
+  font-size: 0.9rem;
+}
+
+pui-dropdown-container a[role="menuitem"] {
+  display: block;
+  padding: 5px 10px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--line-1);
+    outline: none;
+  }
+
+  &[aria-current="page"] {
+    font-weight: 600;
+  }
+}
+
+pui-dropdown-container li[role="separator"] {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line-2);
+}
+
+pui-dropdown-container li[data-empty] {
+  padding: 5px 10px;
+  color: var(--text-3);
+  font-style: italic;
+}
+
+/*
+ * Honour the user's reduced-motion preference. The transitions here are
+ * already small (100ms), but the design ethic — every state change is the
+ * user's, not the interface's — means we cut even small motion when asked.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .selectors pui-dropdown-trigger,
+  .split,
+  .split > .split_link,
+  .split pui-dropdown-trigger {
+    transition: none;
   }
 }
