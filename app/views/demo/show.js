@@ -1,6 +1,5 @@
 const root = document.documentElement
 const themePicker = document.querySelector('[data-theme-picker]')
-const schemePicker = document.querySelector('[data-scheme-picker]')
 
 if (themePicker) {
   themePicker.value = root.dataset.theme || ''
@@ -8,15 +7,6 @@ if (themePicker) {
     const value = event.target.value
     if (value) root.dataset.theme = value
     else delete root.dataset.theme
-  })
-}
-
-if (schemePicker) {
-  schemePicker.value = root.dataset.colorScheme || ''
-  schemePicker.addEventListener('change', (event) => {
-    const value = event.target.value
-    if (value) root.dataset.colorScheme = value
-    else delete root.dataset.colorScheme
   })
 }
 

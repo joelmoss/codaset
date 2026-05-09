@@ -25,21 +25,12 @@ module Views
         header do
           hgroup do
             h1 { 'Codaset Theme Demo' }
-            p { 'A classless preview of every shipped theme and color scheme.' }
+            p { 'A classless preview of the shipped light and dark themes.' }
           end
           nav do
             label do
               plain 'Theme '
               select(name: 'theme', data: { theme_picker: true }) do
-                %w[default sepia ocean contrast solarized].each do |t| # rubocop:disable Performance/CollectionLiteralInLoop
-                  option(value: t == 'default' ? '' : t) { t.capitalize }
-                end
-              end
-            end
-            whitespace
-            label do
-              plain 'Scheme '
-              select(name: 'scheme', data: { scheme_picker: true }) do
                 option(value: '') { 'Auto' }
                 option(value: 'light') { 'Light' }
                 option(value: 'dark') { 'Dark' }
@@ -53,7 +44,7 @@ module Views
         section(id: 'preview') do
           h2 { 'Preview' }
           p do
-            plain 'Use the pickers above to change theme and scheme. ' \
+            plain 'Use the picker above to change theme. ' \
                   'Everything below is unstyled HTML — the theme tokens do all the work.'
           end
           form(data: { action: 'noop' }) do
@@ -141,14 +132,13 @@ module Views
           h3 { 'Code' }
           p do
             plain 'Inline '
-            code { ":root[data-theme='ocean']" }
-            plain ' switches the palette without touching markup.'
+            code { ":root[data-theme='dark']" }
+            plain ' forces the dark palette without touching markup.'
           end
           pre do
             code do
               plain <<~CODE
-                document.documentElement.dataset.theme = 'sepia'
-                document.documentElement.dataset.colorScheme = 'dark'
+                document.documentElement.dataset.theme = 'dark'
               CODE
             end
           end
@@ -158,22 +148,19 @@ module Views
             thead do
               tr do
                 th { 'Theme' }
-                th { 'Accent (light)' }
-                th { 'Accent (dark)' }
+                th { 'Accent' }
+                th { 'Background' }
               end
             end
             tbody do
               [
-                ['default',   'Royal blue', 'Sky blue'],
-                ['sepia',     'Sienna',     'Wheat'],
-                ['ocean',     'Teal',       'Mint'],
-                ['contrast',  'Burnt amber', 'Lemon'],
-                ['solarized', 'Solar blue', 'Solar blue']
-              ].each do |theme, light, dark|
+                ['light', 'Burnt orange (#cc5a1f)', 'Warm parchment (#fbfaf6)'],
+                ['dark',  'Soft orange (#F08A4B)',  'Near-black (#111116)']
+              ].each do |theme, accent, bg|
                 tr do
                   td { theme }
-                  td { light }
-                  td { dark }
+                  td { accent }
+                  td { bg }
                 end
               end
             end
