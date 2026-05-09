@@ -2,7 +2,7 @@
  * Classless element styles.
  *
  * Rules: element selectors only, no utility classes. Colours always go through
- * var(--color-*) — no hex/rgb literals in this file.
+ * theme tokens — no hex/rgb literals in this file.
  */
 
 *,
@@ -21,14 +21,14 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background: var(--bg-1);
+  color: var(--text-1);
   font-size: 1rem;
 }
 
 ::selection {
-  background: var(--color-selection-bg);
-  color: var(--color-selection-fg);
+  background: var(--accent-soft);
+  color: var(--text-1);
 }
 
 main {
@@ -41,7 +41,7 @@ hgroup > * + * {
 }
 
 hgroup p {
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   margin: 0;
 }
 
@@ -67,18 +67,19 @@ section {
 }
 
 article {
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: var(--space);
   margin: 0 0 var(--space);
+  box-shadow: var(--shadow-card);
 }
 
 article > footer {
   margin-top: var(--space);
   padding-top: var(--space);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-fg-muted);
+  border-top: 1px solid var(--line-1);
+  color: var(--text-2);
 }
 
 figure {
@@ -86,13 +87,13 @@ figure {
 }
 
 figcaption {
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 
 cite {
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   font-style: italic;
 }
 
@@ -103,22 +104,22 @@ progress {
   height: 0.5rem;
   border: 0;
   border-radius: var(--radius);
-  background: var(--color-bg-subtle);
+  background: var(--bg-3);
   overflow: hidden;
 }
 
 progress::-webkit-progress-bar {
-  background: var(--color-bg-subtle);
+  background: var(--bg-3);
   border-radius: var(--radius);
 }
 
 progress::-webkit-progress-value {
-  background: var(--color-accent);
+  background: var(--accent);
   border-radius: var(--radius);
 }
 
 progress::-moz-progress-bar {
-  background: var(--color-accent);
+  background: var(--accent);
   border-radius: var(--radius);
 }
 
@@ -129,11 +130,11 @@ sup {
 
 del {
   text-decoration: line-through;
-  color: var(--color-danger);
+  color: var(--danger);
 }
 ins {
   text-decoration: underline;
-  color: var(--color-success);
+  color: var(--st-done);
 }
 
 h1,
@@ -144,7 +145,7 @@ h5,
 h6 {
   margin: calc(var(--space) * 1.5) 0 var(--space);
   line-height: 1.2;
-  color: var(--color-fg);
+  color: var(--text-1);
 }
 
 h1 {
@@ -169,7 +170,7 @@ p {
 }
 
 small {
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   font-size: 0.875rem;
 }
 
@@ -179,7 +180,7 @@ b {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -194,7 +195,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -218,15 +219,15 @@ dt {
 
 dd {
   margin: 0 0 0.5rem;
-  color: var(--color-fg-muted);
+  color: var(--text-2);
 }
 
 blockquote {
   margin: var(--space) 0;
   padding: 0.5rem var(--space);
-  border-left: 3px solid var(--color-border);
-  color: var(--color-fg-muted);
-  background: var(--color-bg-subtle);
+  border-left: 3px solid var(--line-3);
+  color: var(--text-2);
+  background: var(--bg-3);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 
@@ -235,18 +236,18 @@ kbd,
 samp {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  background: var(--color-bg-subtle);
+  background: var(--bg-3);
   padding: 0.1em 0.35em;
   border-radius: calc(var(--radius) / 2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line-1);
 }
 
 pre {
   font-family: var(--font-mono);
-  background: var(--color-bg-subtle);
-  color: var(--color-fg);
+  background: var(--bg-3);
+  color: var(--text-1);
   padding: var(--space);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   overflow-x: auto;
   margin: 0 0 var(--space);
@@ -261,7 +262,7 @@ pre code {
 
 hr {
   border: 0;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--line-2);
   margin: calc(var(--space) * 1.5) 0;
 }
 
@@ -281,22 +282,22 @@ table {
 th,
 td {
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--line-1);
   text-align: left;
 }
 
 th {
-  background: var(--color-bg-subtle);
+  background: var(--bg-3);
   font-weight: 600;
 }
 
 tbody tr:hover {
-  background: var(--color-bg-subtle);
+  background: var(--bg-3);
 }
 
 caption {
   caption-side: bottom;
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   padding-top: 0.5rem;
   text-align: left;
 }
@@ -306,7 +307,7 @@ form {
 }
 
 fieldset {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: var(--space);
   margin: 0 0 var(--space);
@@ -321,23 +322,23 @@ label {
   display: block;
   margin-top: var(--space);
   margin-bottom: 0.375rem;
-  color: var(--color-fg);
+  color: var(--text-1);
   font-weight: 500;
 }
 
 label + small {
   display: block;
   margin-top: 0.375rem;
-  color: var(--color-fg-muted);
+  color: var(--text-2);
 }
 
 input,
 textarea,
 select {
   font: inherit;
-  color: var(--color-fg);
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border);
+  color: var(--text-1);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: 0.3rem 0.5rem;
   width: 100%;
@@ -357,7 +358,7 @@ input[type="color"] {
 
 input[type="range"] {
   padding: 0;
-  accent-color: var(--color-accent);
+  accent-color: var(--accent);
 }
 
 textarea {
@@ -367,7 +368,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--color-fg-muted);
+  color: var(--text-3);
   opacity: 1;
 }
 
@@ -382,13 +383,13 @@ button:disabled {
 input[aria-invalid="true"],
 textarea[aria-invalid="true"],
 select[aria-invalid="true"] {
-  border-color: var(--color-danger);
+  border-color: var(--danger);
 }
 
 input[aria-invalid="false"],
 textarea[aria-invalid="false"],
 select[aria-invalid="false"] {
-  border-color: var(--color-success);
+  border-color: var(--st-done);
 }
 
 /* Checkbox + radio: each owning label becomes a horizontal row, stacked vertically. */
@@ -396,7 +397,7 @@ input[type="checkbox"],
 input[type="radio"] {
   width: auto;
   margin: 0;
-  accent-color: var(--color-accent);
+  accent-color: var(--accent);
   flex: 0 0 auto;
 }
 
@@ -416,9 +417,9 @@ input[type="button"],
 input[type="reset"] {
   font: inherit;
   cursor: pointer;
-  background: var(--color-accent);
-  color: var(--color-accent-fg);
-  border: 1px solid var(--color-accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
   border-radius: var(--radius);
   padding: 0.2rem 0.6rem;
   width: auto;
@@ -428,8 +429,8 @@ input[type="reset"] {
 input[type="reset"],
 button[type="reset"] {
   background: transparent;
-  color: var(--color-fg);
-  border-color: var(--color-border);
+  color: var(--text-1);
+  border-color: var(--line-2);
 }
 
 input[type="reset"] + input[type="submit"],
@@ -453,11 +454,11 @@ input[type="reset"]:active:not(:disabled) {
 }
 
 details {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: 0.5rem var(--space);
   margin: 0 0 var(--space);
-  background: var(--color-bg-subtle);
+  background: var(--bg-2);
 }
 
 summary {
@@ -466,21 +467,22 @@ summary {
 }
 
 dialog {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background: var(--bg-2);
+  color: var(--text-1);
   padding: var(--space);
   max-width: var(--measure);
+  box-shadow: var(--shadow-card);
 }
 
 dialog::backdrop {
-  background: var(--color-overlay);
+  background: var(--overlay);
 }
 
 mark {
-  background: var(--color-selection-bg);
-  color: var(--color-selection-fg);
+  background: var(--accent-soft);
+  color: var(--text-1);
   padding: 0 0.2em;
   border-radius: calc(var(--radius) / 2);
 }

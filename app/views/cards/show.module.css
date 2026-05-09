@@ -14,28 +14,28 @@
 }
 
 .back_link {
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   text-decoration: none;
   transition: color 120ms ease;
 }
 
 .back_link:hover {
-  color: var(--color-accent);
+  color: var(--accent);
 }
 
 .edit_link {
   font-weight: 500;
-  color: var(--color-accent);
+  color: var(--accent);
   text-decoration: none;
   padding: 0.4rem 0.85rem;
-  border: 1px solid color-mix(in oklab, var(--color-accent) 30%, transparent);
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius);
   transition: background 120ms ease, border-color 120ms ease;
 }
 
 .edit_link:hover {
-  background: color-mix(in oklab, var(--color-accent) 10%, var(--color-bg));
-  border-color: var(--color-accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .header {
@@ -44,7 +44,7 @@
   gap: var(--space);
   align-items: start;
   padding-bottom: var(--space);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--line-2);
 }
 
 .title {
@@ -53,7 +53,7 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
-  color: var(--color-fg);
+  color: var(--text-1);
 }
 
 .layout {
@@ -87,30 +87,31 @@
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-fg-muted);
+  color: var(--text-3);
   font-weight: 600;
 }
 
 .description {
   font-size: 1rem;
   line-height: 1.65;
-  color: var(--color-fg);
+  color: var(--text-1);
   white-space: pre-wrap;
   margin: 0;
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: var(--space);
+  box-shadow: var(--shadow-card);
 }
 
 .description_empty {
   font-style: italic;
-  color: var(--color-fg-muted);
+  color: var(--text-3);
 }
 
 .meta_card {
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: var(--space);
   display: flex;
@@ -118,6 +119,7 @@
   gap: calc(var(--space) / 1.5);
   position: sticky;
   top: var(--space);
+  box-shadow: var(--shadow-card);
 }
 
 .meta_list {
@@ -137,20 +139,20 @@
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-fg-muted);
+  color: var(--text-3);
   font-weight: 600;
   margin: 0;
 }
 
 .meta_value {
   font-size: 0.875rem;
-  color: var(--color-fg);
+  color: var(--text-1);
   margin: 0;
   word-break: break-word;
 }
 
 .meta_value_muted {
-  color: var(--color-fg-muted);
+  color: var(--text-3);
   font-style: italic;
 }
 
@@ -169,8 +171,8 @@
   gap: var(--space);
   align-items: center;
   padding: calc(var(--space) / 1.5) var(--space);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
 }
 
@@ -185,30 +187,30 @@
   flex-wrap: wrap;
   gap: 0.45rem;
   font-size: 0.8rem;
-  color: var(--color-fg-muted);
+  color: var(--text-2);
   min-width: 0;
 }
 
 .timeline_actor {
-  color: var(--color-fg);
+  color: var(--text-1);
   font-weight: 500;
 }
 
 .timeline_dot {
-  color: var(--color-fg-muted);
+  color: var(--text-4);
 }
 
 .timeline_time {
-  color: var(--color-fg-muted);
+  color: var(--text-3);
 }
 
 .history_empty {
   font-size: 0.875rem;
-  color: var(--color-fg-muted);
+  color: var(--text-3);
   margin: 0;
   padding: var(--space);
-  background: var(--color-bg-subtle);
-  border: 1px dashed var(--color-border);
+  background: var(--bg-2);
+  border: 1px dashed var(--line-2);
   border-radius: var(--radius);
   display: inline-flex;
   align-items: center;
@@ -223,9 +225,9 @@
   letter-spacing: 0.03em;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: var(--color-bg-subtle);
-  color: var(--color-fg-muted);
-  border: 1px solid var(--color-border);
+  background: var(--bg-3);
+  color: var(--text-2);
+  border: 1px solid var(--line-2);
   white-space: nowrap;
   align-self: start;
 }
@@ -236,25 +238,25 @@
 }
 
 .badge[data-tone="amber"] {
-  background: color-mix(in oklab, #f59e0b 14%, var(--color-bg));
-  color: #b45309;
-  border-color: color-mix(in oklab, #f59e0b 30%, transparent);
+  background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
+  color: var(--st-doing);
+  border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
 }
 
 .badge[data-tone="blue"] {
-  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-bg));
-  color: var(--color-accent);
-  border-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
+  color: var(--st-review);
+  border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
 }
 
 .badge[data-tone="violet"] {
-  background: color-mix(in oklab, #8b5cf6 14%, var(--color-bg));
-  color: #6d28d9;
-  border-color: color-mix(in oklab, #8b5cf6 30%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
 }
 
 .badge[data-tone="green"] {
-  background: color-mix(in oklab, var(--color-success) 14%, var(--color-bg));
-  color: var(--color-success);
-  border-color: color-mix(in oklab, var(--color-success) 30%, transparent);
+  background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
+  color: var(--st-done);
+  border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
 }
