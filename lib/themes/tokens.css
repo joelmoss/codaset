@@ -32,32 +32,32 @@
   --bg-2: #ffffff;
   --bg-3: #f3f2ec;
   --bg-4: #e9e7df;
-  --line-1: rgba(20,18,12,0.06);
-  --line-2: rgba(20,18,12,0.10);
-  --line-3: rgba(20,18,12,0.16);
+  --line-1: rgba(20, 18, 12, 0.06);
+  --line-2: rgba(20, 18, 12, 0.1);
+  --line-3: rgba(20, 18, 12, 0.16);
   --text-1: #1a1813;
   --text-2: #5b574d;
   --text-3: #8b8678;
   --text-4: #b8b3a4;
-  --accent: #cc5a1f;
-  --accent-2: #e08a3a;
-  --accent-soft: rgba(204,90,31,0.10);
-  --accent-line: rgba(204,90,31,0.28);
+  --accent: #f08a4b;
+  --accent-2: #f08a4b;
+  --accent-soft: rgba(204, 90, 31, 0.1);
+  --accent-line: rgba(204, 90, 31, 0.28);
   --on-accent: #ffffff;
 
   --st-backlog: #8b8678;
-  --st-todo:    #5b574d;
-  --st-doing:   #c87a1c;
-  --st-review:  #2e6cd1;
-  --st-done:    #2f8a47;
+  --st-todo: #5b574d;
+  --st-doing: #c87a1c;
+  --st-review: #2e6cd1;
+  --st-done: #2f8a47;
 
   --danger: #b91c1c;
-  --overlay: rgba(20,18,12,0.45);
-  --shadow-card: 0 0 0 .5px rgba(20,18,12,0.04), 0 1px 0 rgba(20,18,12,0.02) inset;
+  --overlay: rgba(20, 18, 12, 0.45);
+  --shadow-card:
+    0 0 0 0.5px rgba(20, 18, 12, 0.04), 0 1px 0 rgba(20, 18, 12, 0.02) inset;
   --shadow-dropdown:
-    0 1px 2px rgba(20,18,12,0.06),
-    0 8px 24px rgba(20,18,12,0.10),
-    0 16px 40px rgba(20,18,12,0.08);
+    0 1px 2px rgba(20, 18, 12, 0.06), 0 8px 24px rgba(20, 18, 12, 0.1),
+    0 16px 40px rgba(20, 18, 12, 0.08);
   --pui-dropdown-shadow: var(--shadow-dropdown);
 
   color-scheme: light;
@@ -70,33 +70,33 @@
     --bg-2: #15151c;
     --bg-3: #1c1c25;
     --bg-4: #232331;
-    --line-1: rgba(255,255,255,0.06);
-    --line-2: rgba(255,255,255,0.10);
-    --line-3: rgba(255,255,255,0.16);
+    --line-1: rgba(255, 255, 255, 0.06);
+    --line-2: rgba(255, 255, 255, 0.1);
+    --line-3: rgba(255, 255, 255, 0.16);
     --text-1: #ecedf2;
     --text-2: #a6a8b3;
     --text-3: #74767f;
     --text-4: #51535b;
-    --accent: #F08A4B;
-    --accent-2: #F0B25C;
-    --accent-soft: rgba(240,138,75,0.14);
-    --accent-line: rgba(240,138,75,0.32);
+    --accent: #f08a4b;
+    --accent-2: #f0b25c;
+    --accent-soft: rgba(240, 138, 75, 0.14);
+    --accent-line: rgba(240, 138, 75, 0.32);
     --on-accent: #ffffff;
 
     --st-backlog: #74767f;
-    --st-todo:    #a6a8b3;
-    --st-doing:   #f0a13a;
-    --st-review:  #6ca8ff;
-    --st-done:    #5fc97a;
+    --st-todo: #a6a8b3;
+    --st-doing: #f0a13a;
+    --st-review: #6ca8ff;
+    --st-done: #5fc97a;
 
     --danger: #f06464;
-    --overlay: rgba(0,0,0,0.6);
-    --shadow-card: 0 0 0 .5px rgba(255,255,255,0.04), 0 1px 0 rgba(255,255,255,0.03) inset;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow-card:
+      0 0 0 0.5px rgba(255, 255, 255, 0.04),
+      0 1px 0 rgba(255, 255, 255, 0.03) inset;
     --shadow-dropdown:
-      0 0 0 1px rgba(0,0,0,0.4),
-      0 1px 2px rgba(0,0,0,0.5),
-      0 12px 28px rgba(0,0,0,0.55),
-      0 24px 48px rgba(0,0,0,0.45);
+      0 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5),
+      0 12px 28px rgba(0, 0, 0, 0.55), 0 24px 48px rgba(0, 0, 0, 0.45);
     --pui-dropdown-shadow: var(--shadow-dropdown);
 
     color-scheme: dark;
@@ -109,32 +109,32 @@
   --bg-2: #ffffff;
   --bg-3: #f3f2ec;
   --bg-4: #e9e7df;
-  --line-1: rgba(20,18,12,0.06);
-  --line-2: rgba(20,18,12,0.10);
-  --line-3: rgba(20,18,12,0.16);
+  --line-1: rgba(20, 18, 12, 0.06);
+  --line-2: rgba(20, 18, 12, 0.1);
+  --line-3: rgba(20, 18, 12, 0.16);
   --text-1: #1a1813;
   --text-2: #5b574d;
   --text-3: #8b8678;
   --text-4: #b8b3a4;
   --accent: #cc5a1f;
   --accent-2: #e08a3a;
-  --accent-soft: rgba(204,90,31,0.10);
-  --accent-line: rgba(204,90,31,0.28);
+  --accent-soft: rgba(204, 90, 31, 0.1);
+  --accent-line: rgba(204, 90, 31, 0.28);
   --on-accent: #ffffff;
 
   --st-backlog: #8b8678;
-  --st-todo:    #5b574d;
-  --st-doing:   #c87a1c;
-  --st-review:  #2e6cd1;
-  --st-done:    #2f8a47;
+  --st-todo: #5b574d;
+  --st-doing: #c87a1c;
+  --st-review: #2e6cd1;
+  --st-done: #2f8a47;
 
   --danger: #b91c1c;
-  --overlay: rgba(20,18,12,0.45);
-  --shadow-card: 0 0 0 .5px rgba(20,18,12,0.04), 0 1px 0 rgba(20,18,12,0.02) inset;
+  --overlay: rgba(20, 18, 12, 0.45);
+  --shadow-card:
+    0 0 0 0.5px rgba(20, 18, 12, 0.04), 0 1px 0 rgba(20, 18, 12, 0.02) inset;
   --shadow-dropdown:
-    0 1px 2px rgba(20,18,12,0.06),
-    0 8px 24px rgba(20,18,12,0.10),
-    0 16px 40px rgba(20,18,12,0.08);
+    0 1px 2px rgba(20, 18, 12, 0.06), 0 8px 24px rgba(20, 18, 12, 0.1),
+    0 16px 40px rgba(20, 18, 12, 0.08);
   --pui-dropdown-shadow: var(--shadow-dropdown);
 
   color-scheme: light;
@@ -146,33 +146,33 @@
   --bg-2: #15151c;
   --bg-3: #1c1c25;
   --bg-4: #232331;
-  --line-1: rgba(255,255,255,0.06);
-  --line-2: rgba(255,255,255,0.10);
-  --line-3: rgba(255,255,255,0.16);
+  --line-1: rgba(255, 255, 255, 0.06);
+  --line-2: rgba(255, 255, 255, 0.1);
+  --line-3: rgba(255, 255, 255, 0.16);
   --text-1: #ecedf2;
   --text-2: #a6a8b3;
   --text-3: #74767f;
   --text-4: #51535b;
-  --accent: #F08A4B;
-  --accent-2: #F0B25C;
-  --accent-soft: rgba(240,138,75,0.14);
-  --accent-line: rgba(240,138,75,0.32);
+  --accent: #f08a4b;
+  --accent-2: #f0b25c;
+  --accent-soft: rgba(240, 138, 75, 0.14);
+  --accent-line: rgba(240, 138, 75, 0.32);
   --on-accent: #ffffff;
 
   --st-backlog: #74767f;
-  --st-todo:    #a6a8b3;
-  --st-doing:   #f0a13a;
-  --st-review:  #6ca8ff;
-  --st-done:    #5fc97a;
+  --st-todo: #a6a8b3;
+  --st-doing: #f0a13a;
+  --st-review: #6ca8ff;
+  --st-done: #5fc97a;
 
   --danger: #f06464;
-  --overlay: rgba(0,0,0,0.6);
-  --shadow-card: 0 0 0 .5px rgba(255,255,255,0.04), 0 1px 0 rgba(255,255,255,0.03) inset;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-card:
+    0 0 0 0.5px rgba(255, 255, 255, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.03) inset;
   --shadow-dropdown:
-    0 0 0 1px rgba(0,0,0,0.4),
-    0 1px 2px rgba(0,0,0,0.5),
-    0 12px 28px rgba(0,0,0,0.55),
-    0 24px 48px rgba(0,0,0,0.45);
+    0 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 12px 28px rgba(0, 0, 0, 0.55), 0 24px 48px rgba(0, 0, 0, 0.45);
   --pui-dropdown-shadow: var(--shadow-dropdown);
 
   color-scheme: dark;

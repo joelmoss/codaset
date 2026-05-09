@@ -21,7 +21,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--bg-1);
+  background: var(--bg-0);
   color: var(--text-1);
   font-size: 1rem;
 }
@@ -414,23 +414,40 @@ label:has(> input[type="radio"]) {
 button,
 input[type="submit"],
 input[type="button"],
-input[type="reset"] {
-  font: inherit;
-  cursor: pointer;
+input[type="reset"],
+a[data-variant-button] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 28px;
   background: var(--accent);
   color: var(--on-accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 0.2rem 0.6rem;
+  border: 0;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
   width: auto;
   margin: 0;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.15) inset,
+    0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+a[data-variant-button],
+a[data-variant-button]:hover {
+  text-decoration: none;
 }
 
 input[type="reset"],
 button[type="reset"] {
   background: transparent;
   color: var(--text-1);
-  border-color: var(--line-2);
+  border: 1px solid var(--line-2);
+  box-shadow: none;
 }
 
 input[type="reset"] + input[type="submit"],
@@ -442,14 +459,16 @@ button + button {
 button:hover:not(:disabled),
 input[type="submit"]:hover:not(:disabled),
 input[type="button"]:hover:not(:disabled),
-input[type="reset"]:hover:not(:disabled) {
-  filter: brightness(1.05);
+input[type="reset"]:hover:not(:disabled),
+a[data-variant-button]:hover {
+  filter: brightness(1.08);
 }
 
 button:active:not(:disabled),
 input[type="submit"]:active:not(:disabled),
 input[type="button"]:active:not(:disabled),
-input[type="reset"]:active:not(:disabled) {
+input[type="reset"]:active:not(:disabled),
+a[data-variant-button]:active {
   filter: brightness(0.95);
 }
 

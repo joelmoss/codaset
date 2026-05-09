@@ -24,7 +24,7 @@ module Components
           end
 
           div class: :@actions do
-            a(href: :new_card, class: :@create_card) { 'Create card' }
+            a(:button, href: :new_card, class: :@create_card) { 'Create card' }
           end
         end
       end

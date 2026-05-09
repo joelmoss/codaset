@@ -1,7 +1,7 @@
 .base {
-  background: var(--bg-0);
+  background: var(--bg-1);
   border-bottom: 1px solid var(--line-1);
-  padding: calc(var(--space) / 3) calc(var(--space) / 2);
+  padding: 10px;
   display: flex;
   align-items: baseline;
   gap: calc(var(--space) * 2);
@@ -9,15 +9,6 @@
 
 .actions {
   margin-left: auto;
-}
-
-.create_card {
-  display: inline-block;
-  padding: calc(var(--space) / 4) calc(var(--space) / 1.5);
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: var(--radius);
-  text-decoration: none;
 }
 
 .wordmark {
