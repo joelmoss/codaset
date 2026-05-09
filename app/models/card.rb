@@ -27,6 +27,7 @@ class Card < ApplicationRecord
            }
 
   validates :title, presence: true
+  validate :organisation_id_authorised_for_current_user
 
   def to_s = title
 
@@ -36,4 +37,16 @@ class Card < ApplicationRecord
     # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
     # session is active — the concern persists whatever this returns without inspecting it.
     def transition_metadata = { actor_id: Current.user&.id }
+
+    # Cross-tenant guard: when a card is saved on behalf of a signed-in user, the chosen
+    # organisation must be one they belong to. Skipped for jobs/console/seeds where no session
+    # is active (Current.user is nil), since those flows trust the caller. Read-side scoping
+    # (CardsController#collection) is the matching half of this guard.
+    def organisation_id_authorised_for_current_user
+      return if organisation_id.blank?
+      return if Current.user.nil?
+      return if Current.user.organisation_ids.include?(organisation_id)
+
+      errors.add(:organisation_id, :unauthorised)
+    end
 end

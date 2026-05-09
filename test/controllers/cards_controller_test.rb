@@ -7,15 +7,47 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     sign_in_as(fixture.user_one)
-    @card = Card.create!(title: 'Plan onboarding', creator: fixture.user_one)
+    @card = Card.create!(title: 'Plan onboarding', creator: fixture.user_one,
+                         organisation_id: fixture.organisation_one.id)
   end
 
   test 'create accepts an assignee' do
     post cards_path,
-         params: { card: { title: 'Wire payments', assignee_id: fixture.user_two.id } }
+         params: { card: { title: 'Wire payments', assignee_id: fixture.user_two.id,
+                           organisation_id: fixture.organisation_one.id } }
 
     card = Card.find_by!(title: 'Wire payments')
     assert_equal fixture.user_two, card.assignee
+  end
+
+  test 'create rejects an organisation_id from an org the user is not a member of' do
+    assert_no_difference -> { Card.count } do
+      post cards_path, params: { card: {
+        title: 'Cross-tenant card',
+        organisation_id: fixture.organisation_two.id
+      } }
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test 'update rejects an organisation_id from an org the user is not a member of' do
+    patch card_path(@card),
+          params: { card: { title: @card.title,
+                            organisation_id: fixture.organisation_two.id } }
+
+    assert_response :unprocessable_entity
+    assert_equal fixture.organisation_one.id, @card.reload.organisation_id
+  end
+
+  test 'show 404s for cards in organisations the user is not a member of' do
+    other = Current.set(session: nil) do
+      Card.create!(title: 'Tenant two card', creator: fixture.user_two,
+                   organisation_id: fixture.organisation_two.id)
+    end
+
+    get card_path(other)
+
+    assert_response :not_found
   end
 
   test 'update can assign and unassign the card' do
@@ -167,6 +199,19 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(plan_card.title)}/, response.body)
   end
 
+  test 'index does not include cards from organisations the user is not a member of' do
+    other = Current.set(session: nil) do
+      Card.create!(title: 'Tenant two dev card', creator: fixture.user_two,
+                   organisation_id: fixture.organisation_two.id)
+    end
+    other.transition_to!('dev:todo')
+
+    get cards_path
+
+    assert_response :success
+    assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
+  end
+
   test 'index renders an empty board with response 200 when no cards match' do
     # @card from setup is in triage; no other cards exist.
     get cards_path
@@ -184,7 +229,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'index orders cards within a column by created_at DESC' do
-    older = Card.create!(title: 'Older dev card', creator: fixture.user_one)
+    older = Card.create!(title: 'Older dev card', creator: fixture.user_one,
+                         organisation_id: fixture.organisation_one.id)
     # update_columns intentionally skips callbacks/validations to backdate created_at
     # without re-running save logic.
     older.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
@@ -206,6 +252,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   private
 
     def create_card_in(title, state)
-      Card.create!(title: title, creator: fixture.user_one).tap { it.transition_to!(state) }
+      Card.create!(title: title, creator: fixture.user_one,
+                   organisation_id: fixture.organisation_one.id)
+          .tap { it.transition_to!(state) }
     end
 end

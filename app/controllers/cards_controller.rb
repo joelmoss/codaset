@@ -29,8 +29,8 @@ class CardsController < ApplicationController
     def kanban_columns_for(phase)
       LANES.map do |lane|
         state = "#{phase}:#{lane}"
-        scope = Card.joins(:transitions)
-                    .where(transitions: { most_recent: true, to_state: state })
+        scope = collection.joins(:transitions)
+                          .where(transitions: { most_recent: true, to_state: state })
 
         cards = scope.select('cards.*, transitions.to_state AS kanban_state')
                      .order(created_at: :desc)
@@ -43,7 +43,7 @@ class CardsController < ApplicationController
       end
     end
 
-    def collection = Card.all
+    def collection = Card.where(organisation_id: Current.user.organisation_ids)
 
     def creatable_params = params.expect card: writable_attrs
     def updatable_params = params.expect card: [*writable_attrs, :state]
