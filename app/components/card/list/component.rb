@@ -42,7 +42,10 @@ module Components
 
       def render_meta(card)
         dl(class: :@meta) do
-          meta_item('Assignee', assignee_label(card))
+          div(class: :@meta_item) do
+            dt(class: :@assignee_icon, aria: { label: 'Assignee' })
+            dd(class: :@meta_value) { assignee_label(card) }
+          end
           meta_item('Created', "#{helpers.time_ago_in_words(card.created_at)} ago " \
                                "by #{card.creator.email_address}")
         end
