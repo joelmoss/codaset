@@ -2,16 +2,152 @@
 
 module Views
   class Cards::Show < Application
+    PHASE_TONES = {
+      'triage' => :neutral,
+      'plan' => :amber,
+      'dev' => :blue,
+      'qa' => :violet,
+      'closed' => :green
+    }.freeze
+
     controller_variable resource: :card
 
     def view_template
       main do
-        h1 { @card.title }
-
-        p { @card.description } if @card.description.present?
-
-        a(href: edit_card_path(@card)) { 'Edit' }
+        article(class: :@base) do
+          render_toolbar
+          render_header
+          div(class: :@layout) do
+            div(class: :@body) do
+              render_description
+              render_history
+            end
+            render_meta_aside
+          end
+        end
       end
     end
+
+    private
+
+      def render_toolbar
+        nav(class: :@toolbar) do
+          a(href: root_path, class: :@back_link) { '← Your cards' }
+          a(href: edit_card_path(@card), class: :@edit_link) { 'Edit card' }
+        end
+      end
+
+      def render_header
+        header(class: :@header) do
+          h1(class: :@title) { @card.title }
+          render_state_badge(@card.current_state)
+        end
+      end
+
+      def render_description
+        section(class: :@section) do
+          h2(class: :@section_title) { 'Description' }
+          if @card.description.present?
+            p(class: :@description) { @card.description }
+          else
+            p(class: %i[@description @description_empty]) { 'No description.' }
+          end
+        end
+      end
+
+      def render_meta_aside
+        aside(class: :@meta_card) do
+          h2(class: :@section_title) { 'Details' }
+          dl(class: :@meta_list) do
+            meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
+            meta_item('Created by', user_label(@card.creator))
+            org = organisation_for(@card)
+            meta_item('Organisation', org&.name, muted: org.nil?)
+            meta_item('Project', @card.project&.name, muted: @card.project.nil?)
+            meta_item('Created', timestamp(@card.created_at))
+            meta_item('Updated', timestamp(@card.updated_at))
+            meta_item('In current state', time_in_state_label)
+          end
+        end
+      end
+
+      def organisation_for(card)
+        card.organisation_id ? Organisation.find_by(id: card.organisation_id) : nil
+      end
+
+      def render_history
+        section(class: :@section) do
+          h2(class: :@section_title) { 'Activity' }
+          history = transitions_newest_first
+          if history.empty?
+            p(class: :@history_empty) do
+              plain 'Created in '
+              render_state_badge(::Card.initial_state, inline: true)
+              plain ' — no transitions yet.'
+            end
+          else
+            ol(class: :@timeline) { history.each { |t| render_timeline_item(t) } }
+          end
+        end
+      end
+
+      def render_timeline_item(transition)
+        li(class: :@timeline_item) do
+          div(class: :@timeline_state) { render_state_badge(transition.to_state) }
+          div(class: :@timeline_meta) do
+            span(class: :@timeline_actor) { actor_for(transition) }
+            span(class: :@timeline_dot) { '·' }
+            time(
+              class: :@timeline_time,
+              datetime: transition.created_at.iso8601,
+              title: transition.created_at.to_fs(:long)
+            ) { "#{helpers.time_ago_in_words(transition.created_at)} ago" }
+          end
+        end
+      end
+
+      def render_state_badge(state, inline: false)
+        tone = PHASE_TONES.fetch(state.split(':').first, :neutral)
+        classes = inline ? %i[@badge @badge_inline] : :@badge
+        span(class: classes, data: { tone: }) { state }
+      end
+
+      def user_label(user) = user&.email_address || 'Unassigned'
+
+      def timestamp(time)
+        return nil if time.nil?
+
+        "#{helpers.time_ago_in_words(time)} ago"
+      end
+
+      def time_in_state_label
+        entered = @card.current_transition&.created_at || @card.created_at
+        "#{helpers.time_ago_in_words(entered)} ago"
+      end
+
+      def transitions_newest_first
+        @transitions_newest_first ||= @card.transitions.reverse_order.to_a
+      end
+
+      def actors_by_id
+        @actors_by_id ||= begin
+          ids = transitions_newest_first.filter_map { it.metadata['actor_id'] }.uniq
+          ids.empty? ? {} : User.where(id: ids).index_by(&:id)
+        end
+      end
+
+      def actor_for(transition)
+        id = transition.metadata['actor_id']
+        actors_by_id[id]&.email_address || 'system'
+      end
+
+      def meta_item(label, value, muted: false)
+        div(class: :@meta_item) do
+          dt(class: :@meta_label) { label }
+          dd(class: muted ? %i[@meta_value @meta_value_muted] : :@meta_value) do
+            plain(value.presence || '—')
+          end
+        end
+      end
   end
 end

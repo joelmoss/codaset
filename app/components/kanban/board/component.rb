@@ -40,9 +40,10 @@ module Components
           draggable: 'true',
           data: { card_id: card.id, card_state: card.kanban_state }
         ) do
-          h3(class: :@card_title) { card.title }
+          h3(class: :@card_title) do
+            a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
+          end
           p(class: :@card_desc) { card.description } if card.description.present?
-          a(href: edit_card_path(card), class: :@card_edit) { 'Edit' }
         end
       end
 

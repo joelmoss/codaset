@@ -42,7 +42,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
       patch card_path(@card), params: { card: { title: @card.title, state: 'dev:doing' } }
     end
 
-    assert_redirected_to cards_path
+    assert_redirected_to card_path(@card)
     assert_equal 'dev:doing', @card.reload.current_state
     assert_equal({ 'actor_id' => fixture.user_one.id }, @card.current_transition.metadata)
   end
