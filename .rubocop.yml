@@ -14,6 +14,7 @@ AllCops:
   Exclude:
     - "gemfiles/**/*"
     - "vendor/**/*"
+    - "node_modules/**/*"
     - "db/schema.rb"
 
 Layout/LineLength:

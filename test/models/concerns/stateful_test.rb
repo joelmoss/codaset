@@ -119,7 +119,8 @@ class StatefulTest < ActiveSupport::TestCase
     @record.transition_to!('submitted')
     @record.transition_to!('failed')
 
-    assert_equal(%w[pending_submission submitted failed], @record.transitions.reload.pluck(:to_state))
+    assert_equal(%w[pending_submission submitted failed],
+                 @record.transitions.reload.pluck(:to_state))
   end
 
   test 'time_in_current_state is nil before any transition' do
@@ -127,7 +128,7 @@ class StatefulTest < ActiveSupport::TestCase
   end
 
   test 'time_in_current_state returns elapsed time since the latest transition' do
-    travel_to(Time.current) do
+    freeze_time do
       @record.transition_to!('pending_submission')
 
       travel 30.seconds
@@ -161,7 +162,7 @@ class StatefulTest < ActiveSupport::TestCase
   test 'state_graph and initial_state are exposed as class attributes' do
     assert_equal('pending', StatefulRecord.initial_state)
     assert_equal(%w[pending_submission failed], StatefulRecord.state_graph.fetch('pending'))
-    assert(StatefulRecord.state_graph.frozen?)
+    assert_predicate(StatefulRecord.state_graph, :frozen?)
   end
 
   test 'state reads as current_state when nothing is pending' do
