@@ -1,0 +1,28 @@
+.base {
+  display: flex;
+  gap: calc(var(--space) / 4);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(var(--space) / 2) var(--space);
+  font-size: 0.9rem;
+  color: var(--color-fg-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.tab:hover {
+  color: var(--color-fg);
+}
+
+.tab_active {
+  color: var(--color-fg);
+  border-bottom-color: var(--color-accent);
+  font-weight: 500;
+}
