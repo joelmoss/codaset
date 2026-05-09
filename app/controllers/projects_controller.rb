@@ -8,6 +8,8 @@ class ProjectsController < ApplicationController
     def set_resource = @project = super
     def collection = organisation.projects.order(:name)
 
+    def location_after_save = [organisation, @resource]
+
     def organisation
       @organisation ||= Current.user.organisations.find(params[:organisation_id])
     end
