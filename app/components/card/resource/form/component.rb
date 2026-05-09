@@ -23,6 +23,10 @@ module Components
         form.label :organisation
         form.collection_select :organisation, Organisation.all, :id, :name
 
+        form.label :assignee
+        form.collection_select :assignee_id, User.order(:email_address), :id, :email_address,
+                               include_blank: 'Unassigned'
+
         if (states = state_options)
           form.label :state
           form.select :state, states

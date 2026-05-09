@@ -7,7 +7,24 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     sign_in_as(fixture.user_one)
-    @card = Card.create!(title: 'Plan onboarding', created_by: fixture.user_one)
+    @card = Card.create!(title: 'Plan onboarding', creator: fixture.user_one)
+  end
+
+  test 'create accepts an assignee' do
+    post cards_path,
+         params: { card: { title: 'Wire payments', assignee_id: fixture.user_two.id } }
+
+    card = Card.find_by!(title: 'Wire payments')
+    assert_equal fixture.user_two, card.assignee
+  end
+
+  test 'update can assign and unassign the card' do
+    patch card_path(@card),
+          params: { card: { title: @card.title, assignee_id: fixture.user_two.id } }
+    assert_equal fixture.user_two, @card.reload.assignee
+
+    patch card_path(@card), params: { card: { title: @card.title, assignee_id: '' } }
+    assert_nil @card.reload.assignee
   end
 
   test 'edit form renders the state select with the current state preselected' do
@@ -167,7 +184,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'index orders cards within a column by created_at DESC' do
-    older = Card.create!(title: 'Older dev card', created_by: fixture.user_one)
+    older = Card.create!(title: 'Older dev card', creator: fixture.user_one)
     # update_columns intentionally skips callbacks/validations to backdate created_at
     # without re-running save logic.
     older.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
@@ -189,6 +206,6 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   private
 
     def create_card_in(title, state)
-      Card.create!(title: title, created_by: fixture.user_one).tap { it.transition_to!(state) }
+      Card.create!(title: title, creator: fixture.user_one).tap { it.transition_to!(state) }
     end
 end

@@ -3,7 +3,8 @@
 class Card < ApplicationRecord
   include ModelConcerns::Stateful
 
-  belongs_to :created_by, class_name: 'User', inverse_of: :created_cards
+  belongs_to :creator, class_name: 'User', inverse_of: :created_cards
+  belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_cards
   belongs_to :project, optional: true
 
   stateful initial: 'triage',

@@ -16,7 +16,7 @@ class CardsController < ApplicationController
 
   private
 
-    def resource_for_create = super.tap { it.created_by = Current.user }
+    def resource_for_create = super.tap { it.creator = Current.user }
 
     # Builds one KanbanColumn per workflow lane (todo/doing/done) for the given phase.
     # Each column carries up to PER_COLUMN_LIMIT cards plus a total count for the badge.
@@ -41,6 +41,8 @@ class CardsController < ApplicationController
 
     def collection = Card.all
 
-    def creatable_params = params.expect card: %i[title description organisation_id]
-    def updatable_params = params.expect card: %i[title description organisation_id state]
+    def creatable_params = params.expect card: writable_attrs
+    def updatable_params = params.expect card: [*writable_attrs, :state]
+
+    def writable_attrs = %i[title description organisation_id assignee_id]
 end

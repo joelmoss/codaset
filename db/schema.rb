@@ -10,19 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_09_135337) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_09_140524) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "assignee_id"
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "creator_id", null: false
     t.string "description"
     t.uuid "organisation_id"
     t.uuid "project_id"
     t.string "title"
     t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_cards_on_created_by_id"
+    t.index ["assignee_id"], name: "index_cards_on_assignee_id"
+    t.index ["creator_id"], name: "index_cards_on_creator_id"
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
   end
@@ -116,7 +118,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_09_135337) do
 
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "projects"
-  add_foreign_key "cards", "users", column: "created_by_id"
+  add_foreign_key "cards", "users", column: "assignee_id"
+  add_foreign_key "cards", "users", column: "creator_id"
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
