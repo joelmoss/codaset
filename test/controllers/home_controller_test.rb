@@ -32,6 +32,19 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_match mine.title, response.body
   end
 
+  test 'card list surfaces organisation and project when no scope is selected' do
+    project = Project.create!(name: 'Roadrunner', organisation: fixture.organisation_one)
+    Card.create!(title: 'Has org and project', creator: fixture.user_one,
+                 assignee: fixture.user_one, organisation: fixture.organisation_one,
+                 project: project)
+
+    get root_path
+
+    assert_response :success
+    assert_match fixture.organisation_one.name, response.body
+    assert_match project.name, response.body
+  end
+
   test 'lists only cards assigned to the current user, newest first' do
     mine_old = Card.create!(title: 'Mine old', creator: fixture.user_one,
                             assignee: fixture.user_one)

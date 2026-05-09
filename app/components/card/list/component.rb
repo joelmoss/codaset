@@ -4,6 +4,10 @@ module Components
   class Card::List::Component < Application
     include Phlex::Rails::Helpers::Routes
     include Phlex::Rails::Helpers::TimeAgoInWords
+    include Phlexible::Rails::ControllerVariables
+
+    controller_variable organisation: { allow_undefined: true },
+                        project: { allow_undefined: true }
 
     PHASE_TONES = {
       'triage' => :neutral,
@@ -47,9 +51,25 @@ module Components
             dt(class: :@assignee_icon, aria: { label: 'Assignee' })
             dd(class: :@meta_value) { assignee_label(card) }
           end
+          meta_item('Org', card.organisation.name) if show_org?(card)
+          meta_item('Project', card.project.name) if show_project?(card)
           meta_item('Created', "#{time_ago_in_words(card.created_at)} ago " \
                                "by #{card.creator.email_address}")
         end
+      end
+
+      # When no organisation is selected in the header, surface each card's org so a mixed-org
+      # list (e.g. the home dashboard) is still legible. Once an org is selected the header
+      # already conveys it, so we suppress the per-row label.
+      def show_org?(card)
+        @organisation.blank? && card.organisation.present?
+      end
+
+      # Same idea for project: only surface it on the row when no project filter is active.
+      # This covers both "no org selected" (multi-org list) and "org selected, no project"
+      # (still useful because the user is browsing across that org's projects).
+      def show_project?(card)
+        @project.blank? && card.project.present?
       end
 
       def meta_item(label, value)

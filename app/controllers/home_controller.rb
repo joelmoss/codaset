@@ -5,7 +5,8 @@ class HomeController < ApplicationController
 
   def show
     @active_tab = params[:tab].presence_in(TABS) || 'assigned'
-    @cards = cards_for(@active_tab).includes(:assignee, :creator).order(created_at: :desc)
+    @cards = cards_for(@active_tab).includes(:assignee, :creator, :organisation, :project)
+                                   .order(created_at: :desc)
   end
 
   private
