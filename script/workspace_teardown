@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: $(basename "$0") <workspace_name>" >&2
+  exit 1
+}
+
+delete_caddy_route() {
+  if [[ -z "${DEVCADDY:-}" ]]; then
+    return
+  fi
+
+  local caddy_host="localhost"
+  local caddy_port=2019
+  local project_name_lower
+  project_name_lower=$(echo "${PROJECT_NAME:-}" | tr '[:upper:]' '[:lower:]')
+  local route_id="${WORKSPACE_NAME}-${project_name_lower}"
+  local url="http://${caddy_host}:${caddy_port}/id/${route_id}"
+
+  local status
+  status=$(curl -s -o /dev/null -w '%{http_code}' "$url" || echo "000")
+
+  if [[ "$status" == "000" ]]; then
+    echo "Caddy admin API not available, skipping route deletion."
+    return
+  fi
+
+  if [[ "$status" != "200" ]]; then
+    echo "No Caddy route found for '${route_id}', skipping..."
+    return
+  fi
+
+  if curl -s -f -X DELETE "$url" >/dev/null; then
+    echo "Caddy route for '${route_id}' deleted."
+  else
+    echo "Failed to delete Caddy route." >&2
+  fi
+}
+
+main() {
+  if [[ $# -ne 1 ]]; then
+    usage
+  fi
+
+  WORKSPACE_NAME="$1"
+
+  delete_caddy_route
+}
+
+main "$@"

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: $(basename "$0") <root_path> <workspace_path> <workspace_name>" >&2
+  exit 1
+}
+
+copy_env_local() {
+  local src="${ROOT_PATH}/.env.local"
+  local dest="${WORKSPACE_PATH}/.env.local"
+
+  if [[ -f "$src" ]]; then
+    {
+      echo "PROJECT_NAME=${WORKSPACE_NAME}-${PROJECT_NAME}"
+      cat "$src"
+    } > "$dest"
+    echo "Copied .env.local to workspace."
+  fi
+}
+
+copy_bundle() {
+  local src="${ROOT_PATH}/.bundle"
+  local dest="${WORKSPACE_PATH}/.bundle"
+
+  if [[ -d "$src" ]]; then
+    cp -R "$src" "$dest"
+    echo "Copied .bundle to workspace."
+  fi
+}
+
+copy_claude_local_settings() {
+  local src="${ROOT_PATH}/.claude/settings.local.json"
+  local dest="${WORKSPACE_PATH}/.claude/settings.local.json"
+
+  if [[ -f "$src" ]]; then
+    cp "$src" "$dest"
+    echo "Copied Claude local settings to workspace."
+  fi
+}
+
+main() {
+  if [[ $# -ne 3 ]]; then
+    usage
+  fi
+
+  ROOT_PATH="$1"
+  WORKSPACE_PATH="$2"
+  WORKSPACE_NAME="$3"
+
+  copy_env_local
+  copy_bundle
+  copy_claude_local_settings
+}
+
+main "$@"
