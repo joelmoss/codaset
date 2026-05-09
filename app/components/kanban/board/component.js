@@ -1,5 +1,8 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 
+// Drag events (dragstart/dragover/drop/dragend) aren't in the WebComponent actions whitelist,
+// so we wire them manually here. We still lean on the WebComponent base for $()/$$() and target
+// proxies elsewhere in the file.
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'kanban-board'
@@ -44,7 +47,7 @@ WebComponent.register(
     onDragEnd(event) {
       const card = event.target.closest('[data-card-id]')
       if (card) delete card.dataset.dragging
-      this.querySelectorAll('kanban-column[data-over]').forEach((c) => {
+      this.$$('kanban-column[data-over]').forEach((c) => {
         delete c.dataset.over
       })
     }
@@ -53,7 +56,7 @@ WebComponent.register(
       event.preventDefault()
       const column = event.target.closest('kanban-column')
       const cardId = event.dataTransfer.getData('text/plain')
-      const card = this.querySelector(`[data-card-id="${cardId}"]`)
+      const card = this.$(`[data-card-id="${cardId}"]`)
       if (!column || !card) return
 
       const fromState = card.dataset.cardState

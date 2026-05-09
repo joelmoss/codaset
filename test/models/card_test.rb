@@ -32,4 +32,41 @@ class CardTest < ActiveSupport::TestCase
       assert_predicate card, :valid?
     end
   end
+
+  test 'is valid with no organisation and no project' do
+    card = Card.new(title: 'Loose card', creator: fixture.user_one)
+    assert_predicate card, :valid?
+  end
+
+  test 'is valid when organisation matches the project organisation' do
+    project = Project.create!(name: 'Site relaunch', organisation: fixture.organisation_one)
+    card = Card.new(
+      title: 'Card on project',
+      creator: fixture.user_one,
+      organisation: fixture.organisation_one,
+      project: project
+    )
+    assert_predicate card, :valid?
+  end
+
+  test 'is invalid when a project is selected without an organisation' do
+    project = Project.create!(name: 'Marketing site', organisation: fixture.organisation_one)
+    card = Card.new(title: 'Orphan project', creator: fixture.user_one, project: project)
+
+    assert_not card.valid?
+    assert_includes card.errors[:project], 'requires an organisation to be selected'
+  end
+
+  test 'is invalid when project belongs to a different organisation' do
+    project = Project.create!(name: 'Globex roadmap', organisation: fixture.organisation_two)
+    card = Card.new(
+      title: 'Cross-org card',
+      creator: fixture.user_one,
+      organisation: fixture.organisation_one,
+      project: project
+    )
+
+    assert_not card.valid?
+    assert_includes card.errors[:project], 'must belong to the selected organisation'
+  end
 end

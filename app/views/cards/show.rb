@@ -63,18 +63,13 @@ module Views
           dl(class: :@meta_list) do
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
             meta_item('Created by', user_label(@card.creator))
-            org = organisation_for(@card)
-            meta_item('Organisation', org&.name, muted: org.nil?)
+            meta_item('Organisation', @card.organisation&.name, muted: @card.organisation.nil?)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             meta_item('Created', timestamp(@card.created_at))
             meta_item('Updated', timestamp(@card.updated_at))
             meta_item('In current state', time_in_state_label)
           end
         end
-      end
-
-      def organisation_for(card)
-        card.organisation_id ? Organisation.find_by(id: card.organisation_id) : nil
       end
 
       def render_history

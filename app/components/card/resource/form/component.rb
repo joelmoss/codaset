@@ -4,6 +4,8 @@ module Components
   class Card::Resource::Form::Component < Application
     include Phlex::Rails::Helpers::FormWith
 
+    register_element :card_form_selectors
+
     prop :card, ::Card, :positional
 
     def view_template
@@ -20,8 +22,18 @@ module Components
         form.label :description
         form.text_area :description
 
-        form.label :organisation
-        form.collection_select :organisation, Organisation.all, :id, :name
+        # Org and project are linked: project options are filtered to the selected org by the
+        # accompanying web component, and the project select is disabled until an org is picked.
+        card_form_selectors do
+          form.label :organisation
+          form.collection_select :organisation_id, organisations, :id, :name,
+                                 { include_blank: 'No organisation' },
+                                 { data: { target: 'organisation' },
+                                   'on-change': 'applyOrgFilter' }
+
+          form.label :project
+          render_project_select
+        end
 
         form.label :assignee
         form.collection_select :assignee_id, User.order(:email_address), :id, :email_address,
@@ -39,6 +51,39 @@ module Components
     end
 
     private
+
+      def organisations
+        @organisations ||= Current.user.organisations.order(:name).to_a
+      end
+
+      # Renders the project select directly in Phlex — `form.select` can't take per-option
+      # `data-*` attributes, and we need each option to carry its `data-organisation-id` so the
+      # accompanying web component can filter the list to match the selected organisation. The
+      # initial disabled/hidden state is rendered server-side here so the form is correct before
+      # JS runs; the web component takes over on subsequent org changes.
+      def render_project_select
+        attrs = { id: 'card_project_id', name: 'card[project_id]', data: { target: 'project' } }
+        attrs[:disabled] = true if @card.organisation_id.blank?
+
+        select(**attrs) do
+          option(value: '') { 'No project' }
+          projects.each { |project| render_project_option(project) }
+        end
+      end
+
+      def render_project_option(project)
+        opts = { value: project.id, data: { organisation_id: project.organisation_id } }
+        opts[:selected] = true if project.id == @card.project_id
+        if project.organisation_id != @card.organisation_id
+          opts[:hidden] = true
+          opts[:disabled] = true
+        end
+        option(**opts) { project.name }
+      end
+
+      def projects
+        @projects ||= Project.where(organisation_id: organisations.map(&:id)).order(:name).to_a
+      end
 
       # Returns the list of states the card can currently transition to (plus its own current
       # state), or nil when no state field should be rendered. Hidden for unsaved records and for

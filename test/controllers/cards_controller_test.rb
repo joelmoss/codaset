@@ -50,6 +50,46 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'create accepts an organisation and a project from that organisation' do
+    project = Project.create!(name: 'Onboarding', organisation: fixture.organisation_one)
+
+    post cards_path, params: { card: {
+      title: 'Scoped card',
+      organisation_id: fixture.organisation_one.id,
+      project_id: project.id
+    } }
+
+    card = Card.find_by!(title: 'Scoped card')
+    assert_equal fixture.organisation_one, card.organisation
+    assert_equal project, card.project
+  end
+
+  test 'create rejects a project from a different organisation' do
+    project = Project.create!(name: 'Globex thing', organisation: fixture.organisation_two)
+
+    assert_no_difference -> { Card.count } do
+      post cards_path, params: { card: {
+        title: 'Cross-org',
+        organisation_id: fixture.organisation_one.id,
+        project_id: project.id
+      } }
+    end
+
+    assert_response :unprocessable_entity
+  end
+
+  test 'edit form lists projects with organisation tags so the JS can filter them' do
+    project = Project.create!(name: 'Acme Roadmap', organisation: fixture.organisation_one)
+
+    get edit_card_path(@card)
+
+    assert_response :success
+    assert_match(
+      /<option[^>]+value="#{project.id}"[^>]+data-organisation-id="#{fixture.organisation_one.id}"/,
+      response.body
+    )
+  end
+
   test 'update can assign and unassign the card' do
     patch card_path(@card),
           params: { card: { title: @card.title, assignee_id: fixture.user_two.id } }

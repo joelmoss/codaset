@@ -7,6 +7,7 @@ class Card < ApplicationRecord
 
   belongs_to :creator, class_name: 'User', inverse_of: :created_cards
   belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_cards
+  belongs_to :organisation, optional: true
   belongs_to :project, optional: true
 
   stateful initial: 'triage',
@@ -28,6 +29,7 @@ class Card < ApplicationRecord
 
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
+  validate :project_matches_organisation
 
   def to_s = title
 
@@ -48,5 +50,18 @@ class Card < ApplicationRecord
       return if Current.user.organisation_ids.include?(organisation_id)
 
       errors.add(:organisation_id, :unauthorised)
+    end
+
+    # A project is always scoped to a single organisation, so a card that points at a project must
+    # also point at that project's organisation. We enforce both halves: pick a project without an
+    # org, or pick a project from a different org, and the card refuses to save.
+    def project_matches_organisation
+      return if project.blank?
+
+      if organisation_id.blank?
+        errors.add(:project, 'requires an organisation to be selected')
+      elsif project.organisation_id != organisation_id
+        errors.add(:project, 'must belong to the selected organisation')
+      end
     end
 end

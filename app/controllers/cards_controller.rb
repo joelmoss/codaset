@@ -48,5 +48,5 @@ class CardsController < ApplicationController
     def creatable_params = params.expect card: writable_attrs
     def updatable_params = params.expect card: [*writable_attrs, :state]
 
-    def writable_attrs = %i[title description organisation_id assignee_id]
+    def writable_attrs = %i[title description organisation_id project_id assignee_id]
 end
