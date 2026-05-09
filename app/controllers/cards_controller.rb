@@ -16,6 +16,8 @@ class CardsController < ApplicationController
 
   private
 
+    def resource_for_create = super.tap { it.created_by = Current.user }
+
     # Builds one KanbanColumn per workflow lane (todo/doing/done) for the given phase.
     # Each column carries up to PER_COLUMN_LIMIT cards plus a total count for the badge.
     # The select aliases transitions.to_state as kanban_state to avoid the N+1 that
