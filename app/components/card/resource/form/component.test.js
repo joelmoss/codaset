@@ -1,9 +1,6 @@
 import { describe, test, expect, beforeAll, beforeEach } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 beforeAll(async () => {
-  GlobalRegistrator.register()
-  globalThis.proscenium = { env: { RAILS_ENV: 'test' } }
   await import('./component.js')
 })
 

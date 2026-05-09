@@ -1,2 +1,5 @@
 [install.scopes]
 # "@rubygems" = "https://registry.myorg.com/"
+
+[test]
+preload = ["./bun-setup.js"]

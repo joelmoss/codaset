@@ -1,18 +1,6 @@
 import { describe, test, expect, beforeAll, beforeEach, mock } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 beforeAll(async () => {
-  GlobalRegistrator.register()
-
-  // proscenium-ui's web_component.js reads proscenium.env.RAILS_ENV at module
-  // load to gate debug logging; stub it before importing.
-  globalThis.proscenium = { env: { RAILS_ENV: 'test' } }
-
-  const meta = document.createElement('meta')
-  meta.name = 'csrf-token'
-  meta.content = 'TEST_TOKEN'
-  document.head.append(meta)
-
   await import('./component.js')
 })
 
