@@ -2,6 +2,8 @@
 
 module Views
   class Cards::Show < Application
+    include Phlex::Rails::Helpers::TimeAgoInWords
+
     PHASE_TONES = {
       'triage' => :neutral,
       'plan' => :amber,
@@ -101,7 +103,7 @@ module Views
               class: :@timeline_time,
               datetime: transition.created_at.iso8601,
               title: transition.created_at.to_fs(:long)
-            ) { "#{helpers.time_ago_in_words(transition.created_at)} ago" }
+            ) { "#{time_ago_in_words(transition.created_at)} ago" }
           end
         end
       end
@@ -117,12 +119,12 @@ module Views
       def timestamp(time)
         return nil if time.nil?
 
-        "#{helpers.time_ago_in_words(time)} ago"
+        "#{time_ago_in_words(time)} ago"
       end
 
       def time_in_state_label
         entered = @card.current_transition&.created_at || @card.created_at
-        "#{helpers.time_ago_in_words(entered)} ago"
+        "#{time_ago_in_words(entered)} ago"
       end
 
       def transitions_newest_first

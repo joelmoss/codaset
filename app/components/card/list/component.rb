@@ -3,6 +3,7 @@
 module Components
   class Card::List::Component < Application
     include Phlex::Rails::Helpers::Routes
+    include Phlex::Rails::Helpers::TimeAgoInWords
 
     PHASE_TONES = {
       'triage' => :neutral,
@@ -46,7 +47,7 @@ module Components
             dt(class: :@assignee_icon, aria: { label: 'Assignee' })
             dd(class: :@meta_value) { assignee_label(card) }
           end
-          meta_item('Created', "#{helpers.time_ago_in_words(card.created_at)} ago " \
+          meta_item('Created', "#{time_ago_in_words(card.created_at)} ago " \
                                "by #{card.creator.email_address}")
         end
       end
