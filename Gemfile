@@ -22,6 +22,7 @@ gem 'phlexible'
 gem 'proscenium-phlex'
 gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'
+gem 'strip_attributes'
 
 group :development, :test do
   gem 'brakeman', require: false

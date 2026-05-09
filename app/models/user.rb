@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class User < ApplicationRecord
+  strip_attributes collapse_spaces: true
+
   has_many :sessions, dependent: :destroy
   has_many :created_organisations, class_name: 'Organisation',
                                    foreign_key: :creator_id,

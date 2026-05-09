@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Project < ApplicationRecord
+  strip_attributes collapse_spaces: true
+
   belongs_to :organisation
   has_many :cards, dependent: :nullify
 
