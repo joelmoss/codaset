@@ -7,15 +7,16 @@ beforeAll(async () => {
 const renderBoard = () => {
   document.body.innerHTML = `
     <kanban-board>
-      <kanban-column data-state="dev:todo">
+      <kanban-column data-state="dev:todo" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>todo</h2><span>1</span></header>
         <div data-target="dropzone">
-          <article data-card-id="A" data-card-state="dev:todo" draggable="true">
+          <article data-card-id="A" data-card-state="dev:todo" draggable="true"
+                   on-dragstart="onDragStart" on-dragend="onDragEnd">
             <h3>Card A</h3>
           </article>
         </div>
       </kanban-column>
-      <kanban-column data-state="dev:doing">
+      <kanban-column data-state="dev:doing" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>doing</h2><span>0</span></header>
         <div data-target="dropzone"></div>
       </kanban-column>

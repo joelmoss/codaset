@@ -27,7 +27,7 @@ module Components
         li(role: 'separator', aria_hidden: true)
 
         li(role: 'none') do
-          a(href: view_context.new_organisation_path, role: 'menuitem') { 'Create organisation' }
+          a(href: view_context.new_organisation_path, role: 'menuitem') { 'Create organisation...' }
         end
       end
     end

@@ -29,7 +29,7 @@ module Components
 
         li(role: 'none') do
           a(href: view_context.new_organisation_project_path(@organisation),
-            role: 'menuitem') { 'Create project' }
+            role: 'menuitem') { 'Create project...' }
         end
       end
     end

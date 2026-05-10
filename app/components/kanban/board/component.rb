@@ -22,7 +22,8 @@ module Components
     private
 
       def render_column(column)
-        kanban_column(class: :@column, data: { state: column.state }) do
+        kanban_column(class: :@column, data: { state: column.state },
+                      'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
             h2(class: :@column_title) { column.state.split(':').last }
             span(class: :@count) { count_label_for(column) }
@@ -38,7 +39,9 @@ module Components
         article(
           class: :@card,
           draggable: 'true',
-          data: { card_id: card.id, card_state: card.kanban_state }
+          data: { card_id: card.id, card_state: card.kanban_state },
+          'on-dragstart': 'onDragStart',
+          'on-dragend': 'onDragEnd'
         ) do
           h3(class: :@card_title) do
             a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
