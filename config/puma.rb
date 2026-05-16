@@ -39,3 +39,11 @@ plugin :tmp_restart
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV['PIDFILE'] if ENV['PIDFILE']
+
+if ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?
+  on_booted do
+    Rails.logger.debug ''
+    Rails.logger.debug { "✅ Now running at #{"https://#{ENV.fetch('HOST_DOMAIN', nil)}"}" }
+    Rails.logger.debug ''
+  end
+end

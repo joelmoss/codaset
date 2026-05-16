@@ -14,6 +14,7 @@ gem 'tzinfo-data', platforms: %i[windows jruby]
 gem 'redis', '~> 5.0'
 gem 'sidekiq', '~> 7.3'
 
+gem 'dotenv'
 gem 'literal'
 gem 'phlex'
 gem 'phlexible'
