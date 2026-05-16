@@ -6,16 +6,16 @@ usage() {
   exit 1
 }
 
-copy_env_local() {
-  local src="${ROOT_PATH}/.env.local"
-  local dest="${WORKSPACE_PATH}/.env.local"
+copy_env() {
+  local src="${ROOT_PATH}/.env"
+  local dest="${WORKSPACE_PATH}/.env"
 
   if [[ -f "$src" ]]; then
     {
       echo "PROJECT_NAME=${WORKSPACE_NAME}-${PROJECT_NAME}"
       cat "$src"
     } > "$dest"
-    echo "Copied .env.local to workspace."
+    echo "Copied .env to workspace."
   fi
 }
 
@@ -39,6 +39,15 @@ copy_claude_local_settings() {
   fi
 }
 
+trust_mise() {
+  if command -v mise >/dev/null 2>&1; then
+    mise trust "${WORKSPACE_PATH}"
+    eval "$(mise env -C "$ROOT_PATH" -s bash)"
+
+    echo "Trusted workspace with mise. ${PROJECT_NAME} is now set to ${WORKSPACE_NAME}-${PROJECT_NAME}."
+  fi
+}
+
 main() {
   if [[ $# -ne 3 ]]; then
     usage
@@ -48,9 +57,11 @@ main() {
   WORKSPACE_PATH="$2"
   WORKSPACE_NAME="$3"
 
-  copy_env_local
+  trust_mise
+  copy_env
   copy_bundle
   copy_claude_local_settings
+  bun install
 }
 
 main "$@"
