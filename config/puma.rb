@@ -40,7 +40,7 @@ plugin :tmp_restart
 # In other environments, only set the PID file if requested.
 pidfile ENV['PIDFILE'] if ENV['PIDFILE']
 
-if ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?
+if ENV['DEVCADDY'] && (ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?)
   host = ENV.fetch('WORKSPACE_NAME', ENV.fetch('PROJECT_NAME'))
 
   on_booted do

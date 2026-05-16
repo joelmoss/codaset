@@ -17,8 +17,11 @@ copy_env() {
     echo "Copied .env.local to workspace."
   fi
 
-  echo "WORKSPACE_NAME=${WORKSPACE_NAME}" >> "${WORKSPACE_PATH}/.env.local"
-  echo "Appended WORKSPACE_NAME to .env.local."
+  {
+    echo "WORKSPACE_NAME=${WORKSPACE_NAME}"
+    echo "PROJECT_NAME=${WORKSPACE_NAME}"
+  } >> "${WORKSPACE_PATH}/.env.local"
+  echo "Appended WORKSPACE_NAME and PROJECT_NAME to .env.local."
 }
 
 copy_bundle() {
