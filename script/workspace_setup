@@ -7,10 +7,18 @@ usage() {
 }
 
 copy_env() {
-  {
-    echo "WORKSPACE_NAME=${WORKSPACE_NAME}"
-  } > "${WORKSPACE_PATH}/.env.local"
-  echo "Created .env.local in workspace."
+  if [[ -f "${ROOT_PATH}/.env" && ! -f "${WORKSPACE_PATH}/.env" ]]; then
+    cp "${ROOT_PATH}/.env" "${WORKSPACE_PATH}/.env"
+    echo "Copied .env to workspace."
+  fi
+
+  if [[ -f "${ROOT_PATH}/.env.local" && ! -f "${WORKSPACE_PATH}/.env.local" ]]; then
+    cp "${ROOT_PATH}/.env.local" "${WORKSPACE_PATH}/.env.local"
+    echo "Copied .env.local to workspace."
+  fi
+
+  echo "WORKSPACE_NAME=${WORKSPACE_NAME}" >> "${WORKSPACE_PATH}/.env.local"
+  echo "Appended WORKSPACE_NAME to .env.local."
 }
 
 copy_bundle() {
