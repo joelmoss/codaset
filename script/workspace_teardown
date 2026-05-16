@@ -13,10 +13,7 @@ delete_caddy_route() {
 
   local caddy_host="localhost"
   local caddy_port=2019
-  local project_name_lower
-  project_name_lower=$(echo "${PROJECT_NAME:-}" | tr '[:upper:]' '[:lower:]')
-  local route_id="${WORKSPACE_NAME}-${project_name_lower}"
-  local url="http://${caddy_host}:${caddy_port}/id/${route_id}"
+  local url="http://${caddy_host}:${caddy_port}/id/${WORKSPACE_NAME}"
 
   local status
   status=$(curl -s -o /dev/null -w '%{http_code}' "$url" || echo "000")
@@ -27,12 +24,12 @@ delete_caddy_route() {
   fi
 
   if [[ "$status" != "200" ]]; then
-    echo "No Caddy route found for '${route_id}', skipping..."
+    echo "No Caddy route found for '${WORKSPACE_NAME}', skipping..."
     return
   fi
 
   if curl -s -f -X DELETE "$url" >/dev/null; then
-    echo "Caddy route for '${route_id}' deleted."
+    echo "Caddy route for '${WORKSPACE_NAME}' deleted."
   else
     echo "Failed to delete Caddy route." >&2
   fi

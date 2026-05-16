@@ -41,9 +41,11 @@ plugin :tmp_restart
 pidfile ENV['PIDFILE'] if ENV['PIDFILE']
 
 if ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?
+  host = ENV.fetch('WORKSPACE_NAME', ENV.fetch('PROJECT_NAME'))
+
   on_booted do
     Rails.logger.debug ''
-    Rails.logger.debug { "✅ Now running at #{"https://#{ENV.fetch('HOST_DOMAIN', nil)}"}" }
+    Rails.logger.debug { "✅ Now running at #{"https://#{host}.localhost"}" }
     Rails.logger.debug ''
   end
 end

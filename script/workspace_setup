@@ -7,16 +7,10 @@ usage() {
 }
 
 copy_env() {
-  local src="${ROOT_PATH}/.env"
-  local dest="${WORKSPACE_PATH}/.env"
-
-  if [[ -f "$src" ]]; then
-    {
-      echo "PROJECT_NAME=${WORKSPACE_NAME}-${PROJECT_NAME}"
-      cat "$src"
-    } > "$dest"
-    echo "Copied .env to workspace."
-  fi
+  {
+    echo "WORKSPACE_NAME=${WORKSPACE_NAME}"
+  } > "${WORKSPACE_PATH}/.env.local"
+  echo "Created .env.local in workspace."
 }
 
 copy_bundle() {
@@ -43,8 +37,6 @@ trust_mise() {
   if command -v mise >/dev/null 2>&1; then
     mise trust "${WORKSPACE_PATH}"
     eval "$(mise env -C "$ROOT_PATH" -s bash)"
-
-    echo "Trusted workspace with mise. ${PROJECT_NAME} is now set to ${WORKSPACE_NAME}-${PROJECT_NAME}."
   fi
 }
 
