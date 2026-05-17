@@ -4,6 +4,7 @@ class SessionsController < ApplicationController
   class InvalidAuthentication < StandardError; end
 
   allow_unauthenticated_access only: %i[new verify create]
+  before_action :redirect_if_authenticated, only: %i[new verify create]
   rate_limit to: 5, within: 3.minutes, only: :create, with: lambda {
     redirect_to verify_session_path, alert: invalid_code_message
   }

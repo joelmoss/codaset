@@ -37,6 +37,10 @@ module ControllerConcerns::Authentication
       redirect_to new_session_path
     end
 
+    def redirect_if_authenticated
+      redirect_to root_path if authenticated?
+    end
+
     def after_authentication_url
       session.delete(:return_to_after_authenticating) || root_url
     end

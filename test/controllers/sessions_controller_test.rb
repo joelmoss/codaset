@@ -16,10 +16,36 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test 'new redirects authenticated users to root' do
+    sign_in_as(@user)
+
+    get new_session_path
+
+    assert_redirected_to root_path
+  end
+
   test 'verify redirects to sign in when no code is pending' do
     get verify_session_path
 
     assert_redirected_to new_session_path
+  end
+
+  test 'verify redirects authenticated users to root' do
+    sign_in_as(@user)
+
+    get verify_session_path
+
+    assert_redirected_to root_path
+  end
+
+  test 'create redirects authenticated users to root without consuming a code' do
+    request_code(@user.email_address)
+    sign_in_as(@user)
+
+    post session_path, params: { code: delivered_code }
+
+    assert_redirected_to root_path
+    assert_not_predicate OneTimePasscode.last, :used?
   end
 
   test 'create with valid code starts a session and consumes sibling codes' do
@@ -59,6 +85,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     token = otp.generate_token_for(:magic_link)
 
     get magic_session_path(token: token)
+    sign_out
     get magic_session_path(token: token)
 
     assert_redirected_to verify_session_path

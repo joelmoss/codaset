@@ -48,6 +48,17 @@ class OneTimePasscodesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test 'create redirects authenticated users to root without sending a code' do
+    sign_in_as(@user)
+
+    assert_no_difference -> { OneTimePasscode.count } do
+      post one_time_passcodes_path, params: { email_address: @user.email_address }
+    end
+
+    assert_redirected_to root_path
+    assert_no_enqueued_emails
+  end
+
   test 'rate limit applies per email across different IPs' do
     3.times do |index|
       post one_time_passcodes_path,
