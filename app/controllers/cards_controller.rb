@@ -16,6 +16,14 @@ class CardsController < ApplicationController
 
   private
 
+    # Expose the card's org and project so SiteHeader::Component (which reads them as
+    # controller variables) can render the matching selections.
+    def set_resource
+      super
+      @organisation = @resource.organisation
+      @project = @resource.project
+    end
+
     def resource_for_new = collection.new(new_card_defaults)
     def resource_for_create = super.tap { it.creator = Current.user }
 
