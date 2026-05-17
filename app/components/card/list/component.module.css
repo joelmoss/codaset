@@ -40,10 +40,6 @@
   text-decoration: none;
 }
 
-.title_link:hover {
-  color: var(--accent);
-}
-
 .badge {
   grid-area: badge;
   justify-self: end;
