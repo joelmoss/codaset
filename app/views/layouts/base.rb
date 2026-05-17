@@ -42,6 +42,11 @@ class Views::Layouts::Base < Phlex::HTML
       # layout.
       title { @view&.try(:page_title) || controller.try(:page_title) || page_title }
 
+      link rel: 'preload', href: '/fonts/InterVariable.woff2', as: 'font', type: 'font/woff2',
+           crossorigin: 'anonymous'
+      link rel: 'preload', href: '/fonts/InterVariable-Italic.woff2', as: 'font',
+           type: 'font/woff2', crossorigin: 'anonymous'
+
       # include_sentry
 
       yield if block_given?
