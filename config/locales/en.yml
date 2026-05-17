@@ -49,6 +49,10 @@ en:
     organisations:
       create:
         notice: "Organisation created."
+      update:
+        notice: "Organisation renamed."
+      destroy:
+        notice: "Organisation deleted."
     projects:
       create:
         notice: "Project created."

@@ -12,7 +12,7 @@ Rails.application.routes.draw do
   end
   resources :one_time_passcodes, only: :create
 
-  resources :organisations, only: %i[index new create show] do
+  resources :organisations, only: %i[index new create show edit update destroy] do
     resources :projects, only: %i[new create show]
   end
 

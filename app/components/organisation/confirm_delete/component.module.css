@@ -1,0 +1,9 @@
+organisation-confirm-delete {
+  display: grid;
+  gap: var(--space);
+}
+
+organisation-confirm-delete form {
+  display: grid;
+  gap: var(--space);
+}

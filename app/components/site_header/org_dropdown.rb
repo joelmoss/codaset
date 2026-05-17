@@ -24,6 +24,16 @@ module Components
           @organisations.each { |org| render_option(org) }
         end
 
+        if @selected
+          li(role: 'separator', aria_hidden: true)
+
+          li(role: 'none') do
+            a(href: view_context.edit_organisation_path(@selected), role: 'menuitem') do
+              'Manage organisation…'
+            end
+          end
+        end
+
         li(role: 'separator', aria_hidden: true)
 
         li(role: 'none') do
