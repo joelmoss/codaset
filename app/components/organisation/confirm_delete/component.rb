@@ -13,7 +13,7 @@ module Components
         form_with model: @organisation, method: :delete do |form|
           label(for: 'organisation_confirm_name') do
             plain 'Type '
-            strong { @organisation.name }
+            code { @organisation.name }
             plain ' to confirm'
           end
           input(type: 'text',
