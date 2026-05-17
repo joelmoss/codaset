@@ -17,8 +17,9 @@ module Components
       'closed' => :green
     }.freeze
 
-    prop :cards,       Enumerable, :positional
-    prop :empty_label, String, default: 'No cards here yet.'
+    prop :cards,         Enumerable, :positional
+    prop :empty_label,   String, default: 'No cards here yet.'
+    prop :show_assignee, _Boolean, default: true
 
     def view_template
       if @cards.any?
@@ -47,12 +48,24 @@ module Components
 
       def render_meta(card)
         dl(class: :@meta) do
-          div(class: :@meta_item) do
-            dt(class: :@assignee_icon, aria: { label: 'Assignee' })
-            dd(class: :@meta_value) { assignee_label(card) }
+          if @show_assignee
+            div(class: :@meta_item) do
+              dt(class: :@assignee_icon, aria: { label: 'Assignee' })
+              dd(class: :@meta_value) { assignee_label(card) }
+            end
           end
-          meta_item('Org', card.organisation.name) if show_org?(card)
-          meta_item('Project', card.project.name) if show_project?(card)
+          if show_org?(card)
+            meta_item('Org') do
+              a(href: organisation_path(card.organisation)) { card.organisation.name }
+            end
+          end
+          if show_project?(card)
+            meta_item('Project') do
+              a(href: organisation_project_path(card.organisation, card.project)) do
+                card.project.name
+              end
+            end
+          end
           meta_item('Created', "#{time_ago_in_words(card.created_at)} ago " \
                                "by #{card.creator.email_address}")
         end
@@ -72,10 +85,10 @@ module Components
         @project.blank? && card.project.present?
       end
 
-      def meta_item(label, value)
+      def meta_item(label, value = nil, &block)
         div(class: :@meta_item) do
           dt(class: :@meta_label) { label }
-          dd(class: :@meta_value) { value }
+          dd(class: :@meta_value) { block ? yield : value }
         end
       end
 

@@ -14,7 +14,8 @@ module Views
       main do
         render Components::Home::Tabs::Component.new(active: @active_tab)
         render Components::Card::List::Component.new(@cards,
-                                                     empty_label: EMPTY_LABELS[@active_tab])
+                                                     empty_label: EMPTY_LABELS[@active_tab],
+                                                     show_assignee: @active_tab != 'assigned')
       end
     end
   end
