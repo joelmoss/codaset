@@ -214,6 +214,23 @@
   mask-position: center;
 }
 
+[data-cog] {
+  --icon-cog: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask-image: var(--icon-cog);
+  mask-image: var(--icon-cog);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
 /*
  * Menu rules use bare element + role/attribute selectors so they apply to the
  * pui-dropdown-container after the popover lifts it out of our header subtree.
@@ -244,6 +261,69 @@ pui-dropdown-container a[role="menuitem"] {
   }
 }
 
+/*
+ * Org rows split into a primary name link (fills the row) and a trailing edit
+ * affordance (cog). The row is a flex container so the cog parks on the right
+ * and the name truncates instead of pushing the cog out of view. The hover
+ * surface is owned by the row (not the individual anchors) so it spans the
+ * full menu width regardless of which child the cursor lands on; the cog then
+ * earns its own rounded chip on top of that wash to read as a distinct target.
+ */
+pui-dropdown-container li[data-org-row] {
+  display: flex;
+  align-items: stretch;
+  transition: background 100ms ease;
+}
+
+pui-dropdown-container li[data-org-row]:hover,
+pui-dropdown-container li[data-org-row]:focus-within {
+  background: var(--line-1);
+}
+
+pui-dropdown-container li[data-org-row] a[data-org-link] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * Suppress the default menuitem hover/focus background on the name link — the
+ * row already paints it, and stacking the same colour twice would paint just
+ * the link's half on top of the row wash and break the full-width effect.
+ */
+pui-dropdown-container li[data-org-row] a[data-org-link]:hover,
+pui-dropdown-container li[data-org-row] a[data-org-link]:focus-visible {
+  background: transparent;
+}
+
+pui-dropdown-container li[data-org-row] a[data-org-edit] {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  margin: 2px 4px 2px 0;
+  border-radius: var(--radius);
+  color: var(--text-3);
+  transition:
+    background 100ms ease,
+    color 100ms ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--line-2);
+    color: var(--text-1);
+  }
+}
+
+pui-dropdown-container li[data-org-row] a[data-org-edit] [data-cog] {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+pui-dropdown-container li[data-org-row] a[data-org-edit]:hover [data-cog],
+pui-dropdown-container li[data-org-row] a[data-org-edit]:focus-visible [data-cog] {
+  transform: scale(1.18);
+}
+
 pui-dropdown-container li[role="separator"] {
   height: 1px;
   margin: 4px 0;
@@ -265,7 +345,15 @@ pui-dropdown-container li[data-empty] {
   .selectors pui-dropdown-trigger,
   .split,
   .split > .split_link,
-  .split pui-dropdown-trigger {
+  .split pui-dropdown-trigger,
+  pui-dropdown-container li[data-org-row],
+  pui-dropdown-container li[data-org-row] a[data-org-edit],
+  pui-dropdown-container li[data-org-row] a[data-org-edit] [data-cog] {
     transition: none;
+  }
+
+  pui-dropdown-container li[data-org-row] a[data-org-edit]:hover [data-cog],
+  pui-dropdown-container li[data-org-row] a[data-org-edit]:focus-visible [data-cog] {
+    transform: none;
   }
 }

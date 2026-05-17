@@ -24,16 +24,6 @@ module Components
           @organisations.each { |org| render_option(org) }
         end
 
-        if @selected
-          li(role: 'separator', aria_hidden: true)
-
-          li(role: 'none') do
-            a(href: view_context.edit_organisation_path(@selected), role: 'menuitem') do
-              'Manage organisation…'
-            end
-          end
-        end
-
         li(role: 'separator', aria_hidden: true)
 
         li(role: 'none') do
@@ -46,10 +36,17 @@ module Components
 
       def render_option(org)
         current = org == @selected
-        li(role: 'none') do
+        li(role: 'none', data_org_row: true) do
           a(href: view_context.organisation_path(org),
             role: 'menuitem',
-            aria_current: ('page' if current)) { org.name }
+            aria_current: ('page' if current),
+            data_org_link: true) { org.name }
+          a(href: view_context.edit_organisation_path(org),
+            role: 'menuitem',
+            data_org_edit: true,
+            aria_label: "Edit #{org.name}") do
+            span(data_cog: true, aria_hidden: true)
+          end
         end
       end
   end
