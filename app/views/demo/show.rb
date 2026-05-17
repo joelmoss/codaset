@@ -44,8 +44,10 @@ module Views
         section(id: 'preview') do
           h2 { 'Preview' }
           p do
-            plain 'Use the picker above to change theme. ' \
-                  'Everything below is unstyled HTML — the theme tokens do all the work.'
+            <<~_
+              Use the picker above to change theme.
+              Everything below is unstyled HTML — the theme tokens do all the work.
+            _
           end
           form(data: { action: 'noop' }) do
             input(type: 'text', name: 'firstname', placeholder: 'First name',
@@ -70,9 +72,11 @@ module Views
         section(id: 'typography') do
           h2 { 'Typography' }
           p do
-            plain 'Aliquam lobortis vitae nibh nec rhoncus. Morbi mattis neque eget efficitur ' \
-                  'feugiat. Vivamus porta nunc a erat mattis, mattis feugiat turpis pretium. ' \
-                  'Quisque sed tristique felis.'
+            <<~_
+              Aliquam lobortis vitae nibh nec rhoncus. Morbi mattis neque eget efficitur
+              feugiat. Vivamus porta nunc a erat mattis, mattis feugiat turpis pretium.
+              Quisque sed tristique felis.
+            _
           end
 
           blockquote do
@@ -112,22 +116,22 @@ module Views
 
           h3 { 'Heading 3' }
           p do
-            plain 'Integer bibendum malesuada libero vel eleifend. Fusce iaculis turpis ipsum, ' \
-                  'at efficitur sem scelerisque vel.'
+            <<~_
+              Integer bibendum malesuada libero vel eleifend. Fusce iaculis turpis ipsum,
+              at efficitur sem scelerisque vel.
+            _
           end
           h4 { 'Heading 4' }
           p do
-            plain 'Cras fermentum velit vitae auctor aliquet. Nunc non congue urna, at blandit ' \
-                  'nibh.'
+            <<~_
+              Cras fermentum velit vitae auctor aliquet. Nunc non congue urna, at blandit
+              nibh.
+            _
           end
           h5 { 'Heading 5' }
-          p do
-            plain 'Donec nec egestas nulla. Sed varius placerat felis eu suscipit.'
-          end
+          p { 'Donec nec egestas nulla. Sed varius placerat felis eu suscipit.' }
           h6 { 'Heading 6' }
-          p do
-            plain 'Ut sed quam non mauris placerat consequat vitae id risus.'
-          end
+          p { 'Ut sed quam non mauris placerat consequat vitae id risus.' }
 
           h3 { 'Code' }
           p do
@@ -137,9 +141,9 @@ module Views
           end
           pre do
             code do
-              plain <<~CODE
+              <<~JS
                 document.documentElement.dataset.theme = 'dark'
-              CODE
+              JS
             end
           end
 
@@ -267,8 +271,10 @@ module Views
           details do
             summary { 'Accordion 1' }
             p do
-              plain 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque ' \
-                    'urna diam, tincidunt nec porta sed, auctor id velit.'
+              <<~_
+                Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque
+                urna diam, tincidunt nec porta sed, auctor id velit.
+              _
             end
           end
           details(open: true) do
@@ -287,9 +293,11 @@ module Views
         article(id: 'article') do
           h2 { 'Article' }
           p do
-            plain 'Nullam dui arcu, malesuada et sodales eu, efficitur vitae dolor. Sed ' \
-                  'ultricies dolor non ante vulputate hendrerit. Vivamus sit amet suscipit ' \
-                  'sapien.'
+            <<~_
+              Nullam dui arcu, malesuada et sodales eu, efficitur vitae dolor. Sed
+              ultricies dolor non ante vulputate hendrerit. Vivamus sit amet suscipit
+              sapien.
+            _
           end
           footer do
             small { 'Duis nec elit placerat, suscipit nibh quis, finibus neque.' }
@@ -318,8 +326,10 @@ module Views
           article do
             h3 { 'Confirm your action' }
             p do
-              plain 'Cras sit amet maximus risus. Pellentesque sodales odio sit amet augue ' \
-                    'finibus pellentesque.'
+              <<~_
+                Cras sit amet maximus risus. Pellentesque sodales odio sit amet augue
+                finibus pellentesque.
+              _
             end
             footer do
               button(type: 'button',

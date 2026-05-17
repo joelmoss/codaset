@@ -31,8 +31,10 @@ module Views
         section(class: :@danger) do
           h2 { 'Delete' }
           p do
-            plain 'Deleting this organisation also deletes all of its projects and cards. '
-            plain 'This cannot be undone.'
+            <<~_
+              Deleting this organisation also deletes all of its projects and cards.
+              This cannot be undone.
+            _
           end
           render Components::Organisation::ConfirmDelete::Component.new(@organisation)
         end

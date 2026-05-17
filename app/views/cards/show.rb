@@ -142,7 +142,7 @@ module Views
         div(class: :@meta_item) do
           dt(class: :@meta_label) { label }
           dd(class: muted ? %i[@meta_value @meta_value_muted] : :@meta_value) do
-            plain(value.presence || '—')
+            value.presence || '—'
           end
         end
       end
