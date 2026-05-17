@@ -14,15 +14,25 @@
   text-decoration: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  transition: color 120ms ease, border-color 120ms ease;
+  border-radius: var(--radius) var(--radius) 0 0;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .tab:hover {
   color: var(--text-1);
+  background-color: var(--bg-1);
+  border-bottom: 2px solid var(--line-2);
 }
 
 .tab_active {
   color: var(--text-1);
   border-bottom-color: var(--accent);
   font-weight: 500;
+
+  &:hover {
+    border-bottom: 2px solid var(--accent);
+  }
 }
