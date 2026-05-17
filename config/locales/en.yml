@@ -56,3 +56,7 @@ en:
     projects:
       create:
         notice: "Project created."
+      update:
+        notice: "Project renamed."
+      destroy:
+        notice: "Project deleted."

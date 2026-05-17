@@ -38,10 +38,17 @@ module Components
 
       def render_option(project)
         current = project == @selected
-        li(role: 'none') do
+        li(role: 'none', data_row: true) do
           a(href: view_context.organisation_project_path(@organisation, project),
             role: 'menuitem',
-            aria_current: ('page' if current)) { project.name }
+            aria_current: ('page' if current),
+            data_link: true) { project.name }
+          a(href: view_context.edit_organisation_project_path(@organisation, project),
+            role: 'menuitem',
+            data_edit: true,
+            aria_label: "Edit #{project.name}") do
+            span(data_cog: true, aria_hidden: true)
+          end
         end
       end
   end

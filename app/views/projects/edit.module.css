@@ -1,0 +1,7 @@
+.danger {
+  margin-top: calc(var(--space) * 2);
+  padding: var(--space);
+  border: 4px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}

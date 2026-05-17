@@ -82,7 +82,7 @@ module Components
       end
 
       def projects
-        @projects ||= Project.where(organisation_id: organisations.map(&:id)).order(:name).to_a
+        @projects ||= ::Project.where(organisation_id: organisations.map(&:id)).order(:name).to_a
       end
 
       # Returns the list of states the card can currently transition to (plus its own current

@@ -9,6 +9,7 @@ class ProjectsController < ApplicationController
     def collection = organisation.projects.order(:name)
 
     def location_after_save = [organisation, @resource]
+    def collection_route = [organisation]
 
     def organisation
       @organisation ||= Current.user.organisations.find(params[:organisation_id])

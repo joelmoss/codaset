@@ -7,3 +7,7 @@ organisation-confirm-delete form {
   display: grid;
   gap: var(--space);
 }
+
+organisation-confirm-delete input[type="submit"] {
+  background: var(--danger);
+}

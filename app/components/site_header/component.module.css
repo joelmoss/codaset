@@ -262,25 +262,26 @@ pui-dropdown-container a[role="menuitem"] {
 }
 
 /*
- * Org rows split into a primary name link (fills the row) and a trailing edit
- * affordance (cog). The row is a flex container so the cog parks on the right
- * and the name truncates instead of pushing the cog out of view. The hover
- * surface is owned by the row (not the individual anchors) so it spans the
- * full menu width regardless of which child the cursor lands on; the cog then
- * earns its own rounded chip on top of that wash to read as a distinct target.
+ * Selector rows (org and project) split into a primary name link (fills the
+ * row) and a trailing edit affordance (cog). The row is a flex container so
+ * the cog parks on the right and the name truncates instead of pushing the cog
+ * out of view. The hover surface is owned by the row (not the individual
+ * anchors) so it spans the full menu width regardless of which child the
+ * cursor lands on; the cog then earns its own rounded chip on top of that wash
+ * to read as a distinct target.
  */
-pui-dropdown-container li[data-org-row] {
+pui-dropdown-container li[data-row] {
   display: flex;
   align-items: stretch;
   transition: background 100ms ease;
 }
 
-pui-dropdown-container li[data-org-row]:hover,
-pui-dropdown-container li[data-org-row]:focus-within {
+pui-dropdown-container li[data-row]:hover,
+pui-dropdown-container li[data-row]:focus-within {
   background: var(--line-1);
 }
 
-pui-dropdown-container li[data-org-row] a[data-org-link] {
+pui-dropdown-container li[data-row] a[data-link] {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -292,12 +293,12 @@ pui-dropdown-container li[data-org-row] a[data-org-link] {
  * row already paints it, and stacking the same colour twice would paint just
  * the link's half on top of the row wash and break the full-width effect.
  */
-pui-dropdown-container li[data-org-row] a[data-org-link]:hover,
-pui-dropdown-container li[data-org-row] a[data-org-link]:focus-visible {
+pui-dropdown-container li[data-row] a[data-link]:hover,
+pui-dropdown-container li[data-row] a[data-link]:focus-visible {
   background: transparent;
 }
 
-pui-dropdown-container li[data-org-row] a[data-org-edit] {
+pui-dropdown-container li[data-row] a[data-edit] {
   display: inline-flex;
   align-items: center;
   padding: 3px 7px;
@@ -315,12 +316,12 @@ pui-dropdown-container li[data-org-row] a[data-org-edit] {
   }
 }
 
-pui-dropdown-container li[data-org-row] a[data-org-edit] [data-cog] {
+pui-dropdown-container li[data-row] a[data-edit] [data-cog] {
   transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-pui-dropdown-container li[data-org-row] a[data-org-edit]:hover [data-cog],
-pui-dropdown-container li[data-org-row] a[data-org-edit]:focus-visible [data-cog] {
+pui-dropdown-container li[data-row] a[data-edit]:hover [data-cog],
+pui-dropdown-container li[data-row] a[data-edit]:focus-visible [data-cog] {
   transform: scale(1.18);
 }
 
@@ -346,14 +347,14 @@ pui-dropdown-container li[data-empty] {
   .split,
   .split > .split_link,
   .split pui-dropdown-trigger,
-  pui-dropdown-container li[data-org-row],
-  pui-dropdown-container li[data-org-row] a[data-org-edit],
-  pui-dropdown-container li[data-org-row] a[data-org-edit] [data-cog] {
+  pui-dropdown-container li[data-row],
+  pui-dropdown-container li[data-row] a[data-edit],
+  pui-dropdown-container li[data-row] a[data-edit] [data-cog] {
     transition: none;
   }
 
-  pui-dropdown-container li[data-org-row] a[data-org-edit]:hover [data-cog],
-  pui-dropdown-container li[data-org-row] a[data-org-edit]:focus-visible [data-cog] {
+  pui-dropdown-container li[data-row] a[data-edit]:hover [data-cog],
+  pui-dropdown-container li[data-row] a[data-edit]:focus-visible [data-cog] {
     transform: none;
   }
 }
