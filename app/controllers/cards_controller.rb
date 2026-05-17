@@ -16,7 +16,28 @@ class CardsController < ApplicationController
 
   private
 
+    def resource_for_new = collection.new(new_card_defaults)
     def resource_for_create = super.tap { it.creator = Current.user }
+
+    # Seeds the new-card form from `?organisation_id=…&project_id=…`. The site header passes the
+    # currently scoped org/project so a freshly opened form already targets them. We only honour
+    # ids the user can actually pick, so a stale or hand-crafted query string can't slip a foreign
+    # org or project into the form.
+    def new_card_defaults
+      defaults = {}
+
+      org_id = params[:organisation_id].presence
+      if org_id && Current.user.organisation_ids.include?(org_id)
+        defaults[:organisation_id] = org_id
+
+        project_id = params[:project_id].presence
+        if project_id && ::Project.exists?(organisation_id: org_id, id: project_id)
+          defaults[:project_id] = project_id
+        end
+      end
+
+      defaults
+    end
 
     def location_after_save
       action_name == 'update' ? @resource : super

@@ -24,13 +24,20 @@ module Components
           end
 
           div class: :@actions do
-            a(:button, href: :new_card, class: :@create_card) { 'Create card' }
+            a(:button, href: new_card_href, class: :@create_card) { 'Create card' }
           end
         end
       end
     end
 
     private
+
+      def new_card_href
+        params = {}
+        params[:organisation_id] = @organisation.id if @organisation&.persisted?
+        params[:project_id]      = @project.id      if @project&.persisted?
+        view_context.new_card_path(params)
+      end
 
       def render_org_selector
         organisations = Current.user.organisations.order(:name).to_a
