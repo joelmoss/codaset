@@ -156,8 +156,8 @@
   font-style: italic;
 }
 
-.type_row {
-  display: inline-flex;
+.badge_group {
+  display: flex;
   align-items: center;
   gap: 0.4rem;
 }

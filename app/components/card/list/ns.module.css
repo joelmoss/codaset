@@ -40,9 +40,15 @@
   text-decoration: none;
 }
 
-.badge {
+.badge_group {
   grid-area: badge;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.badge {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   text-transform: lowercase;

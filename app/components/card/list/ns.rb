@@ -35,8 +35,18 @@ module Components
       def render_row(card)
         li(class: :@row) do
           a(href: card_path(card), class: :@title_link) { card.title }
-          render_state_badge(card)
+          render_badge_group(card)
           render_meta(card)
+        end
+      end
+
+      def render_badge_group(card)
+        div(class: :@badge_group) do
+          if card.type.present?
+            span(class: :@type_icon, data: { type: card.type },
+                 aria: { label: "Type: #{card.type}" }, title: card.type)
+          end
+          render_state_badge(card)
         end
       end
 
@@ -52,12 +62,6 @@ module Components
             div(class: :@meta_item) do
               dt(class: :@assignee_icon, aria: { label: 'Assignee' })
               dd(class: :@meta_value) { assignee_label(card) }
-            end
-          end
-          if card.type.present?
-            div(class: :@meta_item) do
-              dt(class: :@type_icon, data: { type: card.type },
-                 aria: { label: "Type: #{card.type}" }, title: card.type)
             end
           end
           if show_org?(card)

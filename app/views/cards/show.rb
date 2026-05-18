@@ -42,7 +42,13 @@ module Views
       def render_header
         header(class: :@header) do
           h1(class: :@title) { @card.title }
-          render_state_badge(@card.current_state)
+          div(class: :@badge_group) do
+            if @card.type.present?
+              span(class: :@type_icon, data: { type: @card.type },
+                   aria: { label: "Type: #{@card.type}" }, title: @card.type)
+            end
+            render_state_badge(@card.current_state)
+          end
         end
       end
 
@@ -61,7 +67,6 @@ module Views
         aside(class: :@meta_card) do
           h2(class: :@section_title) { 'Details' }
           dl(class: :@meta_list) do
-            render_type_meta_item
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
             meta_item('Created by', user_label(@card.creator))
             meta_item('Organisation', @card.organisation&.name, muted: @card.organisation.nil?)
@@ -137,23 +142,6 @@ module Views
       def actor_for(transition)
         id = transition.metadata['actor_id']
         actors_by_id[id]&.email_address || 'system'
-      end
-
-      def render_type_meta_item
-        div(class: :@meta_item) do
-          dt(class: :@meta_label) { 'Type' }
-          dd(class: @card.type.nil? ? %i[@meta_value @meta_value_muted] : :@meta_value) do
-            if @card.type.present?
-              span(class: :@type_row) do
-                span(class: :@type_icon, data: { type: @card.type },
-                     aria: { hidden: 'true' })
-                plain @card.type
-              end
-            else
-              plain '—'
-            end
-          end
-        end
       end
 
       def meta_item(label, value, muted: false)
