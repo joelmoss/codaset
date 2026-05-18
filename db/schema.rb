@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_09_231545) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -22,11 +22,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_09_231545) do
     t.uuid "organisation_id"
     t.uuid "project_id"
     t.string "title"
+    t.integer "type"
     t.datetime "updated_at", null: false
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["creator_id"], name: "index_cards_on_creator_id"
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
+    t.index ["type"], name: "index_cards_on_type"
   end
 
   create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|

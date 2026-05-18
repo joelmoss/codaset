@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
 class Card < ApplicationRecord
+  self.inheritance_column = 'nuffin' # STI not used, and `type` is used for the field type.
+
   include ModelConcerns::Stateful
 
   strip_attributes collapse_spaces: true
+
+  enum :type, { bug: 0, feature: 1, chore: 2 }, validate: true
 
   belongs_to :creator, class_name: 'User', inverse_of: :created_cards
   belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_cards

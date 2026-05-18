@@ -19,6 +19,10 @@ module Components
         form.label :title
         form.text_field :title, required: true, autofocus: true
 
+        form.label :type
+        form.select :type, ::Card.types.keys, { prompt: 'Select a type' },
+                    { required: true }
+
         form.label :description
         form.text_area :description
 

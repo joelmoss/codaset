@@ -120,6 +120,39 @@
   margin: 0;
 }
 
+.type_icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background: var(--text-3);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  margin: 0;
+  cursor: help;
+}
+
+.type_icon[data-type="bug"] {
+  background: var(--danger);
+  -webkit-mask-image: var(--icon-card-type-bug);
+  mask-image: var(--icon-card-type-bug);
+}
+
+.type_icon[data-type="feature"] {
+  background: var(--accent);
+  -webkit-mask-image: var(--icon-card-type-feature);
+  mask-image: var(--icon-card-type-feature);
+}
+
+.type_icon[data-type="chore"] {
+  background: var(--text-3);
+  -webkit-mask-image: var(--icon-card-type-chore);
+  mask-image: var(--icon-card-type-chore);
+}
+
 .meta_value {
   font-size: 0.8rem;
   color: var(--text-1);

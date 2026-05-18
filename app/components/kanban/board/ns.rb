@@ -43,8 +43,14 @@ module Components
           'on-dragstart': 'onDragStart',
           'on-dragend': 'onDragEnd'
         ) do
-          h3(class: :@card_title) do
-            a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
+          div(class: :@card_head) do
+            if card.type.present?
+              span(class: :@card_type_icon, data: { type: card.type },
+                   aria: { label: "Type: #{card.type}" }, title: card.type)
+            end
+            h3(class: :@card_title) do
+              a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
+            end
           end
           p(class: :@card_desc) { card.description } if card.description.present?
         end

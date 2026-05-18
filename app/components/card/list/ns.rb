@@ -54,6 +54,12 @@ module Components
               dd(class: :@meta_value) { assignee_label(card) }
             end
           end
+          if card.type.present?
+            div(class: :@meta_item) do
+              dt(class: :@type_icon, data: { type: card.type },
+                 aria: { label: "Type: #{card.type}" }, title: card.type)
+            end
+          end
           if show_org?(card)
             meta_item('Org') do
               a(href: organisation_path(card.organisation)) { card.organisation.name }
