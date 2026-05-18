@@ -8,7 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | --- | --- |
 | Install + prepare DB + start dev server | `bin/setup` |
 | Start dev server (Rails + Caddy HTTPS via `rails_caddy_dev`) | `bin/dev` |
+| Run a Sidekiq worker (background jobs) | `bin/jobs` |
 | Run full test suite | `bin/rails test` |
+| Run JS tests | `bun test` |
 | Run a single file | `bin/rails test test/models/concerns/stateful_test.rb` |
 | Run a single test by name | `bin/rails test path/to/file.rb -n /pattern/` |
 | Lint | `bin/rubocop` |
@@ -26,15 +28,22 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
 ## Stack
 
 * **Ruby 4.0.3 / Rails 8.1.3 / PostgreSQL.** Schema defaults all primary keys to UUID v7
-  (`uuidv7()` Postgres function). Set in `config/application.rb` and `db/schema.rb`.
-* **Solid Queue / Solid Cache / Solid Cable** — DB-backed adapters for jobs, cache, and Action
-  Cable. No Redis dependency. Each lives in its own DB per `config/database.yml`.
+  (`uuidv7()` Postgres function). The default is applied by
+  `config/initializers/uuid_v7_defaults.rb`, which patches `SchemaStatements#create_table` /
+  `add_reference` so migrations don't have to repeat `id: :uuid, default: -> { "uuidv7()" }`.
+* **Sidekiq + Redis** for background jobs (`config.active_job.queue_adapter = :sidekiq` in
+  production; run a worker locally with `bin/jobs`). Action Cable uses `async` in development and
+  `redis` in production. Cache is `:memory_store` in dev, `:null_store` in test — no Solid
+  adapters. Single Postgres DB per environment.
 * **Phlex + Phlexible** for views. **No ERB.** Views are Ruby classes in `app/views/<controller>/`,
   and controllers auto-render via `Phlexible::Rails::ActionController::ImplicitRender`. Reusable UI
   lives under `app/components/<component>/`. `layout false` is set globally on
   `ApplicationController`; layout composition is handled by `Phlexible::Rails::AutoLayout`.
-* **Proscenium** for assets, with sideloaded CSS modules — components colocate `component.rb` with
-  `component.module.css`. Bundling is JS-side via **bun**.
+* **Proscenium** for assets, with sideloaded CSS modules. Bundling is JS-side via **bun**.
+  Components follow a **zeitwerk nsfile convention**: each component lives in
+  `app/components/<namespace>/<name>/` and colocates `ns.rb`, `ns.module.css`, `ns.js`, and
+  `ns.test.js`. The directory itself is the namespace, so the Ruby class is `Components::Foo::Bar`
+  (no `::Component` suffix) and render calls look like `render Components::Card::List.new(...)`.
 * **Auth is passwordless** — magic link + 6-digit OTP, delivered via mailer
   (`OneTimePasscode.generate_for`). Sessions live in `sessions` table. `Current.session` /
   `Current.user` are `ActiveSupport::CurrentAttributes`. The `Authentication` concern is included
