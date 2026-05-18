@@ -68,7 +68,7 @@ module Views
           h2(class: :@section_title) { 'Details' }
           dl(class: :@meta_list) do
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
-            meta_item('Created by', user_label(@card.creator))
+            meta_item('Created by', creator_label(@card.creator))
             meta_item('Organisation', @card.organisation&.name, muted: @card.organisation.nil?)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             meta_item('Created', timestamp(@card.created_at))
@@ -116,6 +116,8 @@ module Views
       end
 
       def user_label(user) = user&.email_address || 'Unassigned'
+
+      def creator_label(user) = user == Current.user ? 'you' : user.email_address
 
       def timestamp(time)
         return nil if time.nil?

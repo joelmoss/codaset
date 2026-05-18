@@ -107,7 +107,11 @@ module Components
 
       def created_label(card)
         ago = "#{time_ago_in_words(card.created_at)} ago"
-        @show_creator ? "#{ago} by #{card.creator.email_address}" : ago
+        @show_creator ? "#{ago} by #{creator_label(card.creator)}" : ago
+      end
+
+      def creator_label(user)
+        user == Current.user ? 'you' : user.email_address
       end
   end
 end
