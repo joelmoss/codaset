@@ -11,6 +11,8 @@ module Components; end
 root = Rails.root
 loader = Rails.autoloaders.main
 
+loader.nsfile = 'ns.rb'
+
 loader.push_dir("#{root}/app/components", namespace: Components)
 loader.push_dir("#{root}/app/views", namespace: Views)
 

@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, beforeEach, mock } from 'bun:test'
 
 beforeAll(async () => {
-  await import('./component.js')
+  await import('./ns.js')
 })
 
 const renderBoard = () => {

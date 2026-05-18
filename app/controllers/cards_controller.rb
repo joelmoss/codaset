@@ -16,7 +16,7 @@ class CardsController < ApplicationController
 
   private
 
-    # Expose the card's org and project so SiteHeader::Component (which reads them as
+    # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.
     def set_resource
       super

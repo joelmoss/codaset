@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # Kanban board with three columns (todo / doing / done) for one workflow phase.
-# Cards are draggable; the WebComponent (component.js) handles drop → PATCH /cards/:id.
+# Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 # Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
 module Components
-  class Kanban::Board::Component < Application
+  class Kanban::Board < Application
     include Phlex::Rails::Helpers::Routes
 
     register_element :kanban_board

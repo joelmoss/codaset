@@ -36,7 +36,7 @@ module Views
               undone.
             _
           end
-          render Components::Project::ConfirmDelete::Component.new(@organisation, @project)
+          render Components::Project::ConfirmDelete.new(@organisation, @project)
         end
       end
     end

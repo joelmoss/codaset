@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Components
-  class Home::Tabs::Component < Application
+  class Home::Tabs < Application
     include Phlex::Rails::Helpers::Routes
 
     TABS = [

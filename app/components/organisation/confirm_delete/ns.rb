@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Components
-  class Organisation::ConfirmDelete::Component < Application
+  class Organisation::ConfirmDelete < Application
     include Phlex::Rails::Helpers::FormWith
 
     register_element :organisation_confirm_delete

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Components
-  class Card::List::Component < Application
+  class Card::List < Application
     include Phlex::Rails::Helpers::Routes
     include Phlex::Rails::Helpers::TimeAgoInWords
     include Phlexible::Rails::ControllerVariables

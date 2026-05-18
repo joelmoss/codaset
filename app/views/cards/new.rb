@@ -8,7 +8,7 @@ module Views
       main do
         h1 { 'Create a card' }
 
-        render Components::Card::Resource::Form::Component.new(@card)
+        render Components::Card::Resource::Form.new(@card)
       end
     end
   end

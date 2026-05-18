@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Components
-  class Card::Resource::Form::Component < Application
+  class Card::Resource::Form < Application
     include Phlex::Rails::Helpers::FormWith
 
     register_element :card_form_selectors

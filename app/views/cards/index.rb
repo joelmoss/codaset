@@ -15,7 +15,7 @@ module Views
           end
         end
 
-        render Components::Kanban::Board::Component.new(
+        render Components::Kanban::Board.new(
           phase: @phase,
           columns: @kanban_columns
         )

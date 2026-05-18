@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, beforeEach } from 'bun:test'
 
 beforeAll(async () => {
-  await import('./component.js')
+  await import('./ns.js')
 })
 
 // Mirrors what the Phlex template emits — the server renders disabled state on the project

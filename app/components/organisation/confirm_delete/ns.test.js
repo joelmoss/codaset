@@ -1,17 +1,17 @@
 import { describe, test, expect, beforeAll, beforeEach } from 'bun:test'
 
 beforeAll(async () => {
-  await import('./component.js')
+  await import('./ns.js')
 })
 
-const render = ({ expectedName = 'Apollo' } = {}) => {
+const render = ({ expectedName = 'Acme' } = {}) => {
   document.body.innerHTML = `
-    <project-confirm-delete data-expected-name="${expectedName}">
-      <form action="/organisations/abc/projects/xyz" method="post">
+    <organisation-confirm-delete data-expected-name="${expectedName}">
+      <form action="/organisations/abc" method="post">
         <input type="text" data-target="input" on-input="toggle">
-        <input type="submit" data-target="submit" value="Delete project" disabled>
+        <input type="submit" data-target="submit" value="Delete organisation" disabled>
       </form>
-    </project-confirm-delete>
+    </organisation-confirm-delete>
   `
   return {
     input: document.querySelector('[data-target="input"]'),
@@ -24,7 +24,7 @@ const type = (el, value) => {
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-describe('project-confirm-delete', () => {
+describe('organisation-confirm-delete', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })
@@ -35,35 +35,35 @@ describe('project-confirm-delete', () => {
   })
 
   test('submit enables when typed value matches expected name exactly', () => {
-    const { input, submit } = render({ expectedName: 'Apollo' })
+    const { input, submit } = render({ expectedName: 'Acme' })
 
-    type(input, 'Apollo')
+    type(input, 'Acme')
 
     expect(submit.disabled).toBe(false)
   })
 
   test('submit stays disabled for partial matches', () => {
-    const { input, submit } = render({ expectedName: 'Apollo' })
+    const { input, submit } = render({ expectedName: 'Acme' })
 
-    type(input, 'Apoll')
+    type(input, 'Acm')
 
     expect(submit.disabled).toBe(true)
   })
 
   test('submit re-disables when the value diverges after a match', () => {
-    const { input, submit } = render({ expectedName: 'Apollo' })
+    const { input, submit } = render({ expectedName: 'Acme' })
 
-    type(input, 'Apollo')
+    type(input, 'Acme')
     expect(submit.disabled).toBe(false)
 
-    type(input, 'Apollo ')
+    type(input, 'Acme ')
     expect(submit.disabled).toBe(true)
   })
 
   test('match is case-sensitive', () => {
-    const { input, submit } = render({ expectedName: 'Apollo' })
+    const { input, submit } = render({ expectedName: 'Acme' })
 
-    type(input, 'apollo')
+    type(input, 'acme')
 
     expect(submit.disabled).toBe(true)
   })

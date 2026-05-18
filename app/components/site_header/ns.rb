@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Components
-  class SiteHeader::Component < Application
+  class SiteHeader < Application
     include Phlexible::Rails::ControllerVariables
 
     controller_variable organisation: { allow_undefined: true },
