@@ -11,8 +11,8 @@ gem 'rails', '~> 8.1.3'
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', platforms: %i[windows jruby]
 
-gem 'redis', '~> 5.0'
-gem 'sidekiq', '~> 7.3'
+gem 'redis'
+gem 'sidekiq'
 
 gem 'dotenv'
 gem 'literal'

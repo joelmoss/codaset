@@ -39,6 +39,9 @@ Style/DisableSyntax:
     - and_or_not
     - numbered_parameters
 
+Rails/StrongParametersExpect:
+  Enabled: false
+
 Style/CaseEquality:
   Enabled: false
 Style/Documentation:
