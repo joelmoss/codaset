@@ -7,7 +7,8 @@ module Views
 
     EMPTY_LABELS = {
       'assigned' => 'No cards are assigned to you yet.',
-      'created' => "You haven't created any cards yet."
+      'created' => "You haven't created any cards yet.",
+      'triage' => 'No cards are in triage.'
     }.freeze
 
     def view_template
