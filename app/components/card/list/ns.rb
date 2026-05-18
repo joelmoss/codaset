@@ -20,6 +20,7 @@ module Components
     prop :cards,         Enumerable, :positional
     prop :empty_label,   String, default: 'No cards here yet.'
     prop :show_assignee, _Boolean, default: true
+    prop :show_creator,  _Boolean, default: true
 
     def view_template
       if @cards.any?
@@ -65,8 +66,7 @@ module Components
               end
             end
           end
-          meta_item('Created', "#{time_ago_in_words(card.created_at)} ago " \
-                               "by #{card.creator.email_address}")
+          meta_item('Created', created_label(card))
         end
       end
 
@@ -93,6 +93,11 @@ module Components
 
       def assignee_label(card)
         card.assignee&.email_address || 'Unassigned'
+      end
+
+      def created_label(card)
+        ago = "#{time_ago_in_words(card.created_at)} ago"
+        @show_creator ? "#{ago} by #{card.creator.email_address}" : ago
       end
   end
 end
