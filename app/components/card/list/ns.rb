@@ -36,7 +36,6 @@ module Components
           a(href: card_path(card), class: :@title_link) { card.title }
           render_state_badge(card)
           render_meta(card)
-          p(class: :@desc) { card.description } if card.description.present?
         end
       end
 
