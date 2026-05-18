@@ -12,7 +12,7 @@ gem 'rails', '~> 8.1.3'
 gem 'tzinfo-data', platforms: %i[windows jruby]
 
 gem 'redis', '~> 5.0'
-gem 'sidekiq', '~> 7.3'
+gem 'sidekiq', '~> 8.1'
 
 gem 'dotenv'
 gem 'literal'
