@@ -29,6 +29,7 @@ copy_env_local() {
     return 1
   fi
 
+  cp "$src" "$dest"
   echo "Copied .env.local to workspace."
 }
 
