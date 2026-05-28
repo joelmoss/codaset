@@ -2,21 +2,34 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $(basename "$0") <root_path> <workspace_path> <workspace_name>" >&2
+  echo "Usage: $(basename "$0") <root_path> <workspace_path>" >&2
   exit 1
 }
 
-copy_env() {
-  if [[ -f "${ROOT_PATH}/.env" && ! -f "${WORKSPACE_PATH}/.env" ]]; then
-    cp "${ROOT_PATH}/.env" "${WORKSPACE_PATH}/.env"
-    echo "Copied .env to workspace."
+# Returns 0 iff both paths exist and refer to the same underlying file (same
+# device + inode). Catches the case where one path is a symlink to the other.
+same_file() {
+  local a="$1" b="$2"
+  [[ -e "$a" && -e "$b" ]] || return 1
+  [[ "$(stat -Lf '%d:%i' "$a")" == "$(stat -Lf '%d:%i' "$b")" ]]
+}
+
+copy_env_local() {
+  local src="${ROOT_PATH}/.env.local"
+  local dest="${WORKSPACE_PATH}/.env.local"
+
+  if [[ ! -f "$src" ]]; then
+    return
   fi
 
-  {
-    echo "WORKSPACE_NAME=${WORKSPACE_NAME}"
-    echo "PROJECT_NAME=${WORKSPACE_NAME}"
-  } >> "${WORKSPACE_PATH}/.env"
-  echo "Appended WORKSPACE_NAME and PROJECT_NAME to .env"
+  # Refuse if $dest resolves to $src (e.g. via a symlink). A naive `> "$dest"`
+  # would truncate $src before `cat` could read it, destroying the source file.
+  if same_file "$src" "$dest"; then
+    echo "Refusing to copy .env.local: '$dest' resolves to the same file as '$src'." >&2
+    return 1
+  fi
+
+  echo "Copied .env.local to workspace."
 }
 
 copy_bundle() {
@@ -43,20 +56,26 @@ trust_mise() {
   if command -v mise >/dev/null 2>&1; then
     mise trust "${WORKSPACE_PATH}"
     eval "$(mise env -C "$ROOT_PATH" -s bash)"
+
+    echo "Trusted workspace with mise."
   fi
 }
 
 main() {
-  if [[ $# -ne 3 ]]; then
+  if [[ $# -ne 2 ]]; then
     usage
   fi
 
   ROOT_PATH="$1"
   WORKSPACE_PATH="$2"
-  WORKSPACE_NAME="$3"
+
+  if same_file "$ROOT_PATH" "$WORKSPACE_PATH"; then
+    echo "ERROR: ROOT_PATH and WORKSPACE_PATH resolve to the same directory ('$ROOT_PATH'). Aborting to avoid clobbering source files." >&2
+    exit 1
+  fi
 
   trust_mise
-  copy_env
+  copy_env_local
   copy_bundle
   copy_claude_local_settings
   bun install

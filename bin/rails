@@ -3,4 +3,4 @@
 
 APP_PATH = File.expand_path('../config/application', __dir__)
 require_relative '../config/boot'
-require ENV.key?('DEVCADDY') ? 'rails_caddy_dev/commands' : 'rails/commands'
+require ENV.key?('RAILS_CADDY_DEV') ? 'rails_caddy_dev/commands' : 'rails/commands'

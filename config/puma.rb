@@ -40,12 +40,10 @@ plugin :tmp_restart
 # In other environments, only set the PID file if requested.
 pidfile ENV['PIDFILE'] if ENV['PIDFILE']
 
-if ENV['DEVCADDY'] && (ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?)
-  host = ENV.fetch('WORKSPACE_NAME', ENV.fetch('PROJECT_NAME'))
-
-  on_booted do
-    Rails.logger.debug ''
-    Rails.logger.debug { "✅ Now running at #{"https://#{host}.localhost"}" }
-    Rails.logger.debug ''
+if ENV['RAILS_CADDY_DEV'] && (ENV['RAILS_ENV'] == 'development' || ENV['RAILS_ENV'].nil?)
+  after_booted do
+    Rails.logger.debug do
+      "\n✅ Now running at #{"https://#{ENV['RAILS_CADDY_DEV_DOMAIN']}.localhost"}\n" # rubocop:disable Style/FetchEnvVar
+    end
   end
 end
