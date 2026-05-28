@@ -7,32 +7,11 @@ usage() {
 }
 
 delete_caddy_route() {
-  if [[ -z "${DEVCADDY:-}" ]]; then
+  if [[ -z "${RAILS_CADDY_DEV:-}" ]]; then
     return
   fi
 
-  local caddy_host="localhost"
-  local caddy_port=2019
-  local url="http://${caddy_host}:${caddy_port}/id/${WORKSPACE_NAME}"
-
-  local status
-  status=$(curl -s -o /dev/null -w '%{http_code}' "$url" || echo "000")
-
-  if [[ "$status" == "000" ]]; then
-    echo "Caddy admin API not available, skipping route deletion."
-    return
-  fi
-
-  if [[ "$status" != "200" ]]; then
-    echo "No Caddy route found for '${WORKSPACE_NAME}', skipping..."
-    return
-  fi
-
-  if curl -s -f -X DELETE "$url" >/dev/null; then
-    echo "Caddy route for '${WORKSPACE_NAME}' deleted."
-  else
-    echo "Failed to delete Caddy route." >&2
-  fi
+  rails_caddy_dev delete -y || true
 }
 
 main() {
