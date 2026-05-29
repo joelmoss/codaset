@@ -10,9 +10,9 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'created tab lists only cards created by the current user' do
-    mine     = Card.create!(title: 'I made this', creator: fixture.user_one,
+    mine     = Card.create!(title: 'I made this', type: :feature, creator: fixture.user_one,
                             assignee: fixture.user_two)
-    theirs   = Card.create!(title: 'They made this', creator: fixture.user_two,
+    theirs   = Card.create!(title: 'They made this', type: :feature, creator: fixture.user_two,
                             assignee: fixture.user_one)
 
     get root_path(tab: 'created')
@@ -23,7 +23,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'unknown tab falls back to assigned' do
-    mine = Card.create!(title: 'Assigned to me', creator: fixture.user_one,
+    mine = Card.create!(title: 'Assigned to me', type: :feature, creator: fixture.user_one,
                         assignee: fixture.user_one)
 
     get root_path(tab: 'bogus')
@@ -34,7 +34,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
   test 'card list surfaces organisation and project when no scope is selected' do
     project = Project.create!(name: 'Roadrunner', organisation: fixture.organisation_one)
-    Card.create!(title: 'Has org and project', creator: fixture.user_one,
+    Card.create!(title: 'Has org and project', type: :feature, creator: fixture.user_one,
                  assignee: fixture.user_one, organisation: fixture.organisation_one,
                  project: project)
 
@@ -46,14 +46,14 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'lists only cards assigned to the current user, newest first' do
-    mine_old = Card.create!(title: 'Mine old', creator: fixture.user_one,
+    mine_old = Card.create!(title: 'Mine old', type: :feature, creator: fixture.user_one,
                             assignee: fixture.user_one)
     mine_old.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
-    mine_new = Card.create!(title: 'Mine new', creator: fixture.user_one,
+    mine_new = Card.create!(title: 'Mine new', type: :feature, creator: fixture.user_one,
                             assignee: fixture.user_one)
-    theirs   = Card.create!(title: 'Theirs', creator: fixture.user_two,
+    theirs   = Card.create!(title: 'Theirs', type: :feature, creator: fixture.user_two,
                             assignee: fixture.user_two)
-    unassigned = Card.create!(title: 'Unassigned', creator: fixture.user_one)
+    unassigned = Card.create!(title: 'Unassigned', type: :feature, creator: fixture.user_one)
 
     get root_path
 

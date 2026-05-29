@@ -40,7 +40,7 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
 
   test 'destroy deletes the org with its projects, cards, memberships, and flashes the notice' do
     project = Project.create!(name: 'Onboarding', organisation: fixture.organisation_one)
-    card = Card.create!(title: 'Plan onboarding', creator: fixture.user_one,
+    card = Card.create!(title: 'Plan onboarding', type: :feature, creator: fixture.user_one,
                         organisation_id: fixture.organisation_one.id)
 
     delete organisation_path(fixture.organisation_one)

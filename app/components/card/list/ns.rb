@@ -24,7 +24,10 @@ module Components
 
     def view_template
       if @cards.any?
-        ul(class: :@base) { @cards.each { |card| render_row(card) } }
+        table(class: :@base) do
+          render_head
+          tbody { @cards.each { render_row(it) } }
+        end
       else
         p(class: :@empty) { @empty_label }
       end
@@ -32,22 +35,39 @@ module Components
 
     private
 
-      def render_row(card)
-        li(class: :@row) do
-          a(href: card_path(card), class: :@title_link) { card.title }
-          render_badge_group(card)
-          render_meta(card)
+      def render_head
+        thead do
+          tr do
+            th(class: :@th) { 'Title' }
+            th(class: %i[@th @th_center]) { 'Type' }
+            th(class: :@th) { 'State' }
+            th(class: :@th) { 'Assignee' } if @show_assignee
+            th(class: :@th) { 'Org' } if org_column?
+            th(class: :@th) { 'Project' } if project_column?
+            th(class: :@th) { 'Created' }
+          end
         end
       end
 
-      def render_badge_group(card)
-        div(class: :@badge_group) do
-          if card.type.present?
-            span(class: :@type_icon, data: { type: card.type },
-                 aria: { label: "Type: #{card.type}" }, title: card.type)
+      def render_row(card)
+        tr(class: :@row) do
+          td(class: :@title_cell) do
+            a(href: card_path(card), class: :@title_link) { card.title }
           end
-          render_state_badge(card)
+          td(class: %i[@cell @cell_center]) { render_type_icon(card) }
+          td(class: :@cell) { render_state_badge(card) }
+          td(class: :@cell) { assignee_cell(card) } if @show_assignee
+          td(class: :@cell) { org_cell(card) } if org_column?
+          td(class: :@cell) { project_cell(card) } if project_column?
+          td(class: :@cell) { created_label(card) }
         end
+      end
+
+      def render_type_icon(card)
+        return if card.type.blank?
+
+        span(class: :@type_icon, data: { type: card.type },
+             aria: { label: "Type: #{card.type}" }, title: card.type)
       end
 
       def render_state_badge(card)
@@ -56,50 +76,36 @@ module Components
         span(class: :@badge, data: { tone: }) { state }
       end
 
-      def render_meta(card)
-        dl(class: :@meta) do
-          if @show_assignee
-            div(class: :@meta_item) do
-              dt(class: :@assignee_icon, aria: { label: 'Assignee' })
-              dd(class: :@meta_value) { assignee_label(card) }
-            end
-          end
-          if show_org?(card)
-            meta_item('Org') do
-              a(href: organisation_path(card.organisation)) { card.organisation.name }
-            end
-          end
-          if show_project?(card)
-            meta_item('Project') do
-              a(href: organisation_project_path(card.organisation, card.project)) do
-                card.project.name
-              end
-            end
-          end
-          meta_item('Created', created_label(card))
+      def assignee_cell(card)
+        span(class: :@assignee) do
+          span(class: :@assignee_icon, aria: { label: 'Assignee' })
+          plain assignee_label(card)
         end
       end
 
-      # When no organisation is selected in the header, surface each card's org so a mixed-org
-      # list (e.g. the home dashboard) is still legible. Once an org is selected the header
-      # already conveys it, so we suppress the per-row label.
-      def show_org?(card)
-        @organisation.blank? && card.organisation.present?
+      def org_cell(card)
+        return if card.organisation.blank?
+
+        a(href: organisation_path(card.organisation)) { card.organisation.name }
       end
 
-      # Same idea for project: only surface it on the row when no project filter is active.
-      # This covers both "no org selected" (multi-org list) and "org selected, no project"
-      # (still useful because the user is browsing across that org's projects).
-      def show_project?(card)
-        @project.blank? && card.project.present?
-      end
+      def project_cell(card)
+        return if card.project.blank?
 
-      def meta_item(label, value = nil, &block)
-        div(class: :@meta_item) do
-          dt(class: :@meta_label) { label }
-          dd(class: :@meta_value) { block ? yield : value }
+        a(href: organisation_project_path(card.organisation, card.project)) do
+          card.project.name
         end
       end
+
+      # When no organisation is selected in the header, surface a per-card Org column so a
+      # mixed-org list (e.g. the home dashboard) stays legible. Once an org is selected the
+      # header already conveys it, so we drop the column entirely.
+      def org_column? = @organisation.blank?
+
+      # Same idea for project: only show the column when no project filter is active. This covers
+      # both "no org selected" (multi-org list) and "org selected, no project" (still useful
+      # because the user is browsing across that org's projects).
+      def project_column? = @project.blank?
 
       def assignee_label(card)
         card.assignee&.email_address || 'Unassigned'

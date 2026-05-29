@@ -7,13 +7,14 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     sign_in_as(fixture.user_one)
-    @card = Card.create!(title: 'Plan onboarding', creator: fixture.user_one,
+    @card = Card.create!(title: 'Plan onboarding', type: :feature, creator: fixture.user_one,
                          organisation_id: fixture.organisation_one.id)
   end
 
   test 'create accepts an assignee' do
     post cards_path,
-         params: { card: { title: 'Wire payments', assignee_id: fixture.user_two.id,
+         params: { card: { title: 'Wire payments', type: 'feature',
+                           assignee_id: fixture.user_two.id,
                            organisation_id: fixture.organisation_one.id } }
 
     card = Card.find_by!(title: 'Wire payments')
@@ -24,6 +25,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { Card.count } do
       post cards_path, params: { card: {
         title: 'Cross-tenant card',
+        type: 'feature',
         organisation_id: fixture.organisation_two.id
       } }
     end
@@ -41,7 +43,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'show 404s for cards in organisations the user is not a member of' do
     other = Current.set(session: nil) do
-      Card.create!(title: 'Tenant two card', creator: fixture.user_two,
+      Card.create!(title: 'Tenant two card', type: :feature, creator: fixture.user_two,
                    organisation_id: fixture.organisation_two.id)
     end
 
@@ -55,6 +57,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     post cards_path, params: { card: {
       title: 'Scoped card',
+      type: 'feature',
       organisation_id: fixture.organisation_one.id,
       project_id: project.id
     } }
@@ -70,6 +73,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { Card.count } do
       post cards_path, params: { card: {
         title: 'Cross-org',
+        type: 'feature',
         organisation_id: fixture.organisation_one.id,
         project_id: project.id
       } }
@@ -241,7 +245,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'index does not include cards from organisations the user is not a member of' do
     other = Current.set(session: nil) do
-      Card.create!(title: 'Tenant two dev card', creator: fixture.user_two,
+      Card.create!(title: 'Tenant two dev card', type: :feature, creator: fixture.user_two,
                    organisation_id: fixture.organisation_two.id)
     end
     other.transition_to!('dev:todo')
@@ -269,7 +273,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'index orders cards within a column by created_at DESC' do
-    older = Card.create!(title: 'Older dev card', creator: fixture.user_one,
+    older = Card.create!(title: 'Older dev card', type: :feature, creator: fixture.user_one,
                          organisation_id: fixture.organisation_one.id)
     # update_columns intentionally skips callbacks/validations to backdate created_at
     # without re-running save logic.
@@ -292,7 +296,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   private
 
     def create_card_in(title, state)
-      Card.create!(title: title, creator: fixture.user_one,
+      Card.create!(title: title, type: :feature, creator: fixture.user_one,
                    organisation_id: fixture.organisation_one.id)
           .tap { it.transition_to!(state) }
     end

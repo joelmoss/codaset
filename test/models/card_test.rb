@@ -7,7 +7,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'rejects an organisation_id the current user is not a member of' do
     Current.set(session: fixture.user_one.sessions.create!) do
-      card = Card.new(title: 'x', creator: fixture.user_one,
+      card = Card.new(title: 'x', type: :feature, creator: fixture.user_one,
                       organisation_id: fixture.organisation_two.id)
 
       assert_not_predicate card, :valid?
@@ -17,7 +17,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'accepts an organisation_id the current user is a member of' do
     Current.set(session: fixture.user_one.sessions.create!) do
-      card = Card.new(title: 'x', creator: fixture.user_one,
+      card = Card.new(title: 'x', type: :feature, creator: fixture.user_one,
                       organisation_id: fixture.organisation_one.id)
 
       assert_predicate card, :valid?
@@ -26,7 +26,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'skips the membership check when no user is signed in (jobs/console)' do
     Current.set(session: nil) do
-      card = Card.new(title: 'x', creator: fixture.user_two,
+      card = Card.new(title: 'x', type: :feature, creator: fixture.user_two,
                       organisation_id: fixture.organisation_two.id)
 
       assert_predicate card, :valid?
@@ -34,7 +34,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'is valid with no organisation and no project' do
-    card = Card.new(title: 'Loose card', creator: fixture.user_one)
+    card = Card.new(title: 'Loose card', type: :feature, creator: fixture.user_one)
     assert_predicate card, :valid?
   end
 
@@ -42,6 +42,7 @@ class CardTest < ActiveSupport::TestCase
     project = Project.create!(name: 'Site relaunch', organisation: fixture.organisation_one)
     card = Card.new(
       title: 'Card on project',
+      type: :feature,
       creator: fixture.user_one,
       organisation: fixture.organisation_one,
       project: project
@@ -51,7 +52,8 @@ class CardTest < ActiveSupport::TestCase
 
   test 'is invalid when a project is selected without an organisation' do
     project = Project.create!(name: 'Marketing site', organisation: fixture.organisation_one)
-    card = Card.new(title: 'Orphan project', creator: fixture.user_one, project: project)
+    card = Card.new(title: 'Orphan project', type: :feature, creator: fixture.user_one,
+                    project: project)
 
     assert_not card.valid?
     assert_includes card.errors[:project], 'requires an organisation to be selected'
@@ -61,6 +63,7 @@ class CardTest < ActiveSupport::TestCase
     project = Project.create!(name: 'Globex roadmap', organisation: fixture.organisation_two)
     card = Card.new(
       title: 'Cross-org card',
+      type: :feature,
       creator: fixture.user_one,
       organisation: fixture.organisation_one,
       project: project
