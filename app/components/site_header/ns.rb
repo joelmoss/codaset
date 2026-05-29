@@ -25,6 +25,7 @@ module Components
 
           div class: :@actions do
             a(:button, href: new_card_href, class: :@create_card) { 'Create card' }
+            render SiteHeader::UserMenu.new(user: Current.user)
           end
         end
       end
