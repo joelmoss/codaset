@@ -43,6 +43,8 @@ module Views
 
         br
         link_to 'Use a different email', new_session_path
+
+        render_dev_otp_reveal
       end
     end
 
@@ -52,6 +54,15 @@ module Views
         return @one_time_passcode if defined?(@one_time_passcode)
 
         @one_time_passcode = OneTimePasscode.find_by(id: controller.session[:pending_otp_id])
+      end
+
+      def render_dev_otp_reveal
+        return if !Rails.env.development?
+
+        code = controller.flash[:dev_otp_code]
+        return if code.blank?
+
+        div(data: { dev_otp_code: code }, hidden: true)
       end
   end
 end
