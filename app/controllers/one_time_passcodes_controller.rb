@@ -27,6 +27,7 @@ class OneTimePasscodesController < ApplicationController
     OneTimePasscodesMailer.sign_in(otp, encrypted_code).deliver_later
 
     session[:pending_otp_id] = otp.id
+    flash[:dev_otp_code] = otp.code if Rails.env.development?
     redirect_to verify_session_path, notice: I18n.t('authentication.code_sent')
   end
 
