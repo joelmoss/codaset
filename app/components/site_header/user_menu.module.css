@@ -49,8 +49,11 @@
   white-space: nowrap;
 }
 
-/* Sign-out is a form_with <button>; strip the native chrome so it reads like the
-   dropdown's anchor menu items. It's the only form in the menu, so no hook needed. */
+/* Sign-out is a form_with <button>, so it picks up the global raised-button chrome
+   from lib/themes/elements.css (accent fill, 7px radius, inset + ring box-shadow).
+   Strip it all back so it reads like the dropdown's anchor menu items — the leftover
+   box-shadow was rendering as a stray line/shadow above the item. It's the only form
+   in the menu, so no hook needed. */
 .user_menu pui-dropdown-container form {
   margin: 0;
 }
@@ -65,6 +68,8 @@
   appearance: none;
   background: none;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
   font: inherit;
   cursor: pointer;
 }
