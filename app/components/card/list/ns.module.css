@@ -28,10 +28,10 @@
 
 .row {
   transition: background 120ms ease;
-}
 
-.row:hover {
-  background: var(--bg-3);
+  &:hover {
+    background: var(--bg-3);
+  }
 }
 
 .cell,
@@ -57,10 +57,10 @@
   font-weight: 500;
   color: var(--text-1);
   text-decoration: none;
-}
 
-.title_link:hover {
-  color: var(--accent);
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .badge {
@@ -74,30 +74,30 @@
   color: var(--text-2);
   border: 1px solid var(--line-2);
   white-space: nowrap;
-}
 
-.badge[data-tone="amber"] {
-  background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
-  color: var(--st-doing);
-  border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
-}
+  &[data-tone="amber"] {
+    background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
+    color: var(--st-doing);
+    border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
+  }
 
-.badge[data-tone="blue"] {
-  background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
-  color: var(--st-review);
-  border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
-}
+  &[data-tone="blue"] {
+    background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
+    color: var(--st-review);
+    border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
+  }
 
-.badge[data-tone="violet"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent-line);
-}
+  &[data-tone="violet"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-line);
+  }
 
-.badge[data-tone="green"] {
-  background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
-  color: var(--st-done);
-  border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
+  &[data-tone="green"] {
+    background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
+    color: var(--st-done);
+    border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
+  }
 }
 
 .assignee {
@@ -138,24 +138,24 @@
   mask-position: center;
   margin: 0;
   cursor: help;
-}
 
-.type_icon[data-type="bug"] {
-  background: var(--danger);
-  -webkit-mask-image: var(--icon-card-type-bug);
-  mask-image: var(--icon-card-type-bug);
-}
+  &[data-type="bug"] {
+    background: var(--danger);
+    -webkit-mask-image: var(--icon-card-type-bug);
+    mask-image: var(--icon-card-type-bug);
+  }
 
-.type_icon[data-type="feature"] {
-  background: var(--accent);
-  -webkit-mask-image: var(--icon-card-type-feature);
-  mask-image: var(--icon-card-type-feature);
-}
+  &[data-type="feature"] {
+    background: var(--accent);
+    -webkit-mask-image: var(--icon-card-type-feature);
+    mask-image: var(--icon-card-type-feature);
+  }
 
-.type_icon[data-type="chore"] {
-  background: var(--text-3);
-  -webkit-mask-image: var(--icon-card-type-chore);
-  mask-image: var(--icon-card-type-chore);
+  &[data-type="chore"] {
+    background: var(--text-3);
+    -webkit-mask-image: var(--icon-card-type-chore);
+    mask-image: var(--icon-card-type-chore);
+  }
 }
 
 .empty {

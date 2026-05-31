@@ -9,73 +9,76 @@
  * body too — no global `pui-dropdown-container` selectors, no generic data hooks.
  */
 
-/* Host defaults to inline display; flex collapses its line-box strut so the avatar
-   sits flush and stays vertically centred with the Create card button. */
 .user_menu {
+  /* Host defaults to inline display; flex collapses its line-box strut so the avatar
+     sits flush and stays vertically centred with the Create card button. */
   display: flex;
-}
 
-.user_menu pui-dropdown-trigger {
-  padding: 0;
-  border-radius: 50%;
-  line-height: 0;
-}
+  pui-dropdown-trigger {
+    padding: 0;
+    border-radius: 50%;
+    line-height: 0;
 
-.user_menu pui-dropdown-trigger:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
 
-.user_menu pui-dropdown-trigger img {
-  display: block;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--bg-3);
-  border: 1px solid var(--line-2);
-  transition: border-color 120ms ease;
-  cursor: pointer;
-}
+    img {
+      display: block;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--bg-3);
+      border: 1px solid var(--line-2);
+      transition: border-color 120ms ease;
+      cursor: pointer;
+    }
+  }
 
-.user_menu pui-dropdown-trigger:hover img,
-.user_menu[data-open] img {
-  border-color: var(--accent-line);
-}
+  /* Avatar border lifts on trigger hover, or while the menu is open. */
+  pui-dropdown-trigger:hover img,
+  &[data-open] img {
+    border-color: var(--accent-line);
+  }
 
-.user_menu pui-dropdown-container li[data-email] {
-  padding: 4px 10px 7px;
-  color: var(--text-3);
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
+  pui-dropdown-container {
+    li[data-email] {
+      padding: 4px 10px 7px;
+      color: var(--text-3);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
 
-/* Sign-out is a form_with <button>, so it picks up the global raised-button chrome
-   from lib/themes/elements.css (accent fill, 7px radius, inset + ring box-shadow).
-   Strip it all back so it reads like the dropdown's anchor menu items — the leftover
-   box-shadow was rendering as a stray line/shadow above the item. It's the only form
-   in the menu, so no hook needed. */
-.user_menu pui-dropdown-container form {
-  margin: 0;
-}
+    /* Sign-out is a form_with <button>, so it picks up the global raised-button chrome
+       from lib/themes/elements.css (accent fill, 7px radius, inset + ring box-shadow).
+       Strip it all back so it reads like the dropdown's anchor menu items — the leftover
+       box-shadow was rendering as a stray line/shadow above the item. It's the only form
+       in the menu, so no hook needed. */
+    form {
+      margin: 0;
 
-.user_menu pui-dropdown-container form button {
-  display: block;
-  width: 100%;
-  padding: 5px 10px;
-  color: inherit;
-  text-align: left;
-  white-space: nowrap;
-  appearance: none;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  font: inherit;
-  cursor: pointer;
-}
+      button {
+        display: block;
+        width: 100%;
+        padding: 5px 10px;
+        color: inherit;
+        text-align: left;
+        white-space: nowrap;
+        appearance: none;
+        background: none;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        font: inherit;
+        cursor: pointer;
 
-.user_menu pui-dropdown-container form button:hover,
-.user_menu pui-dropdown-container form button:focus-visible {
-  background: var(--line-1);
-  outline: none;
+        &:hover,
+        &:focus-visible {
+          background: var(--line-1);
+          outline: none;
+        }
+      }
+    }
+  }
 }

@@ -15,11 +15,11 @@
   padding: calc(var(--space) / 1.5);
   min-height: 60vh;
   transition: background 120ms ease, border-color 120ms ease;
-}
 
-.column[data-over] {
-  background: var(--bg-3);
-  border-color: var(--accent-line);
+  &[data-over] {
+    background: var(--bg-3);
+    border-color: var(--accent-line);
+  }
 }
 
 .column_header {
@@ -62,19 +62,19 @@
   cursor: grab;
   box-shadow: var(--shadow-card);
   transition: box-shadow 120ms ease, transform 120ms ease, opacity 120ms ease, border-color 120ms ease;
-}
 
-.card:hover {
-  border-color: var(--line-3);
-}
+  &:hover {
+    border-color: var(--line-3);
+  }
 
-.card:active {
-  cursor: grabbing;
-}
+  &:active {
+    cursor: grabbing;
+  }
 
-.card[data-dragging] {
-  opacity: 0.4;
-  transform: scale(0.98);
+  &[data-dragging] {
+    opacity: 0.4;
+    transform: scale(0.98);
+  }
 }
 
 .card_head {
@@ -103,34 +103,34 @@
   -webkit-mask-position: center;
   mask-position: center;
   cursor: help;
-}
 
-.card_type_icon[data-type="bug"] {
-  background: var(--danger);
-  -webkit-mask-image: var(--icon-card-type-bug);
-  mask-image: var(--icon-card-type-bug);
-}
+  &[data-type="bug"] {
+    background: var(--danger);
+    -webkit-mask-image: var(--icon-card-type-bug);
+    mask-image: var(--icon-card-type-bug);
+  }
 
-.card_type_icon[data-type="feature"] {
-  background: var(--accent);
-  -webkit-mask-image: var(--icon-card-type-feature);
-  mask-image: var(--icon-card-type-feature);
-}
+  &[data-type="feature"] {
+    background: var(--accent);
+    -webkit-mask-image: var(--icon-card-type-feature);
+    mask-image: var(--icon-card-type-feature);
+  }
 
-.card_type_icon[data-type="chore"] {
-  background: var(--text-3);
-  -webkit-mask-image: var(--icon-card-type-chore);
-  mask-image: var(--icon-card-type-chore);
+  &[data-type="chore"] {
+    background: var(--text-3);
+    -webkit-mask-image: var(--icon-card-type-chore);
+    mask-image: var(--icon-card-type-chore);
+  }
 }
 
 .card_link {
   color: inherit;
   text-decoration: none;
   transition: color 120ms ease;
-}
 
-.card_link:hover {
-  color: var(--accent);
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .card_desc {

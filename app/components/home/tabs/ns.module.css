@@ -15,11 +15,11 @@
   transition:
     color 120ms ease,
     background-color 120ms ease;
-}
 
-.tab:hover {
-  color: var(--text-1);
-  background-color: var(--bg-1);
+  &:hover {
+    color: var(--text-1);
+    background-color: var(--bg-1);
+  }
 }
 
 .tab_active {
