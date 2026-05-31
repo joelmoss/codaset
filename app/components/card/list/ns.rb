@@ -19,6 +19,7 @@ module Components
 
     prop :cards,         Enumerable, :positional
     prop :empty_label,   String, default: 'No cards here yet.'
+    prop :show_state,    _Boolean, default: true
     prop :show_assignee, _Boolean, default: true
     prop :show_creator,  _Boolean, default: true
 
@@ -40,7 +41,7 @@ module Components
           tr do
             th(class: :@th) { 'Title' }
             th(class: %i[@th @th_center]) { 'Type' }
-            th(class: :@th) { 'State' }
+            th(class: :@th) { 'State' } if @show_state
             th(class: :@th) { 'Assignee' } if @show_assignee
             th(class: :@th) { 'Org' } if org_column?
             th(class: :@th) { 'Project' } if project_column?
@@ -55,7 +56,7 @@ module Components
             a(href: card_path(card), class: :@title_link) { card.title }
           end
           td(class: %i[@cell @cell_center]) { render_type_icon(card) }
-          td(class: :@cell) { render_state_badge(card) }
+          td(class: :@cell) { render_state_badge(card) } if @show_state
           td(class: :@cell) { assignee_cell(card) } if @show_assignee
           td(class: :@cell) { org_cell(card) } if org_column?
           td(class: :@cell) { project_cell(card) } if project_column?

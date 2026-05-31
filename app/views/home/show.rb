@@ -16,6 +16,7 @@ module Views
         render Components::Home::Tabs.new(active: @active_tab)
         render Components::Card::List.new(@cards,
                                           empty_label: EMPTY_LABELS[@active_tab],
+                                          show_state: @active_tab != 'triage',
                                           show_assignee: @active_tab != 'assigned',
                                           show_creator: @active_tab != 'created')
       end
