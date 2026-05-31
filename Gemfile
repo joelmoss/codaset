@@ -31,8 +31,8 @@ end
 
 group :development do
   gem 'letter_thief', github: 'joelmoss/letter_thief'
-
   gem 'rails_caddy_dev'
+  gem 'rubydex'
   gem 'web-console'
 
   gem 'rubocop-disable_syntax', require: false
