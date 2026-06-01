@@ -5,17 +5,10 @@ module Components
     include Phlex::Rails::Helpers::Routes
     include Phlex::Rails::Helpers::TimeAgoInWords
     include Phlexible::Rails::ControllerVariables
+    include ViewConcerns::StateTones
 
     controller_variable organisation: { allow_undefined: true },
                         project: { allow_undefined: true }
-
-    PHASE_TONES = {
-      'triage' => :neutral,
-      'plan' => :amber,
-      'dev' => :blue,
-      'qa' => :violet,
-      'closed' => :green
-    }.freeze
 
     prop :cards,         Enumerable, :positional
     prop :empty_label,   String, default: 'No cards here yet.'
@@ -73,8 +66,7 @@ module Components
 
       def render_state_badge(card)
         state = card.current_state
-        tone  = PHASE_TONES.fetch(state.split(':').first, :neutral)
-        span(class: :@badge, data: { tone: }) { state }
+        span(class: :@badge, data: { tone: tone_for(state) }) { state }
       end
 
       def assignee_cell(card)

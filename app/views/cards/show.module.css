@@ -38,6 +38,28 @@
   }
 }
 
+/* Push the Advance control + Edit link to the right, leaving Back on the left. */
+.advance_form {
+  margin: 0 0 0 auto;
+}
+
+.advance_button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.85rem;
+  transition: background 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+  }
+}
+
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -281,6 +303,18 @@
     background: var(--accent-soft);
     color: var(--accent);
     border-color: var(--accent-line);
+  }
+
+  &[data-tone="teal"] {
+    background: color-mix(in oklab, var(--st-deploy) 14%, var(--bg-2));
+    color: var(--st-deploy);
+    border-color: color-mix(in oklab, var(--st-deploy) 30%, transparent);
+  }
+
+  &[data-tone="slate"] {
+    background: color-mix(in oklab, var(--st-paused) 14%, var(--bg-2));
+    color: var(--st-paused);
+    border-color: color-mix(in oklab, var(--st-paused) 30%, transparent);
   }
 
   &[data-tone="green"] {

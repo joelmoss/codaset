@@ -201,8 +201,7 @@ class StatefulTest < ActiveSupport::TestCase
     @record.state = 'paid_out'
 
     assert_not(@record.valid?)
-    assert_includes(@record.errors[:state],
-                    'cannot transition from pending to paid_out')
+    assert(@record.errors.added?(:state, :unreachable, from: 'pending', to: 'paid_out'))
 
     assert_no_difference -> { @record.transitions.count } do
       assert_not(@record.save)
@@ -273,6 +272,58 @@ class StatefulTest < ActiveSupport::TestCase
     test 'transition_to! raises InvalidTransition for states not in the graph' do
       assert_raises(ModelConcerns::Stateful::InvalidTransition) do
         @record.transition_to!('nonexistent')
+      end
+    end
+  end
+
+  # The `resolved_state_graph` hook lets a host model pick a different graph per record (e.g. one
+  # per `type`). Here the graph is keyed by `kind`; the override indexes into it.
+  class HookTest < ActiveSupport::TestCase
+    with_model :HookRecord do
+      table id: :uuid, default: -> { 'uuidv7()' } do |t|
+        t.string :title
+        t.string :kind
+        t.timestamps
+      end
+
+      model do
+        include ModelConcerns::Stateful
+
+        stateful initial: 'start', graph: {
+          'a' => { 'start' => %w[a_only], 'a_only' => [] },
+          'b' => { 'start' => %w[b_only], 'b_only' => [] }
+        }
+
+        def resolved_state_graph = self.class.state_graph.fetch(kind, {})
+      end
+    end
+
+    test 'resolves the graph for this record from its discriminator' do
+      a = HookRecord.create!(title: 'A', kind: 'a')
+      b = HookRecord.create!(title: 'B', kind: 'b')
+
+      assert(a.can_transition_to?('a_only'))
+      assert_not(a.can_transition_to?('b_only'))
+      assert(b.can_transition_to?('b_only'))
+      assert_not(b.can_transition_to?('a_only'))
+    end
+
+    test 'transition_to! enforces the resolved graph and rejects cross-graph targets' do
+      a = HookRecord.create!(title: 'A', kind: 'a')
+      a.transition_to!('a_only')
+
+      assert_equal('a_only', a.current_state)
+      assert_raises(ModelConcerns::Stateful::InvalidTransition) do
+        HookRecord.create!(title: 'A2', kind: 'a').transition_to!('b_only')
+      end
+    end
+
+    test 'a record with an unknown discriminator permits no transitions' do
+      x = HookRecord.create!(title: 'X', kind: 'z')
+
+      assert_not(x.can_transition_to?('a_only'))
+      assert_raises(ModelConcerns::Stateful::InvalidTransition) do
+        x.transition_to!('a_only')
       end
     end
   end

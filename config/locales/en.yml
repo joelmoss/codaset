@@ -28,6 +28,10 @@
 #       enabled: "ON"
 
 en:
+  errors:
+    messages:
+      unreachable: "cannot transition from %{from} to %{to}"
+
   activerecord:
     errors:
       models:
@@ -35,6 +39,9 @@ en:
           attributes:
             organisation_id:
               unauthorised: "is not one of your organisations"
+            project:
+              requires_organisation: "requires an organisation to be selected"
+              organisation_mismatch: "must belong to the selected organisation"
 
   authentication:
     code_sent: "We emailed you a sign-in code."

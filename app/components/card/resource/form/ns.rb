@@ -89,14 +89,15 @@ module Components
         @projects ||= ::Project.where(organisation_id: organisations.map(&:id)).order(:name).to_a
       end
 
-      # Returns the list of states the card can currently transition to (plus its own current
-      # state), or nil when no state field should be rendered. Hidden for unsaved records and for
-      # cards in a terminal state, where the graph permits no further transitions.
+      # Returns the states this card can move to — its type's own states (movement is free within a
+      # type), with its current state included — or nil when no state field should be rendered.
+      # Hidden for unsaved records and for cards in the terminal state, where the type's graph
+      # permits no further transitions.
       def state_options
         return nil if @card.new_record?
 
-        case ::Card.state_graph.fetch(@card.current_state, [])
-        in :any         then ::Card.state_graph.keys
+        case @card.resolved_state_graph.fetch(@card.current_state, [])
+        in :any         then @card.resolved_state_graph.keys
         in []           then nil
         in [*permitted] then (permitted + [@card.current_state]).uniq
         end

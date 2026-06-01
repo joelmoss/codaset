@@ -12,11 +12,6 @@ triage
         - deploy:production:doing
         - deploy:production:done
 
- - closed
-  - as will not fix
-  - as duplicate
-  - as completed
-
 ## Feature
 
 triage
@@ -34,11 +29,6 @@ triage
        - deploy:production:todo
         - deploy:production:doing
         - deploy:production:done
-
- - closed
-  - as unplanned
-  - as duplicate
-  - as completed
 
 ## Chore
 
@@ -58,7 +48,9 @@ triage
         - deploy:production:doing
         - deploy:production:done
 
- - closed
-  - as unplanned
-  - as duplicate
-  - as completed
+## Any type of issue
+
+ - closed (can be closed at any stage)
+  - unplanned
+  - duplicate
+  - completed

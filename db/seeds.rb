@@ -95,15 +95,33 @@ descriptions = [
   'Waiting on the API v2 work to land before this can start.'
 ]
 
-# Weighted pool so the board looks lived-in: lots of in-flight work, a healthy backlog, and a
-# realistic tail of closed cards. 'triage' entries become cards with no transition recorded.
-state_pool = [
-  *(['triage'] * 18),
-  *(['plan:todo'] * 10), *(['plan:doing'] * 6), *(['plan:done'] * 4),
-  *(['dev:todo'] * 12), *(['dev:doing'] * 9), *(['dev:done'] * 6),
-  *(['qa:todo'] * 6), *(['qa:doing'] * 4), *(['qa:done'] * 4),
-  *(['closed:complete'] * 9), *(['closed:duplicate'] * 2), *(['closed:unplanned'] * 2)
+# Weighted, type-aware pools so the board looks lived-in AND each seeded state is valid for its
+# type: bugs skip planning, features/chores plan first, everything flows through to deploy.
+# 'triage' entries become cards with no transition recorded. Keyed by the type symbol used below.
+deploy_tail = [
+  *(['deploy:staging:todo'] * 3), *(['deploy:staging:doing'] * 2), *(['deploy:staging:done'] * 2),
+  *(['deploy:production:todo'] * 2), *(['deploy:production:doing'] * 1),
+  *(['deploy:production:done'] * 3)
 ]
+closed_tail = [
+  *(['closed:complete'] * 8), *(['closed:duplicate'] * 2), *(['closed:unplanned'] * 2)
+]
+state_pools = {
+  bug: [
+    *(['triage'] * 16),
+    *(['dev:todo'] * 12), *(['dev:doing'] * 9), *(['dev:paused'] * 2), *(['dev:done'] * 6),
+    *(['qa:todo'] * 6), *(['qa:doing'] * 4), *(['qa:done'] * 4),
+    *deploy_tail, *closed_tail
+  ],
+  feature: [
+    *(['triage'] * 16),
+    *(['plan:todo'] * 8), *(['plan:doing'] * 5), *(['plan:paused'] * 2), *(['plan:done'] * 4),
+    *(['dev:todo'] * 10), *(['dev:doing'] * 8), *(['dev:paused'] * 2), *(['dev:done'] * 5),
+    *(['qa:todo'] * 5), *(['qa:doing'] * 3), *(['qa:done'] * 3),
+    *deploy_tail, *closed_tail
+  ]
+}
+state_pools[:chore] = state_pools[:feature]
 
 needed = card_target - Card.count
 needed = 0 if needed.negative?
@@ -139,7 +157,7 @@ needed.times do
   stamp = rng.rand(0..90).days.ago - rng.rand(0..86_399).seconds
   card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
 
-  state = state_pool.sample(random: rng)
+  state = state_pools.fetch(type).sample(random: rng)
   if state != 'triage'
     card.transition_to!(state, metadata: { actor_id: creator.id, source: 'seed' })
   end

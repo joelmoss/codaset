@@ -136,15 +136,17 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'update reports an invalid transition without persisting either change' do
-    @card.transition_to!('closed:complete')
+    # A bug has no planning states, so plan:doing is unreachable regardless of free movement.
+    bug = Card.create!(title: 'Crash', type: :bug, creator: fixture.user_one,
+                       organisation_id: fixture.organisation_one.id)
 
-    assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card), params: { card: { title: 'Renamed', state: 'plan:doing' } }
+    assert_no_difference -> { bug.transitions.count } do
+      patch card_path(bug), params: { card: { title: 'Renamed', state: 'plan:doing' } }
     end
 
     assert_response :unprocessable_entity
-    assert_equal 'closed:complete', @card.reload.current_state
-    assert_not_equal 'Renamed', @card.title
+    assert_equal 'triage', bug.reload.current_state
+    assert_not_equal 'Renamed', bug.title
   end
 
   test 'update keeps the existing state when the model fails to save' do
@@ -293,11 +295,87 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                     'newer card should appear before older card (created_at DESC)'
   end
 
+  test 'index honours ?phase=deploy:staging and renders only deploy:staging:* cards' do
+    staging = create_card_in('Staging card', 'deploy:staging:todo')
+    dev     = create_card_in('Dev only', 'dev:todo')
+
+    get cards_path(phase: 'deploy:staging')
+
+    assert_response :success
+    assert_match staging.title, response.body
+    assert_no_match(/#{Regexp.escape(dev.title)}/, response.body)
+  end
+
+  test 'index honours ?phase=deploy:production and renders only deploy:production:* cards' do
+    prod = create_card_in('Prod card', 'deploy:production:todo')
+    dev  = create_card_in('Dev only', 'dev:todo')
+
+    get cards_path(phase: 'deploy:production')
+
+    assert_response :success
+    assert_match prod.title, response.body
+    assert_no_match(/#{Regexp.escape(dev.title)}/, response.body)
+  end
+
+  test 'edit form for a bug omits planning states from the select' do
+    bug = create_bug
+    bug.transition_to!('dev:todo')
+
+    get edit_card_path(bug)
+
+    assert_response :success
+    assert_match(/value="dev:doing"/, response.body)
+    assert_no_match(/value="plan:todo"/, response.body)
+  end
+
+  test 'edit form for a closed card still offers the state select (reopenable)' do
+    @card.transition_to!('closed:complete')
+
+    get edit_card_path(@card)
+
+    assert_response :success
+    assert_match(/name="card\[state\]"/, response.body)
+    assert_match(/value="dev:todo"/, response.body)
+  end
+
+  test 'show renders the Advance control targeting the recommended next state' do
+    @card.transition_to!('dev:todo')
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_match(/name="card\[state\]"[^>]+value="dev:doing"/, response.body)
+    assert_match(/Advance/, response.body)
+  end
+
+  test 'show omits the Advance control at the terminal state' do
+    @card.transition_to!('deploy:production:done')
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_no_match(/Advance/, response.body)
+  end
+
+  test 'the Advance control PATCHes the card to its recommended next state' do
+    @card.transition_to!('dev:todo')
+
+    patch card_path(@card), params: { card: { state: @card.recommended_next_state } }
+
+    assert_redirected_to card_path(@card)
+    assert_equal 'dev:doing', @card.reload.current_state
+  end
+
   private
 
     def create_card_in(title, state)
       Card.create!(title: title, type: :feature, creator: fixture.user_one,
                    organisation_id: fixture.organisation_one.id)
           .tap { it.transition_to!(state) }
+    end
+
+    def create_bug
+      Card.create!(title: 'Bug', type: :bug, creator: fixture.user_one,
+                   organisation_id: fixture.organisation_one.id)
     end
 end

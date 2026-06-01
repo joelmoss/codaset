@@ -3,14 +3,7 @@
 module Views
   class Cards::Show < Application
     include Phlex::Rails::Helpers::TimeAgoInWords
-
-    PHASE_TONES = {
-      'triage' => :neutral,
-      'plan' => :amber,
-      'dev' => :blue,
-      'qa' => :violet,
-      'closed' => :green
-    }.freeze
+    include ViewConcerns::StateTones
 
     controller_variable resource: :card
 
@@ -35,7 +28,25 @@ module Views
       def render_toolbar
         nav(class: :@toolbar) do
           a(href: root_path, class: :@back_link) { '← Your cards' }
+          render_advance_control
           a(href: edit_card_path(@card), class: :@edit_link) { 'Edit card' }
+        end
+      end
+
+      # A one-click move along the card's recommended pipeline ("Resume" for a paused card). Posts
+      # to CardsController#update via method override; the free state <select> on the edit form
+      # still allows any in-type move. Hidden at the terminal/closed/typeless states (no next step).
+      def render_advance_control
+        next_state = @card.recommended_next_state
+        return if next_state.nil?
+
+        verb = @card.current_state.end_with?(':paused') ? 'Resume' : 'Advance'
+        form(action: card_path(@card), method: 'post', class: :@advance_form) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          input(type: 'hidden', name: 'card[state]', value: next_state)
+          button(type: 'submit', class: :@advance_button) { "#{verb} → #{next_state}" }
         end
       end
 
@@ -110,9 +121,8 @@ module Views
       end
 
       def render_state_badge(state, inline: false)
-        tone = PHASE_TONES.fetch(state.split(':').first, :neutral)
         classes = inline ? %i[@badge @badge_inline] : :@badge
-        span(class: classes, data: { tone: }) { state }
+        span(class: classes, data: { tone: tone_for(state) }) { state }
       end
 
       def user_label(user) = user&.email_address || 'Unassigned'

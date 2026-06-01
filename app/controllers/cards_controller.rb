@@ -3,7 +3,9 @@
 class CardsController < ApplicationController
   include ControllerConcerns::Crud
 
-  PHASES = %w[plan dev qa].freeze
+  # Workflow phases shown as Kanban boards, in pipeline order. Each combines with LANES to form the
+  # column states, e.g. "deploy:staging" + "todo" => "deploy:staging:todo".
+  PHASES = %w[plan dev qa deploy:staging deploy:production].freeze
   LANES  = %w[todo doing done].freeze
   PER_COLUMN_LIMIT = 50
 

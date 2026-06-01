@@ -93,12 +93,18 @@ module ModelConcerns::Stateful
   # transitions exist yet. Never reads from a column.
   def current_state = current_transition&.to_state || self.class.initial_state
 
+  # The state graph applicable to *this* record. Defaults to the class-level graph; host models
+  # with per-record graphs (e.g. one graph per `type`) override this to resolve the right one. The
+  # concern reads transitions exclusively through here, so an override scopes every check —
+  # `can_transition_to?`, `transition_to!`, and the reachability validation — to the resolved graph.
+  def resolved_state_graph = self.class.state_graph
+
   # Whether `to_state` is reachable from the current state per the graph. Returns false for unknown
   # target states even when the current state has the `:any` wildcard — wildcards still require the
   # target to be a known state.
   def can_transition_to?(to_state)
-    permitted = self.class.state_graph.fetch(current_state, [])
-    permitted == :any ? self.class.state_graph.key?(to_state) : permitted.include?(to_state)
+    permitted = resolved_state_graph.fetch(current_state, [])
+    permitted == :any ? resolved_state_graph.key?(to_state) : permitted.include?(to_state)
   end
 
   # Records a transition to `to_state` and returns the new transition row.
@@ -118,9 +124,10 @@ module ModelConcerns::Stateful
       lock!
 
       from_state = current_state
-      permitted  = self.class.state_graph.fetch(from_state, [])
+      graph      = resolved_state_graph
+      permitted  = graph.fetch(from_state, [])
       rejected   = if permitted == :any
-                     !self.class.state_graph.key?(to_state)
+                     !graph.key?(to_state)
                    else
                      permitted.exclude?(to_state)
                    end
@@ -173,7 +180,7 @@ module ModelConcerns::Stateful
       return if @pending_state.nil? || @pending_state == current_state
       return if can_transition_to?(@pending_state)
 
-      errors.add(:state, "cannot transition from #{current_state} to #{@pending_state}")
+      errors.add(:state, :unreachable, from: current_state, to: @pending_state)
     end
 
     def apply_pending_state_change

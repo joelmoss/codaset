@@ -14,28 +14,83 @@ class Card < ApplicationRecord
   belongs_to :organisation, optional: true
   belongs_to :project, optional: true
 
-  stateful initial: 'triage',
-           graph: {
-             'triage' => :any,
-             'plan:todo' => :any,
-             'plan:doing' => :any,
-             'plan:done' => :any,
-             'dev:todo' => :any,
-             'dev:doing' => :any,
-             'dev:done' => :any,
-             'qa:todo' => :any,
-             'qa:doing' => :any,
-             'qa:done' => :any,
-             'closed:duplicate' => [],
-             'closed:unplanned' => [],
-             'closed:complete' => []
-           }
+  # Per-type workflows. Each card type has its own recommended pipeline and its own set of states.
+  # Movement is free *within* a type — every state maps to :any, which the Stateful concern scopes
+  # to this graph's own keys, so e.g. a bug can never reach plan:*. The pipeline order below is the
+  # recommended progression surfaced by the "Advance" affordance, not a hard constraint.
+  #
+  #   bug:            triage → dev:* → qa:* → deploy:staging:* → deploy:production:*
+  #   feature/chore:  triage → plan:* → dev:* → qa:* → deploy:staging:* → deploy:production:*
+  #
+  #   *:doing ⇄ *:paused (plan/dev only)   ·   closed:* reachable from anywhere (reopenable)
+  #   deploy:production:done is the one terminal state.
+  PIPELINES = {
+    'bug' => %w[
+      triage
+      dev:todo dev:doing dev:done
+      qa:todo qa:doing qa:done
+      deploy:staging:todo deploy:staging:doing deploy:staging:done
+      deploy:production:todo deploy:production:doing deploy:production:done
+    ].freeze,
+    'feature' => %w[
+      triage
+      plan:todo plan:doing plan:done
+      dev:todo dev:doing dev:done
+      qa:todo qa:doing qa:done
+      deploy:staging:todo deploy:staging:doing deploy:staging:done
+      deploy:production:todo deploy:production:doing deploy:production:done
+    ].freeze
+  }.tap { it['chore'] = it['feature'] }.freeze
+
+  # Paused lanes per type (off each phase's :doing), and where resuming returns to.
+  PAUSED_BY_TYPE = {
+    'bug' => %w[dev:paused].freeze,
+    'feature' => %w[plan:paused dev:paused].freeze,
+    'chore' => %w[plan:paused dev:paused].freeze
+  }.freeze
+  PAUSED_RESUMES_TO = { 'plan:paused' => 'plan:doing', 'dev:paused' => 'dev:doing' }.freeze
+
+  # Closeable from any state and (per product decision) reopenable, so they map to :any too.
+  CLOSED_STATES = %w[closed:duplicate closed:unplanned closed:complete].freeze
+
+  # The single terminal state: once shipped to production, the card is done.
+  TERMINAL_STATE = 'deploy:production:done'
+
+  # Per-type adjacency map: every state → :any (free movement, scoped to the type's own keys),
+  # except the terminal end. Inner hashes are frozen too — the concern's graph.freeze is shallow.
+  STATE_GRAPH = PIPELINES.to_h do |type, pipeline|
+    states = pipeline + PAUSED_BY_TYPE.fetch(type) + CLOSED_STATES
+    [type, states.index_with { :any }.merge(TERMINAL_STATE => [].freeze).freeze]
+  end
+  STATE_GRAPH.freeze
+
+  stateful initial: 'triage', graph: STATE_GRAPH
 
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
   validate :project_matches_organisation
 
   def to_s = title
+
+  # The workflow graph for this card's type, resolving the Stateful concern's per-record hook.
+  # Falls back to an empty graph for a typeless in-memory card, so it permits no transitions
+  # rather than raising on a missing key.
+  def resolved_state_graph = STATE_GRAPH.fetch(type, {})
+
+  # The next state along this card's recommended pipeline — what the "Advance" affordance moves to.
+  # A paused card resumes to its phase's :doing lane; a closed, terminal, or typeless card has no
+  # recommended next step (returns nil), and the affordance is hidden.
+  def recommended_next_state
+    return if type.blank?
+
+    state = current_state
+    return PAUSED_RESUMES_TO[state] if PAUSED_RESUMES_TO.key?(state)
+    return if CLOSED_STATES.include?(state)
+
+    pipeline = PIPELINES.fetch(type)
+    index = pipeline.index(state)
+    pipeline[index + 1] if index
+  end
 
   private
 
@@ -63,9 +118,9 @@ class Card < ApplicationRecord
       return if project.blank?
 
       if organisation_id.blank?
-        errors.add(:project, 'requires an organisation to be selected')
+        errors.add(:project, :requires_organisation)
       elsif project.organisation_id != organisation_id
-        errors.add(:project, 'must belong to the selected organisation')
+        errors.add(:project, :organisation_mismatch)
       end
     end
 end

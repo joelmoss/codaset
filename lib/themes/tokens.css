@@ -89,6 +89,8 @@
   --st-doing: light-dark(#c87a1c, #f0a13a);
   --st-review: light-dark(#2e6cd1, #6ca8ff);
   --st-done: light-dark(#2f8a47, #5fc97a);
+  --st-deploy: light-dark(#0d8599, #45c4d4);
+  --st-paused: light-dark(#5b6b86, #98a6c0);
 
   --danger: light-dark(#b91c1c, #f06464);
   --overlay: light-dark(rgba(20, 18, 12, 0.45), rgba(0, 0, 0, 0.6));
