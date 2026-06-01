@@ -15,6 +15,36 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test 'show lists cards under the same tabs as home, scoped to the organisation' do
+    other_org = member_of('Beta Inc')
+    here  = Card.create!(title: 'Acme assigned', type: :feature, creator: fixture.user_one,
+                         assignee: fixture.user_one, organisation: fixture.organisation_one)
+    other = Card.create!(title: 'Beta assigned', type: :feature, creator: fixture.user_one,
+                         assignee: fixture.user_one, organisation: other_org)
+
+    get organisation_path(fixture.organisation_one)
+
+    assert_response :success
+    assert_match here.title, response.body
+    assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
+    # Tabs link back to this org rather than the home dashboard.
+    assert_match organisation_path(fixture.organisation_one, tab: 'triage'), response.body
+  end
+
+  test 'show triage tab scopes triage cards to the organisation' do
+    other_org = member_of('Beta Inc')
+    here  = Card.create!(title: 'Acme triage', type: :feature, creator: fixture.user_one,
+                         organisation: fixture.organisation_one)
+    other = Card.create!(title: 'Beta triage', type: :feature, creator: fixture.user_one,
+                         organisation: other_org)
+
+    get organisation_path(fixture.organisation_one, tab: 'triage')
+
+    assert_response :success
+    assert_match here.title, response.body
+    assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
+  end
+
   test 'edit 404s for organisations the user is not a member of' do
     get edit_organisation_path(fixture.organisation_two)
 
@@ -59,4 +89,14 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert Organisation.exists?(fixture.organisation_two.id)
   end
+
+  private
+
+    # A second organisation the signed-in user belongs to, so cross-org cards clear the tenant
+    # guard and the scoping assertions reflect "another org I'm a member of", not a foreign one.
+    def member_of(name)
+      Organisation.create!(name:, creator: fixture.user_one).tap do |org|
+        OrganisationMembership.create!(user: fixture.user_one, organisation: org)
+      end
+    end
 end

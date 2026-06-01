@@ -3,20 +3,14 @@
 module Views
   class Projects::Show < Application
     controller_variable :organisation, :project
+    controller_variable :cards, :active_tab
 
     def view_template
       main do
         h1 { @project.name }
 
         section do
-          ul do
-            @project.cards.order(:created_at).each do |card|
-              li do
-                a(href: card_path(card)) { card.title }
-                p { card.description } if card.description.present?
-              end
-            end
-          end
+          render Components::Card::Tabs.new(@cards, active: @active_tab)
         end
       end
     end

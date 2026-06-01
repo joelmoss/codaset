@@ -2,8 +2,14 @@
 
 class OrganisationsController < ApplicationController
   include ControllerConcerns::Crud
+  include ControllerConcerns::CardTabs
 
   allow_without_membership only: %i[new create]
+
+  def show
+    load_card_tabs(within: @organisation)
+    super
+  end
 
   private
 

@@ -2,6 +2,12 @@
 
 class ProjectsController < ApplicationController
   include ControllerConcerns::Crud
+  include ControllerConcerns::CardTabs
+
+  def show
+    load_card_tabs(within: @project)
+    super
+  end
 
   private
 
