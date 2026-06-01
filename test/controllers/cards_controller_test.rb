@@ -366,6 +366,34 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'dev:doing', @card.reload.current_state
   end
 
+  test 'show renders a Pause control from a :doing lane' do
+    @card.transition_to!('dev:doing')
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_match(/name="card\[state\]"[^>]+value="dev:paused"/, response.body)
+    assert_match(/Pause/, response.body)
+  end
+
+  test 'show omits the Pause control outside a :doing lane' do
+    @card.transition_to!('dev:todo')
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_no_match(/Pause/, response.body)
+  end
+
+  test 'the Pause control PATCHes the card to its phase paused lane' do
+    @card.transition_to!('dev:doing')
+
+    patch card_path(@card), params: { card: { state: @card.pausable_state } }
+
+    assert_redirected_to card_path(@card)
+    assert_equal 'dev:paused', @card.reload.current_state
+  end
+
   private
 
     def create_card_in(title, state)

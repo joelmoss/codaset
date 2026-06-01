@@ -153,4 +153,28 @@ class CardTest < ActiveSupport::TestCase
 
     assert_nil Card.new(title: 'No type', creator: fixture.user_one).recommended_next_state
   end
+
+  test 'pausable_state returns the phase paused lane from a :doing lane' do
+    bug = Card.create!(title: 'Crash', type: :bug, creator: fixture.user_one)
+    bug.transition_to!('dev:doing')
+    assert_equal 'dev:paused', bug.pausable_state
+
+    feature = Card.create!(title: 'Shiny', type: :feature, creator: fixture.user_one)
+    feature.transition_to!('plan:doing')
+    assert_equal 'plan:paused', feature.pausable_state
+  end
+
+  test 'pausable_state is nil outside a pausable :doing lane' do
+    bug = Card.create!(title: 'Crash', type: :bug, creator: fixture.user_one)
+    assert_nil bug.pausable_state          # triage
+
+    bug.transition_to!('dev:done')
+    assert_nil bug.pausable_state          # done, not doing
+
+    bug.transition_to!('qa:doing')
+    assert_nil bug.pausable_state          # qa has no paused lane
+
+    bug.transition_to!('dev:paused')
+    assert_nil bug.pausable_state          # already paused
+  end
 end

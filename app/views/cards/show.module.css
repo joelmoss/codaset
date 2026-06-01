@@ -60,6 +60,28 @@
   }
 }
 
+/* Secondary action; sits right after Advance (no auto-margin of its own). */
+.pause_form {
+  margin: 0;
+}
+
+.pause_button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.85rem;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+
+  &:hover {
+    color: var(--st-paused);
+    border-color: var(--st-paused);
+  }
+}
+
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

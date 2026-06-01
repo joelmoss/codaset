@@ -50,6 +50,9 @@ class Card < ApplicationRecord
   }.freeze
   PAUSED_RESUMES_TO = { 'plan:paused' => 'plan:doing', 'dev:paused' => 'dev:doing' }.freeze
 
+  # Inverse of PAUSED_RESUMES_TO: the paused lane a working (:doing) state can pause into.
+  PAUSE_TARGETS = PAUSED_RESUMES_TO.invert.freeze
+
   # Closeable from any state and (per product decision) reopenable, so they map to :any too.
   CLOSED_STATES = %w[closed:duplicate closed:unplanned closed:complete].freeze
 
@@ -91,6 +94,11 @@ class Card < ApplicationRecord
     index = pipeline.index(state)
     pipeline[index + 1] if index
   end
+
+  # The paused lane for this card's current phase when it's actively in progress (the :doing lane
+  # of a phase that supports pausing — plan or dev). nil when pausing doesn't apply. Drives the
+  # optional "Pause" affordance.
+  def pausable_state = PAUSE_TARGETS[current_state]
 
   private
 

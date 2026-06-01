@@ -29,6 +29,7 @@ module Views
         nav(class: :@toolbar) do
           a(href: root_path, class: :@back_link) { '← Your cards' }
           render_advance_control
+          render_pause_control
           a(href: edit_card_path(@card), class: :@edit_link) { 'Edit card' }
         end
       end
@@ -41,12 +42,29 @@ module Views
         return if next_state.nil?
 
         verb = @card.current_state.end_with?(':paused') ? 'Resume' : 'Advance'
-        form(action: card_path(@card), method: 'post', class: :@advance_form) do
+        render_state_action(next_state, "#{verb} → #{next_state}",
+                            form_class: :@advance_form, button_class: :@advance_button)
+      end
+
+      # A one-click "Pause" for a card actively in a phase's :doing lane (plan/dev). Sits beside
+      # Advance; hidden everywhere else.
+      def render_pause_control
+        paused = @card.pausable_state
+        return if paused.nil?
+
+        render_state_action(paused, 'Pause', form_class: :@pause_form,
+                                             button_class: :@pause_button)
+      end
+
+      # Renders a method-override PATCH form that moves the card to `target`. Shared by the
+      # Advance/Resume and Pause affordances; both reuse CardsController#update.
+      def render_state_action(target, label, form_class:, button_class:)
+        form(action: card_path(@card), method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[state]', value: next_state)
-          button(type: 'submit', class: :@advance_button) { "#{verb} → #{next_state}" }
+          input(type: 'hidden', name: 'card[state]', value: target)
+          button(type: 'submit', class: button_class) { label }
         end
       end
 
