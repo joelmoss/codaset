@@ -153,7 +153,7 @@ GEM
       prism (>= 1.3.0)
       rdoc (>= 4.0.0)
       reline (>= 0.4.2)
-    json (2.19.6)
+    json (2.19.7)
     language_server-protocol (3.17.0.5)
     lint_roller (1.1.0)
     literal (1.9.0)
@@ -236,26 +236,26 @@ GEM
       prettyprint
     prettyprint (0.2.0)
     prism (1.9.0)
-    proscenium (0.24.0)
+    proscenium (0.24.1)
       ffi (~> 1.17.0)
       rails (>= 7.1.0, < 9.0)
-    proscenium (0.24.0-aarch64-linux)
+    proscenium (0.24.1-aarch64-linux)
       ffi (~> 1.17.0)
       rails (>= 7.1.0, < 9.0)
-    proscenium (0.24.0-arm64-darwin)
+    proscenium (0.24.1-arm64-darwin)
       ffi (~> 1.17.0)
       rails (>= 7.1.0, < 9.0)
-    proscenium (0.24.0-x86_64-darwin)
+    proscenium (0.24.1-x86_64-darwin)
       ffi (~> 1.17.0)
       rails (>= 7.1.0, < 9.0)
-    proscenium (0.24.0-x86_64-linux)
+    proscenium (0.24.1-x86_64-linux)
       ffi (~> 1.17.0)
       rails (>= 7.1.0, < 9.0)
-    proscenium-phlex (0.6.0)
+    proscenium-phlex (0.6.1)
       phlex-rails (>= 1.2, < 3.0)
       phlexible (>= 3.1.0)
       prism
-      proscenium (>= 0.21.0)
+      proscenium (>= 0.24.1)
       rails (>= 7.1.0, < 9.0)
       require-hooks (~> 0.2)
     psych (5.3.1)
@@ -449,7 +449,6 @@ DEPENDENCIES
   web-console
   with_model
 
-CHECKSUMS
   action_text-trix (2.1.19) sha256=7012f59421009cf284aa651294896414d653a61a2417c9b8714c8476d2f74009
   actioncable (8.1.3) sha256=e5bc7f75e44e6a22de29c4f43176927c3a9ce4824464b74ed18d8226e75a80f0
   actionmailbox (8.1.3) sha256=df7da474eaa0e70df4ed5a6fef66eb3b3b0f2dbf7f14518deee8d77f1b4aae59
@@ -497,7 +496,7 @@ CHECKSUMS
   i18n (1.14.8) sha256=285778639134865c5e0f6269e0b818256017e8cde89993fdfcbfb64d088824a5
   io-console (0.8.2) sha256=d6e3ae7a7cc7574f4b8893b4fca2162e57a825b223a177b7afa236c5ef9814cc
   irb (1.18.0) sha256=de9454a0703a54704b9811a5ef31a60c86949fbf4013fcf244fabc7c775248e3
-  json (2.19.6) sha256=39de513f3e66e718a383295ac10f3148294736faefb607641e2170d61de92673
+  json (2.19.7) sha256=fe432c8639f6efff69f9d73b518a3705d9581ab93156f981ea72806e1e5bcc3e
   language_server-protocol (3.17.0.5) sha256=fd1e39a51a28bf3eec959379985a72e296e9f9acfce46f6a79d31ca8760803cc
   letter_thief (0.4.0)
   lint_roller (1.1.0) sha256=2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87
@@ -542,12 +541,12 @@ CHECKSUMS
   pp (0.6.3) sha256=2951d514450b93ccfeb1df7d021cae0da16e0a7f95ee1e2273719669d0ab9df6
   prettyprint (0.2.0) sha256=2bc9e15581a94742064a3cc8b0fb9d45aae3d03a1baa6ef80922627a0766f193
   prism (1.9.0) sha256=7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85
-  proscenium (0.24.0) sha256=dfa1168b6976bbac9245f160824d0667cdca98ddf0b5ee24ff266444d3352869
-  proscenium (0.24.0-aarch64-linux) sha256=8d8b21ed1f7a0950e9c15b6b4d60be419979d47e4a39d6323f2bcf740d1625c7
-  proscenium (0.24.0-arm64-darwin) sha256=b59cff4a80146285352fd2eb727bb5d9152bb5815529236660fc2fc45dbf8d09
-  proscenium (0.24.0-x86_64-darwin) sha256=f17280aa94fc664050f1a91ef00d8ee5541000627630a79d97a4722c73e3d7e2
-  proscenium (0.24.0-x86_64-linux) sha256=a313d4f919f2e11ffae7f968befeba9168c995e2cec393e028716ab4981de078
-  proscenium-phlex (0.6.0) sha256=e18cc2a7e68b5e6e87664348900120f5c0e8d5557410ec800a198bea76162ea9
+  proscenium (0.24.1) sha256=5199fbf567c302f59ee84467b7f1407589d8f228a94e4d9a105f9ae4af77859c
+  proscenium (0.24.1-aarch64-linux) sha256=0c943cc759186681bf9a8eefdf07746bd1471188b3e79e45e6965acf6092d16f
+  proscenium (0.24.1-arm64-darwin) sha256=36813a36a818ec6e69e7caf47b4638c2d331ccf9c55d2bcd92acb930be417230
+  proscenium (0.24.1-x86_64-darwin) sha256=477da176d58faf2b6ba057420b4e99957b080f1bac74fe2d2e2bfa5d725f80c5
+  proscenium (0.24.1-x86_64-linux) sha256=1e556ea4fdbc6c9dc61fdc3704fa15e4ea4659088ad1f01ab45b8c579f8a3e59
+  proscenium-phlex (0.6.1) sha256=6f8cbd8890d0e5a61575c0f3b76712c97ce0c6639b3ad932b0c81ba3dae97ab0
   proscenium-ui (0.2.1)
   psych (5.3.1) sha256=eb7a57cef10c9d70173ff74e739d843ac3b2c019a003de48447b2963d81b1974
   public_suffix (7.0.5) sha256=1a8bb08f1bbea19228d3bed6e5ed908d1cb4f7c2726d18bd9cadf60bc676f623
