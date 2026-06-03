@@ -1,5 +1,0 @@
-[tools]
-caddy = "latest"
-
-[env]
-_.file = [".env", ".env.local"]
