@@ -1,4 +1,38 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Starts Docker Compose services during Rails boot (non-production only).
+# Set DOCKER_SERVICES env var with comma-separated service names (e.g., "redis,postgres") to
+# auto-manage Docker dependencies instead of running `make services` manually.
+#
+# Uses `docker compose` CLI directly so that all Rails processes (server, test, console) share
+# the same containers via the default compose project name. Only `rails server` stops containers
+# on exit; test runs leave them running for reuse.
+#
+# Currently only supports Redis and Postgres, but can be extended to other services as needed.
+# Services must be defined in a `docker-compose.yml` file at the root of the Rails project.
+#
+require 'dotenv'
+docker_services = ENV.fetch('DOCKER_SERVICES', Dotenv.parse('.env.local')['DOCKER_SERVICES'])&.strip
+
+if docker_services && !docker_services.empty? # rubocop:disable Rails/Present
+  services = docker_services.split(',').map(&:strip)
+
+  # `docker compose up -d --wait` is idempotent: no-op if containers already running.
+  # Uses the default project name (directory name), so all processes share containers,
+  # including those started by `make services`.
+  system('docker', 'compose', 'up', '-d', '--wait', *services, exception: true)
+
+  services.each do |svc|
+    raise "Unsupported service #{svc} in DOCKER_SERVICES" if svc != 'redis'
+
+    output = `docker compose port redis 6379 2>/dev/null`.strip
+    port = output.split(':').last if $?.success? && output.include?(':') # rubocop:disable Style/SpecialGlobalVars
+    raise 'Failed to get Redis port — is the container running?' if !port
+
+    ENV['REDIS_URL'] = "redis://localhost:#{port}"
+    puts "=> Redis container running at #{ENV.fetch('REDIS_URL', nil)}"
+  end
+end
+
 exec 'bundle', 'exec', 'dotenv', '-f', '.env,.env.local', './bin/rails', *ARGV
