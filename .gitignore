@@ -38,5 +38,7 @@
 /.claude/worktrees
 /.claude/settings.local.json
 
+/.codex/hooks.json
+
 .gstack/
 .DS_Store
