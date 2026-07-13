@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "rubydex": {
+      "type": "stdio",
+      "command": "bundle",
+      "args": [
+        "exec",
+        "rubydex_mcp"
+      ],
+      "env": {}
+    }
+  }
+}
