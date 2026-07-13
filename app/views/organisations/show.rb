@@ -3,7 +3,7 @@
 module Views
   class Organisations::Show < Application
     controller_variable resource: :organisation
-    controller_variable :cards, :active_tab
+    controller_variable :cards, :active_tab, :tab_counts
 
     def view_template
       main do
@@ -18,7 +18,7 @@ module Views
         end
 
         section do
-          render Components::Card::Tabs.new(@cards, active: @active_tab)
+          render Components::Card::Tabs.new(@cards, active: @active_tab, counts: @tab_counts)
         end
       end
     end

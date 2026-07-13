@@ -31,4 +31,27 @@
     color: var(--accent);
     background-color: var(--accent-soft);
   }
+
+  & .count {
+    color: var(--accent);
+    background-color: color-mix(in oklab, var(--accent) 18%, var(--bg-1));
+    border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  }
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  margin-left: calc(var(--space) / 2);
+  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background-color: var(--bg-3);
+  border: 1px solid color-mix(in oklab, var(--text-3) 28%, transparent);
+  border-radius: 999px;
 }

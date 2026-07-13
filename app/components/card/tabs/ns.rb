@@ -22,6 +22,7 @@ module Components
 
     prop :cards,  Enumerable, :positional
     prop :active, String
+    prop :counts, Hash, default: -> { {} }
 
     def view_template
       nav(class: :@base, role: 'tablist') { TABS.each { |tab| render_tab(tab) } }
@@ -42,7 +43,11 @@ module Components
           class: active ? %i[@tab @tab_active] : :@tab,
           role: 'tab',
           aria: { selected: active.to_s }
-        ) { tab[:label] }
+        ) do
+          plain tab[:label]
+          count = @counts[tab[:id]]
+          span(class: :@count) { count } if count
+        end
       end
 
       # Each tab links back to the current page, preserving its org/project context and only

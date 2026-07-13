@@ -18,6 +18,7 @@ module ControllerConcerns::CardTabs
       @cards = cards_for(@active_tab, within)
                .includes(:assignee, :creator, :organisation, :project)
                .order(created_at: :desc)
+      @tab_counts = TABS.index_with { cards_for(it, within).count }
     end
 
     def cards_for(tab, within)

@@ -22,6 +22,21 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(theirs.title)}/, response.body)
   end
 
+  test 'tab strip shows a per-tab count' do
+    Card.create!(title: 'A1', type: :feature, creator: fixture.user_two,
+                 assignee: fixture.user_one)
+    Card.create!(title: 'A2', type: :feature, creator: fixture.user_two,
+                 assignee: fixture.user_one)
+    Card.create!(title: 'C1', type: :feature, creator: fixture.user_one,
+                 assignee: fixture.user_two)
+
+    get root_path
+
+    assert_response :success
+    assert_select 'a[role=tab]', text: /Assigned to me\s*2/
+    assert_select 'a[role=tab]', text: /Created by me\s*1/
+  end
+
   test 'unknown tab falls back to assigned' do
     mine = Card.create!(title: 'Assigned to me', type: :feature, creator: fixture.user_one,
                         assignee: fixture.user_one)
