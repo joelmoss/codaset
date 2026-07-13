@@ -49,9 +49,7 @@ class CardsController < ApplicationController
       defaults
     end
 
-    def location_after_save
-      action_name == 'update' ? @resource : super
-    end
+    def location_after_save = @resource
 
     # Builds one KanbanColumn per workflow lane (todo/doing/done) for the given phase.
     # Each column carries up to PER_COLUMN_LIMIT cards plus a total count for the badge.
