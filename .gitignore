@@ -36,5 +36,7 @@
 /node_modules
 
 /.claude/worktrees
-/.cursor
+/.claude/settings.local.json
+
 .gstack/
+.DS_Store
