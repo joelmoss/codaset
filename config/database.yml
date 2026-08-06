@@ -19,7 +19,6 @@ default: &default
   # https://guides.rubyonrails.org/configuring.html#database-pooling
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
 
-
 development:
   <<: *default
   database: codaset_development
@@ -86,6 +85,4 @@ test:
 #
 production:
   <<: *default
-  database: codaset_production
-  username: codaset
-  password: <%= ENV["CODASET_DATABASE_PASSWORD"] %>
+  url: <%= ENV["DATABASE_URL"] %>
