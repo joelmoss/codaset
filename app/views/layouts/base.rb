@@ -28,7 +28,7 @@ class Views::Layouts::Base < Phlex::HTML
 
   def view_template(&)
     doctype
-    html do
+    html lang: I18n.locale.to_s do
       head
       body(&)
     end
@@ -55,10 +55,17 @@ class Views::Layouts::Base < Phlex::HTML
       csrf_meta_tags
       render Phlexible::Rails::MetaTagsComponent
 
-      link rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png'
-      # link rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png'
-      # link rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png'
-      # link rel: 'shortcut icon', href: '/favicon.ico', type: 'image/x-icon'
+      # Tints the browser/OS chrome (Android address bar, iOS PWA status bar, Safari tab strip) to
+      # match `--bg-0` from lib/themes/tokens.css.
+      meta name: 'theme-color', content: '#f6f5f1', media: '(prefers-color-scheme: light)'
+      meta name: 'theme-color', content: '#0b0b0e', media: '(prefers-color-scheme: dark)'
+
+      # Icons are generated from public/images/mark.svg by `rake favicons` — see lib/tasks.
+      # The explicit `sizes` on the ICO is what stops Chrome preferring it over the SVG.
+      link rel: 'icon', href: '/favicon.ico', sizes: '32x32'
+      link rel: 'icon', href: '/icon.svg', type: 'image/svg+xml'
+      link rel: 'apple-touch-icon', href: '/apple-touch-icon.png'
+      link rel: 'manifest', href: '/site.webmanifest'
 
       include_common_styles
       include_assets
