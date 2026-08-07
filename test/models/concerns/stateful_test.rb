@@ -23,62 +23,63 @@ class StatefulTest < ActiveSupport::TestCase
     end
   end
 
-  setup do
-    @record = StatefulRecord.create!(title: 'Test record')
-  end
+  # Memoised rather than built in a `setup` block: since with_model 2.3.0 the minitest lifecycle
+  # runs the framework's setup callbacks *before* it defines the model constant, so a `setup` block
+  # referencing `StatefulRecord` raises NameError.
+  def record = @record ||= StatefulRecord.create!(title: 'Test record')
 
   test 'current_state returns initial_state when no transitions exist' do
-    assert_equal('pending', @record.current_state)
-    assert_nil(@record.current_transition)
+    assert_equal('pending', record.current_state)
+    assert_nil(record.current_transition)
   end
 
   test 'can_transition_to? is true for permitted transitions from current state' do
-    assert(@record.can_transition_to?('pending_submission'))
-    assert(@record.can_transition_to?('failed'))
+    assert(record.can_transition_to?('pending_submission'))
+    assert(record.can_transition_to?('failed'))
   end
 
   test 'can_transition_to? is false for transitions not in the graph' do
-    assert_not(@record.can_transition_to?('submitted'))
-    assert_not(@record.can_transition_to?('paid_out'))
-    assert_not(@record.can_transition_to?('nonexistent'))
+    assert_not(record.can_transition_to?('submitted'))
+    assert_not(record.can_transition_to?('paid_out'))
+    assert_not(record.can_transition_to?('nonexistent'))
   end
 
   test 'can_transition_to? is false from a terminal state' do
-    @record.transition_to!('failed')
+    record.transition_to!('failed')
 
-    assert_not(@record.can_transition_to?('pending'))
-    assert_not(@record.can_transition_to?('submitted'))
+    assert_not(record.can_transition_to?('pending'))
+    assert_not(record.can_transition_to?('submitted'))
   end
 
   test 'transition_to! creates a transition with to_state and most_recent set' do
-    assert_difference -> { @record.transitions.count }, 1 do
-      @record.transition_to!('pending_submission')
+    assert_difference -> { record.transitions.count }, 1 do
+      record.transition_to!('pending_submission')
     end
 
-    transition = @record.current_transition
+    transition = record.current_transition
 
     assert_equal('pending_submission', transition.to_state)
     assert(transition.most_recent)
-    assert_equal('pending_submission', @record.current_state)
+    assert_equal('pending_submission', record.current_state)
   end
 
   test 'transition_to! unsets most_recent on the previous transition' do
-    @record.transition_to!('pending_submission')
-    previous = @record.current_transition
+    record.transition_to!('pending_submission')
+    previous = record.current_transition
 
-    @record.transition_to!('submitted')
+    record.transition_to!('submitted')
 
     assert_nil(previous.reload.most_recent)
-    assert_equal('submitted', @record.current_state)
-    assert_equal(1, @record.transitions.where(most_recent: true).count)
+    assert_equal('submitted', record.current_state)
+    assert_equal(1, record.transitions.where(most_recent: true).count)
   end
 
   test 'transition_to! assigns monotonically increasing sort_keys' do
-    @record.transition_to!('pending_submission')
-    @record.transition_to!('submitted')
-    @record.transition_to!('paid_out')
+    record.transition_to!('pending_submission')
+    record.transition_to!('submitted')
+    record.transition_to!('paid_out')
 
-    sort_keys = @record.transitions.pluck(:sort_key)
+    sort_keys = record.transitions.pluck(:sort_key)
 
     assert_equal(sort_keys.sort, sort_keys)
     assert_equal(sort_keys.uniq, sort_keys)
@@ -86,76 +87,76 @@ class StatefulTest < ActiveSupport::TestCase
   end
 
   test 'transition_to! persists metadata' do
-    @record.transition_to!('pending_submission', metadata: { 'reason' => 'manual' })
+    record.transition_to!('pending_submission', metadata: { 'reason' => 'manual' })
 
-    assert_equal({ 'reason' => 'manual' }, @record.current_transition.metadata)
+    assert_equal({ 'reason' => 'manual' }, record.current_transition.metadata)
   end
 
   test 'transition_to! defaults metadata to an empty hash' do
-    @record.transition_to!('pending_submission')
+    record.transition_to!('pending_submission')
 
-    assert_equal({}, @record.current_transition.metadata)
+    assert_equal({}, record.current_transition.metadata)
   end
 
   test 'transition_to! raises InvalidTransition for a disallowed target' do
     assert_raises(ModelConcerns::Stateful::InvalidTransition) do
-      @record.transition_to!('paid_out')
+      record.transition_to!('paid_out')
     end
 
-    assert_equal(0, @record.transitions.count)
-    assert_equal('pending', @record.current_state)
+    assert_equal(0, record.transitions.count)
+    assert_equal('pending', record.current_state)
   end
 
   test 'transition_to! raises InvalidTransition from a terminal state' do
-    @record.transition_to!('failed')
+    record.transition_to!('failed')
 
     assert_raises(ModelConcerns::Stateful::InvalidTransition) do
-      @record.transition_to!('pending')
+      record.transition_to!('pending')
     end
   end
 
   test 'transitions association is ordered by sort_key ascending' do
-    @record.transition_to!('pending_submission')
-    @record.transition_to!('submitted')
-    @record.transition_to!('failed')
+    record.transition_to!('pending_submission')
+    record.transition_to!('submitted')
+    record.transition_to!('failed')
 
     assert_equal(%w[pending_submission submitted failed],
-                 @record.transitions.reload.pluck(:to_state))
+                 record.transitions.reload.pluck(:to_state))
   end
 
   test 'time_in_current_state is nil before any transition' do
-    assert_nil(@record.time_in_current_state)
+    assert_nil(record.time_in_current_state)
   end
 
   test 'time_in_current_state returns elapsed time since the latest transition' do
     freeze_time do
-      @record.transition_to!('pending_submission')
+      record.transition_to!('pending_submission')
 
       travel 30.seconds
 
-      assert_in_delta(30.0, @record.time_in_current_state, 1.0)
+      assert_in_delta(30.0, record.time_in_current_state, 1.0)
     end
   end
 
   test 'entered_state_at returns the first time the given state was entered' do
     first_time = Time.current
 
-    travel_to(first_time) { @record.transition_to!('pending_submission') }
-    travel_to(first_time + 1.minute) { @record.transition_to!('failed') }
+    travel_to(first_time) { record.transition_to!('pending_submission') }
+    travel_to(first_time + 1.minute) { record.transition_to!('failed') }
 
-    assert_in_delta(first_time, @record.entered_state_at('pending_submission'), 1.second)
+    assert_in_delta(first_time, record.entered_state_at('pending_submission'), 1.second)
   end
 
   test 'entered_state_at is nil when the state was never entered' do
-    assert_nil(@record.entered_state_at('paid_out'))
+    assert_nil(record.entered_state_at('paid_out'))
   end
 
   test 'destroying the record destroys its transitions' do
-    @record.transition_to!('pending_submission')
-    @record.transition_to!('submitted')
+    record.transition_to!('pending_submission')
+    record.transition_to!('submitted')
 
     assert_difference -> { Transition.count }, -2 do
-      @record.destroy
+      record.destroy
     end
   end
 
@@ -166,65 +167,65 @@ class StatefulTest < ActiveSupport::TestCase
   end
 
   test 'state reads as current_state when nothing is pending' do
-    assert_equal('pending', @record.state)
+    assert_equal('pending', record.state)
 
-    @record.transition_to!('pending_submission')
+    record.transition_to!('pending_submission')
 
-    assert_equal('pending_submission', @record.state)
+    assert_equal('pending_submission', record.state)
   end
 
   test 'state reads as the pending value once assigned, until save clears it' do
-    @record.state = 'pending_submission'
+    record.state = 'pending_submission'
 
-    assert_equal('pending_submission', @record.state)
-    assert_equal('pending', @record.current_state)
+    assert_equal('pending_submission', record.state)
+    assert_equal('pending', record.current_state)
   end
 
   test 'state= followed by save records a transition' do
-    assert_difference -> { @record.transitions.count }, 1 do
-      @record.state = 'pending_submission'
-      assert(@record.save)
+    assert_difference -> { record.transitions.count }, 1 do
+      record.state = 'pending_submission'
+      assert(record.save)
     end
 
-    assert_equal('pending_submission', @record.current_state)
-    assert_nil(@record.instance_variable_get(:@pending_state))
+    assert_equal('pending_submission', record.current_state)
+    assert_nil(record.instance_variable_get(:@pending_state))
   end
 
   test 'update can change attributes and state in a single call' do
-    assert(@record.update(title: 'Renamed', state: 'pending_submission'))
+    assert(record.update(title: 'Renamed', state: 'pending_submission'))
 
-    assert_equal('Renamed', @record.reload.title)
-    assert_equal('pending_submission', @record.current_state)
+    assert_equal('Renamed', record.reload.title)
+    assert_equal('pending_submission', record.current_state)
   end
 
   test 'save fails with a validation error when the target state is unreachable' do
-    @record.state = 'paid_out'
+    record.state = 'paid_out'
 
-    assert_not(@record.valid?)
-    assert(@record.errors.added?(:state, :unreachable, from: 'pending', to: 'paid_out'))
+    assert_not(record.valid?)
+    assert(record.errors.added?(:state, :unreachable, from: 'pending', to: 'paid_out'))
 
-    assert_no_difference -> { @record.transitions.count } do
-      assert_not(@record.save)
+    assert_no_difference -> { record.transitions.count } do
+      assert_not(record.save)
     end
 
-    assert_equal('pending', @record.reload.current_state)
+    assert_equal('pending', record.reload.current_state)
   end
 
   test 'state= to the current state is a no-op on save' do
-    @record.transition_to!('pending_submission')
+    record.transition_to!('pending_submission')
 
-    assert_no_difference -> { @record.transitions.count } do
-      @record.state = 'pending_submission'
-      assert(@record.save)
+    assert_no_difference -> { record.transitions.count } do
+      record.state = 'pending_submission'
+      assert(record.save)
     end
   end
 
   test 'state= passes transition_metadata from the host model' do
     StatefulRecord.define_method(:transition_metadata) { { 'reason' => 'attr-api' } }
 
-    @record.update!(state: 'pending_submission')
+    record.update!(state: 'pending_submission')
 
-    assert_equal({ 'reason' => 'attr-api' }, @record.current_transition.metadata)
+    assert_equal({ 'reason' => 'attr-api' }, record.current_transition.metadata)
   ensure
     StatefulRecord.remove_method(:transition_metadata)
   end
@@ -249,29 +250,27 @@ class StatefulTest < ActiveSupport::TestCase
       end
     end
 
-    setup do
-      @record = WildcardRecord.create!(title: 'Wildcard record')
-    end
+    def record = @record ||= WildcardRecord.create!(title: 'Wildcard record')
 
     test 'can_transition_to? is true for any state defined in the graph' do
-      assert(@record.can_transition_to?('review'))
-      assert(@record.can_transition_to?('published'))
-      assert(@record.can_transition_to?('archived'))
+      assert(record.can_transition_to?('review'))
+      assert(record.can_transition_to?('published'))
+      assert(record.can_transition_to?('archived'))
     end
 
     test 'can_transition_to? is false for states not defined in the graph' do
-      assert_not(@record.can_transition_to?('nonexistent'))
+      assert_not(record.can_transition_to?('nonexistent'))
     end
 
     test 'transition_to! permits any state defined in the graph' do
-      @record.transition_to!('published')
+      record.transition_to!('published')
 
-      assert_equal('published', @record.current_state)
+      assert_equal('published', record.current_state)
     end
 
     test 'transition_to! raises InvalidTransition for states not in the graph' do
       assert_raises(ModelConcerns::Stateful::InvalidTransition) do
-        @record.transition_to!('nonexistent')
+        record.transition_to!('nonexistent')
       end
     end
   end
