@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module Views
-  class Home::LandingPage < Application
+  class Pages::LandingPage < Application
+    def theme = 'dark'
+
     def view_template
       main do
         img src: '/images/mark.svg', width: 60

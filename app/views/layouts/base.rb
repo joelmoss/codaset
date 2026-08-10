@@ -28,11 +28,21 @@ class Views::Layouts::Base < Phlex::HTML
 
   def view_template(&)
     doctype
-    html lang: I18n.locale.to_s do
+    html(**html_attributes) do
       head
       body(&)
     end
   end
+
+  # A view (or its controller) can force `data-theme` on `<html>` to override the OS-preferred
+  # color scheme — e.g. the landing page and workroom force dark mode.
+  def html_attributes
+    attrs = { lang: I18n.locale.to_s }
+    attrs[:data] = { theme: } if theme
+    attrs
+  end
+
+  def theme = @view.try(:theme) || controller.try(:theme)
 
   def page_title = view_context.breadcrumbs_for_title(primary: true).presence || 'Codaset'
 
@@ -56,9 +66,14 @@ class Views::Layouts::Base < Phlex::HTML
       render Phlexible::Rails::MetaTagsComponent
 
       # Tints the browser/OS chrome (Android address bar, iOS PWA status bar, Safari tab strip) to
-      # match `--bg-0` from lib/themes/tokens.css.
-      meta name: 'theme-color', content: '#f6f5f1', media: '(prefers-color-scheme: light)'
-      meta name: 'theme-color', content: '#0b0b0e', media: '(prefers-color-scheme: dark)'
+      # match `--bg-0` from lib/themes/tokens.css. A forced theme skips the media queries so the
+      # chrome tint doesn't fight the OS preference when the page itself doesn't.
+      if theme
+        meta name: 'theme-color', content: theme == 'dark' ? '#0b0b0e' : '#f6f5f1'
+      else
+        meta name: 'theme-color', content: '#f6f5f1', media: '(prefers-color-scheme: light)'
+        meta name: 'theme-color', content: '#0b0b0e', media: '(prefers-color-scheme: dark)'
+      end
 
       # Icons are generated from public/images/mark.svg by `rake favicons` — see lib/tasks.
       # The explicit `sizes` on the ICO is what stops Chrome preferring it over the SVG.

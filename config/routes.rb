@@ -10,6 +10,8 @@ Rails.application.routes.draw do
   # 500. Can be used by load balancers and uptime monitors to verify that the app is live.
   get 'up' => 'rails/health#show', as: :rails_health_check
 
+  get 'workroom' => 'pages#workroom'
+
   if ENV.key?('WIP')
     resource :session, only: %i[new create destroy] do
       get :verify
@@ -26,6 +28,6 @@ Rails.application.routes.draw do
     # Defines the root path route ("/")
     root 'home#show'
   else
-    root 'home#landing_page'
+    root 'pages#landing_page'
   end
 end
