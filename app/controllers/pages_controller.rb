@@ -6,7 +6,7 @@ class PagesController < ApplicationController
   before_action { @layout = Views::Layouts::Base }
 
   meta_tag :description,
-           'Workroom is a native Mac development environment for parallel agentic work. Give ' \
-           'every task an isolated Git worktree or Jujutsu workspace.',
+           'Workroom is a native macOS IDE with the terminal at its heart. Run agents, servers, ' \
+           'tests and reviews across multiple projects and isolated Git or Jujutsu workrooms.',
            only: :workroom
 end
