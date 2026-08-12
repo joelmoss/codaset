@@ -6,10 +6,13 @@ module Views
     def page_title = 'Workroom — Native macOS development environment'
 
     FEATURES = [
-      'Multiple projects', 'Multiple workrooms', 'Git/Jujutsu support', 'Pull requests',
-      'File explorer', 'Multiple terminals, multiple tabs', 'Split view', 'Persistent layout',
-      'Live activity + notifications', 'Custom run command', 'Setup/teardown hooks',
-      'Quick Terminal', 'Quick switcher', 'Keyboard shortcuts', 'Themes'
+      'Multiple projects', 'Multiple workrooms', 'Multiple terminals', 'Git/Jujutsu support',
+      'Pull, push, and commit', 'Automatic fetch', 'Changeset with diffs',
+      'Github PR\'s and CI status', 'Syntax highlighted diffs', 'Terminal scrollback search',
+      'File explorer with syntax highlighting', 'Split terminals', 'Persistent layouts',
+      'Live activity + notifications', 'Custom run commands with Start, stop, restart',
+      'Workroom setup/teardown hooks', 'Quick Terminal', 'Quick workroom & tab switcher',
+      'Keyboard shortcuts for everything', '119 full dark/light themes', 'Quick theme switcher'
     ].freeze
 
     # Phlex renders block content with the block's original lexical `self`, not the tag it's
