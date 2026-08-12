@@ -63,9 +63,9 @@ module Views
             end
 
             a class: 'header-download',
-              href: 'https://github.com/joelmoss/workroom/releases/latest' do
+              href: download_url do
               download_icon
-              plain 'Download'
+              plain "Download #{latest_version}"
             end
           end
         end
@@ -160,7 +160,10 @@ module Views
           div(class: 'close-signal', aria: { hidden: 'true' }) { 8.times { span } }
           div do
             h2(id: 'download-title') { 'Make room for the next task.' }
-            p { 'Download Workroom for macOS 15 or later on Apple silicon + Intel.' }
+            p do
+              plain "Download #{latest_version}, the latest beta, for macOS 15 or later " \
+                    'on Apple silicon + Intel.'
+            end
           end
           a(class: 'button button-primary button-large', href: download_url) do
             download_icon
@@ -176,7 +179,14 @@ module Views
         end
       end
 
-      def download_url = 'https://github.com/joelmoss/workroom/releases/latest'
+      def latest_version = 'v2.0.0-beta.24'
+
+      def download_url
+        version_number = latest_version.delete_prefix('v')
+
+        "https://github.com/joelmoss/workroom/releases/download/#{latest_version}/" \
+          "workroom-macos-app_#{version_number}.dmg"
+      end
 
       def download_icon = render DownloadIcon.new
   end
