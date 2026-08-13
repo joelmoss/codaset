@@ -2,8 +2,45 @@
 
 module Views
   class Pages::Workroom < Application
+    PAGE_TITLE = 'Workroom — Native macOS development environment'
+    PAGE_DESCRIPTION =
+      'Workroom is a native macOS IDE with the terminal at its heart. Run agents, servers, ' \
+      'tests and reviews across multiple projects and isolated Git or Jujutsu workrooms.'
+    SOCIAL_IMAGE_PATH = '/images/workroom-social.png'
+    SOCIAL_IMAGE_ALT =
+      'The Workroom logo over the Workroom macOS app showing projects, split terminals, a ' \
+      'syntax-highlighted diff, pull-request status, and notifications.'
+
     def theme = 'dark'
-    def page_title = 'Workroom — Native macOS development environment'
+    def page_title = PAGE_TITLE
+
+    def social_meta_tags
+      page_url = "#{request.base_url}/workroom"
+      image_url = "#{request.base_url}#{SOCIAL_IMAGE_PATH}"
+
+      {
+        property: {
+          'og:site_name' => 'Workroom',
+          'og:title' => PAGE_TITLE,
+          'og:description' => PAGE_DESCRIPTION,
+          'og:type' => 'website',
+          'og:url' => page_url,
+          'og:image' => image_url,
+          'og:image:secure_url' => image_url,
+          'og:image:type' => 'image/png',
+          'og:image:width' => '1200',
+          'og:image:height' => '630',
+          'og:image:alt' => SOCIAL_IMAGE_ALT
+        },
+        name: {
+          'twitter:card' => 'summary_large_image',
+          'twitter:title' => PAGE_TITLE,
+          'twitter:description' => PAGE_DESCRIPTION,
+          'twitter:image' => image_url,
+          'twitter:image:alt' => SOCIAL_IMAGE_ALT
+        }
+      }
+    end
 
     FEATURES = [
       'Multiple projects', 'Multiple workrooms', 'Multiple terminals', 'Git/Jujutsu support',

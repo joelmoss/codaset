@@ -64,6 +64,7 @@ class Views::Layouts::Base < Phlex::HTML
       csp_meta_tag
       csrf_meta_tags
       render Phlexible::Rails::MetaTagsComponent
+      render_social_meta_tags
 
       # Tints the browser/OS chrome (Android address bar, iOS PWA status bar, Safari tab strip) to
       # match `--bg-0` from lib/themes/tokens.css. A forced theme skips the media queries so the
@@ -104,5 +105,14 @@ class Views::Layouts::Base < Phlex::HTML
       filepath = Rails.root.join('lib/common.css').to_s
       filepath = Array(Proscenium::Resolver.resolve(filepath)).first
       stylesheet_link_tag(filepath.delete_prefix('/'), extname: false)
+    end
+
+    # Social metadata uses `property` for Open Graph and `name` for Twitter/X. The generic
+    # controller meta-tag helper only emits `name`, so views can opt in to the richer structure
+    # needed by social crawlers.
+    def render_social_meta_tags
+      @view&.try(:social_meta_tags)&.each do |attribute, tags|
+        tags.each { |name, content| meta(**{ attribute => name, content: }) }
+      end
     end
 end

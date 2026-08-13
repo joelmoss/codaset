@@ -6,7 +6,6 @@ class PagesController < ApplicationController
   before_action { @layout = Views::Layouts::Base }
 
   meta_tag :description,
-           'Workroom is a native macOS IDE with the terminal at its heart. Run agents, servers, ' \
-           'tests and reviews across multiple projects and isolated Git or Jujutsu workrooms.',
+           Views::Pages::Workroom::PAGE_DESCRIPTION,
            only: :workroom
 end
