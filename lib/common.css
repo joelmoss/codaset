@@ -1,3 +1,32 @@
 @import "./themes/tokens.css";
 @import "./themes/elements.css";
 @import "sourdough-toast/src/sourdough-toast.css";
+
+/*
+ * sourdough-toast hardcodes a light palette, keyed off a `data-theme` attribute whose
+ * value we never change. The toast actually shown to users is booted by pui-flash
+ * (Proscenium::UI::Flash), whose own copy of this stylesheet is sideloaded *after*
+ * this file, so matching its selector's specificity isn't enough to win on source
+ * order — outrank it with `:root [data-sourdough-toaster]` instead.
+ */
+:root [data-sourdough-toaster][data-theme] {
+  --background: var(--bg-2);
+  --foreground: var(--text-1);
+  --border-color: var(--line-2);
+
+  --success-bg: light-dark(hsl(143, 85%, 96%), hsl(150, 100%, 6%));
+  --success-border: light-dark(hsl(145, 92%, 91%), hsl(147, 100%, 12%));
+  --success-text: light-dark(hsl(140, 100%, 27%), hsl(150, 86%, 65%));
+
+  --info-bg: light-dark(hsl(208, 100%, 97%), hsl(215, 100%, 6%));
+  --info-border: light-dark(hsl(221, 91%, 91%), hsl(223, 100%, 12%));
+  --info-text: light-dark(hsl(210, 92%, 45%), hsl(216, 87%, 65%));
+
+  --warning-bg: light-dark(hsl(49, 100%, 97%), hsl(64, 100%, 6%));
+  --warning-border: light-dark(hsl(49, 91%, 91%), hsl(60, 100%, 12%));
+  --warning-text: light-dark(hsl(31, 92%, 45%), hsl(46, 87%, 65%));
+
+  --error-bg: light-dark(hsl(359, 100%, 97%), hsl(358, 76%, 10%));
+  --error-border: light-dark(hsl(359, 100%, 94%), hsl(357, 89%, 16%));
+  --error-text: light-dark(hsl(360, 100%, 45%), hsl(358, 100%, 81%));
+}
