@@ -84,6 +84,14 @@
   --accent-line: light-dark(rgba(204, 90, 31, 0.28), rgba(240, 138, 75, 0.32));
   --on-accent: #ffffff;
 
+  /* Neutral default button: mid-gray background, darker/lighter than the page rather
+     than near-black/near-white — dark-on-light in light mode, light-on-dark in dark
+     mode. Dark side is lighter than `--text-2`'s dark value so the button reads
+     clearly against the near-black page bg. Links, focus rings, and status colors
+     are untouched and keep `--accent`. */
+  --accent-button: light-dark(#5b574d, #c9cad2);
+  --on-accent-button: var(--bg-0);
+
   --st-backlog: light-dark(#8b8678, #74767f);
   --st-todo: light-dark(#5b574d, #a6a8b3);
   --st-doing: light-dark(#c87a1c, #f0a13a);
