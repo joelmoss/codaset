@@ -190,11 +190,15 @@ a:hover {
 
 a:focus-visible,
 button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
 summary:focus-visible {
   outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid var(--line-3);
   outline-offset: 0;
 }
 
