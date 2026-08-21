@@ -349,6 +349,16 @@ select {
   margin-bottom: 0.25rem;
 }
 
+/* Views use `br` as a spacer between stacked form controls. Browsers ignore `display`
+   on `br` (it can't be turned into a real box), and a lone line break by itself
+   contributes no height when the preceding control is taller than a text line — so
+   space the element before it instead of trying to size the `br` itself. Must come
+   after the base input/textarea/select rule above: both match at equal specificity,
+   so source order decides the tie. */
+:has(+ br) {
+  margin-bottom: var(--space);
+}
+
 input[type="file"] {
   padding: 0.25rem;
 }
