@@ -6,23 +6,21 @@ module Views
     include Phlex::Rails::Helpers::EmailField
 
     def view_template
-      main do
-        h1 { 'Sign in' }
-        p { "We'll email you a sign-in code." }
+      h1 { 'Sign in' }
+      p { "We'll email you a sign-in code, even if you've not yet signed up!" }
 
-        form_with url: one_time_passcodes_path do |form|
-          whitespace
-          form.email_field :email_address,
-                           required: true,
-                           autofocus: true,
-                           autocomplete: 'username',
-                           placeholder: 'Enter your email address',
-                           value: params[:email_address]
+      form_with url: one_time_passcodes_path do |form|
+        whitespace
+        form.email_field :email_address,
+                         required: true,
+                         autofocus: true,
+                         autocomplete: 'username',
+                         placeholder: 'Enter your email address',
+                         value: params[:email_address]
 
-          br
+        br
 
-          plain form.submit 'Email me a code'
-        end
+        plain form.submit 'Email me a code'
       end
     end
   end
