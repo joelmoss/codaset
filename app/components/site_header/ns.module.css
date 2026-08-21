@@ -3,7 +3,7 @@
   border-bottom: 1px solid var(--line-1);
   padding: 10px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: calc(var(--space) * 2);
 }
 
