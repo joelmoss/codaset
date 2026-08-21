@@ -10,7 +10,7 @@ module Components
     def view_template
       header class: :@base do
         div class: :@wordmark do
-          a(href: :root) { 'Codaset' }
+          a(href: :root) { img(src: '/images/mark.svg', alt: 'Codaset', class: :@mark) }
         end
 
         if Current.user

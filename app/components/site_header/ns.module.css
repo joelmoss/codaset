@@ -15,12 +15,15 @@
 }
 
 .wordmark {
-  color: var(--accent);
-  font-weight: 600;
-  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
 
   a {
-    text-decoration: none;
+    display: inline-flex;
+  }
+
+  .mark {
+    height: 24px;
   }
 }
 
