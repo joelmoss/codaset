@@ -309,6 +309,10 @@ form {
   margin: 0 0 var(--space);
 }
 
+form.button_to {
+  margin: 0;
+}
+
 fieldset {
   border: 1px solid var(--line-2);
   border-radius: var(--radius);
@@ -452,6 +456,40 @@ a[data-variant-button] {
 a[data-variant-button],
 a[data-variant-button]:hover {
   text-decoration: none;
+}
+
+form[data-as="link"] {
+  display: inline;
+}
+
+button[data-as="link"],
+input[type="submit"][data-as="link"],
+form[data-as="link"] button,
+form[data-as="link"] input[type="submit"] {
+  display: inline;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+button[data-as="link"]:hover:not(:disabled),
+input[type="submit"][data-as="link"]:hover:not(:disabled),
+form[data-as="link"] button:hover:not(:disabled),
+form[data-as="link"] input[type="submit"]:hover:not(:disabled) {
+  color: var(--text-1);
+  filter: none;
+}
+
+button[data-as="link"]:active:not(:disabled),
+input[type="submit"][data-as="link"]:active:not(:disabled),
+form[data-as="link"] button:active:not(:disabled),
+form[data-as="link"] input[type="submit"]:active:not(:disabled) {
+  filter: none;
 }
 
 input[type="reset"],

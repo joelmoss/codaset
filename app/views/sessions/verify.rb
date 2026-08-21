@@ -3,7 +3,7 @@
 module Views
   class Sessions::Verify < Application
     include Phlex::Rails::Helpers::FormWith
-    include Phlex::Rails::Helpers::LinkTo
+    include Phlex::Rails::Helpers::ButtonTo
 
     def view_template
       h1 { 'Check your email' }
@@ -34,14 +34,14 @@ module Views
       if one_time_passcode
         br
 
-        form_with url: one_time_passcodes_path do |form|
-          form.hidden_field :email_address, value: one_time_passcode.email_address
-          form.submit 'Resend code'
-        end
+        button_to 'Resend code', one_time_passcodes_path,
+                  params: { email_address: one_time_passcode.email_address },
+                  form: { data: { as: 'link' } }
+        plain ' or '
+        a(href: :new_session) { 'use a different email' }
+      else
+        a(href: :new_session) { 'Use a different email' }
       end
-
-      br
-      link_to 'Use a different email', new_session_path
 
       render_dev_otp_reveal
     end
