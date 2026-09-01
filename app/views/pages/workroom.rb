@@ -216,7 +216,7 @@ module Views
         end
       end
 
-      def latest_version = 'v2.0.0-beta.25'
+      def latest_version = 'v2.0.0-beta.28'
 
       def download_url
         version_number = latest_version.delete_prefix('v')
