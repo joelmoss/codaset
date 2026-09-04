@@ -3,42 +3,40 @@
 require 'test_helper'
 
 class OrganisationsControllerTest < ActionDispatch::IntegrationTest
-  fixture 'default'
-
   setup do
-    sign_in_as(fixture.user_one)
+    sign_in_as(users(:one))
   end
 
   test 'edit renders for a member of the organisation' do
-    get edit_organisation_path(fixture.organisation_one)
+    get edit_organisation_path(organisations(:acme))
 
     assert_response :success
   end
 
   test 'show lists cards under the same tabs as home, scoped to the organisation' do
     other_org = member_of('Beta Inc')
-    here  = Card.create!(title: 'Acme assigned', type: :feature, creator: fixture.user_one,
-                         assignee: fixture.user_one, organisation: fixture.organisation_one)
-    other = Card.create!(title: 'Beta assigned', type: :feature, creator: fixture.user_one,
-                         assignee: fixture.user_one, organisation: other_org)
+    here  = Card.create!(title: 'Acme assigned', type: :feature, creator: users(:one),
+                         assignee: users(:one), organisation: organisations(:acme))
+    other = Card.create!(title: 'Beta assigned', type: :feature, creator: users(:one),
+                         assignee: users(:one), organisation: other_org)
 
-    get organisation_path(fixture.organisation_one)
+    get organisation_path(organisations(:acme))
 
     assert_response :success
     assert_match here.title, response.body
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
     # Tabs link back to this org rather than the home dashboard.
-    assert_match organisation_path(fixture.organisation_one, tab: 'triage'), response.body
+    assert_match organisation_path(organisations(:acme), tab: 'triage'), response.body
   end
 
   test 'show triage tab scopes triage cards to the organisation' do
     other_org = member_of('Beta Inc')
-    here  = Card.create!(title: 'Acme triage', type: :feature, creator: fixture.user_one,
-                         organisation: fixture.organisation_one)
-    other = Card.create!(title: 'Beta triage', type: :feature, creator: fixture.user_one,
+    here  = Card.create!(title: 'Acme triage', type: :feature, creator: users(:one),
+                         organisation: organisations(:acme))
+    other = Card.create!(title: 'Beta triage', type: :feature, creator: users(:one),
                          organisation: other_org)
 
-    get organisation_path(fixture.organisation_one, tab: 'triage')
+    get organisation_path(organisations(:acme), tab: 'triage')
 
     assert_response :success
     assert_match here.title, response.body
@@ -46,48 +44,48 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'edit 404s for organisations the user is not a member of' do
-    get edit_organisation_path(fixture.organisation_two)
+    get edit_organisation_path(organisations(:globex))
 
     assert_response :not_found
   end
 
   test 'update renames the organisation and flashes the update notice' do
-    patch organisation_path(fixture.organisation_one),
+    patch organisation_path(organisations(:acme)),
           params: { organisation: { name: 'Renamed Co' } }
 
     assert_redirected_to organisations_path
-    assert_equal 'Renamed Co', fixture.organisation_one.reload.name
+    assert_equal 'Renamed Co', organisations(:acme).reload.name
     assert_equal I18n.t('flash.organisations.update.notice'), flash[:notice]
   end
 
   test 'update with a blank name re-renders edit without persisting' do
-    patch organisation_path(fixture.organisation_one),
+    patch organisation_path(organisations(:acme)),
           params: { organisation: { name: '' } }
 
     assert_response :unprocessable_entity
-    assert_equal 'Acme', fixture.organisation_one.reload.name
+    assert_equal 'Acme', organisations(:acme).reload.name
   end
 
   test 'destroy deletes the org with its projects, cards, memberships, and flashes the notice' do
-    project = Project.create!(name: 'Onboarding', organisation: fixture.organisation_one)
-    card = Card.create!(title: 'Plan onboarding', type: :feature, creator: fixture.user_one,
-                        organisation_id: fixture.organisation_one.id)
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+    card = Card.create!(title: 'Plan onboarding', type: :feature, creator: users(:one),
+                        organisation_id: organisations(:acme).id)
 
-    delete organisation_path(fixture.organisation_one)
+    delete organisation_path(organisations(:acme))
 
     assert_redirected_to organisations_path
-    assert_nil Organisation.find_by(id: fixture.organisation_one.id)
+    assert_nil Organisation.find_by(id: organisations(:acme).id)
     assert_nil Project.find_by(id: project.id)
     assert_nil Card.find_by(id: card.id)
-    assert_empty OrganisationMembership.where(organisation_id: fixture.organisation_one.id)
+    assert_empty OrganisationMembership.where(organisation_id: organisations(:acme).id)
     assert_equal I18n.t('flash.organisations.destroy.notice'), flash[:notice]
   end
 
   test 'destroy 404s for organisations the user is not a member of' do
-    delete organisation_path(fixture.organisation_two)
+    delete organisation_path(organisations(:globex))
 
     assert_response :not_found
-    assert Organisation.exists?(fixture.organisation_two.id)
+    assert Organisation.exists?(organisations(:globex).id)
   end
 
   private
@@ -95,8 +93,8 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     # A second organisation the signed-in user belongs to, so cross-org cards clear the tenant
     # guard and the scoping assertions reflect "another org I'm a member of", not a foreign one.
     def member_of(name)
-      Organisation.create!(name:, creator: fixture.user_one).tap do |org|
-        OrganisationMembership.create!(user: fixture.user_one, organisation: org)
+      Organisation.create!(name:, creator: users(:one)).tap do |org|
+        OrganisationMembership.create!(user: users(:one), organisation: org)
       end
     end
 end

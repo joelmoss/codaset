@@ -1,0 +1,11 @@
+one_acme:
+  user: one
+  organisation: acme
+
+two_acme:
+  user: two
+  organisation: acme
+
+two_globex:
+  user: two
+  organisation: globex

@@ -5,7 +5,6 @@ ENV['RAILS_ENV'] ||= 'test'
 require_relative '../config/environment'
 require 'rails/test_help'
 require 'maxitest/autorun'
-require 'fixture_kit/minitest'
 require 'with_model'
 
 BCrypt::Engine.cost = BCrypt::Engine::MIN_COST
@@ -18,6 +17,8 @@ module ActiveSupport
     extend WithModel
 
     parallelize(workers: :number_of_processors, threshold: 1)
+
+    fixtures :all
 
     self.use_transactional_tests = true
 

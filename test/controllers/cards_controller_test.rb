@@ -3,22 +3,20 @@
 require 'test_helper'
 
 class CardsControllerTest < ActionDispatch::IntegrationTest
-  fixture 'default'
-
   setup do
-    sign_in_as(fixture.user_one)
-    @card = Card.create!(title: 'Plan onboarding', type: :feature, creator: fixture.user_one,
-                         organisation_id: fixture.organisation_one.id)
+    sign_in_as(users(:one))
+    @card = Card.create!(title: 'Plan onboarding', type: :feature, creator: users(:one),
+                         organisation_id: organisations(:acme).id)
   end
 
   test 'create accepts an assignee' do
     post cards_path,
          params: { card: { title: 'Wire payments', type: 'feature',
-                           assignee_id: fixture.user_two.id,
-                           organisation_id: fixture.organisation_one.id } }
+                           assignee_id: users(:two).id,
+                           organisation_id: organisations(:acme).id } }
 
     card = Card.find_by!(title: 'Wire payments')
-    assert_equal fixture.user_two, card.assignee
+    assert_equal users(:two), card.assignee
   end
 
   test 'create rejects an organisation_id from an org the user is not a member of' do
@@ -26,7 +24,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
       post cards_path, params: { card: {
         title: 'Cross-tenant card',
         type: 'feature',
-        organisation_id: fixture.organisation_two.id
+        organisation_id: organisations(:globex).id
       } }
     end
     assert_response :unprocessable_entity
@@ -35,16 +33,16 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test 'update rejects an organisation_id from an org the user is not a member of' do
     patch card_path(@card),
           params: { card: { title: @card.title,
-                            organisation_id: fixture.organisation_two.id } }
+                            organisation_id: organisations(:globex).id } }
 
     assert_response :unprocessable_entity
-    assert_equal fixture.organisation_one.id, @card.reload.organisation_id
+    assert_equal organisations(:acme).id, @card.reload.organisation_id
   end
 
   test 'show 404s for cards in organisations the user is not a member of' do
     other = Current.set(session: nil) do
-      Card.create!(title: 'Tenant two card', type: :feature, creator: fixture.user_two,
-                   organisation_id: fixture.organisation_two.id)
+      Card.create!(title: 'Tenant two card', type: :feature, creator: users(:two),
+                   organisation_id: organisations(:globex).id)
     end
 
     get card_path(other)
@@ -53,28 +51,28 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'create accepts an organisation and a project from that organisation' do
-    project = Project.create!(name: 'Onboarding', organisation: fixture.organisation_one)
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
 
     post cards_path, params: { card: {
       title: 'Scoped card',
       type: 'feature',
-      organisation_id: fixture.organisation_one.id,
+      organisation_id: organisations(:acme).id,
       project_id: project.id
     } }
 
     card = Card.find_by!(title: 'Scoped card')
-    assert_equal fixture.organisation_one, card.organisation
+    assert_equal organisations(:acme), card.organisation
     assert_equal project, card.project
   end
 
   test 'create rejects a project from a different organisation' do
-    project = Project.create!(name: 'Globex thing', organisation: fixture.organisation_two)
+    project = Project.create!(name: 'Globex thing', organisation: organisations(:globex))
 
     assert_no_difference -> { Card.count } do
       post cards_path, params: { card: {
         title: 'Cross-org',
         type: 'feature',
-        organisation_id: fixture.organisation_one.id,
+        organisation_id: organisations(:acme).id,
         project_id: project.id
       } }
     end
@@ -83,21 +81,21 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'edit form lists projects with organisation tags so the JS can filter them' do
-    project = Project.create!(name: 'Acme Roadmap', organisation: fixture.organisation_one)
+    project = Project.create!(name: 'Acme Roadmap', organisation: organisations(:acme))
 
     get edit_card_path(@card)
 
     assert_response :success
     assert_match(
-      /<option[^>]+value="#{project.id}"[^>]+data-organisation-id="#{fixture.organisation_one.id}"/,
+      /<option[^>]+value="#{project.id}"[^>]+data-organisation-id="#{organisations(:acme).id}"/,
       response.body
     )
   end
 
   test 'update can assign and unassign the card' do
     patch card_path(@card),
-          params: { card: { title: @card.title, assignee_id: fixture.user_two.id } }
-    assert_equal fixture.user_two, @card.reload.assignee
+          params: { card: { title: @card.title, assignee_id: users(:two).id } }
+    assert_equal users(:two), @card.reload.assignee
 
     patch card_path(@card), params: { card: { title: @card.title, assignee_id: '' } }
     assert_nil @card.reload.assignee
@@ -120,7 +118,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to card_path(@card)
     assert_equal 'dev:doing', @card.reload.current_state
-    assert_equal({ 'actor_id' => fixture.user_one.id }, @card.current_transition.metadata)
+    assert_equal({ 'actor_id' => users(:one).id }, @card.current_transition.metadata)
   end
 
   test 'update does not record a transition when the state is unchanged' do
@@ -137,8 +135,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'update reports an invalid transition without persisting either change' do
     # A bug has no planning states, so plan:doing is unreachable regardless of free movement.
-    bug = Card.create!(title: 'Crash', type: :bug, creator: fixture.user_one,
-                       organisation_id: fixture.organisation_one.id)
+    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one),
+                       organisation_id: organisations(:acme).id)
 
     assert_no_difference -> { bug.transitions.count } do
       patch card_path(bug), params: { card: { title: 'Renamed', state: 'plan:doing' } }
@@ -247,8 +245,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'index does not include cards from organisations the user is not a member of' do
     other = Current.set(session: nil) do
-      Card.create!(title: 'Tenant two dev card', type: :feature, creator: fixture.user_two,
-                   organisation_id: fixture.organisation_two.id)
+      Card.create!(title: 'Tenant two dev card', type: :feature, creator: users(:two),
+                   organisation_id: organisations(:globex).id)
     end
     other.transition_to!('dev:todo')
 
@@ -275,8 +273,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'index orders cards within a column by created_at DESC' do
-    older = Card.create!(title: 'Older dev card', type: :feature, creator: fixture.user_one,
-                         organisation_id: fixture.organisation_one.id)
+    older = Card.create!(title: 'Older dev card', type: :feature, creator: users(:one),
+                         organisation_id: organisations(:acme).id)
     # update_columns intentionally skips callbacks/validations to backdate created_at
     # without re-running save logic.
     older.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
@@ -397,13 +395,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   private
 
     def create_card_in(title, state)
-      Card.create!(title: title, type: :feature, creator: fixture.user_one,
-                   organisation_id: fixture.organisation_one.id)
+      Card.create!(title: title, type: :feature, creator: users(:one),
+                   organisation_id: organisations(:acme).id)
           .tap { it.transition_to!(state) }
     end
 
     def create_bug
-      Card.create!(title: 'Bug', type: :bug, creator: fixture.user_one,
-                   organisation_id: fixture.organisation_one.id)
+      Card.create!(title: 'Bug', type: :bug, creator: users(:one),
+                   organisation_id: organisations(:acme).id)
     end
 end

@@ -52,9 +52,8 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
   with no `OrganisationMembership` to `new_organisation_path`. Opt out with
   `allow_without_membership`.
 * **Tests** — minitest + maxitest, parallelized at the worker count. `with_model` for throwaway
-  models (use it when testing concerns), `fixture_kit` (in `test/fixture_kit/default.rb`) instead
-  of YAML fixtures — recreated once per test run via `FixtureKit.define { ... }`. Capybara is
-  available for system tests.
+  models (use it when testing concerns), plain Rails YAML fixtures in `test/fixtures/` (loaded via
+  `fixtures :all`). Capybara is available for system tests.
 
 ## Architecture
 

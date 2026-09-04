@@ -3,10 +3,8 @@
 require 'test_helper'
 
 class OneTimePasscodesControllerTest < ActionDispatch::IntegrationTest
-  fixture 'default'
-
   setup do
-    @user = fixture.user_one
+    @user = users(:one)
     ActionMailer::Base.deliveries.clear
     OneTimePasscodesController::RATE_LIMIT_STORE.clear
   end

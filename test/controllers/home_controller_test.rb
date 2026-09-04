@@ -3,17 +3,15 @@
 require 'test_helper'
 
 class HomeControllerTest < ActionDispatch::IntegrationTest
-  fixture 'default'
-
   setup do
-    sign_in_as(fixture.user_one)
+    sign_in_as(users(:one))
   end
 
   test 'created tab lists only cards created by the current user' do
-    mine     = Card.create!(title: 'I made this', type: :feature, creator: fixture.user_one,
-                            assignee: fixture.user_two)
-    theirs   = Card.create!(title: 'They made this', type: :feature, creator: fixture.user_two,
-                            assignee: fixture.user_one)
+    mine     = Card.create!(title: 'I made this', type: :feature, creator: users(:one),
+                            assignee: users(:two))
+    theirs   = Card.create!(title: 'They made this', type: :feature, creator: users(:two),
+                            assignee: users(:one))
 
     get root_path(tab: 'created')
 
@@ -23,12 +21,12 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'tab strip shows a per-tab count' do
-    Card.create!(title: 'A1', type: :feature, creator: fixture.user_two,
-                 assignee: fixture.user_one)
-    Card.create!(title: 'A2', type: :feature, creator: fixture.user_two,
-                 assignee: fixture.user_one)
-    Card.create!(title: 'C1', type: :feature, creator: fixture.user_one,
-                 assignee: fixture.user_two)
+    Card.create!(title: 'A1', type: :feature, creator: users(:two),
+                 assignee: users(:one))
+    Card.create!(title: 'A2', type: :feature, creator: users(:two),
+                 assignee: users(:one))
+    Card.create!(title: 'C1', type: :feature, creator: users(:one),
+                 assignee: users(:two))
 
     get root_path
 
@@ -38,8 +36,8 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'unknown tab falls back to assigned' do
-    mine = Card.create!(title: 'Assigned to me', type: :feature, creator: fixture.user_one,
-                        assignee: fixture.user_one)
+    mine = Card.create!(title: 'Assigned to me', type: :feature, creator: users(:one),
+                        assignee: users(:one))
 
     get root_path(tab: 'bogus')
 
@@ -48,27 +46,27 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'card list surfaces organisation and project when no scope is selected' do
-    project = Project.create!(name: 'Roadrunner', organisation: fixture.organisation_one)
-    Card.create!(title: 'Has org and project', type: :feature, creator: fixture.user_one,
-                 assignee: fixture.user_one, organisation: fixture.organisation_one,
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    Card.create!(title: 'Has org and project', type: :feature, creator: users(:one),
+                 assignee: users(:one), organisation: organisations(:acme),
                  project: project)
 
     get root_path
 
     assert_response :success
-    assert_match fixture.organisation_one.name, response.body
+    assert_match organisations(:acme).name, response.body
     assert_match project.name, response.body
   end
 
   test 'lists only cards assigned to the current user, newest first' do
-    mine_old = Card.create!(title: 'Mine old', type: :feature, creator: fixture.user_one,
-                            assignee: fixture.user_one)
+    mine_old = Card.create!(title: 'Mine old', type: :feature, creator: users(:one),
+                            assignee: users(:one))
     mine_old.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
-    mine_new = Card.create!(title: 'Mine new', type: :feature, creator: fixture.user_one,
-                            assignee: fixture.user_one)
-    theirs   = Card.create!(title: 'Theirs', type: :feature, creator: fixture.user_two,
-                            assignee: fixture.user_two)
-    unassigned = Card.create!(title: 'Unassigned', type: :feature, creator: fixture.user_one)
+    mine_new = Card.create!(title: 'Mine new', type: :feature, creator: users(:one),
+                            assignee: users(:one))
+    theirs   = Card.create!(title: 'Theirs', type: :feature, creator: users(:two),
+                            assignee: users(:two))
+    unassigned = Card.create!(title: 'Unassigned', type: :feature, creator: users(:one))
 
     get root_path
 
