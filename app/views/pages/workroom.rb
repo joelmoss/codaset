@@ -355,8 +355,8 @@ module Views
           div do
             h2(id: 'download-title') { 'Make room for the next task.' }
             p do
-              plain "Download #{latest_version}, the latest release candidate, for macOS 15 " \
-                    'or later on Apple silicon + Intel.'
+              plain "Download #{latest_version}, the latest release, for macOS 15 or later " \
+                    'on Apple silicon + Intel.'
             end
           end
           a(class: 'button button-primary button-large', href: download_url) do
@@ -373,14 +373,11 @@ module Views
         end
       end
 
-      def latest_version = 'v2.0.0-rc.1'
+      def release = @release ||= WorkroomRelease.latest
 
-      def download_url
-        version_number = latest_version.delete_prefix('v')
+      def latest_version = release[:version]
 
-        "https://github.com/joelmoss/workroom/releases/download/#{latest_version}/" \
-          "workroom-macos-app_#{version_number}.dmg"
-      end
+      def download_url = release[:download_url]
 
       def download_icon = render DownloadIcon.new
   end
