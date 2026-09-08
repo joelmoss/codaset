@@ -42,14 +42,107 @@ module Views
       }
     end
 
-    FEATURES = [
-      'Multiple projects', 'Multiple workrooms', 'Multiple terminals', 'Git/Jujutsu support',
-      'Pull, push, and commit', 'Automatic fetch', 'Changeset with diffs',
-      'Github PR\'s and CI status', 'Syntax highlighted diffs', 'Terminal scrollback search',
-      'File explorer with syntax highlighting', 'Split terminals', 'Persistent layouts',
-      'Live activity + notifications', 'Custom run commands with Start, stop, restart',
-      'Workroom setup/teardown hooks', 'Quick Terminal', 'Quick workroom & tab switcher',
-      'Keyboard shortcuts for everything', '119 full dark/light themes', 'Quick theme switcher'
+    # The full-app screenshot doubles as every feature cue: `shot:` names a `.feature-shot-*`
+    # class in the stylesheet, which windows onto one part of the image. The image is already
+    # downloaded as the hero video's poster, so the cues cost no extra request. (The geometry
+    # can't ride along in a style attribute: the CSP has no 'unsafe-inline'.)
+
+    # Six highlighted features, one row each. `cue` is either a crop of the app shot
+    # (`shot:` — the cue's name), its own image (`asset:`), or, for features the current
+    # screenshot cannot show, a small typeset mock of the UI (`mock:`).
+    HIGHLIGHTS = [
+      {
+        title: 'Terminals that outlive the app',
+        body: "Quit, reopen, and your shells are still running: same directory, same " \
+              'scrollback, same agent mid-conversation. A session left without a tab waits in ' \
+              'the background — bring it back into any tab, or stop it.',
+        cue: { mock: ['▸ 2 detached terminals', 'claude · ~/workrooms/session-login',
+                      'vite   · ~/workrooms/rate-limiting',
+                      '[ Active tab ]  [ New tab ]  [ Stop ]'],
+               label: 'The detached-terminals list, offering to reattach a background session.' }
+      },
+      {
+        title: 'A terminal that explains its own failures',
+        body: 'When a command fails, get a plain-language reason and one suggested fix — ' \
+              'handed to you to review, never run behind your back. Risky commands are ' \
+              'flagged; obvious secrets never reach the agent.',
+        cue: { mock: ['✕ exit 1 · bundle exec rspec',
+                      'Gemfile.lock moved but the gem was never',
+                      'installed in this workroom.',
+                      '→ bundle install    [ Insert ]  [ Investigate ]'],
+               label: 'A failed command with a one-line diagnosis and a suggested fix.' }
+      },
+      {
+        title: 'Agent usage and burn rate, always visible',
+        body: 'Remaining quota, spend rate and reset time sit in the terminal footer. You find ' \
+              "out you're running low while you can still plan around it.",
+        cue: { asset: '/images/workroom-agent-usage.png', width: 646, height: 370,
+               label: "The terminal footer showing the agent's remaining five-hour and weekly " \
+                      'quota with its current pace.' }
+      },
+      {
+        title: 'Real parallel working copies',
+        body: 'Every workroom is a separate copy of your project on disk with its own branch ' \
+              'or bookmark. No stashing, no switching, nothing to tidy up first.',
+        cue: { shot: 'sidebar',
+               label: 'The sidebar: two projects, each expanded into its workrooms.' }
+      },
+      {
+        title: 'Split anything against anything',
+        body: 'Drag a workroom from the sidebar and drop it beside another to share the ' \
+              "window — they needn't be the same project. Splits nest, each pane keeps its own " \
+              'tabs and toolbar, and terminals split again inside any of them.',
+        cue: { shot: 'workroom-tabs',
+               label: 'Two workrooms open side by side in one window.' }
+      },
+      {
+        title: 'Git and Jujutsu, both first class',
+        body: 'A real interface for Jujutsu — bookmarks, changesets, divergence — not Git with ' \
+              'jj bolted on. What Workroom reports always matches your VCS.',
+        cue: { shot: 'changes',
+               label: 'The Changes panel listing a working copy, its change id and its files.' }
+      }
+    ].freeze
+
+    # The tail: same features, one line each, with a thumbnail-sized cue. Crop rects here are
+    # cut to the thumbnail's own aspect so every thumbnail is the same height.
+    ALSO = [
+      { title: 'Switch by what you were just doing',
+        body: '⌥Tab for workrooms, ⌃Tab for panes, in recency order.',
+        cue: { mock: ['session-login ‹ …', 'docs-site · tok…'], label: 'The workroom switcher.' } },
+      { title: "See what's busy",
+        body: 'Tabs and sidebar rows animate while a command runs.',
+        cue: { shot: 'terminal-tabs', label: 'A terminal tab strip.' } },
+      { title: 'Notifications you can act on',
+        body: 'Unread counts on the tab, project, Dock and menu bar.',
+        cue: { shot: 'notifications', label: 'The notifications panel.' } },
+      { title: 'Review the work in the app',
+        body: 'Changes, history, changeset detail, unified or side-by-side diffs.',
+        cue: { shot: 'diff', label: 'A syntax-highlighted diff.' } },
+      { title: 'Commit and sync without leaving',
+        body: 'Commit from the changes panel; ahead and behind at a glance.',
+        cue: { mock: ['↑1 ↓0 feature/…', '[ Commit ]'], label: 'The commit control.' } },
+      { title: 'Pull requests and CI',
+        body: 'Open, review, merge — merge, squash or rebase.',
+        cue: { shot: 'pull-request', label: 'Reviewers and CI checks on a pull request.' } },
+      { title: 'Read files without leaving',
+        body: 'Syntax highlighting, Markdown preview, in-file find.',
+        cue: { mock: ['app/models/user…', 'README.md · pre…'], label: 'The file explorer.' } },
+      { title: 'A Run command per project',
+        body: 'Launch it into its own tab, see how it exited.',
+        cue: { shot: 'run', label: 'A dev server running in a terminal.' } },
+      { title: 'Setup and teardown that run themselves',
+        body: 'New workrooms prepare themselves behind a progress view.',
+        cue: { mock: ['✓ bundle install', '▸ yarn install …'], label: 'The setup progress view.' } },
+      { title: 'Themes worth switching for',
+        body: '58 families, ~120 variants, light and dark each.',
+        cue: { mock: ['■ Tokyo Night', '□ Solarized Lig…'], label: 'The theme picker.' } },
+      { title: 'A quick terminal, anywhere',
+        body: '⌥§ drops a shell over whatever you were doing; again to hide it, still running.',
+        cue: { mock: ['⌥§ · quick terminal', '~ %'], label: 'The quick terminal.' } },
+      { title: 'Keyboard-first, and it teaches you',
+        body: '⌘1–⌘9, ⌘T, ⌘B, and a global ⌘§ to show Workroom from anywhere.',
+        cue: { mock: ['⌘T new terminal', '⌘§ show Workroom'], label: 'The shortcut reference.' } }
     ].freeze
 
     # Phlex renders block content with the block's original lexical `self`, not the tag it's
@@ -81,7 +174,8 @@ module Views
 
       main(id: 'main') do
         hero
-        feature_list
+        feature_detail
+        also_in_the_box
         about
         download_close
       end
@@ -159,14 +253,6 @@ module Views
         end
       end
 
-      def feature_list
-        section(class: 'feature-list', aria: { label: 'Key features' }) do
-          ul do
-            FEATURES.each { |feature| li { feature } }
-          end
-        end
-      end
-
       def about
         section(class: 'about', aria: { labelledby: 'about-title' }) do
           h2(id: 'about-title') { 'But what is Workroom?' }
@@ -191,6 +277,76 @@ module Views
           end
         end
       end
+
+      def feature_detail
+        section(class: 'feature-detail', aria: { labelledby: 'feature-detail-title' }) do
+          div(class: 'feature-detail-inner') do
+            h2(id: 'feature-detail-title', class: 'feature-detail-eyebrow') { 'What you get' }
+
+            HIGHLIGHTS.each_with_index do |feature, index|
+              div(class: 'feature-row') do
+                div do
+                  # `format` is Phlex's own method (it returns :html), so Kernel#format is
+                  # shadowed here — pad by hand.
+                  p(class: 'feature-index') do
+                    "#{(index + 1).to_s.rjust(2, '0')} / #{total_features}"
+                  end
+                  h3 { feature[:title] }
+                  p { feature[:body] }
+                end
+                div(class: 'feature-cue') { cue(feature[:cue]) }
+              end
+            end
+          end
+        end
+      end
+
+      def also_in_the_box
+        section(class: 'also', aria: { labelledby: 'also-title' }) do
+          div(class: 'also-inner') do
+            div(class: 'also-head') do
+              h2(id: 'also-title') { 'Also in the box' }
+              p { "#{ALSO.length} more" }
+            end
+
+            ul(class: 'also-grid') do
+              ALSO.each do |feature|
+                li(class: 'also-item') do
+                  cue(feature[:cue])
+                  div do
+                    h3 { feature[:title] }
+                    p { feature[:body] }
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+
+      # A cue is a crop of the app screenshot, its own image, or a typeset mock of the UI. All
+      # three are `role="img"` with a label, since the cue carries meaning the copy doesn't.
+      def cue(spec)
+        if spec[:mock]
+          span(class: 'feature-mock', role: 'img', aria: { label: spec[:label] }) do
+            spec[:mock].each { |line| span { line } }
+          end
+        elsif spec[:asset]
+          # Render nothing when the file isn't in place — an empty cue collapses the row to one
+          # column, which reads as a plain text row rather than a hole where an image failed.
+          return unless Rails.public_path.join(spec[:asset].delete_prefix('/')).exist?
+
+          # An `img` rather than a background: its own asset keeps its natural aspect ratio, and
+          # a re-capture at another size needs no CSS change.
+          img(class: 'feature-shot-asset', src: spec[:asset], alt: spec[:label],
+              width: spec[:width], height: spec[:height], loading: 'lazy', decoding: 'async')
+        else
+          span(class: "feature-shot feature-shot-#{spec[:shot]}", role: 'img',
+               aria: { label: spec[:label] })
+        end
+      end
+
+      def total_features = HIGHLIGHTS.length + ALSO.length
 
       def download_close
         section(class: 'download-close', aria: { labelledby: 'download-title' }) do

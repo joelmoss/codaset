@@ -356,35 +356,6 @@ h1 {
   }
 }
 
-.feature-list {
-  padding: clamp(28px, 4vw, 48px) var(--gutter);
-  border-top: var(--line) solid var(--white);
-  border-bottom: var(--line) solid var(--white);
-  background: var(--black);
-
-  ul {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px 32px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    color: var(--white);
-
-    &::before {
-      content: "»";
-      color: var(--cyan);
-      font-family: var(--font-display);
-    }
-  }
-}
-
 .about {
   max-width: 860px;
   margin-inline: auto;
@@ -485,6 +456,257 @@ footer {
   text-decoration: none;
 }
 
+.feature-detail {
+  padding: clamp(48px, 7vw, 104px) var(--gutter) clamp(32px, 5vw, 64px);
+}
+
+.feature-detail-inner,
+.also-inner {
+  max-width: var(--page-max);
+  margin-inline: auto;
+}
+
+.feature-detail-eyebrow {
+  margin-bottom: clamp(24px, 3vw, 40px);
+  color: var(--yellow);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.feature-row {
+  display: grid;
+  align-items: center;
+
+  /* No cue to show (an asset that isn't in place yet): one column, not an empty gap. */
+  &:has(> .feature-cue:empty) {
+    grid-template-columns: 1fr;
+  }
+
+  padding-block: clamp(28px, 4vw, 52px);
+  border-top: var(--line) solid rgb(255 255 255 / 0.2);
+  gap: clamp(24px, 4vw, 56px);
+
+  /* minmax(0, …) rather than 1fr: the cues hold nowrap text and an image with its own
+     intrinsic width, either of which would otherwise widen the track past the viewport. */
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 44%);
+
+  /* Sides alternate from the second row, so the first row still reads text-first. */
+  &:nth-of-type(even) .feature-cue {
+    order: -1;
+    justify-content: flex-start;
+  }
+
+  h3 {
+    margin-block: 8px 14px;
+    font-size: clamp(30px, 4vw, 50px);
+    letter-spacing: 0.01em;
+    line-height: 0.98;
+    text-transform: uppercase;
+  }
+
+  p {
+    max-width: 46ch;
+    color: var(--muted);
+    margin-bottom: 0;
+  }
+}
+
+.feature-index {
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.2em;
+}
+
+.feature-cue {
+  display: flex;
+  justify-content: flex-end;
+
+  > * {
+    max-width: 100%;
+    box-shadow: 10px 10px 0 rgb(255 234 0 / 0.14);
+  }
+
+  .feature-mock,
+  .feature-shot,
+  .feature-shot-asset {
+    width: 100%;
+    max-width: 520px;
+  }
+}
+
+/* A crop of the app screenshot: the frame here, the window itself in the per-cue classes
+   below. The screenshot is already downloaded as the hero video's poster. */
+.feature-shot {
+  display: block;
+  width: 100%;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background-image: url("/images/workroom-app.png");
+  background-repeat: no-repeat;
+}
+
+/* One class per cue: which window of the screenshot to show. Geometry is proportional — an
+   aspect ratio plus a percentage size and position — so a crop scales with its column instead
+   of clipping when the column is narrower than the crop. These live here rather than in a style
+   attribute because the site's CSP has no 'unsafe-inline', so inline styles are dropped. */
+.feature-shot-sidebar {
+  aspect-ratio: 540 / 351;
+  background-position: 0.6711% 4.5691%;
+  background-size: 651.8519% auto;
+}
+
+.feature-shot-workroom-tabs {
+  aspect-ratio: 862 / 61;
+  background-position: 16.5538% 0.4458%;
+  background-size: 408.3527% auto;
+}
+
+.feature-shot-changes {
+  aspect-ratio: 693 / 449;
+  background-position: 99.3633% 4.8437%;
+  background-size: 507.9365% auto;
+}
+
+.feature-shot-terminal-tabs {
+  aspect-ratio: 466 / 250;
+  background-position: 19.3189% 4.3169%;
+  background-size: 755.3648% auto;
+}
+
+.feature-shot-notifications {
+  aspect-ratio: 693 / 372;
+  background-position: 99.3633% 82.4356%;
+  background-size: 507.9365% auto;
+}
+
+.feature-shot-diff {
+  aspect-ratio: 670 / 360;
+  background-position: 60.2105% 8.7209%;
+  background-size: 525.3731% auto;
+}
+
+.feature-shot-pull-request {
+  aspect-ratio: 391 / 210;
+  background-position: 90.7638% 47.5936%;
+  background-size: 900.2558% auto;
+}
+
+.feature-shot-run {
+  aspect-ratio: 853 / 458;
+  background-position: 22.4222% 10.8508%;
+  background-size: 412.6612% auto;
+}
+
+/* An asset of its own (the agent-usage footer). It carries its own intrinsic size, so only
+   the frame is set here. */
+.feature-shot-asset {
+  display: block;
+  height: auto;
+  border: 1px solid rgb(255 255 255 / 0.16);
+}
+
+/* Typeset stand-in for a feature the current screenshot cannot show. */
+.feature-mock {
+  display: flex;
+  min-height: 96px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 14px 15px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #0d0d10;
+  color: var(--muted);
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.4;
+
+  span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:first-child {
+      color: var(--white);
+    }
+  }
+}
+
+.also {
+  padding: 0 var(--gutter) clamp(56px, 8vw, 112px);
+}
+
+.also-inner {
+  padding-top: clamp(24px, 3vw, 40px);
+  border-top: var(--line) solid var(--yellow);
+}
+
+.also-head {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: clamp(20px, 2.4vw, 32px);
+  flex-wrap: wrap;
+  gap: 16px;
+
+  h2 {
+    margin-bottom: 0;
+    font-size: clamp(26px, 3vw, 36px);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin-bottom: 0;
+    color: var(--yellow);
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+}
+
+.also-grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 2px clamp(24px, 3vw, 44px);
+  /* min() so the 300px floor can't outgrow a narrow viewport (it overflowed at 320px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  list-style: none;
+}
+
+.also-item {
+  display: grid;
+  align-items: center;
+  padding-block: 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  gap: 16px;
+  grid-template-columns: 108px minmax(0, 1fr);
+
+  h3 {
+    margin-bottom: 4px;
+    font-size: 16px;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin-bottom: 0;
+    color: #a8aaa2;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .feature-mock {
+    min-height: 58px;
+    padding: 8px 9px;
+    font-size: 10px;
+    gap: 3px;
+    line-height: 1.3;
+  }
+}
+
 @media (max-width: 1120px) {
   .hero {
     padding-block: 64px;
@@ -550,6 +772,15 @@ footer {
   .environment-headline {
     max-width: none;
     font-size: clamp(1.85rem, 9vw, 3.55rem);
+
+    /* The whole line is nowrap, so on a phone the bracketed expansion ran off the side and
+       gave the page a sideways scroll. Put it on its own line and let it wrap. */
+    .environment-expansion {
+      display: block;
+      margin-top: 0.5em;
+      vertical-align: baseline;
+      white-space: normal;
+    }
   }
 
   .hero-copy > p:not(.platform-note) {
@@ -560,9 +791,6 @@ footer {
     width: 100%;
   }
 
-  .feature-list ul {
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  }
 
   .download-close h2 {
     font-size: clamp(2.8rem, 13vw, 4.2rem);
@@ -580,6 +808,31 @@ footer {
   .download-close .button {
     grid-column: auto;
     justify-self: stretch;
+  }
+
+  .feature-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Narrow column: let the mock cue's lines wrap rather than ellipsis away the ends of them
+     (the suggested fix and the shortcut hints are the point of those lines). */
+  .feature-cue .feature-mock span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .feature-row:nth-of-type(even) .feature-cue {
+    order: 0;
+  }
+
+  .feature-cue {
+    justify-content: flex-start;
+  }
+
+  .also-item {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
   }
 
   footer {
