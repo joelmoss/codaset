@@ -53,7 +53,7 @@ module Views
     HIGHLIGHTS = [
       {
         title: 'Terminals that outlive the app',
-        body: "Quit, reopen, and your shells are still running: same directory, same " \
+        body: 'Quit, reopen, and your shells are still running: same directory, same ' \
               'scrollback, same agent mid-conversation. A session left without a tab waits in ' \
               'the background — bring it back into any tab, or stop it.',
         cue: { mock: ['▸ 2 detached terminals', 'claude · ~/workrooms/session-login',
@@ -133,7 +133,8 @@ module Views
         cue: { shot: 'run', label: 'A dev server running in a terminal.' } },
       { title: 'Setup and teardown that run themselves',
         body: 'New workrooms prepare themselves behind a progress view.',
-        cue: { mock: ['✓ bundle install', '▸ yarn install …'], label: 'The setup progress view.' } },
+        cue: { mock: ['✓ bundle install', '▸ yarn install …'],
+               label: 'The setup progress view.' } },
       { title: 'Themes worth switching for',
         body: '58 families, ~120 variants, light and dark each.',
         cue: { mock: ['■ Tokyo Night', '□ Solarized Lig…'], label: 'The theme picker.' } },
@@ -334,7 +335,7 @@ module Views
         elsif spec[:asset]
           # Render nothing when the file isn't in place — an empty cue collapses the row to one
           # column, which reads as a plain text row rather than a hole where an image failed.
-          return unless Rails.public_path.join(spec[:asset].delete_prefix('/')).exist?
+          return if !Rails.public_path.join(spec[:asset].delete_prefix('/')).exist?
 
           # An `img` rather than a background: its own asset keeps its natural aspect ratio, and
           # a re-capture at another size needs no CSS change.
