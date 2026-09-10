@@ -355,8 +355,8 @@ module Views
           div do
             h2(id: 'download-title') { 'Make room for the next task.' }
             p do
-              plain "Download #{latest_version}, the latest release, for macOS 15 or later " \
-                    'on Apple silicon + Intel.'
+              plain "Download #{latest_version}, the latest #{release_kind}, for macOS 15 " \
+                    'or later on Apple silicon + Intel.'
             end
           end
           a(class: 'button button-primary button-large', href: download_url) do
@@ -368,7 +368,13 @@ module Views
 
       def page_footer
         footer do
-          div(class: 'codaset-credit') { span { 'Workroom by Codaset' } }
+          # Wrapper so the footer's two grid columns stay two: the credit and the links share
+          # the left one.
+          div do
+            div(class: 'codaset-credit') { span { 'Workroom by Codaset' } }
+            a(href: WorkroomRelease::REPO_URL) { 'GitHub' }
+            a(href: "#{WorkroomRelease::REPO_URL}/releases") { 'Changelog' }
+          end
           p { 'Developed with Style' }
         end
       end
@@ -376,6 +382,11 @@ module Views
       def release = @release ||= WorkroomRelease.latest
 
       def latest_version = release[:version]
+
+      # We offer prereleases as well as GA (see WorkroomRelease::OFFERED_CHANNELS), so the copy
+      # can't assert either one. The feed states the channel outright, which beats inferring it
+      # from a semver suffix: `pre` is what makes a build a prerelease, not the version string.
+      def release_kind = release[:channel] ? 'prerelease' : 'release'
 
       def download_url = release[:download_url]
 

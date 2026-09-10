@@ -445,6 +445,13 @@ footer {
   > div {
     display: flex;
     gap: 18px;
+
+    /* Divider before each link. The flex gap sits on both sides of it. Direct children only, so
+       a link nested inside the credit never picks up a divider of its own. */
+    > a {
+      border-inline-start: var(--line) solid rgb(255 255 255 / 0.2);
+      padding-inline-start: 18px;
+    }
   }
 }
 
