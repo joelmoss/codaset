@@ -92,8 +92,12 @@ instance variables flow into views via `Phlexible::Rails::ControllerVariables` +
 These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`). Read the file —
 deviations from defaults matter:
 
-* **`# frozen_string_literal: true` is implicit** (`StringLiteralsFrozenByDefault: true`). Don't
-  add the magic comment; rubocop will require it gone.
+* **Every Ruby file starts with `# frozen_string_literal: true`.** The
+  `Style/FrozenStringLiteralComment` cop is enabled with `EnforcedStyle: always`, so a file
+  missing the magic comment is an offense — all 84 Ruby files carry it. The separate
+  `StringLiteralsFrozenByDefault: true` in `AllCops` is about `.freeze` calls rather than the
+  comment: `'plain'.freeze` is redundant (`Style/RedundantFreeze`), but an interpolated constant
+  still needs it — `Style/MutableConstant` fires on `X = "#{Y}/z"`.
 * **Disabled syntax** (`Style/DisableSyntax`): no `unless`, no `and`/`or`/`not` keywords, no
   numbered block parameters (`_1`, `_2`). Use `if` (with restructured/negated conditions or a
   positively-named flag), `&&`/`||`/`!`, and named block params or the `it` shorthand.
