@@ -1,9 +1,15 @@
-# TODOs
+# TODOS
 
 Outstanding work captured during planning. Pull from this list before starting a new
 focused PR; cross items off when shipped.
 
-## Scope `CardsController#collection` to cards visible to the current user
+Organised by component, then by priority (P0 at the top). P0 blocks the next release, P1 should
+land this cycle, P2 is important once P0/P1 are clear, P3 waits on adoption or usage data, P4 is
+someday.
+
+## Cards
+
+### Scope `CardsController#collection` to cards visible to the current user
 
 **What:** Replace `def collection = Card.all` with a query that limits cards to those
 the current user is authorised to see and act on.
@@ -24,35 +30,13 @@ of" + how to handle cards with no project (orphans). That's a product call.
 `Card.where(project_id: Current.user.projects).or(Card.where(project_id: nil))` —
 the orphan case still needs a product call (likely creator-only).
 
+**Effort:** M
+**Priority:** P1
 **Depends on:** A product decision on orphan-card visibility.
 
 **Source:** `/plan-eng-review` decision D4 (deferred from kanban PR).
 
-## Project scoping on the Kanban (`?project_id=`)
-
-**What:** Add an optional `?project_id=` parameter to `/cards` that filters the Kanban
-to one project, plus a project picker in the nav.
-
-**Why:** With more than ~3 active projects, a global board mixes cards across contexts
-and becomes hard to act on. Linear, Jira, GitHub Projects all scope by project for the
-same reason.
-
-**Pros:** Familiar UX; backwards-compatible; pairs naturally with the auth-scoping TODO
-above.
-
-**Cons:** Need a "default project" UX so /cards without `?project_id=` still does
-something sensible (probably: pick the user's most-recent project or land on a picker).
-
-**Context:** D2 considered "require project_id; redirect /cards to last-used project"
-and "optional with global default" — picked the latter for v1 and deferred to revisit
-post-launch with usage data.
-
-**Depends on:** Ideally lands after the auth-scoping TODO so visibility and project
-filtering land in coordinated shape.
-
-**Source:** `/plan-eng-review` decision D2 (deferred from kanban PR).
-
-## Remove the N+1 on `current_state` in card lists
+### Remove the N+1 on `current_state` in card lists
 
 **What:** Card lists (`Components::Card::List#render_state_badge`, `Views::Cards::Show`) call
 `current_state` per card, firing one `transitions` query each. Apply the same SQL alias the Kanban
@@ -72,9 +56,41 @@ fallback (no transitions yet) still works.
 `transitions.to_state AS kanban_state` and `Kanban::Board` reading `card.kanban_state`. This change
 did NOT worsen the N+1; it just leaves it where it was.
 
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
 **Source:** `/plan-eng-review` TODO-1 (deferred from the per-type workflows PR).
 
-## Convert remaining model-validation messages to locale keys
+### Project scoping on the Kanban (`?project_id=`)
+
+**What:** Add an optional `?project_id=` parameter to `/cards` that filters the Kanban
+to one project, plus a project picker in the nav.
+
+**Why:** With more than ~3 active projects, a global board mixes cards across contexts
+and becomes hard to act on. Linear, Jira, GitHub Projects all scope by project for the
+same reason.
+
+**Pros:** Familiar UX; backwards-compatible; pairs naturally with the auth-scoping TODO
+above.
+
+**Cons:** Need a "default project" UX so /cards without `?project_id=` still does
+something sensible (probably: pick the user's most-recent project or land on a picker).
+
+**Context:** D2 considered "require project_id; redirect /cards to last-used project"
+and "optional with global default" — picked the latter for v1 and deferred to revisit
+post-launch with usage data.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** Ideally lands after the auth-scoping TODO so visibility and project
+filtering land in coordinated shape.
+
+**Source:** `/plan-eng-review` decision D2 (deferred from kanban PR).
+
+## Models
+
+### Convert remaining model-validation messages to locale keys
 
 **What:** Sweep the app's model validations so every `errors.add` uses a symbol key backed by
 `config/locales/en.yml`, not an inline string. The per-type workflows PR converted only the files
@@ -92,4 +108,12 @@ entries for each.
 **Context:** Deliberately scoped to touched files in the workflows PR (decision D6) to avoid a
 half-done sweep. `Card#organisation_id` already uses `:unauthorised`; follow that pattern.
 
+**Effort:** M
+**Priority:** P3
+**Depends on:** None
+
 **Source:** `/plan-eng-review` TODO-2 (deferred from the per-type workflows PR).
+
+## Completed
+
+Nothing yet.
