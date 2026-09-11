@@ -36,7 +36,7 @@ module Components
                                    'on-change': 'applyOrgFilter' }
 
           form.label :project
-          render_project_select
+          render_project_select(form)
         end
 
         form.label :assignee
@@ -60,29 +60,32 @@ module Components
         @organisations ||= Current.user.organisations.order(:name).to_a
       end
 
-      # Renders the project select directly in Phlex — `form.select` can't take per-option
-      # `data-*` attributes, and we need each option to carry its `data-organisation-id` so the
-      # accompanying web component can filter the list to match the selected organisation. The
-      # initial disabled/hidden state is rendered server-side here so the form is correct before
-      # JS runs; the web component takes over on subsequent org changes.
-      def render_project_select
-        attrs = { id: 'card_project_id', name: 'card[project_id]', data: { target: 'project' } }
-        attrs[:disabled] = true if @card.organisation_id.blank?
-
-        select(**attrs) do
-          option(value: '') { 'No project' }
-          projects.each { |project| render_project_option(project) }
-        end
+      # A disabled select submits nothing, so without the hidden field, clearing the organisation
+      # would leave the card's existing project_id untouched and the save would fail on Card's
+      # `project_matches_organisation` validation. This is Rails' own `include_hidden` trick,
+      # which `select` only applies to multiple selects. It has to precede the select — params
+      # are last-wins, so an enabled select overrides the blank — and `id: nil` stops it stealing
+      # the id the project label's `for` points at.
+      def render_project_select(form)
+        form.hidden_field :project_id, value: '', id: nil
+        form.select :project_id, project_options, { include_blank: 'No project' },
+                    { disabled: @card.organisation_id.blank?, data: { target: 'project' } }
       end
 
-      def render_project_option(project)
-        opts = { value: project.id, data: { organisation_id: project.organisation_id } }
-        opts[:selected] = true if project.id == @card.project_id
-        if project.organisation_id != @card.organisation_id
-          opts[:hidden] = true
-          opts[:disabled] = true
+      # `[text, value, html_attributes]` triples, so every option carries its own
+      # `data-organisation-id` for the web component to filter on. Options outside the selected
+      # org are rendered hidden and disabled server-side, so the form is already correct before JS
+      # runs; the web component takes over on subsequent org changes.
+      def project_options
+        projects.map do |project|
+          attrs = { data: { organisation_id: project.organisation_id } }
+          if project.organisation_id != @card.organisation_id
+            attrs[:hidden] = true
+            attrs[:disabled] = true
+          end
+
+          [project.name, project.id, attrs]
         end
-        option(**opts) { project.name }
       end
 
       def projects

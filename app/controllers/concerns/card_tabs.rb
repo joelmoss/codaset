@@ -54,7 +54,7 @@ module ControllerConcerns::CardTabs
     def triage_base(within)
       case within
       when Organisation, Project then within.cards
-      else Card.where(organisation_id: Current.user.organisation_ids)
+      else Card.visible_to(Current.user)
       end
     end
 end

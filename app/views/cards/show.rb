@@ -9,7 +9,7 @@ module Views
 
     def view_template
       main do
-        article(class: :@base) do
+        div(class: :@base) do
           render_toolbar
           render_header
           div(class: :@layout) do

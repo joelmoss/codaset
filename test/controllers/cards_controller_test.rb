@@ -86,10 +86,63 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get edit_card_path(@card)
 
     assert_response :success
-    assert_match(
-      /<option[^>]+value="#{project.id}"[^>]+data-organisation-id="#{organisations(:acme).id}"/,
-      response.body
-    )
+    assert_select 'select#card_project_id option[value=?][data-organisation-id=?]',
+                  project.id, organisations(:acme).id
+  end
+
+  test 'edit form submits a blank project_id when the project select is disabled' do
+    @card.update!(organisation: nil)
+
+    get edit_card_path(@card)
+
+    assert_response :success
+    assert_select 'input[type=hidden][name="card[project_id]"][value=""]', count: 1
+    assert_select 'select#card_project_id[disabled]'
+
+    # The select is disabled with no org, so it submits nothing — the hidden field is what clears
+    # a stale project_id. It has to come first: duplicate params are last-wins, so an enabled
+    # select must be able to override the blank.
+    hidden_at = response.body.index(/<input[^>]*name="card\[project_id\]"/)
+    select_at = response.body.index(/<select[^>]*name="card\[project_id\]"/)
+    assert_operator hidden_at, :<, select_at
+  end
+
+  test 'update can remove the organisation from a card that has a project' do
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+    @card.update!(project:)
+
+    patch card_path(@card),
+          params: { card: { title: @card.title, organisation_id: '', project_id: '' } }
+
+    assert_response :redirect
+    @card.reload
+    assert_nil @card.organisation_id
+    assert_nil @card.project_id
+
+    # The card must stay reachable afterwards — an orphan is visible to its creator.
+    get card_path(@card)
+    assert_response :success
+  end
+
+  test 'show 404s for an orphan card the user neither created nor is assigned to' do
+    orphan = Current.set(session: nil) do
+      Card.create!(title: 'Someone else\'s orphan', type: :feature, creator: users(:two))
+    end
+
+    get card_path(orphan)
+
+    assert_response :not_found
+  end
+
+  test 'show renders an orphan card the user is assigned to' do
+    orphan = Current.set(session: nil) do
+      Card.create!(title: 'Assigned orphan', type: :feature, creator: users(:two),
+                   assignee: users(:one))
+    end
+
+    get card_path(orphan)
+
+    assert_response :success
   end
 
   test 'update can assign and unassign the card' do

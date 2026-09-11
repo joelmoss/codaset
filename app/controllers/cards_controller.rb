@@ -72,7 +72,7 @@ class CardsController < ApplicationController
       end
     end
 
-    def collection = Card.where(organisation_id: Current.user.organisation_ids)
+    def collection = Card.visible_to(Current.user)
 
     def creatable_params = params.expect card: writable_attrs
     def updatable_params = params.expect card: [*writable_attrs, :state]

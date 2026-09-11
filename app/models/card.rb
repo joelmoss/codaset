@@ -69,6 +69,17 @@ class Card < ApplicationRecord
 
   stateful initial: 'triage', graph: STATE_GRAPH
 
+  # Cards the given user may read and write: anything in an organisation they belong to, plus
+  # orphans (no organisation) they created or are assigned to. A NULL organisation_id matches no
+  # membership, so orphans need the explicit clauses — without them a card would vanish the moment
+  # its organisation was removed, while still being listed by the dashboard's assigned/created
+  # tabs, which are scoped by user rather than by org.
+  scope :visible_to, lambda { |user|
+    where(organisation_id: user.organisation_ids)
+      .or(where(organisation_id: nil, creator_id: user.id))
+      .or(where(organisation_id: nil, assignee_id: user.id))
+  }
+
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
   validate :project_matches_organisation
