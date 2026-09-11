@@ -1,8 +1,5 @@
-import { describe, test, expect, beforeAll, beforeEach, mock } from 'bun:test'
-
-beforeAll(async () => {
-  await import('./ns.js')
-})
+import { describe, test, expect, beforeEach, mock } from 'bun:test'
+import '/app/components/kanban/board/ns.js'
 
 const renderBoard = () => {
   document.body.innerHTML = `

@@ -2,4 +2,4 @@
 # "@rubygems" = "https://registry.myorg.com/"
 
 [test]
-preload = ["./bun-setup.js"]
+preload = ["./bun-setup.js", "./test/proscenium.preload.js"]

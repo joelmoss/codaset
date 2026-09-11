@@ -1,18 +1,13 @@
-// Bun test preload — runs once per test process before any test file is parsed.
-// Centralises happy-dom registration and the proscenium env stub so individual
-// test files don't double-register and don't need to repeat boilerplate.
+// Bun test preload — runs once per test process before any test file is parsed. Registers
+// happy-dom so individual test files don't double-register, and so that node_modules is cached
+// before Proscenium's plugin (the next preload in bunfig.toml) claims every uncached module.
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 GlobalRegistrator.register()
 
-// proscenium-ui's web_component.js reads `proscenium.env.RAILS_ENV` at module
-// load to gate debug logging; the stub must be in place before any component
-// import resolves.
-globalThis.proscenium = { env: { RAILS_ENV: 'test' } }
-
-// Kanban board's component.js reads the csrf-token meta on PATCH; harmless for
-// other tests, so we add it for everyone here.
+// Kanban board's ns.js reads the csrf-token meta on PATCH; harmless for other tests, so we add
+// it for everyone here.
 const meta = document.createElement('meta')
 meta.name = 'csrf-token'
 meta.content = 'TEST_TOKEN'

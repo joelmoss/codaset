@@ -1,8 +1,5 @@
-import { describe, test, expect, beforeAll, beforeEach } from 'bun:test'
-
-beforeAll(async () => {
-  await import('./ns.js')
-})
+import { describe, test, expect, beforeEach } from 'bun:test'
+import '/app/components/project/confirm_delete/ns.js'
 
 const render = ({ expectedName = 'Apollo' } = {}) => {
   document.body.innerHTML = `

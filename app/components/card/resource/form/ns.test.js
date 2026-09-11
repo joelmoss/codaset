@@ -1,8 +1,5 @@
-import { describe, test, expect, beforeAll, beforeEach } from 'bun:test'
-
-beforeAll(async () => {
-  await import('./ns.js')
-})
+import { describe, test, expect, beforeEach } from 'bun:test'
+import '/app/components/card/resource/form/ns.js'
 
 // Mirrors what the Phlex template emits — the server renders disabled state on the project
 // select when no org is selected, and hidden+disabled on options whose org doesn't match.
