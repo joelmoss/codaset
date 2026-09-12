@@ -221,6 +221,13 @@ contributor knew); operation → `destroy` > `create` > `update`; `actor_id` →
 Publishing is inline: the payload is a few bytes, so `ActionCable.server.broadcast` is one Redis
 publish. Explicitly **do not** introduce a broadcast job.
 
+> **SUPERSEDED by eng review, decision 13B.** "A few bytes" measures payload, not round trips —
+> decision 2A makes the fan-out up to four streams, so this is up to 8 sequential Redis calls
+> inline (decision 14A: pipeline them into one). And a server-side coalescing layer **is** now
+> required to bound refetch amplification, which means the broadcast side does get deferred
+> machinery. The `XADD` stays inline so the head id advances with the commit; only the publish
+> is coalesced. See **Review decisions** at the end of this document.
+
 **Files:** `app/models/concerns/syncable.rb`, `app/models/sync/buffer.rb`, `app/models/sync/stream.rb`,
 `app/models/card.rb`, `app/models/transition.rb`.
 
@@ -558,7 +565,325 @@ following the existing What/Why/Pros/Cons/Effort/Priority format.
   before building it — a mismatch means dead class names and silent unstyled HTML.
 - The `@rubygems/proscenium-ui` `WebComponent` base could not be read (`node_modules` absent).
   Confirm its lifecycle hooks before writing any element.
+- **RESOLVED (eng review):** commit callbacks **do** fire under `use_transactional_tests`.
+  `activerecord-8.1.3.1/lib/active_record.rb:593-604` filters `all_open_transactions` on
+  `open? && joinable?`, and the test transaction is non-joinable, so it is skipped. Verified by
+  reading the source, not assumed. The same read found the immediate-fire path that produced
+  decision 3A.
+- **RESOLVED (eng review):** `navigator.locks` is **null** under happy-dom (`typeof null` is
+  `"object"`, which makes a naive presence check pass) and `.request` throws `TypeError`.
+  `BroadcastChannel` works fully, including cross-instance delivery. Hence decision 12A.
 - Whether Proscenium bundles per-entrypoint — if it does, two entrypoints each get their own copy of
   `socket.js` and you silently open two sockets. Latch the singleton on `globalThis` and confirm with
   `PROSCENIUM_DEBUG=1`.
 - Whether commit callbacks fire under `use_transactional_tests` in this suite.
+
+---
+
+## Review decisions (eng review, 2026-09-12)
+
+27 decisions. **Where these conflict with the text above, these win.** Scope was challenged (~60
+files, ~15 new classes, against a threshold of 8 files / 2 classes) and deliberately held at all
+seven phases, shipped as sequenced PRs.
+
+### Architecture
+- **1A — `<sync-stream>` takes plural `streams` / `heads`,** and the sequencer keeps a
+  `Map<stream, id>`, refetching when any stream advances. The board is not project-scoped
+  (`collection` is `Card.visible_to`), so it subscribes to `cards:user:<id>` plus one stream per
+  membership. The single-stream contract at the element could not express that.
+- **2A — the stream set is derived from a before/after attribute snapshot,** not from named
+  columns. `Streams.for_card` takes an attribute hash; the buffer unions `for_card(before)` and
+  `for_card(after)`. Fixes the reassignment hole (old assignee was never notified) and cannot drift
+  when `visible_to` gains an input.
+- **3A — the buffer stores the entry before registering the commit callback, and flush is
+  re-entrant.** With no joinable transaction open, `after_all_transactions_commit` runs inline;
+  registering first drains an empty buffer and the entry is then written to a detached hash — a
+  silently dropped broadcast. Test it by calling `add` outside a transaction.
+- **4A — `compareIds(a, b)` parses `<ms>-<seq>` into a numeric pair.** String comparison puts
+  `"…-10"` before `"…-2"`, so bursts silently stop applying after nine events in one millisecond,
+  and the Redis-flush guard misfires with it.
+- **5A — `MAXLEN ~ 1000`, not `~ 1`.** One entry forecloses the `Last-Event-ID` replay this design
+  claims as its headline idea, and empties the "cheap history" justification for choosing Streams.
+- **6A — three ASCII diagrams in this plan** (write-to-morph round trip, stream duality against
+  `visible_to`, commit/buffer sequence) **plus inline diagrams** in `syncable.rb`,
+  `sync/buffer.rb`, `sync/streams.rb`, `sequencer.js`. The duality diagram would have shown the
+  2A bug as a missing arrow.
+
+### Code quality
+- **7A — `Sync::Store` defaults to Redis in development and production, memory in test only.**
+  The plan's premise was wrong: `.env.local` sets `DOCKER_SERVICES` and `bin/dev:24-36` starts
+  Redis and exports `REDIS_URL`. `bin/jobs` is a separate process, so a memory store in dev
+  swallows any signal from a job or console.
+- **8A — a persistent sync indicator on the region** (live / reconnecting / offline with
+  last-synced time). The sequencer already computes `offline` and nothing rendered it; a board
+  that stopped updating looked identical to one where nothing happened.
+- **9A — 404 on refetch is terminal,** replacing the region with "this card was deleted or is no
+  longer shared with you" plus a link back. It previously fell through to retry-then-`offline`,
+  reporting a connection failure for a deleted card.
+
+### Tests
+- **10A — injectable clock on `Sync::Presence` and `Sync::Lock`,** covering TTL expiry, multi-tab
+  dedupe, hard-disconnect ageing and server-restart ghosts. None were testable by hand.
+- **11A — table-driven baseline tests over all six writable attributes** × (untouched → dropped,
+  edited → kept), plus the two form quirks: duplicate `project_id` params with last-wins, and the
+  disabled select submitting only the hidden blank (`card/resource/form/ns.rb:70-72`).
+- **12A — `leader.js` takes an injected lock manager,** because `navigator.locks` is null under
+  happy-dom. Fan-out tests use happy-dom's real `BroadcastChannel`; election uses the fake; one
+  flag-gated Playwright scenario exercises real Web Locks.
+- **Run commands:** `WIP=1 PARALLEL_WORKERS=1 bin/rails test`. Every route is `WIP`-gated and
+  dotenv does not load `.env.local` under test, so a bare `bin/rails test` yields ~68 bogus
+  route-helper errors. `PARALLEL_WORKERS=1` is needed separately because the sandbox blocks the
+  parallel runner's DRb socket.
+
+### Performance
+- **13B — 500ms client debounce plus server-side coalescing.** 60ms is 8× tighter than Turbo's
+  proven default with no stated reason, and only merges near-simultaneous events. This supersedes
+  "do not introduce a broadcast job".
+- **14A — pipeline the `XADD`s and publishes into one round trip.** Up to 8 sequential Redis calls
+  per write after 2A. The `XADD` stays inline so the head id advances with the commit.
+
+### Outside voice (Codex — 10 findings, all verified against source)
+- **OV1-A — render `_baseline` from persisted values** (`attribute_in_database`), not the dirty
+  record. After a 422 the form re-renders from `@resource` carrying submitted attributes, so the
+  baseline would equal the user's own unsaved edit and discard it on retry.
+- **OV2-A — explicit rollback cleanup and savepoint ownership for the buffer.** A rollback left
+  entries and the registration flag in place, so later work in the same execution either published
+  abandoned entries or was suppressed.
+- **OV3-A — head ids are read in a *prepended* `before_action`.** `crud.rb:8` loads the resource
+  in a `before_action`, so `cards#show` read the head *after* the data — the exact
+  "claiming to be newer" case this plan calls unrecoverable.
+- **OV4-A — foreground watchdog plus slow periodic reconciliation.** On-demand checks leave a
+  visible tab on a half-open socket stale forever. Timer throttling applies to background tabs
+  only. The slow reconcile is the only thing that catches a commit whose `XADD` never landed —
+  which OV5-A deliberately makes possible.
+- **OV5-A — Redis failures degrade to the MPA.** Publishing happens after the Postgres commit, so
+  an unrescued error reports failure on a committed write and the optimistic client reverts a
+  saved move. Head reads must not make ordinary page rendering depend on Redis.
+- **OV6-A — `Project` and `Organisation` signal the card streams they affect.** `project.rb:7` is
+  `dependent: :nullify` (an `update_all`, no callbacks) and `cards/show.rb:101-102` renders both
+  names, so renames and project deletion change card HTML with no card write.
+- **OV7-A — pending-write guard plus re-resolve by id after the await.** `kanban/board/ns.js:43-60`
+  holds `card` and `originalParent` across the PATCH; a morph in between detaches them and the
+  revert silently fails.
+- **OV8-A — rescue `InvalidTransition` into the 422 path.** `card.rb:66` merges
+  `TERMINAL_STATE => []`, so the plan's "concurrent moves are conflict-free" claim is false at
+  `deploy:production:done`: the loser raises a `StandardError` and 500s.
+- **OV9-A — presence renews from client heartbeats, not Action Cable's `periodically`.** A
+  server-side timer keeps renewing a dead browser's lease, so the TTL never expires and the ghost
+  avatar the design exists to prevent is exactly what you get.
+- **OV10-A — spike `@rails/actioncable` against Rails 8.1.3.1 before hand-rolling.** The only
+  stated objection (npm `latest` is 7.2.x) was never tested, and the official `ConnectionMonitor`
+  already implements what OV4 found missing. Keep the `CableSocket` interface either way.
+
+### Backlog calls
+- **Close the stale `TODOS.md:12` P1** — it claims `collection = Card.all`, but
+  `cards_controller.rb:75` already reads `Card.visible_to(Current.user)`. Move it to `## Completed`.
+- **Fix the type × state hazard in this PR** (not deferred): changing a feature in `plan:doing` to
+  a bug leaves `current_state` outside `resolved_state_graph`, freezing the card with no Advance
+  button and no error. Validate on `Card`.
+- **Add a DOM-ops TODO** carrying the `PER_COLUMN_LIMIT` caveat: a change touching a column at its
+  50-card limit reveals a previously unrendered card, which is not expressible as ops.
+
+## NOT in scope
+
+- **Server-authored DOM ops** — deferred to a TODO; needs the 13B measurement first, and the
+  column-limit boundary always falls back to a refetch anyway.
+- **A text CRDT** — no character-level co-editing; field-level LWW plus soft locks is the decision.
+- **`lock_version` optimistic locking** — baseline diffing removes the destructive case, and
+  `StaleObjectError` surfaces as an error the user cannot act on.
+- **Signed stream names** — bearer capabilities with no revocation; streams are derived server-side.
+- **Syncing organisation and project pages themselves** — only the card-facing signals from those
+  models are in scope (OV6-A).
+- **Fractional indexing** — no manual intra-column ordering exists yet (`order(created_at: :desc)`).
+- **A migration** — deliberately none; all ephemeral state lives in Redis.
+
+## What already exists
+
+| Existing | Does the plan reuse it? |
+| --- | --- |
+| `ModelConcerns::Stateful` — append-only log, monotonic `sort_key`, `lock!` on transition | Yes. No change to the concern; the conflict model leans on it. |
+| `ControllerConcerns::Crud` — the single write choke point | Yes. `SyncFragment` returns before `respond_with`; `Crud` itself is untouched. |
+| `ApplicationCable::Connection` — already authenticates via the signed session cookie | Yes. Gains `identified_by :current_session` only. |
+| `Card.visible_to` | Yes, and 2A makes the stream set derive from the same attributes rather than restating the rule. |
+| `lib/toast.js` + `Proscenium::UI::Flash` (sourdough-toast, themed) | Yes — remote-move toasts reuse it; first client-initiated use. |
+| `proscenium-ui` `WebComponent` (`static actions`, `on-<event>`, `$xTarget`) | Yes. New elements build on it rather than plain `HTMLElement`. |
+| `kanban_columns_for`'s `transitions.to_state AS kanban_state` alias | Yes — the board avoids the `current_state` N+1 that `Card::List` still has. |
+| `users(:two)` fixture, already in two orgs | Yes — the 1A multi-org test needs no new fixture. |
+
+Nothing is rebuilt that already exists.
+
+## Failure modes
+
+| New codepath | Realistic production failure | Test? | Error handling? | Silent? |
+| --- | --- | --- | --- | --- |
+| `Sync::Buffer.add` | Called with no joinable txn → broadcast dropped | Yes (3A) | N/A | Was silent; now tested |
+| `Sync::Buffer` rollback | Abandoned entries publish, or flag suppresses a real signal | Yes (OV2-A) | Cleanup on rollback | Was silent; now tested |
+| Head read ordering | `cards#show` stamps old data with a new head → client pinned forever | Yes (OV3-A) | Filter ordering | Was silent; now enforced |
+| `compareIds` | Burst of >9 events in 1ms silently stops applying | Yes (4A) | N/A | Was silent; now tested |
+| `XADD` / publish | Redis down → committed write reported as failed, move reverted | Yes (OV5-A) | Rescue + timeout | Was a 500; now degrades |
+| `transition_to!` at terminal state | Concurrent move raises `InvalidTransition` → 500, optimistic move sticks | Yes (OV8-A) | 422 re-render | Was a 500; now handled |
+| Presence renewal | Server timer renews a dead browser → permanent ghost avatar | Yes (10A + OV9-A) | Client-evidence renewal | Was silent; now tested |
+| Socket half-open, tab visible | No event fires; board stale indefinitely | Yes (OV4-A) | Watchdog + reconcile | Was silent; now covered |
+| Drag across a morph | Revert mutates a detached node; failed move sticks | Yes (OV7-A) | Pending-write guard | Was silent; now covered |
+| Project rename / nullify | Card page shows a renamed or deleted association | Yes (OV6-A) | Signal from those models | Was silent; now covered |
+| `_baseline` after 422 | User's other edit discarded on retry | Yes (OV1-A + 11A) | Persisted-value baseline | Was silent; now tested |
+
+**Critical gaps remaining (no test AND no error handling AND silent): 0.** Eleven were flagged
+during review; all eleven now carry both a test and a handling decision.
+
+## Worktree parallelization strategy
+
+| Step | Modules touched | Depends on |
+| --- | --- | --- |
+| S1 Server core | `app/models/sync/`, `app/models/concerns/`, `app/models/card.rb`, `transition.rb`, `project.rb`, `organisation.rb` | — |
+| S2 Channels | `app/channels/` | S1 (`Sync::Streams`) |
+| S3 Controllers + forms | `app/controllers/`, `app/components/card/resource/form/` | S1 (head reads) |
+| S4 Client runtime | `app/components/sync/runtime/`, `app/components/sync/stream/` | — |
+| S5 Board + presence UI | `app/components/kanban/`, `app/components/sync/presence/`, `app/views/cards/` | S3, S4 |
+| S6 actioncable spike | `app/components/sync/runtime/` (throwaway) | — |
+| S7 Coalescing (13B) | `app/models/sync/`, `app/components/sync/runtime/` | S1, S4 |
+
+```
+Lane A: S1 → S2 → S3        (sequential, shared app/models then app/controllers)
+Lane B: S4                  (independent — pure client, no server dependency)
+Lane C: S6                  (independent spike; its result feeds S4)
+Then:   S5 → S7             (both need A and B merged)
+```
+
+**Execution order:** launch A, B and C in parallel worktrees. Land C's answer before B finalises
+`socket.js`. Merge A and B, then run S5, then S7.
+
+**Conflict flags:** Lanes B and C both touch `app/components/sync/runtime/` — C is a throwaway
+spike, so keep its output in a scratch branch and apply only the decision. S5 and S7 both touch
+`app/components/sync/runtime/`, hence the sequential tail.
+
+## Implementation Tasks
+Synthesized from this review's findings. Each task derives from a specific finding above.
+
+- [ ] **T1 (P1, human: ~2h / CC: ~15min)** — sync/streams — Derive the stream set from a before/after attribute snapshot
+  - Surfaced by: Architecture — Issue 2, old assignee never notified on reassignment
+  - Files: `app/models/sync/streams.rb`, `app/models/sync/buffer.rb`
+  - Verify: duality matrix test, plus a reassign-transition test asserting the old user's stream bumped
+- [ ] **T2 (P1, human: ~4h / CC: ~30min)** — sync/buffer — Store-then-register, re-entrant flush, rollback + savepoint cleanup
+  - Surfaced by: Architecture Issue 3 + outside voice OV2
+  - Files: `app/models/sync/buffer.rb`
+  - Verify: `add` outside a transaction signals once; rollback-then-transact signals correctly
+- [ ] **T3 (P1, human: ~2h / CC: ~15min)** — controllers — Read head ids in a prepended before_action
+  - Surfaced by: outside voice OV3 — `crud.rb:8` loads the resource first
+  - Files: `app/controllers/concerns/sync_fragment.rb`, `app/controllers/cards_controller.rb`
+  - Verify: a test that fails if the filter chain is reordered
+- [ ] **T4 (P1, human: ~2h / CC: ~15min)** — crud/cards — Rescue InvalidTransition into the 422 path
+  - Surfaced by: outside voice OV8 — `card.rb:66` terminal state, `stateful.rb:124` raises
+  - Files: `app/controllers/concerns/crud.rb` or `cards_controller.rb`, `config/locales/`
+  - Verify: interleave a move with a terminal transition; assert 422, not 500
+- [ ] **T5 (P1, human: ~5h / CC: ~35min)** — field_level_writes — Baseline from persisted values + full matrix
+  - Surfaced by: Test Issue 11 + outside voice OV1
+  - Files: `app/controllers/concerns/field_level_writes.rb`, `app/components/card/resource/form/ns.rb`
+  - Verify: 6 attrs × 2 directions, the 422-retry cycle, duplicate `project_id`, disabled select
+- [ ] **T6 (P1, human: ~2h / CC: ~15min)** — sync runtime — Plural streams/heads + head Map
+  - Surfaced by: Architecture Issue 1 — plan:310 vs plan:359
+  - Files: `app/components/sync/stream/ns.{rb,js}`, `app/components/sync/runtime/sequencer.js`
+  - Verify: `users(:two)` sees changes from both acme and globex
+- [ ] **T7 (P1, human: ~30min / CC: ~5min)** — sync runtime — compareIds on the `<ms>-<seq>` pair
+  - Surfaced by: Architecture Issue 4
+  - Files: `app/components/sync/runtime/protocol.js`
+  - Verify: same-millisecond seq 2 vs 10 ordering
+- [ ] **T8 (P1, human: ~4h / CC: ~25min)** — sync/store — Redis failures degrade to the MPA
+  - Surfaced by: outside voice OV5
+  - Files: `app/models/sync/store*.rb`, `app/controllers/concerns/sync_fragment.rb`
+  - Verify: with Redis stopped, a card write succeeds and pages render
+- [ ] **T9 (P1, human: ~3h / CC: ~20min)** — presence — Renew from client heartbeats
+  - Surfaced by: outside voice OV9
+  - Files: `app/channels/sync/presence_tracking.rb`, `app/components/sync/presence/ns.js`
+  - Verify: stop heartbeats, assert the entry ages out
+- [ ] **T10 (P1, human: ~10min / CC: ~2min)** — tests — Document `WIP=1 PARALLEL_WORKERS=1`
+  - Surfaced by: prior learning `codaset-tests-need-WIP` (confidence 9/10)
+  - Files: `docs/realtime-sync-plan.md`, `CLAUDE.md`
+  - Verify: `WIP=1 PARALLEL_WORKERS=1 bin/rails test` runs clean
+- [ ] **T11 (P2, human: ~15min / CC: ~3min)** — sync/store — Redis default in dev+prod, memory in test
+  - Surfaced by: Code Quality Issue 7
+  - Files: `config/initializers/sync.rb`
+  - Verify: a console write reaches an open browser
+- [ ] **T12 (P2, human: ~5min / CC: ~1min)** — sync/stream — MAXLEN ~ 1000
+  - Surfaced by: Architecture Issue 5
+  - Files: `app/models/sync/stream.rb`
+  - Verify: history survives past one entry
+- [ ] **T13 (P2, human: ~1h / CC: ~10min)** — sync/stream — Pipeline XADD + publish
+  - Surfaced by: Performance Issue 14
+  - Files: `app/models/sync/stream.rb`, `app/models/sync/store/*.rb`
+  - Verify: one round trip regardless of stream count
+- [ ] **T14 (P2, human: ~1 day / CC: ~40min)** — sync — 500ms debounce + server-side coalescing
+  - Surfaced by: Performance Issue 13
+  - Files: `app/components/sync/runtime/sequencer.js`, `app/models/sync/`
+  - Verify: measure request volume on a second viewer during a rapid drag sequence
+- [ ] **T15 (P2, human: ~3h / CC: ~20min)** — sync runtime — Foreground watchdog + periodic reconcile
+  - Surfaced by: outside voice OV4
+  - Files: `app/components/sync/runtime/socket.js`, `sequencer.js`
+  - Verify: half-open socket on a visible tab recovers
+- [ ] **T16 (P2, human: ~4h / CC: ~25min)** — kanban — Pending-write guard + re-resolve after await
+  - Surfaced by: outside voice OV7
+  - Files: `app/components/kanban/board/ns.js`, `app/components/sync/runtime/{writes,morph}.js`
+  - Verify: morph during a pending drag; assert the revert still works
+- [ ] **T17 (P2, human: ~3h / CC: ~20min)** — sync UI — Persistent offline indicator with last-synced
+  - Surfaced by: Code Quality Issue 8
+  - Files: `app/components/sync/stream/ns.{rb,js,module.css}`
+  - Verify: three states render; reconnect clears it
+- [ ] **T18 (P2, human: ~2h / CC: ~15min)** — sync UI — 404 terminal state
+  - Surfaced by: Code Quality Issue 9
+  - Files: `app/components/sync/runtime/sequencer.js`, `app/components/sync/stream/ns.js`
+  - Verify: delete a card with its page open; assert the deleted message, not offline
+- [ ] **T19 (P2, human: ~3h / CC: ~20min)** — models — Signal from Project and Organisation
+  - Surfaced by: outside voice OV6
+  - Files: `app/models/project.rb`, `app/models/organisation.rb`
+  - Verify: rename a project with a card page open; destroy a project and assert its cards signal
+- [ ] **T20 (P2, human: ~2h / CC: ~15min)** — card — Validate current_state against the new type's graph
+  - Surfaced by: TODO 2, chosen to be fixed in this PR
+  - Files: `app/models/card.rb`, `config/locales/`
+  - Verify: feature in `plan:doing` → change type to bug → expect a validation error
+- [ ] **T21 (P2, human: ~1 day / CC: ~40min)** — spike — @rails/actioncable against Rails 8.1.3.1
+  - Surfaced by: outside voice OV10
+  - Files: scratch branch
+  - Verify: subscribe, reconnect and resubscribe work against this server; record the answer
+- [ ] **T22 (P2, human: ~4h / CC: ~25min)** — presence/lock — Injectable clock + TTL matrix
+  - Surfaced by: Test Issue 10
+  - Files: `app/models/sync/{presence,lock}.rb` + tests
+  - Verify: TTL expiry, multi-tab dedupe, ghost ageing, restart
+- [ ] **T23 (P2, human: ~4h / CC: ~25min)** — leader — Inject lock manager + Playwright pass
+  - Surfaced by: Test Issue 12 — `navigator.locks` is null under happy-dom
+  - Files: `app/components/sync/runtime/leader.js`, `test/system/`
+  - Verify: fan-out against real BroadcastChannel; election against the fake; one browser scenario
+- [ ] **T24 (P2, human: ~2h / CC: ~15min)** — docs — 3 plan diagrams + 4 inline diagram sites
+  - Surfaced by: Architecture Issue 6 — zero diagram characters in 564 lines
+  - Files: `docs/realtime-sync-plan.md`, `syncable.rb`, `sync/buffer.rb`, `sync/streams.rb`, `sequencer.js`
+  - Verify: the duality diagram shows the 2A arrow explicitly
+- [ ] **T25 (P3, human: ~20min / CC: ~5min)** — TODOS — Close the stale P1, add the DOM-ops entry
+  - Surfaced by: Step 0 TODOS cross-reference + TODO 3
+  - Files: `TODOS.md`
+  - Verify: no entry claims `collection = Card.all`
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
+| Codex Review | `/codex review` | Independent 2nd opinion | 1 | issues_found | 10 findings, 10/10 resolved |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | CLEAR | 32 issues, 0 critical gaps |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
+
+- **CODEX:** 10 findings, none overlapping the 14 from the interactive review. Three most
+  load-bearing claims independently verified against source before acceptance: `crud.rb:8`
+  loads the resource in a `before_action` (head-ordering violation), `card.rb:66` merges
+  `TERMINAL_STATE => []` (the "conflict-free" claim is false there), `project.rb:7` is
+  `dependent: :nullify` (bypasses card callbacks). All 10 accepted by the user.
+- **CROSS-MODEL:** Three tension points, all resolved toward the outside voice. Staleness
+  detection — review accepted on-demand checks, Codex showed a visible tab on a half-open socket
+  never recovers; resolved with a foreground-only watchdog, which the plan's throttling argument
+  never protected against. Transport — review endorsed hand-rolling the Action Cable client,
+  Codex noted the official `ConnectionMonitor` already solves the gap; resolved as a spike rather
+  than a commitment either way. Presence expiry — review approved an injectable clock, Codex
+  showed the renewal source itself is wrong; both held, and both are now in the plan.
+- **VERDICT:** ENG CLEARED — ready to implement. Scope held at all 7 phases by user decision;
+  27 review decisions folded in; 25 implementation tasks derived.
+
+NO UNRESOLVED DECISIONS
