@@ -112,13 +112,19 @@ on the same store, but no per-field claim UI ships yet.
 
 Each silently breaks the feature and costs hours to diagnose.
 
-1. **Action Cable origin check will reject the handshake in development.** `bin/dev` runs
-   `rails_caddy_dev` — **https** on a `.localhost` host — while Rails' dev default
-   `allowed_request_origins` is `[%r{http://localhost:\d+}, %r{http://127\.0\.0\.1:\d+}]` and
-   `disable_request_forgery_protection` is commented out in `config/environments/development.rb`.
-   The WS upgrade fails with "Request origin not allowed". Set `allowed_request_origins` to match
-   the Caddy host.
-2. **CSP `connect_src`.** `content_security_policy.rb` sets `default_src :self, :https` and no
+1. ~~**Action Cable origin check will reject the handshake in development.**~~ **WRONG — retracted
+   2026-09-12, after a live `wss://` handshake against `https://jade-heron.localhost` succeeded
+   with no configuration at all.** The claim looked right (the dev default `allowed_request_origins`
+   really is `http://localhost:<port>` and `http://127.0.0.1:<port>`) but missed the branch above
+   it: `allow_same_origin_as_host` defaults to `true`
+   (`actioncable/lib/action_cable/server/configuration.rb:29`) and short-circuits the check when
+   `Origin == "#{proto}://#{HTTP_HOST}"` (`connection/base.rb:232`) — which is exactly what a
+   browser on that host sends. Caddy's `X-Forwarded-Proto` is trusted, so `Rack::Request#ssl?`
+   reports https and the two sides match. **No setting needed.** Only a front end served from a
+   genuinely different origin would need one. Neither review caught this; a five-minute handshake
+   did.
+2. **DONE (2026-09-12).** **CSP `connect_src`.** `content_security_policy.rb` sets
+   `default_src :self, :https` and no
    `connect_src`, so it inherits `'self' https:`. Per CSP3 `'self'` does match `wss://` on an https
    document, so it works today — but it rests entirely on that one token, since `https:` does not
    match `wss:`. Set `connect_src` explicitly.
@@ -255,6 +261,32 @@ publish. Explicitly **do not** introduce a broadcast job.
 
 On `subscribed`, transmit each stream's head id. The client resyncs on confirmation, which closes
 the render→connect gap — one cheap request per page load, and a whole class of race disappears.
+
+**DONE (2026-09-12), verified against a live server.** One correction the build forced, worth
+reading before touching these files:
+
+> **`Current.session` cannot be restored by wrapping `subscribe_to_channel`.** Rails registers its
+> own around callback *first* (`action_cable.set_work_hooks` in
+> `actioncable/lib/action_cable/engine.rb`, with `prepend: true`), which wraps the chain in
+> `app.executor.wrap` — and the executor **resets `CurrentAttributes`**. Anything set outside
+> `run_callbacks :subscribe` is wiped before `subscribed` runs. `ApplicationCable::Channel`
+> therefore registers its own `:around` callback *without* `prepend`, placing it inside the
+> executor wrap. `perform_action` is the exception: its executor wrap comes from the server
+> Worker's `:work` callback, which sits outside the method, so overriding it directly is already
+> inside.
+>
+> The trap is that the naive version *passes a channel unit test for actions*, because
+> `ActionCable::Channel::TestCase` calls `perform` without going through the Worker.
+
+Verified end to end on `https://jade-heron.localhost`: real `wss://` handshake, subscribe,
+`confirm_subscription`, heads transmitted, then a `PATCH /cards/:id` producing
+`{"type":"Card","operation":"update","actor_id":"…","stream":"card:…","head":"1789230171451-0"}`
+on the socket. A nonexistent card and a real card outside the viewer's organisations were both
+rejected.
+
+Note for later: `config/cable.yml` is `adapter: async` in development, which is **in-process
+only**. A write from `bin/rails runner` or `bin/jobs` will never reach a browser in dev, so manual
+verification has to drive the change through HTTP.
 
 ## Phase 4 — The client runtime
 

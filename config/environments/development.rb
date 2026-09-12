@@ -69,6 +69,12 @@ Rails.application.configure do
   # Uncomment if you wish to allow Action Cable access from any origin.
   # config.action_cable.disable_request_forgery_protection = true
 
+  # No allowed_request_origins entry is needed for the HTTPS .localhost host bin/dev serves.
+  # Action Cable's `allow_same_origin_as_host` defaults to true and short-circuits the check when
+  # Origin matches proto://Host, which is what a browser on that host sends — and Caddy's
+  # X-Forwarded-Proto is trusted, so Rack::Request#ssl? correctly reports https. Verified against
+  # a live wss:// handshake. Only a front end served from a *different* origin would need one.
+
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 

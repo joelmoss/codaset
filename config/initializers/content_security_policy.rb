@@ -9,6 +9,11 @@
 Rails.application.configure do
   config.content_security_policy do |policy|
     policy.default_src :self, :https
+    # Stated explicitly rather than inherited from default_src. Per CSP3 `'self'` does match
+    # wss:// on an https document, so the Action Cable connection works either way today — but it
+    # rests entirely on that one token, since the `https:` scheme source does NOT cover `wss:`.
+    # Tightening default_src later would silently kill live updates.
+    policy.connect_src :self, :https, :wss
     policy.font_src    :self, :https, :data
     policy.img_src     :self, :https, :data
     policy.object_src  :none
