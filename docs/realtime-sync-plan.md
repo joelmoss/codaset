@@ -840,7 +840,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: TODO 2, chosen to be fixed in this PR
   - Files: `app/models/card.rb`, `config/locales/`
   - Verify: feature in `plan:doing` → change type to bug → expect a validation error
-- [ ] **T21 (P2, human: ~1 day / CC: ~40min)** — spike — @rails/actioncable against Rails 8.1.3.1
+- [x] **T21 (P2, human: ~1 day / CC: ~40min)** — spike — @rails/actioncable against Rails 8.1.3.1 — **DONE: adopt, pinned 8.1.301. See the spike result section below.**
   - Surfaced by: outside voice OV10
   - Files: scratch branch
   - Verify: subscribe, reconnect and resubscribe work against this server; record the answer
