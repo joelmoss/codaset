@@ -47,3 +47,35 @@ if ENV['RAILS_CADDY_DEV'] && (ENV['RAILS_ENV'] == 'development' || ENV['RAILS_EN
     end
   end
 end
+
+# Run Sidekiq inside Puma in development, so `bin/dev` is the only process you need.
+#
+# Development used ActiveJob's :async adapter before this, which meant jobs ran on an in-process
+# thread pool and Sidekiq — the adapter production actually uses — was never exercised locally.
+# Embedding it gives dev/production parity for the queue without a second terminal.
+#
+# Only in single mode: under `WEB_CONCURRENCY > 1` this hook runs in the Puma master, which serves
+# no requests, and each forked worker would otherwise want its own copy. Production runs a real
+# worker via bin/jobs, which is what you want when jobs and requests should scale separately.
+if ENV.fetch('RAILS_ENV', 'development') == 'development' &&
+   ENV.fetch('WEB_CONCURRENCY', '1').to_i <= 1
+  require 'sidekiq'
+  require 'sidekiq/embedded'
+
+  embedded_sidekiq = nil
+
+  after_booted do
+    # Built here rather than at file scope: this runs after Rails has booted, so job classes are
+    # loadable and REDIS_URL (exported by bin/dev) is in the environment. Sidekiq reads REDIS_URL
+    # itself, which is how it lands on the same Redis as Action Cable and Sync::Store.
+    sidekiq_config = Sidekiq::Config.new
+    sidekiq_config.concurrency = ENV.fetch('SIDEKIQ_CONCURRENCY', 2).to_i
+    sidekiq_config.queues = %w[default mailers]
+    sidekiq_config.logger = Sidekiq::Logger.new($stdout, level: :info)
+
+    embedded_sidekiq = Sidekiq::Embedded.new(sidekiq_config)
+    embedded_sidekiq.run
+  end
+
+  after_stopped { embedded_sidekiq&.stop }
+end

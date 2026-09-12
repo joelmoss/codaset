@@ -1,6 +1,23 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Prefer `bin/dev` — it is the development entrypoint and this is the shim it execs.
+#
+# Running this directly in development skips the REDIS_URL discovery in bin/dev, so Action Cable,
+# Sidekiq and Sync::Store fall back to localhost:6379 while a server started via bin/dev is on the
+# container's ephemeral port. Nothing errors; broadcasts just go to a Redis nobody is listening to.
+# That is silent and miserable to debug, so warn rather than let it happen quietly.
+#
+# .env.local is read from disk rather than ENV because Dotenv loads during boot, which happens
+# below this line. CI is unaffected: .env.local is gitignored, so it does not exist there.
+if ENV['REDIS_URL'].nil? && ENV.fetch('RAILS_ENV', 'development') != 'test'
+  env_local = File.expand_path('../.env.local', __dir__)
+  if File.exist?(env_local) && File.read(env_local).match?(/^\s*DOCKER_SERVICES\s*=\s*\S/)
+    warn '⚠️  Prefer `bin/dev` — REDIS_URL is unset, so Action Cable, Sidekiq and Sync::Store ' \
+         'will use a different Redis than the dev server, and broadcasts will go nowhere.'
+  end
+end
+
 APP_PATH = File.expand_path('../config/application', __dir__)
 require_relative '../config/boot'
 require ENV.key?('RAILS_CADDY_DEV') ? 'rails_caddy_dev/commands' : 'rails/commands'
