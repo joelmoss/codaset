@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+module Sync
+  module Store
+    # Redis-backed store. Used in development and production.
+    #
+    # **Nothing here is allowed to fail a request.** Publishing happens after the Postgres commit,
+    # so an exception escaping this class would report failure on a write that already succeeded —
+    # the board would snap a card back to a column the database no longer agrees with. Head reads
+    # sit in a before_action on every synced page, so an exception there would turn a cache outage
+    # into a site outage. Both degrade instead: the app falls back to exactly the working
+    # server-rendered app it was before sync existed.
+    #
+    # Failures are reported through Rails.error, so they are loud to operators and silent to users.
+    #
+    # A failure also opens a short circuit. Without it, every request during an outage would pay
+    # the full connect timeout, turning "no live updates" into "every page is slow".
+    class Redis
+      CIRCUIT_OPEN_FOR = 5.seconds
+
+      def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1'), pool_size: nil)
+        timeout = Rails.application.config.x.sync.redis_timeout || 0.5
+        size = pool_size || ENV.fetch('RAILS_MAX_THREADS', 5).to_i
+        @pool = ConnectionPool.new(size:, timeout:) do
+          ::Redis.new(url:, timeout:, reconnect_attempts: 0)
+        end
+        @mutex = Mutex.new
+        @failed_until = nil
+      end
+
+      def available?
+        @mutex.synchronize { @failed_until.nil? || Time.current >= @failed_until }
+      end
+
+      # One pipelined round trip regardless of how many streams a write fans out to. A card that
+      # changes organisation touches up to four streams, and issuing those serially would put four
+      # round trips of latency inside every drag.
+      def append(entries, maxlen: 1000)
+        return {} if entries.blank?
+        return {} if !available?
+
+        names = entries.keys
+        ids = with_redis([]) do |redis|
+          redis.pipelined do |pipe|
+            entries.each do |name, payload|
+              pipe.xadd(key(name), fields(payload), maxlen:, approximate: true)
+            end
+          end
+        end
+        return {} if ids.blank?
+
+        names.zip(ids).to_h
+      end
+
+      def head(names)
+        wanted = Array(names)
+        return {} if wanted.empty?
+        return wanted.index_with { nil } if !available?
+
+        rows = with_redis([]) do |redis|
+          redis.pipelined do |pipe|
+            wanted.each do |name|
+              pipe.xrevrange(key(name), '+', '-', count: 1)
+            end
+          end
+        end
+        return wanted.index_with { nil } if rows.blank?
+
+        wanted.zip(rows).to_h { |name, row| [name, row&.first&.first] }
+      end
+
+      def clear!
+        with_redis(nil) do |redis|
+          keys = redis.keys(key('*'))
+          redis.del(*keys) if keys.any?
+        end
+      end
+
+      private
+
+        def key(name) = "sync:stream:#{name}"
+
+        # Redis stream entries are field/value pairs. The payload is small and opaque to the
+        # client, which only ever reads the id — it is here so the deferred DOM-ops path has
+        # something to replay.
+        def fields(payload) = { 'p' => payload.to_json }
+
+        def with_redis(fallback, &)
+          @pool.with(&)
+        rescue ::Redis::BaseError, ::ConnectionPool::TimeoutError, SocketError, IOError => e
+          trip_circuit
+          Rails.error.report(e, handled: true, source: 'sync.store.redis')
+          fallback
+        end
+
+        def trip_circuit
+          @mutex.synchronize { @failed_until = Time.current + CIRCUIT_OPEN_FOR }
+        end
+    end
+  end
+end

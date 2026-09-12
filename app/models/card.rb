@@ -4,6 +4,7 @@ class Card < ApplicationRecord
   self.inheritance_column = 'nuffin' # STI not used, and `type` is used for the field type.
 
   include ModelConcerns::Stateful
+  include ModelConcerns::Syncable
 
   strip_attributes collapse_spaces: true
 
