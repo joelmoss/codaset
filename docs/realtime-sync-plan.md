@@ -861,6 +861,58 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Files: `TODOS.md`
   - Verify: no entry claims `collection = Card.all`
 
+## T21 spike result — adopt `@rails/actioncable` (2026-09-12)
+
+**Answer: adopt, pinned at `8.1.301`.** The objection at plan:288-292 was factually wrong.
+
+`@rails/actioncable@8.1.301` **is** the JS that `actioncable-8.1.3.1` ships. Rails maps four-part
+versions onto npm's three (`8.1.3.1` → `8.1.301`), and all three builds — `actioncable.esm.js`,
+`actioncable.js`, `action_cable.js` — are **sha256-identical** to
+`<gem>/app/assets/javascripts/`. The package has **zero runtime dependencies**. "npm `latest` is
+7.2.x" was true about a dist-tag and irrelevant to what you can pin.
+
+What it already does, that the hand-rolled client was going to build:
+
+| Need | Library | Where |
+| --- | --- | --- |
+| Stale detection, two missed 3s pings | `ConnectionMonitor.staleThreshold = 6` | `connection_monitor.js` |
+| Reconnect backoff with jitter, capped | `getPollInterval()`, `reconnectionBackoffRate = 0.15` | same |
+| Reopen on `visibilitychange` when stale or closed | `visibilityDidChange()` | same |
+| **Foreground watchdog (OV4-A, first half)** | `poll()` — a real interval, not on-demand | same |
+| Re-subscribe everything on reconnect | `subscriptions.reload()` on `welcome` | `connection.js:138` |
+| **Retry subscribe until confirmed** | `SubscriptionGuarantor` | `subscription_guarantor.js` |
+| Protocol constants, `/cable` default | `INTERNAL` | `internal.js` |
+| **WebSocket injection seam for tests** | `adapters.WebSocket` (exported, mutable) | `adapters.js` |
+
+Two findings that **improve** decisions already made:
+
+- **`connected({reconnected: true})`** fires after a reconnect (`connection.js:137-146`). So the
+  "resync on every `confirm_subscription`" rule in Phase 3 becomes "resync only when
+  `reconnected` is true" — it drops one wasted request per page load and is strictly more precise.
+- **`adapters.WebSocket`** replaces the options-bag DI the test plan specified. `leader.js` (T23)
+  gets its injection seam the same way.
+
+Still ours to build — the library is a transport, not a sync engine: `compareIds` (T7), the whole
+sequencer (gap detection, debounce, coalescing, refetch — T6/T14/T18), `morph.js`, `writes.js`,
+`leader.js`, the offline indicator (T17, though `disconnected({willAttemptReconnect})` is the
+hook), and **OV4-A's second half** — periodic authoritative reconciliation, which no transport can
+provide because it exists to catch a commit whose `XADD` never landed.
+
+**Task changes.** T21 is done. `protocol.js` collapses to just `compareIds` (`INTERNAL` and
+`createWebSocketURL` are exported). `socket.js` collapses to a thin wrapper keeping the
+`CableSocket` interface over `Consumer`. T15 is now half-done — only the periodic reconcile
+remains.
+
+**Verified:** 7/7 contract tests in `test/actioncable_contract.test.js` pass through Proscenium's
+own bundler plugin (the bun preload registers the same resolver Rails serves), full JS suite 27/27,
+Ruby suite 158 runs / 0 failures.
+
+**Two environment notes.** `bun test` needs the sandbox disabled — Proscenium's daemon opens a unix
+socket at `tmp/proscenium/d-*/d.sock` and gets `Errno::EPERM` otherwise; this is pre-existing and
+unrelated to the sync work. And `createConsumer()` with no argument reads
+`meta[name='action-cable-url']` from `document.head`, so either `Views::Layouts::Base` emits that
+tag or the URL is passed explicitly.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
