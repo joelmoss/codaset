@@ -5,6 +5,7 @@
     "": {
       "name": "codaset",
       "dependencies": {
+        "@rails/actioncable": "8.1.301",
         "@rubygems/proscenium-ui": "^0.2.1",
       },
       "devDependencies": {
@@ -24,6 +25,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
 
     "@happy-dom/global-registrator": ["@happy-dom/global-registrator@20.9.0", "", { "dependencies": { "@types/node": ">=20.0.0", "happy-dom": "^20.9.0" } }, "sha512-lBW6/m5BIFl3pMuWPNN0lIOYw9LMCmPfix53ExS3FBi4E+NELEljQ3xH6aAV9IYiQRfn9YIIgzzMrD0vIcD7tw=="],
+
+    "@rails/actioncable": ["@rails/actioncable@8.1.301", "", {}, "sha512-n4Q6DfnqnZ604xgqeqURNyUmk6JtPoKf++UeV9agvecIkV3AcpgJs5D08Kx8WnZNgM7u4av9ezfIXv+CgdV94A=="],
 
     "@rubygems/proscenium-ui": ["@rubygems/proscenium-ui@0.2.1", "https://registry.proscenium.rocks/tarballs/proscenium-ui/0.2.1.tgz", { "dependencies": { "@floating-ui/dom": "^1.7.6", "dom-mutations": "^1.0.0", "sourdough-toast": "github:mikker/sourdough-toast#016c3d8" } }, "sha512-DTU1LUDcWNVLCWdgUeQyLd2ovWx6YtD5SgGaKCvKKt63qlWjGYqY9LY7kjc/9x6+zWl2JgacYuFyKuLKEK1HUQ=="],
 
