@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+module Sync
+  # Stream names, derived as the exact dual of Card.visible_to.
+  #
+  #   a card publishes to  ⟺  the users who may see it subscribe to
+  #
+  # Get that wrong in either direction and you leak a card or silently stop delivering one, so the
+  # two halves are tested against `visible_to` itself rather than against each other — see
+  # test/models/sync/streams_test.rb.
+  #
+  #   Card.visible_to(user):                    Streams:
+  #     organisation_id IN user's orgs      →     cards:org:<organisation_id>
+  #     organisation_id IS NULL AND creator →     cards:user:<creator_id>
+  #     organisation_id IS NULL AND assignee→     cards:user:<assignee_id>
+  #
+  # Note the asymmetry that makes this correct: a card WITH an organisation publishes only to the
+  # org stream, even when it has an assignee, because visible_to does not grant an assignee access
+  # to an org card in an org they do not belong to. Only orphans route by person.
+  #
+  # ## Why these take an attribute hash, not a record
+  #
+  # A write has to notify the people who could see the card *before* it changed as well as those
+  # who can see it now. Reassign an orphan from Alice to Bob and Bob's stream is obvious; Alice's
+  # is the one that gets forgotten, and then the card sits on her board forever, 404ing when she
+  # clicks it. Taking a plain hash means `Sync::Buffer` can pass both the before and after
+  # snapshots through the same function, and the union is right by construction rather than by
+  # someone remembering to list a column.
+  module Streams
+    class << self
+      # Streams that decide whether a card appears in a *collection* (the board). This is the half
+      # that must mirror visible_to.
+      def collection_for(attributes)
+        organisation_id = fetch(attributes, :organisation_id)
+        return ["cards:org:#{organisation_id}"] if organisation_id.present?
+
+        [fetch(attributes, :creator_id), fetch(attributes, :assignee_id)]
+          .compact_blank.uniq.map { |user_id| "cards:user:#{user_id}" }
+      end
+
+      # The card's own stream, which its detail page subscribes to.
+      def for_record(card_id) = "card:#{card_id}"
+
+      # Everything a write to this card must bump. Pass both snapshots so a card moving between
+      # tenants — or between people — notifies the side it left as well as the side it joined.
+      def for_write(before:, after: nil)
+        streams = collection_for(before)
+        streams |= collection_for(after) if after.present?
+
+        card_id = fetch(after || before, :id)
+        streams |= [for_record(card_id)] if card_id.present?
+        streams
+      end
+
+      # What a board subscribes to. The dual of collection_for: a user reaches org streams for
+      # every organisation they belong to, plus their own personal stream for orphans.
+      def for_user(user)
+        user.organisation_ids.map { |id| "cards:org:#{id}" } << "cards:user:#{user.id}"
+      end
+    end
+
+    def self.fetch(attributes, key)
+      attributes[key] || attributes[key.to_s]
+    end
+    private_class_method :fetch
+  end
+end

@@ -2,6 +2,9 @@
 
 class CardsController < ApplicationController
   include ControllerConcerns::Crud
+  include ControllerConcerns::SyncFragment
+
+  syncs :index, :show
 
   # Workflow phases shown as Kanban boards, in pipeline order. Each combines with LANES to form the
   # column states, e.g. "deploy:staging" + "todo" => "deploy:staging:todo".
@@ -73,6 +76,17 @@ class CardsController < ApplicationController
     end
 
     def collection = Card.visible_to(Current.user)
+
+    # The streams this page's content depends on, named without touching the database — read
+    # before the rows, per ControllerConcerns::SyncFragment. The board is not project-scoped
+    # (collection is visible_to), so it depends on every org the viewer belongs to plus their own
+    # orphan stream; a card detail page depends only on that card.
+    def sync_stream_names
+      case action_name
+      when 'index' then Sync::Streams.for_user(Current.user)
+      when 'show' then [Sync::Streams.for_record(params[:id])]
+      end
+    end
 
     def creatable_params = params.expect card: writable_attrs
     def updatable_params = params.expect card: [*writable_attrs, :state]

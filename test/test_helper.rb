@@ -22,6 +22,13 @@ module ActiveSupport
 
     self.use_transactional_tests = true
 
+    # Sync state is a process-level singleton and does not roll back with the test transaction,
+    # so a head id written by one test would otherwise be visible to the next.
+    teardown do
+      Sync::Buffer.discard!
+      Sync::Store.clear!
+    end
+
     class << self
       alias with context
       alias without context

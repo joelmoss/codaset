@@ -1,7 +1,8 @@
 # Real-time multiplayer sync for Codaset
 
-> Planning document — no code has been written against it yet. Nothing here is load-bearing until
-> Phase 0 and the two spikes under "Known unknowns" are done.
+> Planning document, now partly built. Check the Implementation Tasks near the end for what has
+> actually landed — as of 2026-09-12 that is the transport spike (T21) and the server core
+> (T1, T2, T3, T11, T12, with T8 and T13 partial). Everything else is still a plan.
 
 ## Context
 
@@ -760,15 +761,15 @@ spike, so keep its output in a scratch branch and apply only the decision. S5 an
 ## Implementation Tasks
 Synthesized from this review's findings. Each task derives from a specific finding above.
 
-- [ ] **T1 (P1, human: ~2h / CC: ~15min)** — sync/streams — Derive the stream set from a before/after attribute snapshot
+- [x] **T1 (P1, human: ~2h / CC: ~15min)** — sync/streams — Derive the stream set from a before/after attribute snapshot — **DONE**
   - Surfaced by: Architecture — Issue 2, old assignee never notified on reassignment
   - Files: `app/models/sync/streams.rb`, `app/models/sync/buffer.rb`
   - Verify: duality matrix test, plus a reassign-transition test asserting the old user's stream bumped
-- [ ] **T2 (P1, human: ~4h / CC: ~30min)** — sync/buffer — Store-then-register, re-entrant flush, rollback + savepoint cleanup
+- [x] **T2 (P1, human: ~4h / CC: ~30min)** — sync/buffer — Store-then-register, re-entrant flush, rollback + savepoint cleanup — **DONE**
   - Surfaced by: Architecture Issue 3 + outside voice OV2
   - Files: `app/models/sync/buffer.rb`
   - Verify: `add` outside a transaction signals once; rollback-then-transact signals correctly
-- [ ] **T3 (P1, human: ~2h / CC: ~15min)** — controllers — Read head ids in a prepended before_action
+- [x] **T3 (P1, human: ~2h / CC: ~15min)** — controllers — Read head ids in a prepended before_action — **DONE**
   - Surfaced by: outside voice OV3 — `crud.rb:8` loads the resource first
   - Files: `app/controllers/concerns/sync_fragment.rb`, `app/controllers/cards_controller.rb`
   - Verify: a test that fails if the filter chain is reordered
@@ -788,7 +789,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Architecture Issue 4
   - Files: `app/components/sync/runtime/protocol.js`
   - Verify: same-millisecond seq 2 vs 10 ordering
-- [ ] **T8 (P1, human: ~4h / CC: ~25min)** — sync/store — Redis failures degrade to the MPA
+- [x] **T8 (P1, human: ~4h / CC: ~25min)** — sync/store — Redis failures degrade to the MPA — **PARTIAL: server side done and tested (store degrades, pages render, writes still commit). Client-side unknown-head handling waits on the runtime.**
   - Surfaced by: outside voice OV5
   - Files: `app/models/sync/store*.rb`, `app/controllers/concerns/sync_fragment.rb`
   - Verify: with Redis stopped, a card write succeeds and pages render
@@ -800,15 +801,15 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: prior learning `codaset-tests-need-WIP` (confidence 9/10)
   - Files: `docs/realtime-sync-plan.md`, `CLAUDE.md`
   - Verify: `WIP=1 PARALLEL_WORKERS=1 bin/rails test` runs clean
-- [ ] **T11 (P2, human: ~15min / CC: ~3min)** — sync/store — Redis default in dev+prod, memory in test
+- [x] **T11 (P2, human: ~15min / CC: ~3min)** — sync/store — Redis default in dev+prod, memory in test — **DONE**
   - Surfaced by: Code Quality Issue 7
   - Files: `config/initializers/sync.rb`
   - Verify: a console write reaches an open browser
-- [ ] **T12 (P2, human: ~5min / CC: ~1min)** — sync/stream — MAXLEN ~ 1000
+- [x] **T12 (P2, human: ~5min / CC: ~1min)** — sync/stream — MAXLEN ~ 1000 — **DONE**
   - Surfaced by: Architecture Issue 5
   - Files: `app/models/sync/stream.rb`
   - Verify: history survives past one entry
-- [ ] **T13 (P2, human: ~1h / CC: ~10min)** — sync/stream — Pipeline XADD + publish
+- [x] **T13 (P2, human: ~1h / CC: ~10min)** — sync/stream — Pipeline XADD + publish — **PARTIAL: XADDs pipelined into one round trip. ActionCable publishes are still one call per stream — there is no batch API on the pubsub adapter.**
   - Surfaced by: Performance Issue 14
   - Files: `app/models/sync/stream.rb`, `app/models/sync/store/*.rb`
   - Verify: one round trip regardless of stream count
