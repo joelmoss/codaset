@@ -121,6 +121,38 @@ class Sync::BufferTest < ActiveSupport::TestCase
     assert_includes calls.first.keys, org_stream
   end
 
+  # Decision OV5-A. Publishing happens after the Postgres commit, so a broadcast failure must cost
+  # live updates and nothing else. Losing the signal is recoverable — the head id has already
+  # advanced and channels transmit current heads on subscribe — but failing a committed write
+  # would snap the board back to a state the database disagrees with.
+  test 'a broadcast failure does not fail the write' do
+    server = ActionCable.server
+    original = server.method(:broadcast)
+    server.define_singleton_method(:broadcast) { |*| raise Redis::CannotConnectError, 'down' }
+
+    begin
+      assert_nothing_raised { @card.update!(title: 'Saved despite a dead pubsub') }
+      assert_equal 'Saved despite a dead pubsub', @card.reload.title
+    ensure
+      server.define_singleton_method(:broadcast, original)
+    end
+  end
+
+  test 'the head id still advances when the broadcast fails' do
+    server = ActionCable.server
+    original = server.method(:broadcast)
+    server.define_singleton_method(:broadcast) { |*| raise Redis::CannotConnectError, 'down' }
+
+    begin
+      @card.update!(title: 'Advances anyway')
+    ensure
+      server.define_singleton_method(:broadcast, original)
+    end
+
+    assert_not_nil Sync::Stream.head(["card:#{@card.id}"])["card:#{@card.id}"],
+                   'the id must advance so a reconnecting client still notices'
+  end
+
   test 'an unsaved record buffers nothing' do
     calls = capture_appends do
       Sync::Buffer.add(Card.new(title: 'Unsaved'), operation: :update)

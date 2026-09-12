@@ -177,10 +177,27 @@ module Sync
         @entries.each_value do |entry|
           ids = Stream.append(entry.streams.index_with { entry.payload })
           ids.each do |name, id|
-            ActionCable.server.broadcast(name, entry.payload.merge(stream: name, head: id))
+            broadcast(name, entry.payload.merge(stream: name, head: id))
           end
         end
       end
+
+      private
+
+        # This runs after the Postgres commit, so an exception escaping here would report failure
+        # on a write that already succeeded — the board would snap a card back to a column the
+        # database no longer agrees with. Losing a signal is recoverable (the head id has already
+        # advanced, and every channel transmits current heads on subscribe, so the next reconnect
+        # catches up); failing a committed write is not.
+        #
+        # Deliberately broad. The pubsub adapter is swappable and wraps its own failures, so
+        # enumerating exception classes here would be a guess that fails open in production.
+        # Rails.error keeps it loud to operators while staying invisible to the user.
+        def broadcast(name, payload)
+          ActionCable.server.broadcast(name, payload)
+        rescue StandardError => e
+          Rails.error.report(e, handled: true, source: 'sync.buffer.broadcast')
+        end
     end
   end
 end

@@ -284,9 +284,24 @@ Verified end to end on `https://jade-heron.localhost`: real `wss://` handshake, 
 on the socket. A nonexistent card and a real card outside the viewer's organisations were both
 rejected.
 
-Note for later: `config/cable.yml` is `adapter: async` in development, which is **in-process
-only**. A write from `bin/rails runner` or `bin/jobs` will never reach a browser in dev, so manual
-verification has to drive the change through HTTP.
+**Development now uses the `redis` cable adapter, not `async` (changed 2026-09-12).** `async`
+delivers only within the publishing process, so anything raised from `bin/jobs`, `bin/rails runner`
+or a console was silently dropped — and dev ran a different delivery path from production, which
+is where the interesting bugs live. Verified cross-process: a `bin/rails runner` write in one
+process arrived on a WebSocket held by another.
+
+> **This required pinning the redis gem below 6, and it unbroke production.**
+> `actioncable/lib/action_cable/subscription_adapter/redis.rb:5` declares
+> `gem "redis", ">= 4", "< 6"`. The Gemfile's unconstrained `gem 'redis'` had resolved to 6.0.0,
+> so the adapter raised `Gem::LoadError: can't activate redis (>= 4, < 6), already activated
+> redis-6.0.0` on first publish. Since `cable.yml` **already** specified `adapter: redis` for
+> production, Action Cable there could never have loaded its adapter — latent purely because
+> nothing used cable yet. Now pinned to `~> 5.4`. Sidekiq is unaffected; it uses `redis-client`.
+
+A second thing the switch exposed, now fixed: `ActionCable.server.broadcast` runs after the
+Postgres commit, so with a real adapter a pubsub outage would raise there and report failure on a
+write that already succeeded. `Sync::Buffer` now rescues it — losing a signal is recoverable (the
+head id has advanced and channels transmit heads on subscribe), failing a committed write is not.
 
 ## Phase 4 — The client runtime
 

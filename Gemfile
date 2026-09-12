@@ -11,7 +11,13 @@ gem 'rails', '~> 8.1.3'
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', platforms: %i[windows jruby]
 
-gem 'redis'
+# Pinned below 6 because Action Cable's redis pubsub adapter declares
+# `gem "redis", ">= 4", "< 6"` (actioncable/lib/action_cable/subscription_adapter/redis.rb:5).
+# Unconstrained, Bundler resolved redis 6.0.0 and the adapter refused to load — which means
+# cable.yml's `adapter: redis` was already broken in production, latent only because nothing
+# used Action Cable yet. Sidekiq does not depend on this gem (it uses redis-client), so 5.x
+# costs nothing here.
+gem 'redis', '~> 5.4'
 gem 'sidekiq'
 
 gem 'dotenv'

@@ -1,12 +1,21 @@
-# Async adapter only works within the same process, so for manually triggering cable updates from a console,
-# and seeing results in the browser, you must do so from the web console (running inside the dev process),
-# not a terminal started via bin/rails console! Add "console" to any action or any ERB template view
-# to make the web console appear.
+# Development uses the redis adapter, not async, so broadcasts cross process boundaries.
+#
+# `async` only delivers within the process that published, which is fine for two browser tabs on
+# one Puma but silently drops anything raised from `bin/jobs`, `bin/rails runner` or a console —
+# and "silently drops" is the failure mode this whole feature exists to remove. It also means dev
+# and production run different delivery paths, so the interesting bugs only appear in production.
+#
+# Every dev process must therefore agree on one REDIS_URL. `bin/dev` discovers the container's
+# published port and exports it; processes started any other way fall back to the default below.
 development:
-  adapter: async
+  adapter: redis
+  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
+  channel_prefix: codaset_development
 
+# Left as the test adapter: it records broadcasts for assert_broadcasts / assert_broadcast_on
+# rather than delivering them. System tests that need real delivery run with CABLE_ADAPTER=async.
 test:
-  adapter: test
+  adapter: <%= ENV.fetch("CABLE_ADAPTER", "test") %>
 
 production:
   adapter: redis
