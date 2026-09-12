@@ -9,7 +9,7 @@
 # published port and exports it; processes started any other way fall back to the default below.
 development:
   adapter: redis
-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
+  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/0" } %>
   channel_prefix: codaset_development
 
 # Left as the test adapter: it records broadcasts for assert_broadcasts / assert_broadcast_on
@@ -19,5 +19,5 @@ test:
 
 production:
   adapter: redis
-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
+  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/0" } %>
   channel_prefix: codaset_production

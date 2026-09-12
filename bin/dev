@@ -1,18 +1,34 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Starts Docker Compose services during Rails boot (non-production only).
-# Set DOCKER_SERVICES env var with comma-separated service names (e.g., "redis,postgres") to
-# auto-manage Docker dependencies instead of running `make services` manually.
+# THE development entrypoint. Use it in place of `bin/rails`, for everything:
 #
-# Uses `docker compose` CLI directly so that all Rails processes (server, test, console) share
-# the same containers via the default compose project name. Only `rails server` stops containers
-# on exit; test runs leave them running for reuse.
+#   bin/dev                  # start the server (Rails + Caddy HTTPS via rails_caddy_dev)
+#   bin/dev console
+#   bin/dev test
+#   bin/dev runner '...'
+#   bin/dev db:migrate
 #
-# Currently only supports Redis and Postgres, but can be extended to other services as needed.
-# Services must be defined in a `docker-compose.yml` file at the root of the Rails project.
+# Two things it guarantees that `bin/rails` alone cannot:
 #
+# 1. **One Redis.** The compose file publishes Redis on an ephemeral port (`${REDIS_PORT:-0}`), so
+#    the address is only knowable at runtime. This script discovers it and exports REDIS_URL, which
+#    Action Cable, Sidekiq and Sync::Store all read. Start a process any other way and it falls back
+#    to localhost:6379 — a *different* Redis — and then broadcasts silently go nowhere, which is the
+#    exact failure this app's sync layer exists to prevent.
+#
+# 2. **.env.local is loaded.** WIP gates every route in config/routes.rb, and RAILS_CADDY_DEV
+#    selects the HTTPS dev server. Dotenv deliberately skips `.env.local` in the test environment,
+#    so `bin/dev test` loads it here instead — without which the suite produces a pile of bogus
+#    "undefined method card_path" route-helper errors.
+#
+# Background jobs do NOT need a separate process in development: Sidekiq runs embedded inside Puma
+# (see config/puma.rb). `bin/jobs` is for production, or for running a worker standalone.
+#
+# Set DOCKER_SERVICES (comma-separated, e.g. "redis") in .env.local to have the containers managed
+# for you. Only `rails server` stops them on exit; other commands leave them running for reuse.
 require 'dotenv'
+
 docker_services = ENV.fetch('DOCKER_SERVICES', Dotenv.parse('.env.local')['DOCKER_SERVICES'])&.strip
 
 if docker_services && !docker_services.empty? # rubocop:disable Rails/Present
@@ -30,9 +46,15 @@ if docker_services && !docker_services.empty? # rubocop:disable Rails/Present
     port = output.split(':').last if $?.success? && output.include?(':') # rubocop:disable Style/SpecialGlobalVars
     raise 'Failed to get Redis port — is the container running?' if !port
 
-    ENV['REDIS_URL'] = "redis://localhost:#{port}"
+    # Database index pinned so every consumer lands in the same place. Action Cable namespaces by
+    # channel_prefix and Sync::Store by key prefix, so sharing one database is fine and sharing
+    # one *address* is the point.
+    ENV['REDIS_URL'] = "redis://localhost:#{port}/0"
     puts "=> Redis container running at #{ENV.fetch('REDIS_URL', nil)}"
   end
 end
 
-exec 'bundle', 'exec', 'dotenv', '-f', '.env,.env.local', './bin/rails', *ARGV
+# `bin/setup` and a bare `bin/dev` both mean "start the server".
+argv = ARGV.empty? ? ['server'] : ARGV
+
+exec 'bundle', 'exec', 'dotenv', '-f', '.env,.env.local', './bin/rails', *argv

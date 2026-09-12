@@ -4,23 +4,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
+**`bin/dev` is the development entrypoint — use it in place of `bin/rails` for everything.** It
+starts the Docker services, discovers the Redis container's ephemeral port and exports `REDIS_URL`,
+and loads `.env.local` before exec'ing `bin/rails` with whatever you passed. Skip it and Action
+Cable, Sidekiq and `Sync::Store` fall back to `localhost:6379` — a *different* Redis than the
+server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass it.
+
 | Task | Command |
 | --- | --- |
 | Install + prepare DB + start dev server | `bin/setup` |
 | Start dev server (Rails + Caddy HTTPS via `rails_caddy_dev`) | `bin/dev` |
-| Run a Sidekiq worker (background jobs) | `bin/jobs` |
-| Run full test suite | `bin/rails test` |
+| Rails console / runner / migrations | `bin/dev console` / `bin/dev runner '…'` / `bin/dev db:migrate` |
+| Run full test suite | `bin/dev test` |
 | Run JS tests | `bun test` |
-| Run a single file | `bin/rails test test/models/concerns/stateful_test.rb` |
-| Run a single test by name | `bin/rails test path/to/file.rb -n /pattern/` |
+| Run a single file | `bin/dev test test/models/concerns/stateful_test.rb` |
+| Run a single test by name | `bin/dev test path/to/file.rb -n /pattern/` |
 | Lint | `bin/rubocop` |
 | Auto-correct lint | `bin/rubocop -A` |
 | Security: gem audit | `bin/bundler-audit` |
 | Security: code analysis | `bin/brakeman` |
 | Full CI (setup + rubocop + audits + tests + seed replant) | `bin/ci` |
-| Reset + reseed DB | `bin/rails db:reset` / `bin/rails db:seed:replant` |
+| Reset + reseed DB | `bin/dev db:reset` / `bin/dev db:seed:replant` |
+| Standalone Sidekiq worker (production shape; not needed in dev) | `bin/jobs` |
 
 `bin/setup` accepts `--reset` (drop+recreate DB) and `--skip-server` (don't `exec bin/dev` after).
+
+**Background jobs need no second process in development.** Sidekiq runs embedded inside Puma
+(`config/puma.rb`), and development uses the `:sidekiq` queue adapter like production does, so
+`bin/dev` alone gives you the real adapter. `bin/jobs` is for production, where jobs and requests
+scale separately.
+
+`bin/ci` deliberately calls `bin/rails test` rather than `bin/dev test`: CI has no `.env.local` and
+no Docker, and tests need neither (Action Cable uses the `test` adapter and `Sync::Store` the memory
+adapter). Locally, prefer `bin/dev test` — Dotenv skips `.env.local` in the test environment, so a
+bare `bin/rails test` misses `WIP` and produces a pile of bogus route-helper errors.
 
 Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
 `/demo` in development only.

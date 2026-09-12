@@ -18,7 +18,10 @@ module Sync
     class Redis
       CIRCUIT_OPEN_FOR = 5.seconds
 
-      def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1'), pool_size: nil)
+      # REDIS_URL is exported by bin/dev and is the single address every Redis consumer shares —
+      # Action Cable, Sidekiq and this. The fallback matches cable.yml so an unset variable still
+      # lands everything in the same place rather than splitting them across databases.
+      def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/0'), pool_size: nil)
         timeout = Rails.application.config.x.sync.redis_timeout || 0.5
         size = pool_size || ENV.fetch('RAILS_MAX_THREADS', 5).to_i
         @pool = ConnectionPool.new(size:, timeout:) do

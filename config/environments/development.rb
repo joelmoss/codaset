@@ -75,6 +75,11 @@ Rails.application.configure do
   # X-Forwarded-Proto is trusted, so Rack::Request#ssl? correctly reports https. Verified against
   # a live wss:// handshake. Only a front end served from a *different* origin would need one.
 
+  # Same queue adapter as production. Sidekiq runs embedded inside Puma (see config/puma.rb), so
+  # this needs no second process — `bin/dev` is enough. Before this, development used ActiveJob's
+  # :async adapter, which meant the adapter production actually uses was never exercised locally.
+  config.active_job.queue_adapter = :sidekiq
+
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 
