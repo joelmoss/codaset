@@ -235,7 +235,7 @@ GEM
       rails (>= 7.2.0, < 9.0.0)
       zeitwerk (>= 2.7, < 3.0)
     phonelib (0.10.27)
-    playwright-ruby-client (1.62.0)
+    playwright-ruby-client (1.63.0)
       base64
       concurrent-ruby (>= 1.1.6)
       mime-types (>= 3.0)
@@ -438,7 +438,7 @@ DEPENDENCIES
   pg (~> 1.1)
   phlex
   phlexible
-  playwright-ruby-client (~> 1.62.0)
+  playwright-ruby-client (~> 1.63.0)
   proscenium-phlex
   proscenium-ui!
   puma
@@ -550,7 +550,7 @@ CHECKSUMS
   phlex-rails (2.4.0) sha256=2bcddbd488681acb25753bab1887d3ac150e644244ff8ba307f2171a4d0195f5
   phlexible (3.5.0) sha256=ee0a9a572b8dc788e740eef74bd063ca1440e62fec3b5dd5818a884e72dea36d
   phonelib (0.10.27) sha256=375b4da75242191e0f5aa553d2652710bf891ba8fe72678d1bdf8af221d41ebf
-  playwright-ruby-client (1.62.0) sha256=44eb6051ab7987f68a1288a7db7892403e59680116739987729c5fecfdb55715
+  playwright-ruby-client (1.63.0) sha256=83bd8c5a81e0a09b44f51ea5aed2f42c477a6cbe75ae9eb03dd7203213614a16
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
   prettyprint (0.2.0) sha256=2bc9e15581a94742064a3cc8b0fb9d45aae3d03a1baa6ef80922627a0766f193
   prism (1.9.0) sha256=7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85

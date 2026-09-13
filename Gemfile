@@ -55,15 +55,15 @@ group :test do
   # fight. It pulls in playwright-ruby-client, which talks to the `playwright` npm CLI.
   #
   # playwright-ruby-client is pinned rather than floating, and the `playwright` npm devDependency is
-  # pinned to match: the gem drives the CLI, and the CLI decides which Chromium build it wants. 1.62
-  # wants chromium-1234, which is already in the shared ms-playwright cache on this machine — 1.63
-  # wants 1243 and would make `bundle install` imply a ~200MB browser download. Bump both together,
-  # and run `playwright install chromium` when you do.
+  # pinned to match: the gem drives the CLI, and the CLI decides which Chromium build it wants.
+  # 1.63 wants chromium-1243. **Bump both together**, and run
+  # `./node_modules/.bin/playwright install chromium` after — a version skew between them fails at
+  # driver launch, and a missing browser build fails on the first `visit`.
   gem 'capybara-playwright-driver', '~> 0.5.10'
   gem 'maxitest'
   gem 'minitest'
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
-  gem 'playwright-ruby-client', '~> 1.62.0'
+  gem 'playwright-ruby-client', '~> 1.63.0'
   gem 'with_model'
 end

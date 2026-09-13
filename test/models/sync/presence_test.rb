@@ -8,7 +8,19 @@ require 'test_helper'
 class Sync::PresenceTest < ActiveSupport::TestCase
   setup do
     Sync::Store.current.clear!
-    @now = Time.zone.parse('2026-09-13T12:00:00Z')
+    # Anchored to the real clock, not a fixed date, and that is not cosmetic.
+    #
+    # Only the *member scores* go through the injected clock. The key's own expiry does not — the
+    # memory adapter compares against `Time.current` because Redis compares against its own, and
+    # making one of them injectable would mean the two adapters no longer behaved alike.
+    #
+    # So a hardcoded `2026-09-13T12:00:00Z` sets the key to expire at fake-noon-plus-a-minute, and
+    # the moment the real clock passes that instant every one of these tests starts reading an
+    # empty room. It is a bug that arrives by time of day: green at 11:41 UTC, red at 12:05.
+    #
+    # Anchoring here keeps fake-now within milliseconds of real-now, so the key's real deadline
+    # stays a full TTL in the future while `advance` moves the scores as far as it likes.
+    @now = Time.current
     Sync::Presence.clock = -> { @now }
     @room = 'cards:org:acme'
     @alice = 'user-alice'
