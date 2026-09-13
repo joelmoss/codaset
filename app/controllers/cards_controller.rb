@@ -2,6 +2,7 @@
 
 class CardsController < ApplicationController
   include ControllerConcerns::Crud
+  include ControllerConcerns::FieldLevelWrites
   include ControllerConcerns::SyncFragment
 
   syncs :index, :show
@@ -111,7 +112,10 @@ class CardsController < ApplicationController
     end
 
     def creatable_params = params.expect card: writable_attrs
-    def updatable_params = params.expect card: [*writable_attrs, :state]
+    # Filtered against the values the form was rendered with, so submitting an untouched field is
+    # not an instruction to write it. Without this, two people with the same card open overwrite
+    # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
+    def updatable_params = baseline_filtered(params.expect(card: [*writable_attrs, :state]))
 
     def writable_attrs = %i[title type description organisation_id project_id assignee_id]
 end

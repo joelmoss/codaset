@@ -632,8 +632,8 @@ reads.
 Each step is shippable; the early ones need no server work.
 
 1. ~~Phase 0 blockers + `bun add idiomorph`.~~ **DONE** (idiomorph 0.8.0).
-2. **The `_baseline` clobber fix, on its own.** Independent of everything else and the only item that
-   fixes a bug users are hitting today. **Still open — T5.**
+2. ~~**The `_baseline` clobber fix, on its own.**~~ **DONE.** 16-test matrix; 9 of them fail with
+   the filter removed.
 3. ~~`protocol.js`, `socket.js`, `morph.js`, `sequencer.js` + tests — pure client, no server.~~
    **DONE**, 36 JS tests.
 4. ~~DOM ids on `kanban/board/ns.rb`, shipped alone.~~ **DONE**, asserted in the controller test.
@@ -877,7 +877,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV8 — `card.rb:66` terminal state, `stateful.rb:124` raises
   - Files: `app/controllers/concerns/crud.rb` or `cards_controller.rb`, `config/locales/`
   - Verify: interleave a move with a terminal transition; assert 422, not 500
-- [ ] **T5 (P1, human: ~5h / CC: ~35min)** — field_level_writes — Baseline from persisted values + full matrix
+- [x] **T5 (P1, human: ~5h / CC: ~35min)** — field_level_writes — Baseline from persisted values + full matrix — **DONE**. The "Alex also edited this" flash is NOT built: it only fires when two people hit the *same* field, which is the row of the conflict table presence is for.
   - Surfaced by: Test Issue 11 + outside voice OV1
   - Files: `app/controllers/concerns/field_level_writes.rb`, `app/components/card/resource/form/ns.rb`
   - Verify: 6 attrs × 2 directions, the 422-retry cycle, duplicate `project_id`, disabled select
