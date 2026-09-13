@@ -873,7 +873,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV3 — `crud.rb:8` loads the resource first
   - Files: `app/controllers/concerns/sync_fragment.rb`, `app/controllers/cards_controller.rb`
   - Verify: a test that fails if the filter chain is reordered
-- [ ] **T4 (P1, human: ~2h / CC: ~15min)** — crud/cards — Rescue InvalidTransition into the 422 path
+- [x] **T4 (P1, human: ~2h / CC: ~15min)** — crud/cards — Rescue InvalidTransition into the 422 path — **DONE**
   - Surfaced by: outside voice OV8 — `card.rb:66` terminal state, `stateful.rb:124` raises
   - Files: `app/controllers/concerns/crud.rb` or `cards_controller.rb`, `config/locales/`
   - Verify: interleave a move with a terminal transition; assert 422, not 500
@@ -937,7 +937,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV6
   - Files: `app/models/project.rb`, `app/models/organisation.rb`
   - Verify: rename a project with a card page open; destroy a project and assert its cards signal
-- [ ] **T20 (P2, human: ~2h / CC: ~15min)** — card — Validate current_state against the new type's graph
+- [x] **T20 (P2, human: ~2h / CC: ~15min)** — card — Validate current_state against the new type's graph — **DONE**
   - Surfaced by: TODO 2, chosen to be fixed in this PR
   - Files: `app/models/card.rb`, `config/locales/`
   - Verify: feature in `plan:doing` → change type to bug → expect a validation error

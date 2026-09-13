@@ -71,6 +71,58 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.added?(:project, :organisation_mismatch)
   end
 
+  # --- Type changes vs. the per-type graph ------------------------------------------------------
+
+  test 'changing type is rejected when the new workflow has no such state' do
+    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+    feature.transition_to!('plan:doing')
+
+    feature.type = :bug
+
+    # A bug's pipeline has no planning phase. Allowing this would leave the card in a state its own
+    # graph does not contain, which makes every future transition look up an empty permitted set —
+    # immovable, with nothing raised to say why.
+    assert_not feature.valid?
+    assert feature.errors.added?(:type, :unsupported_state, state: 'plan:doing')
+  end
+
+  test 'changing type is allowed when both workflows share the state' do
+    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+    feature.transition_to!('dev:todo')
+
+    feature.type = :bug
+
+    assert_predicate feature, :valid?
+    assert feature.save
+    assert_predicate feature.reload, :bug?
+    assert_equal 'dev:todo', feature.current_state
+  end
+
+  test 'changing type and state together is still rejected from a state the new type lacks' do
+    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+    feature.transition_to!('plan:doing')
+
+    feature.assign_attributes(type: :bug, state: 'dev:todo')
+
+    # There is no correct destination for a plan:doing bug, so the move has to happen in two steps:
+    # into a state both workflows share, then the type change.
+    assert_not feature.valid?
+    assert feature.errors.added?(:state, :unreachable, from: 'plan:doing', to: 'dev:todo')
+  end
+
+  test 'a card already stranded in a foreign state stays saveable' do
+    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+    feature.transition_to!('plan:doing')
+    # How such a row gets there: a save that skipped validation, or a graph edited after the fact.
+    feature.type = :bug
+    feature.save(validate: false)
+
+    # The guard only fires while the type is changing. Firing on every save would lock an existing
+    # bad row out of every future edit, including the rename that might precede fixing it.
+    feature.reload.title = 'Renamed'
+    assert_predicate feature, :valid?
+  end
+
   # --- Per-type workflows -------------------------------------------------------------------------
 
   test 'a bug rejects planning states (cross-type guard)' do

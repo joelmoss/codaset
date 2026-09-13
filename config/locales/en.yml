@@ -42,6 +42,10 @@ en:
             project:
               requires_organisation: "requires an organisation to be selected"
               organisation_mismatch: "must belong to the selected organisation"
+            type:
+              unsupported_state: "has no %{state} state — move the card out of it first"
+            state:
+              moved_by_someone_else: "was changed by someone else while you had this open"
 
   authentication:
     code_sent: "We emailed you a sign-in code."
