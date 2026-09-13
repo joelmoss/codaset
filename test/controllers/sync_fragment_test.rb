@@ -21,7 +21,14 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
                          organisation: organisations(:acme))
   end
 
-  # Records the interleaving of "read a stream head" against "query the cards table".
+  # Records the interleaving of "read a stream head" against "load content that will be rendered".
+  #
+  # Only *content* queries count. `cards#show` reads the card's organisation_id and project_id on
+  # their own first, to name the streams the page depends on, and that read is not content: it
+  # decides which heads to ask for. A card that moves to another project in the gap makes us read
+  # the old project's head, but the card's own stream bumped for that same move, so the client
+  # refetches and picks up the new set. The failure this file exists to catch is the other one —
+  # rendered HTML stamped with an id newer than itself, which nothing corrects.
   def trace(&)
     events = []
     original = Sync::Stream.method(:head)
@@ -32,7 +39,10 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
 
     subscriber = ActiveSupport::Notifications.subscribe('sql.active_record') do |*args|
       sql = args.last[:sql].to_s
-      events << :cards_query if sql.include?('FROM "cards"')
+      next if sql.exclude?('FROM "cards"')
+      next if sql.include?('"cards"."project_id" FROM') # the stream-naming id read
+
+      events << :cards_query
     end
 
     yield
@@ -58,7 +68,7 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     assert_equal :head, events.first
   end
 
-  test 'show depends on the card own stream' do
+  test 'show depends on the card stream plus the containers whose names it renders' do
     names = nil
     original = Sync::Stream.method(:head)
     Sync::Stream.define_singleton_method(:head) do |requested|
@@ -72,7 +82,50 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
       Sync::Stream.define_singleton_method(:head, original)
     end
 
-    assert_equal ["card:#{@card.id}"], names
+    # The page renders the organisation's and project's names, so a rename of either makes it
+    # stale. They get streams of their own rather than bumping every card they contain — an
+    # organisation with ten thousand cards would otherwise pay ten thousand entries to change one
+    # word. See Sync::Streams.
+    assert_equal ["card:#{@card.id}", "org:#{organisations(:acme).id}"], names
+  end
+
+  test 'show adds the project stream only when the card has a project' do
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+    @card.update!(project:)
+
+    names = nil
+    original = Sync::Stream.method(:head)
+    Sync::Stream.define_singleton_method(:head) do |requested|
+      names = requested
+      original.call(requested)
+    end
+
+    begin
+      get card_path(@card)
+    ensure
+      Sync::Stream.define_singleton_method(:head, original)
+    end
+
+    assert_includes names, "project:#{project.id}"
+  end
+
+  test 'an orphan card depends on its own stream alone' do
+    orphan = Card.create!(title: 'No home', type: :feature, creator: users(:one))
+
+    names = nil
+    original = Sync::Stream.method(:head)
+    Sync::Stream.define_singleton_method(:head) do |requested|
+      names = requested
+      original.call(requested)
+    end
+
+    begin
+      get card_path(orphan)
+    ensure
+      Sync::Stream.define_singleton_method(:head, original)
+    end
+
+    assert_equal ["card:#{orphan.id}"], names
   end
 
   # The board is not project-scoped — collection is Card.visible_to — so it depends on every org

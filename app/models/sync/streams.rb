@@ -41,6 +41,34 @@ module Sync
       # The card's own stream, which its detail page subscribes to.
       def for_record(card_id) = "card:#{card_id}"
 
+      # Organisations and projects get their own streams rather than bumping the streams of every
+      # card they contain. A card detail page renders its organisation's and project's *names*, so
+      # a rename really does make every one of those pages stale — but fanning that out through the
+      # cards would mean one XADD per card, and an organisation with ten thousand cards would pay
+      # ten thousand of them to change one word.
+      #
+      # One stream per container, subscribed to by the pages that render its name, is the same
+      # shape as everything else here: the write costs one entry regardless of how much depends
+      # on it, and each reader refetches only what it actually shows.
+      def for_organisation(organisation_id) = "org:#{organisation_id}"
+      def for_project(project_id) = "project:#{project_id}"
+
+      # Everything a card's detail page depends on: the card, and the containers whose names it
+      # renders.
+      def for_card_page(card)
+        for_card_page_ids(card.id, card.organisation_id, card.project_id)
+      end
+
+      # The same set from bare ids, for the controller — which has to name these streams *before*
+      # loading the card, so it reads the three ids on their own first. See
+      # ControllerConcerns::SyncFragment for why the head read cannot come after the data.
+      def for_card_page_ids(card_id, organisation_id, project_id)
+        names = [for_record(card_id)]
+        names << for_organisation(organisation_id) if organisation_id.present?
+        names << for_project(project_id) if project_id.present?
+        names
+      end
+
       # Everything a write to this card must bump. Pass both snapshots so a card moving between
       # tenants — or between people — notifies the side it left as well as the side it joined.
       def for_write(before:, after: nil)

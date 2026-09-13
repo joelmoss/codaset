@@ -330,9 +330,12 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/card_id[^"]*#{@card.id}/, response.body)
 
     heads = sync_stream_heads(response.body)
-    # One stream, the card's own — not the board's org streams. A detail page that refetched on
-    # every card in the organisation would be a refetch per drag, for everyone.
-    assert_equal [Sync::Streams.for_record(@card.id)], heads.keys
+    # The card's own stream plus its organisation's — NOT the board's `cards:org:` collection
+    # stream. A detail page on that would refetch for every card in the organisation, so one
+    # person dragging would cost everyone else a request per drop.
+    assert_equal [Sync::Streams.for_record(@card.id),
+                  Sync::Streams.for_organisation(@card.organisation_id)], heads.keys
+    assert_not_includes heads.keys, "cards:org:#{@card.organisation_id}"
   end
 
   test 'show with ?sync_fragment=1 returns the element alone, no layout' do

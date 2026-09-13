@@ -324,6 +324,82 @@ describe('<sync-stream>', () => {
     expect(host.querySelector('#card-1').textContent).toBe('after')
   }, 10_000)
 
+  test('re-subscribes when the set of streams it depends on changes', async () => {
+    // Move a card to another project and its page now depends on that project's name instead of
+    // the old one's. The subscription params never change — the channel derives the streams from
+    // the card — so the head keys are the only place that shows up.
+    const host = render({ 'card:1': '1-0', 'project:old': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+
+    const before = socket.sent.filter((f) => f.command === 'subscribe').length
+
+    respond = async () => ({
+      ok: true,
+      status: 200,
+      redirected: false,
+      text: async () =>
+        fragment({ 'card:1': '2-0', 'project:new': '1-0' }, '<article id="card-1">after</article>')
+    })
+    socket.emit({ identifier: IDENTIFIER, message: { type: 'Card', stream: 'card:1', head: '2-0' } })
+    await tick(120)
+
+    expect(socket.sent.some((f) => f.command === 'unsubscribe')).toBe(true)
+    expect(socket.sent.filter((f) => f.command === 'subscribe').length).toBeGreaterThan(before)
+    expect(Object.keys(JSON.parse(host.getAttribute('heads')))).toEqual(['card:1', 'project:new'])
+  })
+
+  test('does not re-subscribe when the streams are unchanged', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+
+    const before = socket.sent.filter((f) => f.command === 'subscribe').length
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+
+    // Tearing the socket down on every ordinary update would mean a resubscribe per drag.
+    expect(socket.sent.filter((f) => f.command === 'subscribe').length).toBe(before)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('reconciles on a timer even when no signal ever arrives', async () => {
+    // The failure no transport can surface: a commit whose XADD never landed produces no signal,
+    // so a perfectly healthy socket delivers nothing and both sides think they agree.
+    document.body.innerHTML =
+      `<sync-stream reconcile-ms="30" subscription='${IDENTIFIER}' heads='{"cards:org:a":"1-0"}'>` +
+      STATUS_MARKUP +
+      '<article id="card-1">before</article>' +
+      '</sync-stream>'
+    const host = document.querySelector('sync-stream')
+    FakeWebSocket.instances.at(-1).emit({ type: 'welcome' })
+
+    await tick(120)
+
+    expect(fetches.length).toBeGreaterThan(0)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+    host.remove()
+  })
+
+  test('stops reconciling once removed', async () => {
+    document.body.innerHTML =
+      `<sync-stream reconcile-ms="20" subscription='${IDENTIFIER}' heads='{"cards:org:a":"1-0"}'>` +
+      STATUS_MARKUP +
+      '<article id="card-1">before</article>' +
+      '</sync-stream>'
+    const host = document.querySelector('sync-stream')
+    host.remove()
+
+    await tick(120)
+    // A leaked interval would keep a removed element fetching for the life of the page.
+    expect(fetches.length).toBe(0)
+  })
+
   test('unsubscribes and stops when removed from the document', async () => {
     const host = render({ 'cards:org:a': '1-0' })
     const socket = FakeWebSocket.instances.at(-1)
