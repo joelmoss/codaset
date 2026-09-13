@@ -2,6 +2,10 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+# For `ARGV.exclude?` below. This script runs before Rails boots, so nothing else loads Active
+# Support for it — and without this, passing `--skip-server` (which is exactly what bin/ci does)
+# dies with NoMethodError *after* the database work has already happened.
+require 'active_support/core_ext/enumerable'
 
 APP_ROOT = File.expand_path('..', __dir__)
 
