@@ -4,7 +4,8 @@
   "private": true,
   "devDependencies": {
     "@happy-dom/global-registrator": "latest",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "playwright": "1.62.1"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"

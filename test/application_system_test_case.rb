@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# The repo's first system tests. They exist for one thing the rest of the suite structurally cannot
+# check: two people, two browsers, one board.
+#
+# Three settings here are load-bearing, and each of them costs hours when it is missing.
+#
+# **`CABLE_ADAPTER=async`.** `config/cable.yml` uses the `test` adapter, which exists to record
+# broadcasts for `assert_broadcasts` and does **not** deliver them to real subscribers. With it, the
+# page connects, subscribes, and then sits there while every assertion times out looking correct.
+#
+# **`use_transactional_tests = false`.** The Puma thread serving the browser has its own connection
+# and cannot see the test's open transaction, so anything created in `setup` would be invisible to
+# the page under test. Which means cleanup is ours — see `teardown`.
+#
+# **No parallelisation.** Two live browsers plus forked workers plus one shared Redis is a
+# flakiness generator, and `test/test_helper.rb` parallelises at a threshold of 1.
+class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
+  # Must be set before the driver boots, and the server boots with the first test.
+  ENV['CABLE_ADAPTER'] ||= 'async'
+  ENV['WIP'] ||= '1'
+
+  driven_by :playwright, options: {
+    browser_type: :chromium,
+    headless: ENV['HEADFUL'].nil?,
+    playwright_cli_executable_path: Rails.root.join('node_modules/.bin/playwright').to_s
+  }
+
+  self.use_transactional_tests = false
+
+  parallelize(workers: 1)
+
+  teardown do
+    # No transaction to roll back, so anything a test made has to go. Ordered by dependency rather
+    # than relying on `dependent:`, because a half-cleaned database fails the *next* test, which is
+    # the worst way to find out.
+    Transition.delete_all
+    Card.delete_all
+    Project.delete_all
+    OrganisationMembership.delete_all
+    Organisation.delete_all
+    Session.delete_all
+    OneTimePasscode.delete_all
+    User.delete_all
+    Sync::Store.current.clear!
+  end
+
+  private
+
+    # A second browser, for the other person. Capybara's own session, so it has its own cookie jar
+    # and its own Action Cable connection — which is the entire point.
+    def second_session
+      @second_session ||= Capybara::Session.new(:playwright, Capybara.app)
+    end
+
+    # Signs a browser in without going through the mailer. The magic-link token is the app's own
+    # passwordless path, so this exercises real authentication rather than stubbing it.
+    def sign_in(session, user)
+      otp = OneTimePasscode.create!(
+        email_address: user.email_address,
+        code_digest: BCrypt::Password.create(SecureRandom.hex),
+        expires_at: 15.minutes.from_now,
+        ip_address: '127.0.0.1',
+        user_agent: 'system-test'
+      )
+      session.visit "/session/verify/#{otp.generate_token_for(:magic_link)}"
+    end
+end

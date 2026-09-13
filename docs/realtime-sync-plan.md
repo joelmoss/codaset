@@ -702,12 +702,22 @@ reads.
      `createContextualFragment`, `insertAdjacentHTML`), and `idiomorph` resolution given
      `test/proscenium.preload.js`'s warning that the Proscenium plugin claims every uncached module
      — the fix, if needed, is `import 'idiomorph'` in `bun-setup.js`, as it already does for happy-dom.
-4. **The end-to-end proof — two simultaneous sessions, via Playwright.** `test/system/` is empty
+4. **DONE (2026-09-13). The end-to-end proof — two simultaneous sessions, via Playwright.**
+   Four scenarios in `test/system/multiplayer_test.rb`: a card moved in one browser appearing in the
+   other with the column counts corrected, each browser seeing the other in the avatar stack, a card
+   page following its own card and flipping to `gone` when it is destroyed, and a tab whose socket
+   was severed catching up on reconnect from the `heads` transmit alone. Checked against sabotage —
+   breaking the subscription fails three of the four. `test/system/` is empty
    (just a `.keep`) and Capybara has no driver, so this is the repo's first system test.
    - **Gemfile** (`:test`): `gem 'capybara-playwright-driver'`, which pulls in `playwright-ruby-client`.
    - **package.json** (devDependencies): `playwright`, at a version the gem supports.
-   - **Do not run `playwright install`.** Chromium is at `/opt/pw-browsers` with
-     `PLAYWRIGHT_BROWSERS_PATH` and `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` already set.
+   - ~~**Do not run `playwright install`.** Chromium is at `/opt/pw-browsers` with
+     `PLAYWRIGHT_BROWSERS_PATH` and `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` already set.~~ **That was
+     the planning container.** On this machine neither is set and `/opt/pw-browsers` does not
+     exist — but `~/Library/Caches/ms-playwright` already holds 5GB of builds. Playwright 1.63
+     wants `chromium-1243`, which is not among them; **1.62 wants `chromium-1234`, which is.** Both
+     the gem and the npm package are pinned to 1.62 for exactly that reason, so adding this harness
+     cost no download at all. Bump them together and run `playwright install chromium` when you do.
    - `test/application_system_test_case.rb` registering the driver with
      `playwright_cli_executable_path: './node_modules/.bin/playwright'`, `browser_type: :chromium`,
      `headless: true`, `driven_by :playwright`. Second browser via
