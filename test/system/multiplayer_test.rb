@@ -47,6 +47,44 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector '#count-dev_doing', text: '1'
   end
 
+  test 'a second tab in the same browser follows the first instead of subscribing itself' do
+    card('Shared work', 'dev:todo')
+
+    sign_in(page, alice)
+    visit cards_path
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_selector '#dropzone-dev_todo [data-card-id]', count: 1
+
+    page.driver.with_playwright_page do |leader|
+      # A second *page*, not a second session. Same browser context means one cookie jar, one Web
+      # Locks manager and one BroadcastChannel bus — which is the whole mechanism. The two Capybara
+      # sessions the other tests use are two separate contexts, so leader election never runs
+      # between them and this path has no other way to be reached.
+      follower = leader.context.new_page
+      follower.goto(leader.url)
+      follower.wait_for_selector('#dropzone-dev_todo [data-card-id]')
+
+      # The claim, stated directly: two tabs on the same board, one subscription between them.
+      held = leader.evaluate(<<~JS)
+        navigator.locks.query().then(
+          (state) => state.held.filter((lock) => lock.name.startsWith('codaset.sync:')).length
+        )
+      JS
+      assert_equal 1, held, 'both tabs held a lock, so neither is following the other'
+
+      Current.set(session: Session.create!(user: bob, user_agent: 'sys',
+                                           ip_address: '127.0.0.1')) do
+        Card.first.update!(state: 'dev:doing')
+      end
+
+      # Everything the follower knows about this write arrived over BroadcastChannel from the
+      # leader's socket — and it still fetched and morphed its own render, which is what keeps the
+      # fragment per-viewer.
+      follower.wait_for_selector('#dropzone-dev_doing [data-card-id]')
+      assert_empty follower.query_selector_all('#dropzone-dev_todo [data-card-id]')
+    end
+  end
+
   test 'each browser sees the other in the avatar stack' do
     card('Shared work', 'dev:todo')
 

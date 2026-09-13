@@ -12,13 +12,18 @@ import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_componen
 import { subscribe } from '/app/components/sync/runtime/socket.js'
 import { Sequencer } from '/app/components/sync/runtime/sequencer.js'
 import { morph, watchDirty } from '/app/components/sync/runtime/morph.js'
-import { headsIn } from '/app/components/sync/runtime/protocol.js'
+import { headsIn, subscriptionKey } from '/app/components/sync/runtime/protocol.js'
+import { Leader } from '/app/components/sync/runtime/leader.js'
 import { settled } from '/app/components/sync/runtime/writes.js'
 
 // How often to ask the server anyway, regardless of signals. Long enough that an idle board costs
 // one request every few minutes, short enough that a dropped XADD is a nuisance rather than a bug
 // report. Overridable per element so a test does not have to wait five minutes.
 const RECONCILE_MS = 5 * 60 * 1000
+
+// Lock names are per-subscription, so this only namespaces them away from anything else on the
+// origin using the Web Locks API.
+const LEADER_PREFIX = 'codaset.sync:'
 
 WebComponent.register(
   class extends WebComponent {
@@ -66,13 +71,28 @@ WebComponent.register(
 
       this.stopWatchingDirty = watchDirty(this)
 
-      this.resubscribe(this.json('subscription'))
+      // One tab per browser holds the channel subscription for a given set of params; the rest
+      // listen to its fan-out over BroadcastChannel. Handover needs no protocol — see leader.js.
+      //
+      // Constructed and assigned before `start()`, because the no-lock-manager fallback elects
+      // synchronously, and `onElected` reads `this.leader`.
+      this.leader = new Leader({
+        name: LEADER_PREFIX + subscriptionKey(this.json('subscription')),
+        onMessage: (data) => this.sequencer?.observe(headsIn(data)),
+        onElected: () => this.resubscribe(this.json('subscription')),
+        onDemoted: () => {
+          this.subscription?.unsubscribe()
+          this.subscription = null
+        }
+      })
+      this.leader.start()
 
       // The one people forget. A back-navigation restores the page from bfcache with a dead socket
       // and a stale head: it looks live and never updates again. Closing on pagehide is also what
       // keeps the page bfcache-eligible in the first place.
       window.addEventListener('pageshow', this.onPageShow)
       window.addEventListener('online', this.onOnline)
+      document.addEventListener('visibilitychange', this.onVisibilityChange)
 
       // Periodic reconciliation. `ConnectionMonitor` already handles the transport half of OV4 —
       // it polls on a real interval, detects two missed 3s pings as stale, and reopens on
@@ -95,6 +115,8 @@ WebComponent.register(
       clearInterval(this.reconcileTimer)
       window.removeEventListener('pageshow', this.onPageShow)
       window.removeEventListener('online', this.onOnline)
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+      this.leader?.stop()
       this.subscription?.unsubscribe()
       this.sequencer?.stop()
       this.stopWatchingDirty?.()
@@ -106,6 +128,23 @@ WebComponent.register(
 
     onOnline = () => this.sequencer?.resync()
 
+    // A hidden tab makes a bad leader. Browsers throttle background timers, so its
+    // ConnectionMonitor takes minutes rather than a few seconds to notice a dead socket — and
+    // under this design every visible follower is then waiting blind behind it, with only the
+    // five-minute reconcile to save them. Before this, each tab held its own socket and noticed
+    // for itself.
+    //
+    // So: drop the lock on hide and re-queue for it. A visible tab waiting behind us takes over;
+    // if every tab is hidden we get it straight back, having cost one resubscribe and the heads
+    // transmit that follows it.
+    onVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') return
+      if (!this.leader?.isLeader) return
+
+      this.leader.stop()
+      this.leader.start()
+    }
+
     streamsChanged(heads) {
       const held = Object.keys(this.json('heads')).sort().join('\u0000')
       return held !== Object.keys(heads ?? {}).sort().join('\u0000')
@@ -115,10 +154,20 @@ WebComponent.register(
     // normalise to the same stream-to-id map, so there is one code path and no `reconnected`
     // branch: every connection opens by naming the current heads, and a gap opened while
     // disconnected arrives as an ordinary mismatch.
+    // Only the leader holds a consumer subscription, so only the leader re-derives one. A
+    // follower's head keys change for exactly the same reason the leader's do, and the leader is
+    // looking at the same fragment — so it re-subscribes on its own behalf and everybody's.
     resubscribe(params) {
+      if (!this.leader?.isLeader) return
+
       this.subscription?.unsubscribe()
       this.subscription = subscribe(params, {
-        received: (data) => this.sequencer.observe(headsIn(data))
+        received: (data) => {
+          this.sequencer.observe(headsIn(data))
+          // Raw, not normalised. `headsIn` runs at both ends so there is one wire shape rather
+          // than two, and a follower cannot be handed something the channel never sent.
+          this.leader.publish(data)
+        }
       })
     }
 

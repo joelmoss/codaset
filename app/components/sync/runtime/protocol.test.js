@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { compareIds, headsIn, isHeads } from '/app/components/sync/runtime/protocol.js'
+import { compareIds, headsIn, isHeads , subscriptionKey } from '/app/components/sync/runtime/protocol.js'
 
 describe('compareIds', () => {
   test('orders by sequence numerically, not lexically', () => {
@@ -40,5 +40,25 @@ describe('message shapes', () => {
       'cards:org:a': '2-0'
     })
     expect(headsIn({})).toEqual({})
+  })
+})
+
+describe('subscriptionKey', () => {
+  test('key order does not make two tabs think they are alone', () => {
+    expect(subscriptionKey({ channel: 'Sync::CardChannel', id: '7' })).toBe(
+      subscriptionKey({ id: '7', channel: 'Sync::CardChannel' })
+    )
+  })
+
+  test('different subscriptions get different keys, which is what keeps them apart', () => {
+    const board = subscriptionKey({ channel: 'Sync::BoardChannel' })
+    expect(board).not.toBe(subscriptionKey({ channel: 'Sync::CardChannel', id: '7' }))
+    expect(subscriptionKey({ channel: 'Sync::CardChannel', id: '7' })).not.toBe(
+      subscriptionKey({ channel: 'Sync::CardChannel', id: '8' })
+    )
+  })
+
+  test('missing params are a key, not a crash', () => {
+    expect(subscriptionKey(undefined)).toBe(subscriptionKey({}))
   })
 })
