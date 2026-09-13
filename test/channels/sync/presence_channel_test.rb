@@ -70,6 +70,24 @@ class Sync::PresenceChannelTest < ActionCable::Channel::TestCase
     assert_equal [@user.id], Sync::Presence.user_ids(room)
   end
 
+  test 'a broadcast that failed is sent again on the next beat' do
+    room = Sync::Streams.for_user(@user).first
+    subscribe(room:)
+
+    # Somebody else arrives, so the roster really has moved and the "nothing changed" guard cannot
+    # be what drops the beat.
+    Sync::Presence.heartbeat(room, user_id: users(:two).id, connection_id: 'other')
+
+    with_broadcast(->(*) { raise 'redis went away' }) { subscription.send(:beat_presence) }
+
+    sent = []
+    with_broadcast(->(*args) { sent << args }) { subscription.send(:beat_presence) }
+
+    # Caching the roster before rendering it counted the rescued failure as delivered, so this beat
+    # compared equal and sent nothing — the stack stayed wrong until somebody else came or went.
+    assert_equal 1, sent.size
+  end
+
   test 'unsubscribing removes them again' do
     room = Sync::Streams.for_user(@user).first
     subscribe(room:)
@@ -78,4 +96,16 @@ class Sync::PresenceChannelTest < ActionCable::Channel::TestCase
 
     assert_empty Sync::Presence.user_ids(room)
   end
+
+  private
+
+    # Hand-rolled rather than Object#stub: minitest 6 dropped minitest/mock, so `stub` does not
+    # exist in this project.
+    def with_broadcast(replacement)
+      server = ActionCable.server
+      server.define_singleton_method(:broadcast) { |*args| replacement.call(*args) }
+      yield
+    ensure
+      server.singleton_class.remove_method(:broadcast)
+    end
 end

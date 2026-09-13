@@ -78,7 +78,7 @@ are ours under every option.
        │                     │                            │
        │                     │  <sync-stream heads=…>     │
        │                     ├───────────────────────────▶│
-       │                     │                            │  morph children, adopt heads
+       │                     │                            │  morph children, THEN adopt heads
 ```
 
 The signal is a few dozen bytes and identical for everyone. The HTML is per-viewer, and each client
@@ -430,15 +430,25 @@ app/components/sync/
                       ┌──────────────────┼──────────────────┐
                      ok                 404             redirect/401
                       │                  │                   │
-              adopt heads from        gone             signed out
-              the FRAGMENT,        (terminal)            reload
-              then morph
+                morph, and only          gone             signed out
+                then adopt heads      (terminal)            reload
+                from the FRAGMENT
                       │
                  throw ⇒ backoff, `offline` after 3, keep retrying
 ```
 
-**The held id is written only by the `ok` branch, from the fragment itself.** Every other arrow
-either leaves it alone or stops. That is the invariant the whole design rests on.
+**The held id is written only by the `ok` branch, from the fragment itself, and only once that
+fragment is actually on the page.** Every other arrow either leaves it alone or stops. That is the
+invariant the whole design rests on.
+
+**Corrected 2026-09-13, from PR review.** The first cut adopted the heads and went `live` *before*
+awaiting the morph, which walked into the failure this whole section exists to prevent by the one
+branch meant to be safe: a morph that threw left the client holding ids for a DOM it never
+rendered, so every later signal named those ids, compared equal, and was dropped — stale forever,
+no retry, no error. Compounded by `morph.js` awaiting `transition.finished` and swallowing the
+rejection, which made a failed morph indistinguishable from a successful one. Now `onFragment`
+returns its morph promise, the sequencer awaits it inside the same `try`, and a morph that throws
+takes the ordinary backoff path: a fragment that did not land is not a fragment that arrived.
 
 - **`sequencer.js`** — ~~id newer than held → refetch; older or equal → drop; lower than held →
   refetch~~ **REVISED — that rule contradicted itself** ("older or equal → drop" and "lower than
@@ -619,6 +629,16 @@ sleep and wake; routing them through the signal path would make one person openi
 refetch in every other browser. So presence broadcasts a small pre-rendered avatar-stack fragment,
 morphed into `<sync-presence>`. It is viewer-independent (mark self with `data-user-id`, style in
 CSS) so one render serves every subscriber. Debounce ~1s so a mass reconnect does not thunder.
+
+**A room has to be a place, and the board is not one.** Corrected 2026-09-13, from PR review. The
+board at `/cards?phase=dev` is an aggregate — every organisation the viewer belongs to, plus their
+own orphans — so no single stream on it means "here". Naming one (`Streams.for_user(user).first`)
+put two people looking at the same board into different rooms whenever their memberships were
+ordered differently, and put a person with no organisation alone in a room only they can enter.
+The fix is one stack per organisation: an organisation *is* a room everyone in it agrees on, which
+is also what keeps the fragment viewer-independent — the property that lets presence travel as HTML
+at all. Most people belong to one and see one stack. The card page was always fine: `card:<id>` is
+a place by construction.
 
 **RESOLVED (2026-09-13). This was the one place the unverified Proscenium off-request CSS-module
 risk applied.** Class names are path-derived and identical either way — page and broadcast both

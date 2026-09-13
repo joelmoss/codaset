@@ -38,14 +38,16 @@
 //                      ┌──────────────────┼──────────────────┐
 //                     ok                 404             redirect/401
 //                      │                  │                   │
-//              adopt heads from        gone             signed out
-//              the FRAGMENT,        (terminal)            reload
-//              then morph
+//                morph, and only          gone             signed out
+//                then adopt heads      (terminal)            reload
+//                from the FRAGMENT
 //                      │
 //                 throw ⇒ backoff, 'offline' after 3, keep retrying
 //
-// The held id is written only by the `ok` branch, from the fragment itself. Every other arrow
-// either leaves it alone or stops.
+// The held id is written only by the `ok` branch, from the fragment itself, and only once that
+// fragment is on the page. Every other arrow either leaves it alone or stops. A morph that throws
+// takes the same backoff path as a fetch that throws, because a fragment that did not land is not
+// a fragment that arrived.
 export class Sequencer {
   #held = new Map()
   #timer = null
@@ -196,9 +198,26 @@ export class Sequencer {
       return
     }
 
+    // Applied first, adopted second, and the order is the whole point. Adopting the heads before
+    // the fragment is on the page means a morph that throws leaves this client holding ids for a
+    // DOM it never rendered: every later signal names those same ids, compares equal, and is
+    // dropped. No retry, no error, no way back — the failure mode the header warns about, reached
+    // from the one branch that is supposed to be safe.
+    try {
+      await this.onFragment?.(result)
+    } catch (error) {
+      if (token !== this.#token) return
+      this.#fail(error)
+      return
+    }
+
+    // Re-checked after the await. onFragment is asynchronous, so a newer run can have started and
+    // finished while this morph was in flight, and its heads must not be overwritten by an older
+    // fragment's.
+    if (token !== this.#token || this.#stopped) return
+
     this.#failures = 0
     this.adopt(result.heads)
-    this.onFragment?.(result)
     this.#setStatus('live')
   }
 

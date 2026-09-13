@@ -30,7 +30,9 @@ WebComponent.register(
       this.sequencer = new Sequencer({
         heads: this.json('heads'),
         fetchFragment: (signal) => this.fetchFragment(signal),
-        onFragment: ({ heads, html }) => {
+        // Returns the morph promise. The sequencer awaits it and only then adopts the heads, so a
+        // morph that throws is retried instead of being recorded as applied.
+        onFragment: async ({ heads, html }) => {
           // The set of streams a page depends on changes with its content: move a card to another
           // project and it now depends on that project's name instead of the old one's. The
           // subscription *params* never change — the channel derives the streams from the card, so
@@ -39,12 +41,16 @@ WebComponent.register(
           // page load, and the card would keep listening to the project it left until a reload.
           if (this.streamsChanged(heads)) this.resubscribe(this.json('subscription'))
 
+          await morph(this, html)
+
           // The attribute is written back as well as the sequencer's own map. The map is what
           // drives the comparison, but a morph only ever replaces this element's children, so
           // without this the attribute keeps saying whatever the page was first rendered with —
           // and a stale id sitting in the DOM is a trap for the next person to read it.
+          //
+          // After the morph, not before: an attribute naming heads the page never managed to
+          // render is the same lie the sequencer is careful not to tell itself.
           this.setAttribute('heads', JSON.stringify(heads))
-          morph(this, html)
         },
         onStatus: (status) => {
           this.dataset.syncStatus = status
