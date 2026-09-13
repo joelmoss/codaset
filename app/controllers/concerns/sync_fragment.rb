@@ -56,7 +56,8 @@ module ControllerConcerns::SyncFragment
     prepend HeadBeforeData
 
     before_action :capture_sync_heads, if: :sync_action?
-    helper_method :sync_heads if respond_to?(:helper_method)
+    before_action :render_sync_fragment_bare, if: :sync_fragment?
+    helper_method :sync_heads, :sync_fragment? if respond_to?(:helper_method)
   end
 
   class_methods do
@@ -71,7 +72,20 @@ module ControllerConcerns::SyncFragment
   # the client treats its own held id as unknown and refetches on the first signal.
   def sync_heads = @sync_heads ||= {}
 
+  # True when this request is the client asking for its own fragment back. The view renders only
+  # the `<sync-stream>` element in that case, and the response skips the layout.
+  #
+  # It is the *same action*, rendering the *same component*, from the *same query string* — which
+  # is the point. A separate refetch endpoint would be a second definition of what the page shows,
+  # and the two would drift.
+  def sync_fragment? = sync_action? && params[:sync_fragment].present?
+
   private
+
+    # `@layout = false` would not work here: AutoLayout does
+    # `controller_assigned_layout || resolved_layout`, so a falsy assignment falls through to the
+    # default layout. It has to be an actual layout class that renders nothing but its content.
+    def render_sync_fragment_bare = @layout = Views::Layouts::Bare
 
     def sync_action? = sync_actions.include?(action_name)
 

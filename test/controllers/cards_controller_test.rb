@@ -271,6 +271,62 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/id="count-dev_todo"/, response.body)
   end
 
+  test 'index wraps the board in <sync-stream> carrying the heads it rendered from' do
+    create_card_in('Live me', 'dev:todo')
+
+    get cards_path
+
+    assert_response :success
+    assert_match(/<sync-stream[^>]+subscription="[^"]*Sync::BoardChannel/, response.body)
+
+    heads = sync_stream_heads(response.body)
+    assert_equal Sync::Streams.for_user(users(:one)).sort, heads.keys.sort,
+                 'the element must name every stream the board depends on, not just one'
+  end
+
+  test 'index with ?sync_fragment=1 returns the element alone, no layout' do
+    create_card_in('Refetch me', 'dev:todo')
+
+    get cards_path(sync_fragment: 1)
+
+    assert_response :success
+    assert_match(/\A\s*<sync-stream/, response.body)
+    assert_match(/Refetch me/, response.body)
+    # No document, no chrome. Shipping the header, the flash and every script tag on each update
+    # would be waste the client immediately discards.
+    assert_no_match(/<html/, response.body)
+    assert_no_match(/<site-header/, response.body)
+  end
+
+  test 'the fragment shows the same cards as the full page, filtered the same way' do
+    plan = create_card_in('Plan card', 'plan:todo')
+    dev  = create_card_in('Dev card', 'dev:todo')
+
+    get cards_path(phase: 'plan', sync_fragment: 1)
+
+    assert_response :success
+    assert_match plan.title, response.body
+    assert_no_match(/#{Regexp.escape(dev.title)}/, response.body)
+  end
+
+  test 'the fragment stamps a head that moved after a write' do
+    create_card_in('First', 'dev:todo')
+
+    get cards_path(sync_fragment: 1)
+    before = sync_stream_heads(response.body)
+
+    create_card_in('Second', 'dev:todo')
+
+    get cards_path(sync_fragment: 1)
+    after = sync_stream_heads(response.body)
+
+    stream = "cards:org:#{organisations(:acme).id}"
+    # This is the whole contract in one assertion: a write moves the id, and the fragment the
+    # client morphs in carries the new one. Equal ids here would mean a client refetches once and
+    # then sits on a stale head forever.
+    assert_not_equal before[stream], after[stream]
+  end
+
   test 'index honours ?phase=plan and renders only plan:* cards' do
     plan_todo = create_card_in('Plan todo', 'plan:todo')
     dev_todo  = create_card_in('Dev todo',  'dev:todo')
@@ -454,6 +510,12 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    # Pulls the heads map back off the rendered element, the same way the client does.
+    def sync_stream_heads(body)
+      attribute = body[/<sync-stream[^>]+heads="([^"]*)"/, 1]
+      JSON.parse(CGI.unescapeHTML(attribute.to_s))
+    end
 
     def create_card_in(title, state)
       Card.create!(title: title, type: :feature, creator: users(:one),

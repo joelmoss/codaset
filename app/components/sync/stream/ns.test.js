@@ -1,0 +1,188 @@
+import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
+import { adapters } from '@rails/actioncable'
+import { resetConsumer } from '/app/components/sync/runtime/socket.js'
+import '/app/components/sync/stream/ns.js'
+
+class FakeWebSocket {
+  static instances = []
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+
+  constructor(url, protocols) {
+    this.url = url
+    this.protocols = protocols
+    this.protocol = protocols[0]
+    this.readyState = FakeWebSocket.OPEN
+    this.sent = []
+    FakeWebSocket.instances.push(this)
+    queueMicrotask(() => this.onopen?.({}))
+  }
+
+  send(frame) {
+    this.sent.push(JSON.parse(frame))
+  }
+
+  close() {
+    this.readyState = 3
+    this.onclose?.({})
+  }
+
+  emit(obj) {
+    this.onmessage?.({ data: JSON.stringify(obj) })
+  }
+}
+
+const IDENTIFIER = JSON.stringify({ channel: 'Sync::BoardChannel' })
+const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// The refetch response: the element on its own, exactly what Views::Layouts::Bare produces.
+function fragment(heads, inner) {
+  return `<sync-stream subscription='${IDENTIFIER}' heads='${JSON.stringify(heads)}'>${inner}</sync-stream>`
+}
+
+let fetches
+let respond
+
+function render(heads) {
+  document.body.innerHTML =
+    `<sync-stream subscription='${IDENTIFIER}' heads='${JSON.stringify(heads)}'>` +
+    '<article id="card-1">before</article>' +
+    '</sync-stream>'
+  return document.querySelector('sync-stream')
+}
+
+beforeEach(() => {
+  FakeWebSocket.instances = []
+  adapters.WebSocket = FakeWebSocket
+  resetConsumer()
+
+  fetches = []
+  respond = async () => ({
+    ok: true,
+    status: 200,
+    redirected: false,
+    text: async () => fragment({ 'cards:org:a': '2-0' }, '<article id="card-1">after</article>')
+  })
+  globalThis.fetch = async (url, options) => {
+    fetches.push(String(url))
+    return respond(url, options)
+  }
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  resetConsumer()
+})
+
+describe('<sync-stream>', () => {
+  test('subscribes to the channel named in its attribute', () => {
+    render({ 'cards:org:a': '1-0' })
+
+    const socket = FakeWebSocket.instances.at(-1)
+    expect(socket.sent.some((f) => f.command === 'subscribe' && f.identifier === IDENTIFIER)).toBe(
+      true
+    )
+  })
+
+  test('a signal naming a new head refetches and morphs the children in', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'Card', id: 'x', operation: 'update', stream: 'cards:org:a', head: '2-0' }
+    })
+    await tick(120)
+
+    expect(fetches.at(-1)).toContain('sync_fragment=1')
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+    // Never the host itself: replacing it would tear down the socket driving the morph.
+    expect(document.querySelector('sync-stream')).toBe(host)
+  })
+
+  test('a signal naming the head it already holds fetches nothing', async () => {
+    render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'Card', id: 'x', operation: 'update', stream: 'cards:org:a', head: '1-0' }
+    })
+    await tick(120)
+
+    expect(fetches.length).toBe(0)
+  })
+
+  test('the heads transmit on subscribe is enough to catch up a gap', async () => {
+    // No `reconnected` branch anywhere: every connection opens by naming the current heads, so a
+    // write that landed while this tab was disconnected shows up as an ordinary mismatch.
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '7-0' } }
+    })
+    await tick(120)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('adopts the heads stamped on the fetched fragment', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+
+    // Now at '2-0'. A repeat of the same signal must be a no-op.
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'Card', stream: 'cards:org:a', head: '2-0' }
+    })
+    await tick(120)
+    expect(fetches.length).toBe(1)
+    expect(host.dataset.syncStatus).toBe('live')
+  })
+
+  test('a 404 is terminal and reported as gone, not offline', async () => {
+    respond = async () => ({ ok: false, status: 404, redirected: false, text: async () => '' })
+
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+
+    expect(host.dataset.syncStatus).toBe('gone')
+  })
+
+  test('unsubscribes and stops when removed from the document', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+
+    host.remove()
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '9-0' } }
+    })
+    await tick(120)
+
+    expect(fetches.length).toBe(0)
+    expect(socket.sent.some((f) => f.command === 'unsubscribe')).toBe(true)
+  })
+})
