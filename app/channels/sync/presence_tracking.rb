@@ -65,8 +65,25 @@ module Sync
         broadcast_presence(force: true)
       end
 
+      # Re-checks access on every beat, not just at subscribe. Access is taken away mid-session all
+      # the time — a membership revoked, a card moved to another organisation — and a socket opened
+      # while it was still valid keeps working until the tab closes.
+      #
+      # The data channels survive that safely: a stale subscription only ever yields stream ids,
+      # and the refetch those trigger re-authorizes and comes back 'gone'. Presence has no such
+      # path. It *pushes* a rendered roster, and that roster carries every member's email address
+      # in a title attribute, so a connection nobody has re-checked keeps receiving colleagues'
+      # addresses. It has to ask again.
+      #
+      # `permitted_room?` comes from the including channel, which is where the domain knowledge
+      # lives. There is deliberately no default: a presence concern that fails open is worse than
+      # one that fails to load.
       def beat_presence
         return if @presence_room.nil?
+
+        # Runs `unsubscribed` below, which leaves the room and re-broadcasts without us, then stops
+        # the stream. One exit for "gone" whatever the reason.
+        return unsubscribe_from_channel if !permitted_room?(@presence_room)
 
         Presence.heartbeat(@presence_room, user_id: current_user.id,
                                            connection_id: presence_connection_id)

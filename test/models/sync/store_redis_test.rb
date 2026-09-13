@@ -27,4 +27,31 @@ class Sync::StoreRedisTest < ActiveSupport::TestCase
     end
     assert_not store.available?, 'a failure must open the circuit'
   end
+
+  test 'presence degrades too, instead of hammering a redis that is already down' do
+    # The expiring-set trio is the presence path: a twenty-second heartbeat on every open
+    # connection, so it is the busiest caller here. Without the circuit check it was also the only
+    # one that would not back off during an outage.
+    store = Sync::Store::Redis.new(url: 'redis://127.0.0.1:6', pool_size: 1)
+    store.append({ 'a' => {} })
+    assert_not store.available?
+
+    assert_nothing_raised do
+      assert_nil store.mark('room', 'alice:c1')
+      assert_empty store.members('room')
+      assert_nil store.forget('room', 'alice:c1')
+    end
+  end
+
+  test 'the circuit closes again once CIRCUIT_OPEN_FOR has passed' do
+    # Opening is half the contract. A breaker that never re-closes is just an outage that outlives
+    # its cause.
+    store = Sync::Store::Redis.new(url: 'redis://127.0.0.1:6', pool_size: 1)
+    store.append({ 'a' => {} })
+    assert_not store.available?
+
+    travel Sync::Store::Redis::CIRCUIT_OPEN_FOR + 1.second do
+      assert_predicate store, :available?, 'the circuit must re-close so recovery is automatic'
+    end
+  end
 end

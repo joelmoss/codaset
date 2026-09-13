@@ -79,11 +79,20 @@ module Sync
       end
 
       # --- Expiring sets (presence, locks) ---------------------------------------------------
+      #
+      # These three check the circuit like `append` and `head` do, and it matters more here than
+      # there. This is the presence path, driven by a twenty-second heartbeat on *every* open
+      # connection, so it is the highest-frequency Redis traffic in the system — and without the
+      # check it was the only traffic that would not back off during an outage, re-reporting to
+      # `Rails.error` on each attempt. The breaker existing to damp an outage while the busiest
+      # caller ignored it is the wrong way round.
 
       # One round trip: record the member and push the key's own expiry out. The key TTL is what
       # collects a room after its last occupant leaves — there is nobody left to sweep it, and a
       # sorted set with no members still costs a key.
       def mark(key, member, at: Time.current, ttl: 60)
+        return nil if !available?
+
         with_redis(nil) do |redis|
           redis.pipelined do |pipe|
             pipe.zadd(member_key(key), at.to_f, member)
@@ -97,6 +106,8 @@ module Sync
       # moment to sweep — the process that would do it may be the one that died — and a read is
       # exactly when staleness starts to matter.
       def members(key, since: nil)
+        return [] if !available?
+
         floor = since ? since.to_f : '-inf'
         with_redis([]) do |redis|
           redis.zremrangebyscore(member_key(key), '-inf', "(#{floor}") if since
@@ -105,6 +116,8 @@ module Sync
       end
 
       def forget(key, member)
+        return nil if !available?
+
         with_redis(nil) { |redis| redis.zrem(member_key(key), member) }
         nil
       end

@@ -184,4 +184,49 @@ class Sync::BufferTest < ActiveSupport::TestCase
     assert reentered
     assert_equal 0, Sync::Buffer.pending_count, 'the re-entrant add must have flushed too'
   end
+
+  # --- Entry#merge precedence -------------------------------------------------------------------
+
+  test 'destroy outranks an update buffered for the same record in one transaction' do
+    # RANK exists so the signal describes where the record ENDED UP, not which write happened to
+    # be buffered first. Every other test in this file merges same-rank entries, so the branch
+    # that actually changes @operation never ran.
+    calls = capture_appends do
+      Card.transaction do
+        @card.update!(title: 'Renamed on the way out')
+        @card.destroy!
+      end
+    end
+
+    assert_equal 1, calls.size
+    assert_equal :destroy, calls.first.values.first[:operation]
+  end
+
+  test 'create outranks a later update, because the record is still new to every client' do
+    calls = capture_appends do
+      Card.transaction do
+        card = Card.create!(title: 'Born and renamed', type: :feature, creator: users(:one),
+                            organisation: organisations(:acme))
+        card.update!(title: 'Renamed')
+      end
+    end
+
+    assert_equal :create, calls.first.values.first[:operation]
+  end
+
+  test 'the first actor seen wins, so a nested write does not reattribute the change' do
+    calls = capture_appends do
+      Current.set(session: Session.create!(user: users(:one), user_agent: 't',
+                                           ip_address: '127.0.0.1')) do
+        @card.update!(title: 'Mine')
+
+        Current.set(session: Session.create!(user: users(:two), user_agent: 't',
+                                             ip_address: '127.0.0.1')) do
+          @card.update!(title: 'Touched by someone else')
+        end
+      end
+    end
+
+    assert_equal users(:one).id, calls.first.values.first[:actor_id]
+  end
 end

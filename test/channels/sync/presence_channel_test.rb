@@ -70,6 +70,33 @@ class Sync::PresenceChannelTest < ActionCable::Channel::TestCase
     assert_equal [@user.id], Sync::Presence.user_ids(room)
   end
 
+  test 'losing access mid-session stops the roster, it does not run until the tab closes' do
+    # The subscribe-time check cannot see a membership revoked an hour later, and presence is the
+    # one thing here that PUSHES rather than signalling — the roster it broadcasts carries every
+    # member's email address. A connection nobody re-checks keeps receiving them.
+    room = Sync::Streams.for_user(@user).first
+    subscribe(room:)
+    assert_equal [@user.id], Sync::Presence.user_ids(room)
+
+    @user.organisation_memberships.destroy_all
+    @user.reload
+
+    subscription.send(:beat_presence)
+
+    assert_empty Sync::Presence.user_ids(room), 'they were left in a room they can no longer open'
+    assert_empty subscription.streams, 'the stream kept pushing rosters after access was revoked'
+  end
+
+  test 'a beat with access intact keeps the subscription alive' do
+    room = Sync::Streams.for_user(@user).first
+    subscribe(room:)
+
+    subscription.send(:beat_presence)
+
+    assert_equal [@user.id], Sync::Presence.user_ids(room)
+    assert_includes subscription.streams, "presence:#{room}"
+  end
+
   test 'a broadcast that failed is sent again on the next beat' do
     room = Sync::Streams.for_user(@user).first
     subscribe(room:)

@@ -171,14 +171,28 @@ module Sync
         ActiveRecord.after_all_transactions_commit { Buffer.flush }
       end
 
+      # One append for the whole transaction, not one per record.
+      #
+      # `Store::Redis#append` already pipelines every stream in a single call, so appending
+      # per-entry meant a transaction touching N records paid N sequential round trips — and
+      # `Project#signal_detached_cards` buffers one entry per card, so destroying a project with
+      # ten thousand cards paid ten thousand of them, synchronously, after the commit. That is the
+      # exact cost Sync::Streams argues against for renames.
+      #
+      # Entries sharing a stream collapse rather than queue. Ten thousand cards in one
+      # organisation all signal `cards:org:X`, and a client refetches everything the moment that
+      # head moves, so ten thousand identical signals and one are the same instruction. Last write
+      # wins the payload; only `stream` and `head` are read from it.
       def publish
         return if @entries.empty?
 
+        payloads = {}
         @entries.each_value do |entry|
-          ids = Stream.append(entry.streams.index_with { entry.payload })
-          ids.each do |name, id|
-            broadcast(name, entry.payload.merge(stream: name, head: id))
-          end
+          entry.streams.each { |name| payloads[name] = entry.payload }
+        end
+
+        Stream.append(payloads).each do |name, id|
+          broadcast(name, payloads[name].merge(stream: name, head: id))
         end
       end
 

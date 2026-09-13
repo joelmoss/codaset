@@ -38,6 +38,11 @@ class FakeWebSocket {
 const IDENTIFIER = JSON.stringify({ channel: 'Sync::BoardChannel' })
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// `document.visibilityState` is a getter with no setter, so it has to be redefined rather than
+// assigned. Configurable, so each test can put it back.
+const visibility = (state) =>
+  Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+
 // The refetch response: the element on its own, exactly what Views::Layouts::Bare produces.
 function fragment(heads, inner, stamp = '2026-09-13T11:30:00Z') {
   return (
@@ -414,5 +419,88 @@ describe('<sync-stream>', () => {
 
     expect(fetches.length).toBe(0)
     expect(socket.sent.some((f) => f.command === 'unsubscribe')).toBe(true)
+  })
+
+  // The lifecycle handlers. Each one is a path the surrounding comments call easy to forget, and
+  // each is invisible when it breaks: the page keeps looking live and silently stops updating.
+
+  test('a restored bfcache page resyncs rather than trusting its stale head', async () => {
+    const element = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await tick(10)
+
+    expect(fetches.length).toBe(1)
+    expect(element.isConnected).toBe(true)
+  })
+
+  test('a page restored WITHOUT bfcache does not refetch — it was freshly rendered', async () => {
+    render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+    await tick(10)
+
+    expect(fetches.length).toBe(0)
+  })
+
+  test('coming back online resyncs', async () => {
+    render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+
+    window.dispatchEvent(new Event('online'))
+    await tick(10)
+
+    expect(fetches.length).toBe(1)
+  })
+
+  test('a leader that gets hidden drops the lock so a visible tab can take over', async () => {
+    // A hidden tab makes a bad leader: browsers throttle its timers, so its ConnectionMonitor
+    // takes minutes rather than seconds to notice a dead socket while every visible follower waits
+    // blind behind it.
+    const element = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+
+    const calls = []
+    element.leader.stop = () => calls.push('stop')
+    element.leader.start = () => calls.push('start')
+
+    visibility('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(calls).toEqual(['stop', 'start'])
+  })
+
+  test('a follower that gets hidden holds no lock, so it does nothing', async () => {
+    const element = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+
+    const calls = []
+    element.leader.stop = () => calls.push('stop')
+    element.leader.start = () => calls.push('start')
+    Object.defineProperty(element.leader, 'isLeader', { value: false, configurable: true })
+
+    visibility('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(calls).toEqual([])
+  })
+
+  test('becoming visible again is not a reason to drop the lock', async () => {
+    const element = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+
+    const calls = []
+    element.leader.stop = () => calls.push('stop')
+    element.leader.start = () => calls.push('start')
+
+    visibility('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(calls).toEqual([])
   })
 })

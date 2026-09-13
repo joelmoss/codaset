@@ -26,34 +26,6 @@ export function headsIn(data) {
   return {}
 }
 
-// Redis stream ids are `<milliseconds>-<sequence>`, and both halves are numbers, so a string
-// compare is wrong in a way that only shows up under load: '1757000000000-10' sorts BEFORE
-// '1757000000000-2'. Ten writes inside one millisecond is an ordinary drag sequence.
-//
-// Both halves are compared as Numbers. The millisecond half stays exact until the year 285000,
-// and the sequence half only counts entries within a single millisecond.
-//
-// Returns -1, 0 or 1. A null/undefined id sorts before everything, which makes "no id held yet"
-// compare as older than any real id.
-export function compareIds(a, b) {
-  if (a === b) return 0
-  if (a == null) return -1
-  if (b == null) return 1
-
-  const [aMs, aSeq] = parseId(a)
-  const [bMs, bSeq] = parseId(b)
-
-  if (aMs !== bMs) return aMs < bMs ? -1 : 1
-  if (aSeq !== bSeq) return aSeq < bSeq ? -1 : 1
-  return 0
-}
-
-function parseId(id) {
-  const dash = String(id).indexOf('-')
-  if (dash === -1) return [Number(id) || 0, 0]
-  return [Number(id.slice(0, dash)) || 0, Number(id.slice(dash + 1)) || 0]
-}
-
 // A stable key for one subscription's params, used to scope leader election.
 //
 // Election has to be per-subscription, not per-browser. A board tab and a card tab want different
