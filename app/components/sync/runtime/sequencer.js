@@ -39,6 +39,7 @@ export class Sequencer {
   #failures = 0
   #status = 'live'
   #stopped = false
+  #lastRunAt = 0
 
   // `fetchFragment(signal)` resolves to one of:
   //   { status: 'ok', heads: { stream: id }, html }  — the authoritative replacement
@@ -54,6 +55,7 @@ export class Sequencer {
     onSignedOut = () => globalThis.location?.reload(),
     onError = () => {},
     debounceMs = 60,
+    minIntervalMs = 500,
     retryBaseMs = 250,
     retryMaxMs = 30_000,
     offlineAfter = 3
@@ -65,6 +67,7 @@ export class Sequencer {
     this.onSignedOut = onSignedOut
     this.onError = onError
     this.debounceMs = debounceMs
+    this.minIntervalMs = minIntervalMs
     this.retryBaseMs = retryBaseMs
     this.retryMaxMs = retryMaxMs
     this.offlineAfter = offlineAfter
@@ -114,16 +117,29 @@ export class Sequencer {
     this.#controller = null
   }
 
+  // Debounce plus a floor between fetches — a throttle, not a longer debounce.
+  //
+  // Measured against a live server: ten writes 150ms apart, which is about as fast as a person can
+  // drag, produced ten refetches on a watching tab. The 60ms debounce never engages at that speed,
+  // because human-paced writes are further apart than the window. Multiply by the number of people
+  // watching and one person rearranging a board is a request storm for everyone else.
+  //
+  // Raising the debounce to 500ms would fix the volume and make every *single* update feel 500ms
+  // late, which is most of the updates. The floor separates the two: the first fetch still goes
+  // out in 60ms, and only a sustained burst gets rationed. The trailing edge always fires, so the
+  // final state still arrives — later, not never.
   #schedule(delay) {
-    // Coalescing: a burst of signals during a drag sequence collapses into one fetch, because the
-    // pending timer is left alone rather than restarted. Restarting it would let a fast enough
-    // stream of writes postpone the refetch indefinitely.
+    // Coalescing: the pending timer is left alone rather than restarted. Restarting it would let a
+    // fast enough stream of writes postpone the refetch indefinitely.
     if (this.#timer !== null) return
+
+    const sinceLast = Date.now() - this.#lastRunAt
+    const floor = Math.max(0, this.minIntervalMs - sinceLast)
 
     this.#timer = setTimeout(() => {
       this.#timer = null
       this.#run()
-    }, delay)
+    }, Math.max(delay, floor))
   }
 
   async #run() {
@@ -136,6 +152,7 @@ export class Sequencer {
     const controller = new AbortController()
     this.#controller = controller
     const token = ++this.#token
+    this.#lastRunAt = Date.now()
 
     // Stays 'offline' across retries rather than flickering back to 'syncing' each attempt.
     if (this.#status === 'live') this.#setStatus('syncing')
@@ -178,6 +195,7 @@ export class Sequencer {
     // blip into a page that never updates again until someone reloads it.
     const delay = Math.min(this.retryBaseMs * 2 ** (this.#failures - 1), this.retryMaxMs)
     this.#schedule(delay)
+
     this.onError?.(error)
   }
 

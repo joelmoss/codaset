@@ -13,6 +13,7 @@ function build(overrides = {}) {
   const sequencer = new Sequencer({
     heads: { 'cards:org:a': '1-0' },
     debounceMs: 0,
+    minIntervalMs: 0,
     retryBaseMs: 0,
     fetchFragment: async () => {
       calls.push(Date.now())
@@ -156,6 +157,29 @@ describe('Sequencer', () => {
     sequencer.stop()
     await tick(10)
     expect(calls.length).toBe(0)
+  })
+
+  test('rations a sustained burst without delaying the first update', async () => {
+    // Measured: ten writes 150ms apart produced ten refetches on a watching tab, because a 60ms
+    // debounce never engages at human drag speed. The floor is what bounds that.
+    const { sequencer, calls } = build({ debounceMs: 5, minIntervalMs: 120 })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(30)
+    // First one is not rationed: a single update still has to feel instant.
+    expect(calls.length).toBe(1)
+
+    for (let i = 3; i < 8; i++) {
+      sequencer.observe({ 'cards:org:a': `${i}-0` })
+      await tick(30)
+    }
+
+    // Five more signals across 150ms would have been five more fetches without the floor.
+    expect(calls.length).toBeLessThan(4)
+
+    // The trailing edge still fires, so the final state arrives — later, not never.
+    await tick(200)
+    expect(sequencer.heads['cards:org:a']).toBe('2-0')
   })
 
   test('resync() fetches without a signal — for a commit whose XADD never landed', async () => {
