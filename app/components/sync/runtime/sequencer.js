@@ -11,8 +11,8 @@
 // ambiguous — a flushed Redis restarting its sequence, or a delayed delivery overtaken by one
 // already applied — and there is no way to tell them apart from here. Both resolve the same way:
 // go and ask, adopt the server's answer. Making the core rule direction-blind means it cannot be
-// wedged by a clock, a restart or a reordering. `compareIds` still exists, for the coalescing in
-// T14, but correctness does not rest on it.
+// wedged by a clock, a restart or a reordering — and it is why nothing here ranks two ids. The
+// id-comparison helpers this design started with were deleted once the rule stopped needing them.
 //
 // **The held id only ever comes from a rendered fragment**, never from a signal. Adopt an id off
 // the wire and a refetch that then fails leaves the client holding an id newer than its own DOM:
@@ -27,10 +27,10 @@
 //                       ╱               ╲
 //                    yes                 no          (newer OR lower — both refetch)
 //                     │                   │
-//                   drop            await pending writes      ← the drag barrier
+//                   drop              debounce 60ms
+//                                     + 500ms floor           ← burst rationing
 //                                         │
-//                                   debounce 60ms
-//                                   + 500ms floor             ← burst rationing
+//                                  await pending writes       ← the drag barrier
 //                                         │
 //                                    one fetch in flight
 //                                    (AbortController, newest wins)

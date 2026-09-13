@@ -11,11 +11,17 @@ module Sync
   #   append("cards:org:1" => {...})  => { "cards:org:1" => "1757000000000-0" }
   #   head(%w[cards:org:1])           => { "cards:org:1" => "1757000000000-0" }
   #
-  # ## Ordering
+  # ## Ordering, and why nothing here compares
   #
-  # Ids look like "<milliseconds>-<sequence>". They are NOT ordered by String#<=>, which puts
-  # "1757000000000-10" *before* "1757000000000-2" — so a burst of ten writes in one millisecond
-  # would silently stop applying after the ninth. Compare with `newer?`, never with `>`.
+  # Ids look like "<milliseconds>-<sequence>", and they are NOT ordered by String#<=>, which puts
+  # "1757000000000-10" *before* "1757000000000-2" — a burst of ten writes in one millisecond would
+  # silently stop applying after the ninth.
+  #
+  # Nothing in this codebase ranks two ids, which is the point. Redis generates them monotonically
+  # per stream, and the client's rule is direction-blind: `id !== held` refetches, whether the id
+  # is higher or lower. That makes a flushed Redis or a delayed delivery resolve the same way as
+  # an ordinary write, so there is no comparison to get wrong. Treat an id as opaque and compare
+  # it only for equality. See app/components/sync/runtime/sequencer.js.
   #
   # ## Reading a head before the data it describes
   #
@@ -39,33 +45,6 @@ module Sync
       # lexical scope. Inside `class << self` a bare `to: :Store` resolves against the singleton
       # class and raises `uninitialized constant #<Class:Sync::Stream>::Store` at call time.
       delegate :head, to: :'Sync::Store'
-
-      # Is `candidate` strictly newer than `held`?
-      #
-      # A nil `held` means the client has no id yet, so anything real is newer. A nil `candidate`
-      # means the stream is empty or the store is down, which is never newer than something.
-      def newer?(candidate, held)
-        return false if candidate.nil?
-        return true if held.nil?
-
-        (parse(candidate) <=> parse(held)) == 1
-      end
-
-      # A head id BELOW the one a client holds means Redis was flushed or restored from an older
-      # snapshot. Without noticing, those clients would sit at a high-water mark that the server
-      # can never reach again and would never refetch.
-      def regressed?(candidate, held)
-        return false if candidate.nil? || held.nil?
-
-        (parse(candidate) <=> parse(held)) == -1
-      end
-
-      private
-
-        def parse(id)
-          ms, seq = id.split('-', 2)
-          [ms.to_i, seq.to_i]
-        end
     end
   end
 end

@@ -24,7 +24,7 @@ module Sync
   # there is nobody to sweep the key, so the key's own expiry collects it.
   #
   # Ids are Redis stream ids — "<milliseconds>-<sequence>" — and are monotonic *within* a stream.
-  # They are opaque to callers: compare them with Sync::Stream.newer?, never with String#<=>,
+  # They are opaque to callers: compare them for equality, never with String#<=>,
   # which orders "…-10" before "…-2".
   #
   # **Every method degrades rather than raises.** A store that is down costs live updates and

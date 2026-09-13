@@ -42,7 +42,11 @@ module ControllerConcerns::FieldLevelWrites
     # Rack before it reaches here.
     def baseline_filtered(attributes)
       baseline = params.dig(resource_name, :_baseline)
-      return attributes if baseline.blank?
+      # Shape-checked, not just presence-checked. `_baseline` is client-supplied, and `card[
+      # _baseline]=x` arrives as a non-blank String — past a `.blank?` guard, into `.key?`, and out
+      # as a NoMethodError 500. A body that is not the shape we asked for means no baseline, which
+      # is the same as not sending one: every field counts as changed.
+      return attributes if !baseline.respond_to?(:key?) || baseline.blank?
 
       unchanged = attributes.keys.select do |key|
         baseline.key?(key) && baseline[key].to_s == attributes[key].to_s
