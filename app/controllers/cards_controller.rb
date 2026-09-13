@@ -19,7 +19,29 @@ class CardsController < ApplicationController
     @kanban_columns = kanban_columns_for(@phase)
   end
 
+  # A sync client refetches its own fragment off the broadcast, so it has no use for a response
+  # body. Without this the drag PATCH answers 303 and the browser follows it, silently downloading
+  # the entire cards#show page on every drop and throwing it away.
+  #
+  # The 422 loses only the re-rendered edit form, which this caller discards too — it reverts on
+  # any non-ok status.
+  #
+  # Nothing is returned about stream heads. The client adopts a head only from a rendered fragment;
+  # taking one from a write response is the same "holding an id newer than my own DOM" failure in
+  # different clothing. It learns the new head the ordinary way, from the signal it is about to
+  # receive.
+  def update
+    return super if !sync_write?
+
+    save_resource_on_update
+    return head :unprocessable_content if @resource.errors.any?
+
+    head :no_content
+  end
+
   private
+
+    def sync_write? = request.headers.key?('X-Sync-Request')
 
     # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.

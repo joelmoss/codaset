@@ -1,4 +1,5 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
+import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
 
 WebComponent.register(
   class extends WebComponent {
@@ -45,6 +46,12 @@ WebComponent.register(
       dropzone.prepend(card)
       card.dataset.cardState = toState
 
+      // The barrier spans the optimistic move AND its revert, not just the request. A sync morph
+      // landing in that window would replace the board with the server's view — which still has
+      // the card in its old column — and leave the references below pointing at nodes that are no
+      // longer in the document, so the revert would silently do nothing.
+      const write = beginWrite()
+
       // Critical: any failure (server error, fetch reject, network drop) must revert.
       // If we let an exception escape, the optimistic move sticks despite no save.
       let ok = false
@@ -52,37 +59,47 @@ WebComponent.register(
         ok = await this.patchCard(cardId, toState)
       } catch {
         ok = false
-      }
-
-      if (!ok) {
-        originalParent.prepend(card)
-        card.dataset.cardState = fromState
+      } finally {
+        if (!ok) this.revert(cardId, originalParent, fromState)
+        // Released only after the revert, so the two can never interleave.
+        write.done()
       }
     }
 
+    // Both nodes are re-resolved rather than trusted. The barrier makes a morph during the await
+    // unlikely, not impossible — it is bounded by a timeout — and a morph swaps these elements for
+    // new ones, leaving the captured pair detached. Prepending into a detached parent would not
+    // fail: the card would simply disappear from the board, which is worse than not reverting.
+    //
+    // The id lookup is the reliable path (Components::Kanban::Board gives every node one). The
+    // isConnected check is the fallback for markup without ids, and rejects a stale reference for
+    // the same reason.
+    revert(cardId, originalParent, fromState) {
+      const card = this.$(`[data-card-id="${cardId}"]`)
+      if (!card) return
+
+      const byId = originalParent?.id ? this.$(`#${CSS.escape(originalParent.id)}`) : null
+      const parent = byId ?? (originalParent?.isConnected ? originalParent : null)
+      if (!parent) return
+
+      parent.prepend(card)
+      card.dataset.cardState = fromState
+    }
+
     async patchCard(id, state) {
-      const token = document.querySelector('meta[name="csrf-token"]')?.content
       const body = new URLSearchParams()
       body.set('card[state]', state)
 
-      // Form-encoded body + Accept: text/html so the controller's HTML
-      // responder handles the request (it redirects on success). Sending
-      // Accept: application/json yields 406 because no JSON renderer is
-      // registered; sending Accept: */* yields ActionController::UnknownFormat
-      // because the format ends up ambiguous to respond_with.
-      const response = await fetch(`/cards/${id}`, {
+      // Form-encoded body; syncFetch supplies Accept: text/html (application/json is a 406 here,
+      // and */* leaves respond_with unable to pick a format) plus X-Sync-Request, which is what
+      // makes the controller answer 204 instead of a 303 this would then follow — downloading a
+      // whole card page per drag only to discard it.
+      const response = await syncFetch(`/cards/${id}`, {
         method: 'PATCH',
-        credentials: 'same-origin',
-        redirect: 'follow',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'text/html',
-          'X-CSRF-Token': token ?? '',
-          'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: body.toString()
+        body: body.toString(),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       })
-      return response.ok || response.redirected
+      return response.ok
     }
   }
 )

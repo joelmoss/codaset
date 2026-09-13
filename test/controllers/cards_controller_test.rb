@@ -226,6 +226,49 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'dev:doing', @card.reload.current_state
   end
 
+  test 'update answers 204 with no body when X-Sync-Request is present' do
+    @card.transition_to!('dev:todo')
+
+    patch card_path(@card),
+          params: { card: { state: 'dev:doing' } },
+          headers: {
+            'Accept' => 'text/html',
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-Sync-Request' => '1'
+          }
+
+    # Not a redirect. The client follows redirects, so a 303 here means every drag silently
+    # downloads the whole cards#show page and discards it.
+    assert_response :no_content
+    assert_empty response.body
+    assert_equal 'dev:doing', @card.reload.current_state
+  end
+
+  test 'a failed sync write answers 422 with no body, so the client reverts' do
+    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one),
+                       organisation_id: organisations(:acme).id)
+
+    patch card_path(bug),
+          params: { card: { title: '' } },
+          headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
+
+    assert_response :unprocessable_content
+    assert_empty response.body
+  end
+
+  test 'a sync write carries no head id — the client learns it from the signal' do
+    @card.transition_to!('dev:todo')
+
+    patch card_path(@card),
+          params: { card: { state: 'dev:doing' } },
+          headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
+
+    # Adopting a head from a write response is the same "holding an id newer than my own DOM"
+    # failure as adopting one from a signal. The only source is a rendered fragment.
+    assert_nil response.headers['X-Sync-Heads']
+    assert_nil response.headers['X-Sync-Head']
+  end
+
   test 'index defaults to phase=dev and renders only dev:* cards' do
     todo  = create_card_in('Dev todo card',  'dev:todo')
     doing = create_card_in('Dev doing card', 'dev:doing')

@@ -64,7 +64,7 @@ describe('kanban-board', () => {
   })
 
   test('drop into a different column moves the card and PATCHes the new state', async () => {
-    const fetchMock = mock(async () => ({ ok: true, redirected: false }))
+    const fetchMock = mock(async () => ({ ok: true, status: 204 }))
     globalThis.fetch = fetchMock
 
     const { todoCol, doingCol, cardA } = renderBoard()
@@ -83,12 +83,17 @@ describe('kanban-board', () => {
     expect(opts.headers['Content-Type']).toBe('application/x-www-form-urlencoded')
     expect(opts.headers['Accept']).toBe('text/html')
     expect(opts.headers['X-Requested-With']).toBe('XMLHttpRequest')
+    // What makes the controller answer 204. Without it the 303 is followed and every drag
+    // downloads the whole cards#show page.
+    expect(opts.headers['X-Sync-Request']).toBe('1')
+    // Nothing to follow any more, and following was what paid for that download.
+    expect(opts.redirect).toBeUndefined()
     // Body is URL-encoded form data (Rails CRUD path expects form params, not JSON)
     expect(opts.body).toBe('card%5Bstate%5D=dev%3Adoing')
   })
 
   test('PATCH returning !ok reverts the card to the original column', async () => {
-    globalThis.fetch = mock(async () => ({ ok: false, redirected: false, status: 422 }))
+    globalThis.fetch = mock(async () => ({ ok: false, status: 422 }))
 
     const { todoCol, doingCol, cardA } = renderBoard()
     performDrag(cardA, doingCol)
@@ -114,7 +119,7 @@ describe('kanban-board', () => {
   })
 
   test('drop into the same column is a no-op (no fetch, no DOM move)', async () => {
-    const fetchMock = mock(async () => ({ ok: true }))
+    const fetchMock = mock(async () => ({ ok: true, status: 204 }))
     globalThis.fetch = fetchMock
 
     const { todoCol, cardA } = renderBoard()

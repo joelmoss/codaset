@@ -384,9 +384,23 @@ app/components/sync/
   The `heads` transmit on subscribe subsumes T21's "resync only when `reconnected`": every
   connection, first or fiftieth, opens by naming the current heads, so a gap opened while
   disconnected arrives as an ordinary mismatch. No `reconnected` branch anywhere.
-- **`writes.js`** — per-tab `actorId` in `sessionStorage`, `beginWrite()` → `{requestId, settled}`,
-  and `syncFetch` carrying `Accept: text/html` (JSON is a 406 here — no JSON renderer), the CSRF
-  token, `X-Sync-Actor` and `X-Sync-Request`.
+- **`writes.js`** — ~~per-tab `actorId` in `sessionStorage`~~ **DROPPED — and it would have been a
+  bug, not just dead weight.** The point of an actor id was to let a tab ignore the echo of its own
+  write. But a drag commits the card row *and* a transition row: the column count badges change,
+  and the server orders each column `created_at: :desc` while the optimistic move just prepends.
+  The originating tab is the one whose DOM is a guess — it needs the refetch *more* than the
+  others, not less. Measured: a drag moves the counts 6→5 and 11→12, and only the refetch does
+  that. No `X-Sync-Actor` header, no `origin` field on the payload.
+
+  What remains: `beginWrite()`/`settled()` — the barrier that holds a refetch until this tab's
+  optimistic writes finish (T16) — and `syncFetch` carrying `Accept: text/html` (JSON is a 406
+  here — no JSON renderer), the CSRF token and `X-Sync-Request`.
+
+  The barrier deliberately spans the optimistic DOM change *and its revert*, not the request:
+  releasing it when the response lands would let a morph in just before the revert ran, leaving the
+  revert's references on detached nodes. `syncFetch` therefore does not hold it; the caller that
+  owns the optimistic mutation does. Bounded at 5s, because a write that never settles must not
+  stall sync for the life of the tab.
 - **`leader.js`** — `navigator.locks` leader election + `BroadcastChannel` fan-out, same four
   methods as `CableSocket` so enabling it later is one line. **Written and tested, left unwired.**
   Gap detection already makes handover safe: a tab that misses messages detects it and refetches, so
@@ -450,12 +464,16 @@ paths that must not drift. Reusing the real action's data-building is worth the 
 - `Views::Cards::Show` — wrap in `<sync-stream>` on `card:<id>`.
 - **`app/components/kanban/board/ns.js`** — keep the optimistic move (the drag must feel instant)
   and the revert, but stop discarding the response:
-  - Today `redirect: 'follow'` means **every drag silently downloads the whole `cards#show` page**
-    after the 303. When `X-Sync-Request` is present, `CardsController#update` should answer
-    `204 No Content` plus the head id. (Not `redirect: 'manual'` — that yields an opaque response
-    with `status: 0` and no readable headers.)
-  - That header is the backstop for a dropped signal about your *own* write — otherwise the tab that
-    made the change is the one most likely to end up stale, which is absurd.
+  - **DONE.** Today `redirect: 'follow'` means **every drag silently downloads the whole
+    `cards#show` page** after the 303. When `X-Sync-Request` is present, `CardsController#update`
+    answers `204 No Content`. (Not `redirect: 'manual'` — that yields an opaque response with
+    `status: 0` and no readable headers.) Measured against a live server: 12,134 bytes per drag,
+    gone. `Completed 204 No Content` with no `Views:` in the timing line — nothing rendered at all.
+  - ~~plus the head id … the backstop for a dropped signal about your own write~~ **NOT SHIPPED.**
+    Adopting a head from a write response is the same "client holds an id newer than its own DOM"
+    failure as adopting one from a signal — the sequencer takes a head from a *rendered fragment*
+    and nothing else. The tab is not left stale: it refetches on its own signal like everyone else,
+    which it must do anyway for the count badges.
   - A failure reverts **and** resyncs: a 422 from a concurrent change means the local DOM is wrong
     in a way the client cannot infer.
   - Toast remote moves via the existing `lib/toast.js` (sourdough-toast, already themed in
@@ -621,9 +639,9 @@ Each step is shippable; the early ones need no server work.
 4. ~~DOM ids on `kanban/board/ns.rb`, shipped alone.~~ **DONE**, asserted in the controller test.
 5. ~~`Sync::Store` + `Sync::Stream` + `Sync::Buffer` + `Syncable` + channels + `SyncFragment`.~~
    **DONE**, verified against a live server.
-6. `<sync-stream>` on `cards#index` — first visible sync. **← next**
-7. `writes.js` + the kanban rework + the 204 response.
-8. `cards#show`.
+6. ~~`<sync-stream>` on `cards#index` — first visible sync.~~ **DONE**, verified live.
+7. ~~`writes.js` + the kanban rework + the 204 response.~~ **DONE**, verified live.
+8. `cards#show`. **← next**
 9. Presence.
 10. `leader.js` — written, tested, unwired.
 
@@ -903,7 +921,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV4
   - Files: `app/components/sync/runtime/socket.js`, `sequencer.js`
   - Verify: half-open socket on a visible tab recovers
-- [ ] **T16 (P2, human: ~4h / CC: ~25min)** — kanban — Pending-write guard + re-resolve after await
+- [x] **T16 (P2, human: ~4h / CC: ~25min)** — kanban — Pending-write guard + re-resolve after await — **DONE**
   - Surfaced by: outside voice OV7
   - Files: `app/components/kanban/board/ns.js`, `app/components/sync/runtime/{writes,morph}.js`
   - Verify: morph during a pending drag; assert the revert still works
