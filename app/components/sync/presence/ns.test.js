@@ -44,8 +44,22 @@ function deliver(identifier, message) {
   socket()?.emit({ identifier: JSON.stringify(identifier), message })
 }
 
+// Adds ONLY this element, never `document.head.innerHTML = …`. bun-setup.js installs a shared
+// csrf-token meta once for the whole run, and clobbering the head takes it out for every test file
+// that happens to run after this one — which is a failure in writes.test.js and kanban/board, in
+// CI, depending on file order. Green locally, red on the runner, nothing to do with either file.
+function setCurrentUser(id) {
+  document.querySelector('meta[name="current-user-id"]')?.remove()
+  if (!id) return
+
+  const meta = document.createElement('meta')
+  meta.name = 'current-user-id'
+  meta.content = id
+  document.head.appendChild(meta)
+}
+
 function render({ room = ROOM, me = null } = {}) {
-  document.head.innerHTML = me ? `<meta name="current-user-id" content="${me}">` : ''
+  setCurrentUser(me)
   document.body.innerHTML = room
     ? `<sync-presence room="${room}"></sync-presence>`
     : '<sync-presence></sync-presence>'
@@ -63,7 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = ''
-  document.head.innerHTML = ''
+  setCurrentUser(null)
   resetConsumer()
 })
 
