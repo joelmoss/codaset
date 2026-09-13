@@ -18,6 +18,8 @@ module Sync
         @mutex = Mutex.new
         @heads = {}
         @entries = Hash.new { |h, k| h[k] = [] }
+        @sets = Hash.new { |h, k| h[k] = {} }
+        @set_expiry = {}
       end
 
       def available? = true
@@ -44,14 +46,62 @@ module Sync
         @mutex.synchronize { wanted.index_with { |name| @heads[name] } }
       end
 
+      # --- Expiring sets (presence, locks) ---------------------------------------------------
+      #
+      # A hash of member => score stands in for Redis' sorted set: nothing here needs the ordering
+      # that makes it "sorted", only the score, and `members` sorts on the way out.
+
+      def mark(key, member, at: Time.current, ttl: 60)
+        @mutex.synchronize do
+          expire_set(key)
+          @sets[key][member] = at.to_f
+          @set_expiry[key] = at.to_f + ttl
+        end
+        nil
+      end
+
+      def members(key, since: nil)
+        @mutex.synchronize do
+          expire_set(key)
+          floor = since&.to_f
+          @sets[key]
+            .reject { |_member, score| floor && score < floor }
+            .sort_by { |_member, score| score }
+            .map(&:first)
+        end
+      end
+
+      def forget(key, member)
+        @mutex.synchronize do
+          expire_set(key)
+          @sets[key].delete(member)
+        end
+        nil
+      end
+
       def clear!
         @mutex.synchronize do
           @heads.clear
           @entries.clear
+          @sets.clear
+          @set_expiry.clear
         end
       end
 
       private
+
+        # Redis drops the whole key when its TTL passes; without this the memory adapter would
+        # keep a room alive forever after its last occupant left, and the two adapters would
+        # disagree about the one case the design leans on.
+        #
+        # Caller holds @mutex.
+        def expire_set(key)
+          deadline = @set_expiry[key]
+          return if deadline.nil? || Time.current.to_f < deadline
+
+          @sets.delete(key)
+          @set_expiry.delete(key)
+        end
 
         # Caller holds @mutex.
         def next_id(name)
