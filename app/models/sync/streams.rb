@@ -9,10 +9,20 @@ module Sync
   # two halves are tested against `visible_to` itself rather than against each other — see
   # test/models/sync/streams_test.rb.
   #
-  #   Card.visible_to(user):                    Streams:
-  #     organisation_id IN user's orgs      →     cards:org:<organisation_id>
-  #     organisation_id IS NULL AND creator →     cards:user:<creator_id>
-  #     organisation_id IS NULL AND assignee→     cards:user:<assignee_id>
+  #   Card.visible_to(user):                        publishes to:
+  #   ─────────────────────────────────────         ──────────────────────────
+  #   1.  organisation_id IN user's orgs        ⟺   cards:org:<organisation_id>
+  #   2A. organisation_id IS NULL AND creator   ⟺   cards:user:<creator_id>
+  #   2B. organisation_id IS NULL AND assignee  ⟺   cards:user:<assignee_id>
+  #
+  #                          ┌─ has an organisation? ─┐
+  #                        yes                        no
+  #                          │                         │
+  #                 cards:org:<org_id>          cards:user:<creator_id>
+  #                          │                  cards:user:<assignee_id>
+  #              (the assignee gets NOTHING           (and nobody else)
+  #               extra here — rule 1 is the
+  #               only door into an org card)
   #
   # Note the asymmetry that makes this correct: a card WITH an organisation publishes only to the
   # org stream, even when it has an assignee, because visible_to does not grant an assignee access

@@ -19,6 +19,20 @@ module Sync
   # a fragment would render differently per viewer — a name, a permission, a CSRF token — it goes
   # back on the signal path. Components::Sync::Presence::Stack carries that constraint in its docs.
   #
+  #                         ┌─────────────────────────────────────────┐
+  #   subscribe ──▶ heartbeat│ sorted set, score = last seen           │
+  #                          │                                         │
+  #   every 20s ──▶ heartbeat│  alice:conn-1   12:00:00                │──▶ distinct
+  #                          │  alice:conn-2   12:00:03                │    user ids
+  #   unsubscribe ──▶ leave  │  bob:conn-9     11:58:41  ← ages out    │        │
+  #                          └─────────────────────────────────────────┘        ▼
+  #   killed browser ──▶ (nothing)                                        changed? broadcast
+  #        ages out on the next read                                      the avatar stack
+  #
+  # The bottom-left arrow is the one that matters: a killed browser, a dropped network and a
+  # crashed server all take that path, and none of them can be made to announce themselves. The
+  # score is what makes "we were never told" and "they left" the same case.
+  #
   # ## Only when the set of people changes
   #
   # A beat every 20 seconds per connection, broadcast unconditionally, would mean a room of ten

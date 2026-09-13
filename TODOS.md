@@ -9,33 +9,6 @@ someday.
 
 ## Cards
 
-### Scope `CardsController#collection` to cards visible to the current user
-
-**What:** Replace `def collection = Card.all` with a query that limits cards to those
-the current user is authorised to see and act on.
-
-**Why:** Today any authenticated user with an org membership can `show`, `edit`,
-`update`, or `destroy` any card in the database. The Kanban makes the PATCH path
-routine — every drag hits it — so the latent gap is more reachable.
-
-**Pros:** Closes a real authorisation hole; makes all CRUD actions safe-by-construction;
-controller tests in `cards_controller_test.rb` can then assert "user A cannot move
-user B's card."
-
-**Cons:** Forces a visibility-rule decision: "cards in projects in orgs I'm a member
-of" + how to handle cards with no project (orphans). That's a product call.
-
-**Context:** `Card belongs_to :project, optional: true`; `Project belongs_to
-:organisation`; users have many `OrganisationMembership`. Suggested rule:
-`Card.where(project_id: Current.user.projects).or(Card.where(project_id: nil))` —
-the orphan case still needs a product call (likely creator-only).
-
-**Effort:** M
-**Priority:** P1
-**Depends on:** A product decision on orphan-card visibility.
-
-**Source:** `/plan-eng-review` decision D4 (deferred from kanban PR).
-
 ### Remove the N+1 on `current_state` in card lists
 
 **What:** Card lists (`Components::Card::List#render_state_badge`, `Views::Cards::Show`) call
@@ -88,6 +61,107 @@ filtering land in coordinated shape.
 
 **Source:** `/plan-eng-review` decision D2 (deferred from kanban PR).
 
+## Sync
+
+### Wire up leader-tab election
+
+**What:** Have `<sync-stream>` route its subscription through
+`app/components/sync/runtime/leader.js` instead of opening its own socket, so one tab per browser
+holds the connection and fans messages to the rest over `BroadcastChannel`.
+
+**Why:** Ten tabs on the same board today is ten WebSockets, ten subscriptions, and ten refetches
+for every write. One person with a board, a card and a couple of stale tabs open is already paying
+four times what they need to.
+
+**Pros:** The code is written, tested under happy-dom and verified in a real browser against real
+`navigator.locks` and `BroadcastChannel`; wiring it is a small change at one call site. Handover
+needs no protocol — a follower that misses messages detects the gap and refetches.
+
+**Cons:** Makes the socket's lifetime a cross-tab concern, so a bug there is harder to reproduce
+than a bug in a per-tab socket. No user-visible benefit until someone actually keeps many tabs open.
+
+**Context:** `leader.js` is deliberately unwired. `Leader` exposes `start`/`publish`/`stop` and an
+`isLeader` flag; the seam in `<sync-stream>` is `resubscribe`.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+**Source:** Real-time sync plan, "Deliberately not built".
+
+### Soft-lock UI for fields someone else is editing
+
+**What:** Claim a short-TTL lock per card field (`sync:lock:card:<uuid>`, holder keyed on user id,
+not connection) while someone has it focused, and show that in the UI on other people's screens.
+
+**Why:** Field-level baseline diffing already stops two people editing *different* fields from
+clobbering each other. It cannot help when they edit the *same* field — that resolves last-write-
+wins, silently. A lock makes the collision visible before it happens.
+
+**Pros:** The store already has the expiring-set primitive presence uses
+(`Sync::Store#mark`/`#members`/`#forget`), so this is a model plus some UI. Keyed on user id rather
+than connection, so a second tab never locks out the first.
+
+**Cons:** **Advisory only — the server must never reject a write to a claimed field.** Locks expire
+and connections die silently, and a rejected write in an MPA means a 422 re-render: a cure worse
+than the disease. Which makes the lock decoration, and decoration needs to earn its complexity.
+
+**Context:** Protecting what you are *currently typing* is `data-sync-preserve` in
+`app/components/sync/runtime/morph.js`, and that works whether or not a lock exists. The lock only
+buys advance warning.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** Presence (shipped).
+
+### Server-authored DOM ops as a fast path
+
+**What:** For writes whose effect on the DOM is known and small — a card moving column, a counter
+changing — broadcast the operation itself rather than a signal, and let the client apply it without
+refetching.
+
+**Why:** `PER_COLUMN_LIMIT` is the argument. A card moving into a full column pushes one out, and
+the client cannot know which without asking. But most writes are not that, and for those the
+refetch is a whole rendered board to move one node.
+
+**Pros:** Removes the refetch from the common path entirely. The stream already stores a payload
+per entry, so the transport exists.
+
+**Cons:** Two code paths that must agree about what a write does to a page, and the failure mode
+when they disagree is a board that looks right and is wrong. Every op needs a matching "and if you
+cannot apply it, refetch" fallback, which is the current behaviour anyway — so the fast path has to
+be clearly worth its own existence.
+
+**Context:** Deferred, not excluded, in the sync plan. `Sync::Buffer::Entry#payload` already carries
+`type`, `id`, `operation` and `actor_id`.
+
+**Effort:** L
+**Priority:** P4
+**Depends on:** Evidence that refetch volume is actually a problem — the client-side floor
+(`Sequencer#minIntervalMs`) took the measured worst case from ten refetches to four.
+
+### Fractional indexing for manual card order
+
+**What:** When cards become manually orderable within a column, store a fractional position rather
+than an integer rank, so an insert touches one row.
+
+**Why:** The board orders by `created_at: :desc` today, so there is no ordering to conflict over.
+The moment there is, integer ranks mean a drag rewrites every row below the insertion point — which
+is both a wide write and a guaranteed conflict between two people dragging at once.
+
+**Pros:** An insert is one row and one signal. Two concurrent inserts in the same place produce
+different keys rather than a lost update.
+
+**Cons:** Keys grow under repeated inserts at the same point and need occasional rebalancing. Adds
+a column and a comparison rule.
+
+**Context:** `CardsController#kanban_columns_for` orders by `created_at: :desc`. Nothing manual
+exists yet, so this is a note for whoever adds it, not work to schedule.
+
+**Effort:** M
+**Priority:** P4
+**Depends on:** Manual ordering being a feature at all.
+
 ## Models
 
 ### Convert remaining model-validation messages to locale keys
@@ -116,4 +190,22 @@ half-done sweep. `Card#organisation_id` already uses `:unauthorised`; follow tha
 
 ## Completed
 
-Nothing yet.
+### Scope `CardsController#collection` to cards visible to the current user
+
+Shipped. `collection` is `Card.visible_to(Current.user)`, and `Card.visible_to` is the scope the
+whole sync layer's stream naming is derived from — `Sync::Streams` is written as its exact dual and
+tested against it directly, so a card is published to precisely the people the scope would let read
+it. The orphan case the entry called a product decision was settled as creator-or-assignee.
+
+### The `type` x `state` graph hazard
+
+Shipped as T20 of the real-time sync work. Each card type has its own state graph, so changing type
+could leave a card in a state its new workflow had no entry for — every permitted-set lookup then
+returned empty and the card became permanently immovable, with nothing raised or logged.
+`Card#type_supports_state` rejects the change while the type is actually moving.
+
+### Extending sync to organisations and projects
+
+Shipped as T19. Both are `Syncable` and signal on streams of their own (`org:<id>`, `project:<id>`)
+rather than fanning out through the cards they contain — an organisation with ten thousand cards
+would otherwise pay ten thousand stream entries to change one word.
