@@ -654,6 +654,11 @@ Each step is shippable; the early ones need no server work.
 - **Server-authored DOM ops** — the `PER_COLUMN_LIMIT` argument. Deferred, not excluded.
 - **`lock_version`** — baseline diffing removes the destructive case.
 - **A broadcast job** — the payload is a few bytes; async buys nothing and costs ordering.
+- **Server-side coalescing** (the second half of T14). With the client-side floor in place, the
+  remaining per-write server cost is one XADD and one publish of a few dozen bytes. Coalescing
+  those would mean holding broadcasts back, adding latency for *every* viewer to save bytes that
+  were never the expensive part — the refetch was, and that is now bounded on the client. Revisit
+  only if XADD volume itself shows up in a profile.
 - **Signed stream names** — bearer capabilities with no revocation.
 - **Leader-tab election** — written but unwired.
 
@@ -915,7 +920,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Performance Issue 14
   - Files: `app/models/sync/stream.rb`, `app/models/sync/store/*.rb`
   - Verify: one round trip regardless of stream count
-- [ ] **T14 (P2, human: ~1 day / CC: ~40min)** — sync — 500ms debounce + server-side coalescing
+- [x] **T14 (P2, human: ~1 day / CC: ~40min)** — sync — 500ms debounce + server-side coalescing — **DONE, but not as specified.** A 500ms *debounce* would delay every single update, which is most updates. A 500ms *floor between fetches* leaves the first one at 60ms and rations only a sustained burst. Measured: 10 writes 150ms apart went from 10 refetches to 4. Server-side coalescing not built — see below.
   - Surfaced by: Performance Issue 13
   - Files: `app/components/sync/runtime/sequencer.js`, `app/models/sync/`
   - Verify: measure request volume on a second viewer during a rapid drag sequence
