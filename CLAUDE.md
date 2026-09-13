@@ -17,6 +17,7 @@ server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass
 | Rails console / runner / migrations | `bin/dev console` / `bin/dev runner '…'` / `bin/dev db:migrate` |
 | Run full test suite | `bin/dev test` |
 | Run JS tests | `bun test` |
+| Run system tests (two real browsers) | `bin/dev test:system` |
 | Run a single file | `bin/dev test test/models/concerns/stateful_test.rb` |
 | Run a single test by name | `bin/dev test path/to/file.rb -n /pattern/` |
 | Lint | `bin/rubocop` |
@@ -38,6 +39,16 @@ scale separately.
 no Docker, and tests need neither (Action Cable uses the `test` adapter and `Sync::Store` the memory
 adapter). Locally, prefer `bin/dev test` — Dotenv skips `.env.local` in the test environment, so a
 bare `bin/rails test` misses `WIP` and produces a pile of bogus route-helper errors.
+
+**System tests are out of `bin/ci` on purpose** (`config/ci.rb` has the step commented, with the
+reason). They drive two real Chromium browsers over a real WebSocket, so they set
+`CABLE_ADAPTER=async` — `config/cable.yml`'s `test` adapter records broadcasts for
+`assert_broadcasts` and does not deliver them — run unparallelised, and use
+`use_transactional_tests = false`, because the Puma thread serving the browser cannot see the
+test's transaction. The `playwright` npm devDependency and the `playwright-ruby-client` gem are
+pinned to matching versions: the CLI decides which Chromium build it wants, and 1.62's is already
+in the machine's shared `ms-playwright` cache. Bump both together, then run
+`./node_modules/.bin/playwright install chromium`.
 
 Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
 `/demo` in development only.

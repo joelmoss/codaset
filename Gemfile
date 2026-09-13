@@ -50,9 +50,20 @@ end
 
 group :test do
   gem 'capybara'
+  # The driver for test/system. Chosen over selenium because two simultaneous browser sessions —
+  # the whole point of testing a multiplayer feature — is a first-class thing here rather than a
+  # fight. It pulls in playwright-ruby-client, which talks to the `playwright` npm CLI.
+  #
+  # playwright-ruby-client is pinned rather than floating, and the `playwright` npm devDependency is
+  # pinned to match: the gem drives the CLI, and the CLI decides which Chromium build it wants. 1.62
+  # wants chromium-1234, which is already in the shared ms-playwright cache on this machine — 1.63
+  # wants 1243 and would make `bundle install` imply a ~200MB browser download. Bump both together,
+  # and run `playwright install chromium` when you do.
+  gem 'capybara-playwright-driver', '~> 0.5.10'
   gem 'maxitest'
   gem 'minitest'
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
+  gem 'playwright-ruby-client', '~> 1.62.0'
   gem 'with_model'
 end
