@@ -1,10 +1,26 @@
-// One socket per browser instead of one per tab. **Written, tested, and deliberately unwired.**
+// One channel subscription per browser instead of one per tab. Wired into `<sync-stream>`.
 //
-// Ten tabs on the same board today means ten WebSockets, ten subscriptions and ten refetches per
-// write. Electing one tab to hold the socket and fanning its messages out over `BroadcastChannel`
-// collapses that to one of each. Worth having; not worth enabling before anything demands it, and
-// the whole point of writing it now is that the design had to be checked against real APIs rather
-// than assumed.
+// Ten tabs on the same board used to mean ten `BoardChannel` subscriptions, and every write
+// delivered ten times. Electing one tab to hold the subscription and fanning its messages out over
+// `BroadcastChannel` collapses that to one of each.
+//
+// ## What this does not collapse
+//
+// **Sockets.** `<sync-presence>` subscribes from every tab, so every tab still opens a WebSocket.
+// Presence is per-connection by design — that is what makes a closed tab leave — so routing it
+// through a leader is a separate decision, not an oversight.
+//
+// **Refetches.** Every follower still fetches and morphs its own fragment, because the fragment is
+// per-viewer and sharing one would mean trusting another tab's render. Ten tabs, ten renders,
+// still.
+//
+// ## Election is per subscription, not per browser
+//
+// The lock name carries the subscription params (`protocol.js#subscriptionKey`). A browser-wide
+// leader would hold whichever subscription it happened to need and leave a tab on a different page
+// hearing signals that were never its own — silently, because a signal naming an unknown stream is
+// indistinguishable from one naming a stream that moved. Ten board tabs elect one leader; a card
+// tab is its own group of one; the two never meet.
 //
 // ## Why handover needs no protocol
 //
@@ -63,7 +79,17 @@ export class Leader {
 
     // No lock manager means every tab acts alone — which is exactly today's behaviour, so the
     // degraded path is the one already in production. Never a reason to fail.
-    if (!this.locks?.request) return this
+    //
+    // "Alone" is spelled as *being your own leader*, not as having no leader. Callers do the work
+    // in `onElected`, so a tab that is nobody's leader would sit there holding no subscription and
+    // never hear anything: the fallback has to elect, or it is not a fallback. Every tab electing
+    // itself is safe — each publishes into the channel and each ignores what it receives, because
+    // a leader ignores fan-out.
+    if (!this.locks?.request) {
+      this.#isLeader = true
+      this.onElected()
+      return this
+    }
 
     this.locks
       .request(this.name, () => {

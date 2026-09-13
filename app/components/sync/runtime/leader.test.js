@@ -124,18 +124,59 @@ describe('Leader', () => {
     leader.stop()
   })
 
-  test('no lock manager means every tab acts alone, which is todays behaviour', async () => {
+  test('no lock manager means every tab leads itself, which is todays behaviour', async () => {
     // The degraded path is the one already in production, so this can never be a reason to fail.
     // happy-dom reaches it for real: navigator.locks is null there.
-    const a = new Leader({ locks: undefined }).start()
-    const b = new Leader({ locks: null }).start()
+    //
+    // "Alone" has to mean *your own leader*, not *nobody's*: callers do their work in onElected, so
+    // a tab that elected nobody would hold no subscription and hear nothing at all.
+    const elected = []
+    const a = new Leader({ locks: undefined, onElected: () => elected.push('a') }).start()
+    const b = new Leader({ locks: null, onElected: () => elected.push('b') }).start()
 
     await tick()
-    expect(a.isLeader).toBe(false)
-    expect(b.isLeader).toBe(false)
+    expect(a.isLeader).toBe(true)
+    expect(b.isLeader).toBe(true)
+    expect(elected).toEqual(['a', 'b'])
 
     a.stop()
     b.stop()
+  })
+
+  test('two subscriptions elect separately — a board tab never leads a card tab', async () => {
+    // The reason the lock name carries the subscription params. One browser-wide leader would hold
+    // whichever subscription it happened to need and leave the other tab hearing signals that were
+    // never its own — silently, because a signal for a stream you do not know looks identical to
+    // one for a stream that has moved.
+    const locks = fakeLocks()
+    const board = new Leader({ locks, name: 'codaset.sync:board' }).start()
+    const card = new Leader({ locks, name: 'codaset.sync:card-7' }).start()
+
+    await tick()
+    expect(board.isLeader).toBe(true)
+    expect(card.isLeader).toBe(true)
+
+    board.stop()
+    card.stop()
+  })
+
+  test('a follower promoted on handover is told to take over the subscription', async () => {
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const taken = []
+
+    const first = new Leader({ locks, name, onElected: () => taken.push('first') }).start()
+    await tick()
+    const second = new Leader({ locks, name, onElected: () => taken.push('second') }).start()
+    await tick()
+    expect(taken).toEqual(['first'])
+
+    first.stop()
+    await tick(5)
+
+    // onElected is the only thing that makes a tab subscribe, so handover is dead without it.
+    expect(taken).toEqual(['first', 'second'])
+    second.stop()
   })
 
   test('navigator.locks really is null under happy-dom', () => {

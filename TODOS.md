@@ -63,31 +63,54 @@ filtering land in coordinated shape.
 
 ## Sync
 
-### Wire up leader-tab election
+### One WebSocket per browser, not one per tab
 
-**What:** Have `<sync-stream>` route its subscription through
-`app/components/sync/runtime/leader.js` instead of opening its own socket, so one tab per browser
-holds the connection and fans messages to the rest over `BroadcastChannel`.
+**What:** Route `<sync-presence>` through leader election too, or move the Action Cable consumer
+into a `SharedWorker`, so a browser opens one socket rather than one per tab.
 
-**Why:** Ten tabs on the same board today is ten WebSockets, ten subscriptions, and ten refetches
-for every write. One person with a board, a card and a couple of stale tabs open is already paying
-four times what they need to.
+**Why:** Leader election shipped for `<sync-stream>`, which collapsed ten `BoardChannel`
+subscriptions to one — but `<sync-presence>` still subscribes from every tab, so every tab still
+opens a WebSocket. The socket count is untouched.
 
-**Pros:** The code is written, tested under happy-dom and verified in a real browser against real
-`navigator.locks` and `BroadcastChannel`; wiring it is a small change at one call site. Handover
-needs no protocol — a follower that misses messages detects the gap and refetches.
+**Pros:** The remaining win is the one people notice on a laptop battery. `Leader` is already built,
+tested and in production use, so the presence route is the same wiring again.
 
-**Cons:** Makes the socket's lifetime a cross-tab concern, so a bug there is harder to reproduce
-than a bug in a per-tab socket. No user-visible benefit until someone actually keeps many tabs open.
+**Cons:** Presence is per-connection *by design* — that is what makes a closed tab leave the room —
+so a leader holding one presence connection for five tabs changes what presence means, not just how
+it is plumbed. The roster dedupes by user, so the visible stack would not change, but the heartbeat
+and `unsubscribed` semantics would. A `SharedWorker` avoids that entirely and is the bigger change.
 
-**Context:** `leader.js` is deliberately unwired. `Leader` exposes `start`/`publish`/`stop` and an
-`isLeader` flag; the seam in `<sync-stream>` is `resubscribe`.
+**Context:** `app/components/sync/runtime/leader.js` documents both non-wins in its header.
 
-**Effort:** S
+**Effort:** M
 **Priority:** P3
 **Depends on:** None.
 
-**Source:** Real-time sync plan, "Deliberately not built".
+**Source:** Leader-tab election PR, "What this does not collapse".
+
+### Share one fetched fragment across tabs
+
+**What:** Let the leader fetch the fragment once and hand the HTML to followers, instead of every
+tab fetching its own.
+
+**Why:** Ten tabs on a board still means ten refetches and ten renders per write. The leader already
+knows when to fetch; the followers are all the same viewer on the same URL, so they are asking the
+server for a byte-identical answer.
+
+**Pros:** The largest remaining multiplier, and the one that costs the *server* rather than the
+client.
+
+**Cons:** Only sound when the tabs share a URL and a viewer, so it needs a key on both and a
+fallback to self-fetching when they differ. It also changes the sequencer's contract — heads
+currently come off a fragment this tab parsed, and the whole ordering argument in `sequencer.js`
+rests on never adopting an id the tab did not render itself. Trusting another tab's HTML is exactly
+the thing that file argues against, so this needs the argument re-made rather than assumed.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** None.
+
+**Source:** Leader-tab election PR, "What this does not collapse".
 
 ### Soft-lock UI for fields someone else is editing
 

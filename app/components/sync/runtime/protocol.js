@@ -53,3 +53,20 @@ function parseId(id) {
   if (dash === -1) return [Number(id) || 0, 0]
   return [Number(id.slice(0, dash)) || 0, Number(id.slice(dash + 1)) || 0]
 }
+
+// A stable key for one subscription's params, used to scope leader election.
+//
+// Election has to be per-subscription, not per-browser. A board tab and a card tab want different
+// messages, so a single browser-wide leader would hold whichever subscription it happened to need
+// and leave the other tab hearing signals that were never its own — silently, because a signal for
+// someone else's stream looks exactly like one for a stream you have never seen.
+//
+// Keying the lock on the params instead means each distinct subscription elects its own leader:
+// ten board tabs share one, a card tab is its own group of one, and the two never meet.
+//
+// Keys are sorted, so `{ channel, id }` and `{ id, channel }` are the same subscription rather than
+// two groups that each think they are alone.
+export function subscriptionKey(params) {
+  const source = params ?? {}
+  return JSON.stringify(Object.keys(source).sort().map((key) => [key, source[key]]))
+}

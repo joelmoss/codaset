@@ -789,9 +789,17 @@ Each step is shippable; the early ones need no server work.
   were never the expensive part — the refetch was, and that is now bounded on the client. Revisit
   only if XADD volume itself shows up in a profile.
 - **Signed stream names** — bearer capabilities with no revocation.
-- **Leader-tab election** — written but unwired.
+- ~~**Leader-tab election** — written but unwired.~~ **Wired 2026-09-13.** `<sync-stream>` routes
+  its subscription through `leader.js`, so ten board tabs hold one `BoardChannel` subscription
+  between them instead of ten. Election is keyed on the subscription params, not the browser: a
+  browser-wide leader would hold whichever subscription it happened to need and leave a tab on
+  another page hearing signals that were never its own. Two things it does **not** collapse, both
+  now `TODOS.md` entries rather than claims quietly left standing — **sockets**, because
+  `<sync-presence>` still subscribes per tab, and **refetches**, because every follower renders its
+  own fragment. Also: a hidden tab releases the lock, since a throttled background leader would
+  leave visible followers waiting blind on the five-minute reconcile.
 
-Add `TODOS.md` entries for the deferred items (soft-lock UI, leader-tab election, DOM-op fast path,
+Add `TODOS.md` entries for the deferred items (soft-lock UI, DOM-op fast path,
 fractional indexing, extending sync to organisations/projects, and the pre-existing `type` × `state`
 graph hazard where a concurrent type change can leave a card in a state absent from its own graph),
 following the existing What/Why/Pros/Cons/Effort/Priority format.
