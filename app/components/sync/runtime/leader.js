@@ -17,11 +17,17 @@
 // Action Cable's server-side `periodically`, not a client timer, so a backgrounded leader cannot
 // let anyone age out of a room while a visible tab is open.
 //
-// ## What this still does not collapse
+// ## Refetches, once fragments were shared
 //
-// **Refetches.** Every follower still fetches and morphs its own fragment, because the fragment is
-// per-viewer and sharing one would mean trusting another tab's render. Ten tabs, ten renders,
-// still.
+// A leader publishes the fragment it rendered, and a follower takes it when the URL matches rather
+// than asking the server for a byte-identical answer. Ten tabs on one board, one fetch.
+//
+// That does not weaken sequencer.js's ordering rule, which is about never adopting an id for
+// content this tab did not render: `heads` and `html` travel together in a pushed fragment exactly
+// as they do out of a fetch, and the sequencer still morphs before it adopts. The URL check is
+// what makes the HTML the right HTML — same browser already means same viewer, and two board tabs
+// on different phases share a leader while needing different fragments. A mismatch, a silent
+// leader, a dead one: all fall back to fetching, which is the path that was always there.
 //
 // ## Election is per subscription, not per browser
 //

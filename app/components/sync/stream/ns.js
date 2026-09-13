@@ -25,6 +25,20 @@ const RECONCILE_MS = 5 * 60 * 1000
 // origin using the Web Locks API.
 const LEADER_PREFIX = 'codaset.sync:'
 
+// How long a follower waits for the leader's fragment before fetching its own.
+//
+// This is the entire safety mechanism for sharing fragments, and it is deliberately the *existing*
+// path rather than new machinery: a follower that hears nothing simply fetches, exactly as it did
+// before. No liveness protocol, no timeout bookkeeping, nothing to starve on if the leader's fetch
+// fails or its tab dies mid-flight. The cost of a miss is this much added latency, paid only by a
+// tab that is by definition not the one in front of you.
+const FRAGMENT_GRACE_MS = 150
+
+// Marks a leader's rendered fragment on the BroadcastChannel, so it is never confused with a
+// channel signal. `heads` messages use 'heads' and write signals use the record's polymorphic name,
+// neither of which this can collide with.
+const FRAGMENT = 'sync-fragment'
+
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'sync-stream'
@@ -56,6 +70,14 @@ WebComponent.register(
           // After the morph, not before: an attribute naming heads the page never managed to
           // render is the same lie the sequencer is careful not to tell itself.
           this.setAttribute('heads', JSON.stringify(heads))
+
+          // Hand the render to the other tabs, but only once it has demonstrably worked here. A
+          // fragment published before the morph would be one this tab could not use itself, which
+          // is not something to recommend to anybody else.
+          //
+          // A no-op on a follower, since `publish` is. Carries the URL so a tab on a different
+          // phase can tell it is not for them.
+          this.leader?.publish({ type: FRAGMENT, url: this.refetchUrl().href, heads, html })
         },
         onStatus: (status) => {
           this.dataset.syncStatus = status
@@ -78,7 +100,7 @@ WebComponent.register(
       // synchronously, and `onElected` reads `this.leader`.
       this.leader = new Leader({
         name: LEADER_PREFIX + subscriptionKey(this.json('subscription')),
-        onMessage: (data) => this.sequencer?.observe(headsIn(data)),
+        onMessage: (data) => this.receiveFromLeader(data),
         onElected: () => this.resubscribe(this.json('subscription')),
         onDemoted: () => {
           this.subscription?.unsubscribe()
@@ -179,6 +201,58 @@ WebComponent.register(
       }
     }
 
+    // Either the channel's own message, or a fragment the leader already fetched. The two are told
+    // apart by shape rather than by who sent them, so a follower cannot be handed one for the other.
+    receiveFromLeader(data) {
+      if (data?.type === FRAGMENT) {
+        this.acceptPushedFragment(data)
+        return
+      }
+
+      this.sequencer?.observe(headsIn(data))
+    }
+
+    // **Why accepting another tab's HTML does not break the ordering rule.**
+    //
+    // sequencer.js rests on never adopting an id for content this tab did not render. A pushed
+    // fragment does not break that: `heads` and `html` travel together exactly as they do out of a
+    // fetch, and the sequencer still morphs before it adopts. The id is still the one stamped on
+    // the HTML that actually landed.
+    //
+    // What has to be checked is that the HTML is the HTML *this* tab would have asked for. Same
+    // browser means same session and same viewer, so the only thing left is the URL — and two board
+    // tabs on different phases share a subscription, and therefore a leader, while needing entirely
+    // different fragments. A mismatch is dropped and the tab fetches for itself.
+    acceptPushedFragment(data) {
+      if (data.url !== this.refetchUrl().href) return
+
+      this.pushed?.(data)
+    }
+
+    refetchUrl() {
+      const url = new URL(this.getAttribute('url') ?? location.href, location.href)
+      url.searchParams.set('sync_fragment', '1')
+      return url
+    }
+
+    // Resolves with the leader's fragment if one arrives within the grace window, otherwise null.
+    // Never rejects: a miss is an ordinary outcome, not a failure.
+    waitForPushedFragment(signal) {
+      return new Promise((resolve) => {
+        const done = (value) => {
+          clearTimeout(timer)
+          this.pushed = null
+          signal.removeEventListener('abort', abort)
+          resolve(value)
+        }
+        const abort = () => done(null)
+        const timer = setTimeout(() => done(null), FRAGMENT_GRACE_MS)
+
+        this.pushed = (data) => done({ status: 'ok', heads: data.heads, html: data.html })
+        signal.addEventListener('abort', abort, { once: true })
+      })
+    }
+
     async fetchFragment(signal) {
       // Wait for this tab's own optimistic writes to settle before asking the server anything.
       // Fetching mid-drag would return a board that still has the card in its old column and morph
@@ -186,10 +260,19 @@ WebComponent.register(
       // fetch that eventually runs sees the state after our own write, so one round trip fixes
       // everything. The sequencer's debounce means a burst of signals during a drag is still one
       // fetch on the other side of this.
+      //
+      // Ahead of the shared-fragment wait, not after it: a tab mid-drag must not apply anybody's
+      // render, its own or a leader's, until its own write has landed.
       await settled()
 
-      const url = new URL(this.getAttribute('url') ?? location.href, location.href)
-      url.searchParams.set('sync_fragment', '1')
+      // A follower takes the leader's copy when there is one. The leader never waits — nothing is
+      // coming — so `pushed` is only ever armed on a tab that holds no subscription.
+      if (!this.leader?.isLeader) {
+        const pushed = await this.waitForPushedFragment(signal)
+        if (pushed) return pushed
+      }
+
+      const url = this.refetchUrl()
 
       const response = await fetch(url, {
         signal,

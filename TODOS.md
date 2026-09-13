@@ -11,30 +11,6 @@ someday.
 
 ## Sync
 
-### Share one fetched fragment across tabs
-
-**What:** Let the leader fetch the fragment once and hand the HTML to followers, instead of every
-tab fetching its own.
-
-**Why:** Ten tabs on a board still means ten refetches and ten renders per write. The leader already
-knows when to fetch; the followers are all the same viewer on the same URL, so they are asking the
-server for a byte-identical answer.
-
-**Pros:** The largest remaining multiplier, and the one that costs the *server* rather than the
-client.
-
-**Cons:** Only sound when the tabs share a URL and a viewer, so it needs a key on both and a
-fallback to self-fetching when they differ. It also changes the sequencer's contract — heads
-currently come off a fragment this tab parsed, and the whole ordering argument in `sequencer.js`
-rests on never adopting an id the tab did not render itself. Trusting another tab's HTML is exactly
-the thing that file argues against, so this needs the argument re-made rather than assumed.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** None.
-
-**Source:** Leader-tab election PR, "What this does not collapse".
-
 ### Soft-lock UI for fields someone else is editing
 
 **What:** Claim a short-TTL lock per card field (`sync:lock:card:<uuid>`, holder keyed on user id,
@@ -191,3 +167,21 @@ covers everything after you start listening; nothing covered what happened befor
 
 Verified in real Chromium, two tabs in one browser context: the second renders the roster, two
 locks are held (board and presence, one each), and the roster still says one person.
+
+### Share one fetched fragment across tabs
+
+Done. The leader publishes the fragment it rendered; a follower takes it when the URL matches
+instead of asking the server for a byte-identical answer.
+
+The entry asked for the ordering argument to be re-made rather than assumed, so: sequencer.js's
+rule is that an id is only ever adopted for content this tab actually rendered. A pushed fragment
+keeps that — `heads` and `html` travel together exactly as they do out of a fetch, and the
+sequencer still morphs before it adopts. What needed checking was that the HTML is the HTML this
+tab would have asked for. Same browser already means same session and same viewer, so the URL is
+the only variable left, and two board tabs on different phases share a subscription (and therefore
+a leader) while needing entirely different fragments. Mismatches are dropped.
+
+The fallback is the existing path rather than new machinery: a follower waits 150ms for a fragment
+and otherwise fetches. A silent leader, a failed fetch, a tab that died mid-flight all land in the
+same place, so there is nothing to starve on and no liveness protocol to get wrong. A leader also
+publishes only after its own morph succeeded, so it never recommends a render it could not use.
