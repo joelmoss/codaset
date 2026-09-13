@@ -537,7 +537,13 @@ refetch in every other browser. So presence broadcasts a small pre-rendered avat
 morphed into `<sync-presence>`. It is viewer-independent (mark self with `data-user-id`, style in
 CSS) so one render serves every subscriber. Debounce ~1s so a mass reconnect does not thunder.
 
-**This is the one place the unverified Proscenium off-request CSS-module risk applies.** Mitigation:
+**RESOLVED (2026-09-13). This was the one place the unverified Proscenium off-request CSS-module
+risk applied.** Class names are path-derived and identical either way — page and broadcast both
+produce `..._ea13f593_app-components-sync-presence-ns-module`, confirmed in a live browser. The real
+obstacle was different and harder: `Sideload#before_template` needs a controller, so the broadcast
+fragment cannot inherit `Components::Application` at all. Original note follows.
+
+**Original risk note.** Mitigation:
 render `Components::Sync::PresenceStack` **empty at page load** so its CSS is sideloaded normally and
 there is a mount point — and confirm off-request class names match in-request ones before building
 on it. `ensure_loaded = :log` means a miss fails *silently* as unstyled HTML plus a log line nobody
@@ -552,11 +558,20 @@ reads.
   that age out while live tabs re-register within 20s; and when the last tab leaves there is nobody
   to sweep, so the key's own expiry collects it.
 - Broadcast the roster only when the *distinct user set* changes, not every tick.
-- `pagehide` → `navigator.sendBeacon` so an avatar vanishes in under a second. `sendBeacon` cannot
-  set a CSRF header, so that endpoint needs `skip_before_action :verify_authenticity_token` and must
-  rely on the session cookie plus a signed room token.
-- **Users have no avatar field** — only `email_address` — so render initials with a deterministic hue
-  hashed from the user id.
+- ~~`pagehide` → `navigator.sendBeacon` so an avatar vanishes in under a second.~~ **NOT BUILT —
+  unnecessary.** Closing a tab closes the WebSocket, which fires `unsubscribed`, which removes the
+  member immediately. Already sub-second, and it costs no endpoint, no
+  `skip_before_action :verify_authenticity_token` and no signed room token. The TTL exists for the
+  disconnects nobody gets told about.
+- **Users have no avatar field** — only `email_address` — so render initials with a deterministic
+  colour hashed from the user id. **Initials come from the email, not the id**: these are UUIDv7, so
+  the leading characters are a timestamp and every user of the same era would render identically.
+
+  **And the colour is a class, not an inline style.** `style="--presence-hue: 217"` renders fine and
+  silently does nothing: `style-src` carries a nonce, and a nonce does not cover style *attributes*.
+  The property never lands, every `oklch(… var(--presence-hue))` is invalid at computed-value time,
+  and the stack renders perfectly except that everyone is transparent. Twelve buckets declared in
+  the stylesheet, picked by hashing the id. Found by looking at a browser, not by reading.
 - Locks reuse the same store (`sync:lock:card:<uuid>`, short TTL, holder keyed on **user_id not
   connection**, so a second tab never locks out the first). **Advisory only — the server never
   rejects a write to a claimed field.** Locks expire and connections die silently; a rejected write
@@ -644,8 +659,8 @@ Each step is shippable; the early ones need no server work.
 6. ~~`<sync-stream>` on `cards#index` — first visible sync.~~ **DONE**, verified live.
 7. ~~`writes.js` + the kanban rework + the 204 response.~~ **DONE**, verified live.
 8. ~~`cards#show`.~~ **DONE**, verified live.
-9. Presence. **← next**
-10. `leader.js` — written, tested, unwired.
+9. ~~Presence.~~ **DONE**, verified live with two people on one board.
+10. `leader.js` — written, tested, unwired. **← next**
 
 ## Deliberately not built
 
@@ -909,7 +924,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV5
   - Files: `app/models/sync/store*.rb`, `app/controllers/concerns/sync_fragment.rb`
   - Verify: with Redis stopped, a card write succeeds and pages render
-- [ ] **T9 (P1, human: ~3h / CC: ~20min)** — presence — Renew from client heartbeats
+- [x] **T9 (P1, human: ~3h / CC: ~20min)** — presence — Renew from client heartbeats — **DONE, server-side.** The Phase 6 text supersedes the task title: the heartbeat is Action Cable's `periodically`, not a client timer. It needs no client code, cannot be forged by one, and stops the instant the connection dies. "Stop heartbeats, assert the entry ages out" is covered by the TTL matrix.
   - Surfaced by: outside voice OV9
   - Files: `app/channels/sync/presence_tracking.rb`, `app/components/sync/presence/ns.js`
   - Verify: stop heartbeats, assert the entry ages out
