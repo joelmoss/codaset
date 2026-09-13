@@ -1,0 +1,55 @@
+/* Connection state, rendered server-side so there is no flash of nothing before the JS runs, and
+   driven purely by `data-sync-status` on the host. Switching state is then one attribute write
+   rather than a DOM rebuild — which matters because these banners sit inside the region a morph
+   replaces, and the fewer moving parts in there the better. */
+.status {
+  display: none;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
+  border-radius: var(--radius);
+  margin-bottom: var(--space);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.offline {
+  background: var(--bg-3);
+  border: 1px solid var(--line-2);
+  color: var(--text-2);
+}
+
+.gone {
+  background: var(--bg-3);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex: none;
+  background: currentcolor;
+}
+
+.when {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Only one of these is ever true, so they never both show. `live` and `syncing` are deliberately
+   silent: a spinner on every keystroke-sized update is noise, and the whole point of the design is
+   that a working connection is invisible. */
+sync-stream[data-sync-status='offline'] .offline,
+sync-stream[data-sync-status='gone'] .gone {
+  display: flex;
+}
+
+/* The content underneath is now a tombstone: accurate as of the last successful fetch, and never
+   going to update again. Dimmed and inert so nobody acts on it, but left visible — silently
+   blanking the page someone was reading is worse than showing them stale text with a banner. */
+sync-stream[data-sync-status='gone'] > *:not(.status) {
+  opacity: 0.45;
+  pointer-events: none;
+}

@@ -322,6 +322,44 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                  response.body
   end
 
+  test 'show wraps the card in <sync-stream> on its own card stream' do
+    get card_path(@card)
+
+    assert_response :success
+    assert_match(/<sync-stream[^>]+subscription="[^"]*Sync::CardChannel/, response.body)
+    assert_match(/card_id[^"]*#{@card.id}/, response.body)
+
+    heads = sync_stream_heads(response.body)
+    # One stream, the card's own — not the board's org streams. A detail page that refetched on
+    # every card in the organisation would be a refetch per drag, for everyone.
+    assert_equal [Sync::Streams.for_record(@card.id)], heads.keys
+  end
+
+  test 'show with ?sync_fragment=1 returns the element alone, no layout' do
+    get card_path(@card, sync_fragment: 1)
+
+    assert_response :success
+    assert_match(/\A\s*<sync-stream/, response.body)
+    assert_match @card.title, response.body
+    assert_no_match(/<html/, response.body)
+    assert_no_match(/<site-header/, response.body)
+  end
+
+  test 'the sync-stream renders both status banners, preserved through a morph' do
+    get cards_path
+
+    assert_response :success
+    # Rendered up front and switched by CSS, so reporting a problem never needs the element to
+    # build DOM — which is when it is least able to.
+    assert_match(/id="sync-status-offline"/, response.body)
+    assert_match(/id="sync-status-gone"/, response.body)
+    # Deliberately NOT preserved through a morph: being replaced is what keeps "last updated"
+    # honest without a clock or a timer. A successful morph brings a fresh timestamp; while the
+    # connection is down no fragment arrives, so the value stops moving on its own.
+    assert_no_match(/id="sync-status-offline"[^>]+data-sync-preserve/, response.body)
+    assert_match(/id="sync-status-offline".*?<time[^>]+datetime="/m, response.body)
+  end
+
   test 'index defaults to phase=dev and renders only dev:* cards' do
     todo  = create_card_in('Dev todo card',  'dev:todo')
     doing = create_card_in('Dev doing card', 'dev:doing')
