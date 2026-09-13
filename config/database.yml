@@ -21,7 +21,12 @@ default: &default
 
 development:
   <<: *default
-  database: codaset_development
+  # DB_LOCAL_PREFIX prefixes the local dev and test database names, so that workrooms can
+  # each get their own pair without colliding with the parent project's. Nothing sets it for
+  # the root project — the default below is the name. scripts/workroom_setup writes it into a
+  # workroom's own .env.local and .env.test.local, and it is a *local* concern only:
+  # production takes DATABASE_URL and never reads it, which is why it is not in .env.
+  database: <%= ENV.fetch("DB_LOCAL_PREFIX") { "codaset" } %>_development
 
   # The specified database role being used to connect to PostgreSQL.
   # To create additional roles in PostgreSQL see `$ createuser --help`.
@@ -55,7 +60,7 @@ development:
 # Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: codaset_test
+  database: <%= ENV.fetch("DB_LOCAL_PREFIX") { "codaset" } %>_test
 
 # As with config/credentials.yml, you never want to store sensitive information,
 # like your database password, in your source code. If your source code is

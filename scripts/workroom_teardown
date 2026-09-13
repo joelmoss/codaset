@@ -1,16 +1,126 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Database naming is shared with workroom_setup so the two can't disagree about which
+# databases belong to this workroom. Resolved relative to this script rather than the working
+# directory.
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/workroom_db.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/workroom_db.sh"
+
+# Load the workroom's .env.local so RAILS_CADDY_DEV and DB_LOCAL_PREFIX are available below.
+# workroom only injects WORKROOM_* into our environment, so we read the workroom's own values
+# from its file rather than relying on whatever the surrounding shell loaded (which would
+# point at the parent project's databases). allexport (set -a) exports every assignment so
+# the rails_caddy_dev child sees it.
+load_env_local() {
+  local file="${WORKROOM_PATH:-.}/.env.local"
+  [[ -f "$file" ]] || return 0
+
+  set -a
+  # shellcheck source=/dev/null
+  source "$file"
+  set +a
+}
+
+# Remove the workroom's Caddy dev route. rails_caddy_dev deletes the route registered for
+# this workroom; -y skips the (here non-interactive) confirmation prompt.
+# https://github.com/joelmoss/rails_caddy_dev/#removing-a-route
 delete_caddy_route() {
-  if [[ -z "${RAILS_CADDY_DEV:-}" ]]; then
+  if [[ -z "${RAILS_CADDY_DEV+x}" ]]; then
     return
   fi
 
   rails_caddy_dev delete -y || true
 }
 
+# Drop the databases this workroom used: `<prefix>_development`, `<prefix>_test`, and the
+# `<prefix>_test_0`, `_1`, ... databases Rails creates for parallel test workers. The names
+# come from the workroom's own .env.local — the same value config/database.yml read — so we
+# only ever drop databases the workroom actually used, and we re-derive the prefix solely to
+# check that value belongs to us.
+drop_databases() {
+  if ! command -v psql >/dev/null 2>&1; then
+    echo "psql not found; skipping database drop." >&2
+    return
+  fi
+
+  local prefix="${DB_LOCAL_PREFIX:-}"
+
+  if [[ -z "$prefix" ]]; then
+    echo "DB_LOCAL_PREFIX is not set in the workroom's .env.local; skipping database drop." >&2
+    return
+  fi
+
+  # The guard that matters. .env.local is copied and hand-edited state, so a stale or wrong
+  # value here could have us drop the parent project's databases, or a sibling workroom's.
+  # Requiring the recorded prefix to be exactly what setup would derive for THIS workroom
+  # name rules both out — a namespace check would not, since a sibling's prefix sits in the
+  # same namespace. Shared derivation (lib/workroom_db.sh) is what lets us re-derive it,
+  # including the hashed form long names get.
+  local expected
+  if ! expected=$(workroom_db_prefix "$WORKROOM_NAME"); then
+    echo "Refusing to drop databases: workroom name '${WORKROOM_NAME}' can't be used in a database name, so we can't confirm which databases are this workroom's." >&2
+    return
+  fi
+
+  if [[ "$prefix" != "$expected" ]]; then
+    echo "Refusing to drop databases: DB_LOCAL_PREFIX ('${prefix}') is not the prefix this workroom's setup would have produced ('${expected}'), so it is not this workroom's own." >&2
+    return
+  fi
+
+  if ! psql -d postgres -tAc "SELECT 1" >/dev/null 2>&1; then
+    echo "Cannot reach postgres; skipping database drop." >&2
+    return
+  fi
+
+  # `~` and not LIKE, where `_` is a single-character wildcard and would also match unrelated
+  # databases sharing the prefix.
+  # Guarded rather than a bare `names=$(psql ...)`: under `set -e` a failed command
+  # substitution in a simple assignment aborts, and every other branch here declines
+  # gracefully instead.
+  local names
+  if ! names=$(psql -d postgres -tAc "
+    SELECT datname FROM pg_database
+    WHERE datname IN ('${prefix}_development', '${prefix}_test')
+       OR datname ~ '^${prefix}_test_[0-9]+\$'
+    ORDER BY datname;
+  "); then
+    echo "Could not list databases for prefix '${prefix}'; skipping database drop." >&2
+    return
+  fi
+
+  if [[ -z "$names" ]]; then
+    echo "No databases found for prefix '${prefix}', skipping drop."
+    return
+  fi
+
+  local name
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+
+    echo "Dropping database '${name}'..."
+    # WITH (FORCE) disconnects remaining clients as part of the drop (Postgres 13+). A
+    # separate pg_terminate_backend followed by DROP leaves a gap in which a still-running
+    # workroom process can reconnect, aborting teardown and orphaning the very databases it
+    # exists to remove.
+    psql -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"${name}\" WITH (FORCE);"
+  done <<<"$names"
+}
+
 main() {
+  local var
+  for var in WORKROOM_NAME WORKROOM_PATH WORKROOM_ROOT_PATH; do
+    if [[ -z "${!var:-}" ]]; then
+      echo "ERROR: $var is not set. This script is meant to be run by workroom." >&2
+      echo "See https://github.com/joelmoss/workroom#environment-variables." >&2
+      exit 1
+    fi
+  done
+
+  load_env_local
   delete_caddy_route
+  drop_databases
 }
 
 main "$@"
