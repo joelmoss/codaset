@@ -510,6 +510,22 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_not_equal before[stream], after[stream]
   end
 
+  # --- soft locks -------------------------------------------------------------------------------
+
+  test 'the edit form is wrapped in <sync-locks> naming the card' do
+    get edit_card_path(@card)
+
+    assert_response :success
+    assert_match(/<sync-locks[^>]+card="#{@card.id}"/, response.body)
+  end
+
+  test 'the new form is not, because an unsaved card has nothing to lock' do
+    get new_card_path
+
+    assert_response :success
+    assert_no_match(/<sync-locks/, response.body)
+  end
+
   # --- ?project_id= scoping --------------------------------------------------------------------
 
   test 'index without ?project_id renders every project, which is the v1 default' do

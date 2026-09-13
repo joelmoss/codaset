@@ -1,0 +1,12 @@
+/* Marks a label whose field somebody else has focused.
+ *
+ * Deliberately quiet, and deliberately not on the control. The lock is advisory — you may type in
+ * the field regardless — so anything that reads as "disabled" would be a lie about what happens
+ * next. A note beside the name is the whole message.
+ */
+sync-locks label[data-sync-locked]::after {
+  content: ' — someone else is editing this';
+  color: var(--color-muted, #6b7280);
+  font-size: 0.85em;
+  font-weight: 400;
+}
