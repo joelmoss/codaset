@@ -32,7 +32,49 @@ module Components
     prop :heads, Hash, default: -> { {} }
 
     def view_template(&)
-      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json, &)
+      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json) do
+        render_status
+        yield
+      end
     end
+
+    private
+
+      # Both banners are rendered up front and switched by CSS off `data-sync-status`, so the
+      # element never has to build DOM to report a problem — which matters most exactly when it is
+      # least able to.
+      #
+      # ## Why the server writes the last-synced time, and JS never touches it
+      #
+      # The obvious version had the element stamp the time on connect and after every morph. The
+      # first half does not work: a custom element upgraded while the parser is still inside it
+      # runs `connectedCallback` with **no children yet**, so the lookup finds nothing and the
+      # banner stays blank — silently, and only in the case that matters. Measured under happy-dom
+      # and true of the parsing path in a real browser too.
+      #
+      # The second half turns out to be unnecessary. This banner is re-rendered in every fragment,
+      # so a successful morph brings a fresh timestamp with it for free — and while the connection
+      # is down no fragment arrives, which is exactly when the value must stop moving. "Last
+      # updated" maintains itself, with no clock, no timer and no JS.
+      #
+      # Consequently they are NOT `data-sync-preserve`: being replaced by the morph is the point.
+      #
+      # UTC, spelled out. The app does nothing with time zones anywhere else, and an unlabelled
+      # wall-clock time from a server in another zone is worse than an honest one.
+      def render_status
+        now = Time.current.utc
+
+        p(id: 'sync-status-offline', class: %i[@status @offline]) do
+          span(class: :@dot)
+          plain 'Not live — reconnecting. Last updated '
+          time(class: :@when, datetime: now.iso8601) { now.strftime('%H:%M UTC') }
+          plain '.'
+        end
+
+        p(id: 'sync-status-gone', class: %i[@status @gone]) do
+          span(class: :@dot)
+          plain 'This has been deleted. What you see below is no longer live.'
+        end
+      end
   end
 end

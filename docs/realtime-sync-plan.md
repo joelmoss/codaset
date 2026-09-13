@@ -461,7 +461,9 @@ paths that must not drift. Reusing the real action's data-building is worth the 
   `collection` is `Card.visible_to(Current.user)`, so it subscribes to `cards:user:<id>` plus
   `cards:org:<id>` per membership. A handful of streams, and it is what makes a card newly assigned
   to you appear without a reload.
-- `Views::Cards::Show` — wrap in `<sync-stream>` on `card:<id>`.
+- `Views::Cards::Show` — **DONE.** Wrapped in `<sync-stream>` on `card:<id>`. Live: a rename and a
+  transition from another process updated the title, the state badge and the activity timeline with
+  no reload; deleting the card flipped it to the `gone` banner with the content dimmed and inert.
 - **`app/components/kanban/board/ns.js`** — keep the optimistic move (the drag must feel instant)
   and the revert, but stop discarding the response:
   - **DONE.** Today `redirect: 'follow'` means **every drag silently downloads the whole
@@ -641,8 +643,8 @@ Each step is shippable; the early ones need no server work.
    **DONE**, verified against a live server.
 6. ~~`<sync-stream>` on `cards#index` — first visible sync.~~ **DONE**, verified live.
 7. ~~`writes.js` + the kanban rework + the 204 response.~~ **DONE**, verified live.
-8. `cards#show`. **← next**
-9. Presence.
+8. ~~`cards#show`.~~ **DONE**, verified live.
+9. Presence. **← next**
 10. `leader.js` — written, tested, unwired.
 
 ## Deliberately not built
@@ -925,11 +927,11 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV7
   - Files: `app/components/kanban/board/ns.js`, `app/components/sync/runtime/{writes,morph}.js`
   - Verify: morph during a pending drag; assert the revert still works
-- [ ] **T17 (P2, human: ~3h / CC: ~20min)** — sync UI — Persistent offline indicator with last-synced
+- [x] **T17 (P2, human: ~3h / CC: ~20min)** — sync UI — Persistent offline indicator with last-synced — **DONE**, and with no JS: the banner ships in every fragment, so a morph refreshes the timestamp and an outage freezes it.
   - Surfaced by: Code Quality Issue 8
   - Files: `app/components/sync/stream/ns.{rb,js,module.css}`
   - Verify: three states render; reconnect clears it
-- [ ] **T18 (P2, human: ~2h / CC: ~15min)** — sync UI — 404 terminal state
+- [x] **T18 (P2, human: ~2h / CC: ~15min)** — sync UI — 404 terminal state — **DONE**
   - Surfaced by: Code Quality Issue 9
   - Files: `app/components/sync/runtime/sequencer.js`, `app/components/sync/stream/ns.js`
   - Verify: delete a card with its page open; assert the deleted message, not offline

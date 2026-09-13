@@ -8,22 +8,37 @@ module Views
     controller_variable resource: :card
 
     def view_template
-      main do
-        div(class: :@base) do
-          render_toolbar
-          render_header
-          div(class: :@layout) do
-            div(class: :@body) do
-              render_description
-              render_history
-            end
-            render_meta_aside
-          end
-        end
-      end
+      # A refetch asks for the live region alone. Same method builds it either way, so what gets
+      # morphed in is by construction what a full page load would have shown.
+      return render_synced if controller.sync_fragment?
+
+      main { render_synced }
     end
 
     private
+
+      # Everything inside is viewer-dependent in at least two ways — `creator_label` renders "you",
+      # and `render_state_action` embeds a per-session CSRF token — which is exactly why the server
+      # broadcasts a signal and each client fetches its own render. Broadcasting HTML would ship
+      # one viewer's page, and one viewer's token, to everybody.
+      def render_synced
+        render Components::Sync::Stream.new(
+          subscription: { channel: 'Sync::CardChannel', card_id: @card.id },
+          heads: controller.sync_heads
+        ) do
+          div(class: :@base) do
+            render_toolbar
+            render_header
+            div(class: :@layout) do
+              div(class: :@body) do
+                render_description
+                render_history
+              end
+              render_meta_aside
+            end
+          end
+        end
+      end
 
       def render_toolbar
         nav(class: :@toolbar) do

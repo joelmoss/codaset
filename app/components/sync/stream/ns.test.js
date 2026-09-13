@@ -39,16 +39,31 @@ const IDENTIFIER = JSON.stringify({ channel: 'Sync::BoardChannel' })
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The refetch response: the element on its own, exactly what Views::Layouts::Bare produces.
-function fragment(heads, inner) {
-  return `<sync-stream subscription='${IDENTIFIER}' heads='${JSON.stringify(heads)}'>${inner}</sync-stream>`
+function fragment(heads, inner, stamp = '2026-09-13T11:30:00Z') {
+  return (
+    `<sync-stream subscription='${IDENTIFIER}' heads='${JSON.stringify(heads)}'>` +
+    statusMarkup(stamp) +
+    inner +
+    '</sync-stream>'
+  )
 }
 
 let fetches
 let respond
 
+// What Components::Sync::Stream renders. Present in the page AND in every fragment, which is what
+// makes the last-synced time maintain itself: a morph brings a fresh one, and while the connection
+// is down no morph arrives.
+const statusMarkup = (stamp) =>
+  `<p id="sync-status-offline">Last updated <time datetime="${stamp}">${stamp}</time></p>` +
+  '<p id="sync-status-gone">deleted</p>'
+
+const STATUS_MARKUP = statusMarkup('2026-09-13T10:00:00Z')
+
 function render(heads) {
   document.body.innerHTML =
     `<sync-stream subscription='${IDENTIFIER}' heads='${JSON.stringify(heads)}'>` +
+    STATUS_MARKUP +
     '<article id="card-1">before</article>' +
     '</sync-stream>'
   return document.querySelector('sync-stream')
@@ -232,6 +247,82 @@ describe('<sync-stream>', () => {
 
     expect(fetches.length).toBe(1)
   })
+
+  test('a successful morph brings a fresh last-synced time with it', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const stamp = () => host.querySelector('#sync-status-offline time').getAttribute('datetime')
+
+    // Server-rendered, so it is right before any JS runs — which matters because a custom element
+    // upgraded mid-parse runs connectedCallback with no children at all.
+    expect(stamp()).toBe('2026-09-13T10:00:00Z')
+
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+
+    // No clock, no timer, no JS: the banner is in the fragment, so the morph updates it.
+    expect(stamp()).toBe('2026-09-13T11:30:00Z')
+  })
+
+  test('the last-synced time stops moving while the connection is down', async () => {
+    respond = async () => {
+      throw new Error('network down')
+    }
+
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(400)
+
+    // Exactly the behaviour "last updated" needs, and it falls out of no fragment arriving.
+    expect(host.querySelector('#sync-status-offline time').getAttribute('datetime')).toBe(
+      '2026-09-13T10:00:00Z'
+    )
+  })
+
+  test('reports offline after repeated failures, then live again on recovery', async () => {
+    let attempts = 0
+    respond = async () => {
+      attempts += 1
+      if (attempts <= 3) throw new Error('network down')
+      return {
+        ok: true,
+        status: 200,
+        redirected: false,
+        text: async () => fragment({ 'cards:org:a': '2-0' }, '<article id="card-1">after</article>')
+      }
+    }
+
+    // The sequence, not a sample at some moment: backoff timings would make a sampled assertion a
+    // race against the retry schedule.
+    const seen = []
+    document.addEventListener('sync-stream:status', (event) => seen.push(event.detail.status))
+
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+
+    await tick(3000)
+
+    expect(seen).toContain('offline')
+    // Kept retrying past the threshold. Going quiet is what turns a thirty-second blip into a page
+    // that never updates again until someone reloads it.
+    expect(seen.at(-1)).toBe('live')
+    expect(host.dataset.syncStatus).toBe('live')
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  }, 10_000)
 
   test('unsubscribes and stops when removed from the document', async () => {
     const host = render({ 'cards:org:a': '1-0' })
