@@ -5,6 +5,11 @@ module Views
     controller_variable :phase, :kanban_columns
 
     def view_template
+      # A refetch asks for the live region alone: no chrome, no nav, no layout (the controller
+      # swaps in Views::Layouts::Bare). Same method renders it either way, so what the client
+      # morphs in is by construction what a full page load would have shown.
+      return render_board if controller.sync_fragment?
+
       main do
         h1 { "Kanban — #{@phase}" }
 
@@ -15,11 +20,19 @@ module Views
           end
         end
 
-        render Components::Kanban::Board.new(
-          phase: @phase,
-          columns: @kanban_columns
-        )
+        render_board
       end
     end
+
+    private
+
+      def render_board
+        render Components::Sync::Stream.new(
+          subscription: { channel: 'Sync::BoardChannel' },
+          heads: controller.sync_heads
+        ) do
+          render Components::Kanban::Board.new(phase: @phase, columns: @kanban_columns)
+        end
+      end
   end
 end

@@ -21,9 +21,15 @@ module Sync
       # REDIS_URL is exported by bin/dev and is the single address every Redis consumer shares —
       # Action Cable, Sidekiq and this. The fallback matches cable.yml so an unset variable still
       # lands everything in the same place rather than splitting them across databases.
-      def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/0'), pool_size: nil)
+      # `namespace` prefixes every key. Empty in the app — one Rails environment owns its Redis
+      # database. The suite passes a per-process value, because `clear!` deletes by wildcard and
+      # tests run in parallel forks against one shared container: without it, one worker's setup
+      # wipes another worker's stream mid-assertion, and which test fails changes run to run.
+      def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/0'), pool_size: nil,
+                     namespace: '')
         timeout = Rails.application.config.x.sync.redis_timeout || 0.5
         size = pool_size || ENV.fetch('RAILS_MAX_THREADS', 5).to_i
+        @namespace = namespace
         @pool = ConnectionPool.new(size:, timeout:) do
           ::Redis.new(url:, timeout:, reconnect_attempts: 0)
         end
@@ -81,7 +87,7 @@ module Sync
 
       private
 
-        def key(name) = "sync:stream:#{name}"
+        def key(name) = "sync:stream:#{@namespace}#{name}"
 
         # Redis stream entries are field/value pairs. The payload is small and opaque to the
         # client, which only ever reads the id — it is here so the deferred DOM-ops path has

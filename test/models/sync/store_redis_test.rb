@@ -12,7 +12,10 @@ class Sync::StoreRedisTest < ActiveSupport::TestCase
   def build_store
     skip('REDIS_URL not set') if ENV['REDIS_URL'].blank?
 
-    Sync::Store::Redis.new(url: ENV.fetch('REDIS_URL'), pool_size: 2)
+    # Namespaced per process. Workers are forks sharing one Redis, and `clear!` deletes by
+    # wildcard, so without this one worker's setup wipes another's stream mid-test.
+    Sync::Store::Redis.new(url: ENV.fetch('REDIS_URL'), pool_size: 2,
+                           namespace: "test-#{Process.pid}:")
   end
 
   test 'an unreachable redis degrades instead of raising' do
