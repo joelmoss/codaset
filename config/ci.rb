@@ -16,9 +16,9 @@ CI.run do
 
   # System tests are deliberately NOT in the default path. They drive two real browsers against a
   # real WebSocket, which is exactly what makes them worth having and exactly what makes them the
-  # slowest and least stable thing here — and CI has no Chromium in the shared ms-playwright cache
-  # this machine relies on. Run them locally with `bin/dev test:system`; turn this on once they have
-  # proven stable and CI has a browser.
+  # slowest and least stable thing here — and CI has no Chromium. Run them locally with
+  # `bin/dev test:system`; turn this on once they have proven stable and CI runs
+  # `./node_modules/.bin/playwright install chromium` as a setup step.
   # step "Tests: System", "bin/dev test:system"
 
   # Optional: set a green GitHub commit status to unblock PR merge.
