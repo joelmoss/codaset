@@ -2,7 +2,7 @@
 
 module Views
   class Cards::Index < Application
-    controller_variable :phase, :kanban_columns
+    controller_variable :phase, :kanban_columns, :project, :projects
 
     def view_template
       # A refetch asks for the live region alone: no chrome, no nav, no layout (the controller
@@ -35,15 +35,40 @@ module Views
         nav do
           CardsController::PHASES.each do |p|
             current = p == @phase ? 'page' : nil
-            a(href: cards_path(phase: p), aria: { current: current }) { p }
+            a(href: board_path(phase: p), aria: { current: current }) { p }
           end
         end
+
+        render_project_filter
 
         render_board
       end
     end
 
     private
+
+      # Every board link keeps whatever scoping is already in effect, so switching phase does not
+      # silently widen the board back out to every project.
+      def board_path(**overrides)
+        cards_path(phase: @phase, project_id: @project&.id, **overrides)
+      end
+
+      # Links rather than a <select>, to match the phase nav directly above it and because it needs
+      # no JavaScript to navigate. A select plus an auto-submitting form is the right shape once a
+      # single organisation carries more projects than fit on a row; nothing here does yet.
+      def render_project_filter
+        return if @projects.blank?
+
+        nav(class: :@projects, aria: { label: 'Project' }) do
+          a(href: board_path(project_id: nil),
+            aria: { current: @project.nil? ? 'page' : nil }) { 'All projects' }
+
+          @projects.each do |project|
+            current = project.id == @project&.id ? 'page' : nil
+            a(href: board_path(project_id: project.id), aria: { current: }) { project.name }
+          end
+        end
+      end
 
       def render_board
         render Components::Sync::Stream.new(

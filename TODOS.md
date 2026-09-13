@@ -9,32 +9,6 @@ someday.
 
 ## Cards
 
-### Project scoping on the Kanban (`?project_id=`)
-
-**What:** Add an optional `?project_id=` parameter to `/cards` that filters the Kanban
-to one project, plus a project picker in the nav.
-
-**Why:** With more than ~3 active projects, a global board mixes cards across contexts
-and becomes hard to act on. Linear, Jira, GitHub Projects all scope by project for the
-same reason.
-
-**Pros:** Familiar UX; backwards-compatible; pairs naturally with the auth-scoping TODO
-above.
-
-**Cons:** Need a "default project" UX so /cards without `?project_id=` still does
-something sensible (probably: pick the user's most-recent project or land on a picker).
-
-**Context:** D2 considered "require project_id; redirect /cards to last-used project"
-and "optional with global default" — picked the latter for v1 and deferred to revisit
-post-launch with usage data.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** Ideally lands after the auth-scoping TODO so visibility and project
-filtering land in coordinated shape.
-
-**Source:** `/plan-eng-review` decision D2 (deferred from kanban PR).
-
 ## Sync
 
 ### One WebSocket per browser, not one per tab
@@ -208,3 +182,18 @@ verifying it found nothing to sweep. Every `errors.add` in `app/` passes a symbo
 
 All six resolve in `config/locales/en.yml`. No inline flash message strings (the only `flash[]`
 writes are a development-only OTP code), and no `message:` options anywhere in `app/`.
+
+### Project scoping on the Kanban (`?project_id=`)
+
+Done, as D2 chose: optional, with the global board still the default. `?project_id=` narrows
+`board_scope`; the picker in the nav lists every project in the viewer's organisations and marks
+the current one. Phase links carry the filter, so switching phase does not widen the board behind
+you.
+
+An unknown or forbidden id falls back to the whole board rather than 404ing — the parameter is a
+filter, and a deleted project or a stale bookmark should not cost someone their board. The picker
+shows "All projects" as current in that case, so the page still says what it is showing.
+
+Links rather than a `<select>`, matching the phase nav above it and needing no JavaScript. A
+select plus an auto-submitting form is the right shape once one organisation carries more projects
+than fit on a row; nothing does yet.
