@@ -362,6 +362,23 @@ class StatefulTest < ActiveSupport::TestCase
     assert_equal 1, StatefulRecord.with_current_state.where(id: record.id).to_a.size
   end
 
+  test 'a preloaded record does not keep reporting the state it was loaded with' do
+    # The preloaded alias is a cache, and the only thing invalidating it is `lock!` inside
+    # `transition_to!` — `reload` re-runs the query without the custom SELECT, so the attribute
+    # stops existing and `current_state` goes back to asking. That is load-bearing and entirely
+    # implicit: drop the lock and every list that preloads would keep rendering the state each row
+    # had when the page was built, silently and only after a write.
+    record.transition_to!('pending_submission')
+    loaded = StatefulRecord.with_current_state.find_by(id: record.id)
+    assert_equal 'pending_submission', loaded.current_state
+
+    loaded.transition_to!('submitted')
+
+    assert_equal 'submitted', loaded.current_state
+    assert_not loaded.has_attribute?(ModelConcerns::Stateful::CURRENT_STATE_ALIAS),
+               'the stale alias survived the write, so current_state is now a cache nobody clears'
+  end
+
   test 'current_state without the scope still works, so the optimisation is optional' do
     record.transition_to!('pending_submission')
 
