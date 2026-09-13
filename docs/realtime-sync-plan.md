@@ -669,8 +669,17 @@ following the existing What/Why/Pros/Cons/Effort/Priority format.
 
 ## Known unknowns to resolve on day one
 
-- **Proscenium CSS-module determinism off-request.** Only affects the presence fragment, but confirm
-  before building it — a mismatch means dead class names and silent unstyled HTML.
+- **RESOLVED (2026-09-13): Proscenium CSS-module determinism off-request.** Class names ARE
+  deterministic: the hash is derived from the source path, so an off-request render produces
+  `stack_ea13f593_app-components-sync-presence-ns-module` exactly as an in-request one does.
+  Measured, not assumed.
+
+  A different blocker showed up in its place, and it is harder: `Proscenium::Phlex::Sideload#before_template`
+  does `(try(:view_context) || try(:helpers)).controller`, so **any component inheriting
+  `Components::Application` raises `NoMethodError` off-request** rather than merely rendering odd
+  class names. The broadcastable fragment therefore cannot inherit it — it is a bare `Phlex::HTML`
+  with `Proscenium::Phlex::CssModules` and an explicit `source_path`, while the in-page mount point
+  keeps the normal base class so the CSS and JS still sideload at page load.
 - The `@rubygems/proscenium-ui` `WebComponent` base could not be read (`node_modules` absent).
   Confirm its lifecycle hooks before writing any element.
 - **RESOLVED (eng review):** commit callbacks **do** fire under `use_transactional_tests`.
@@ -952,7 +961,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV10
   - Files: scratch branch
   - Verify: subscribe, reconnect and resubscribe work against this server; record the answer
-- [ ] **T22 (P2, human: ~4h / CC: ~25min)** — presence/lock — Injectable clock + TTL matrix
+- [x] **T22 (P2, human: ~4h / CC: ~25min)** — presence/lock — Injectable clock + TTL matrix — **DONE for presence.** The key-expiry claim is NOT testable through the injected clock (Redis enforces it against its own), so it lives in the store contract with one real 1.2s sleep, proven on both adapters. `Sync::Lock` is not built — see the soft-lock entry in TODOS.
   - Surfaced by: Test Issue 10
   - Files: `app/models/sync/{presence,lock}.rb` + tests
   - Verify: TTL expiry, multi-tab dedupe, ghost ageing, restart

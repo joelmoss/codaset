@@ -78,9 +78,40 @@ module Sync
         wanted.zip(rows).to_h { |name, row| [name, row&.first&.first] }
       end
 
+      # --- Expiring sets (presence, locks) ---------------------------------------------------
+
+      # One round trip: record the member and push the key's own expiry out. The key TTL is what
+      # collects a room after its last occupant leaves — there is nobody left to sweep it, and a
+      # sorted set with no members still costs a key.
+      def mark(key, member, at: Time.current, ttl: 60)
+        with_redis(nil) do |redis|
+          redis.pipelined do |pipe|
+            pipe.zadd(member_key(key), at.to_f, member)
+            pipe.expire(member_key(key), ttl.to_i)
+          end
+        end
+        nil
+      end
+
+      # Stale members are dropped on read rather than swept on a timer. There is no reliable
+      # moment to sweep — the process that would do it may be the one that died — and a read is
+      # exactly when staleness starts to matter.
+      def members(key, since: nil)
+        floor = since ? since.to_f : '-inf'
+        with_redis([]) do |redis|
+          redis.zremrangebyscore(member_key(key), '-inf', "(#{floor}") if since
+          redis.zrangebyscore(member_key(key), floor, '+inf')
+        end
+      end
+
+      def forget(key, member)
+        with_redis(nil) { |redis| redis.zrem(member_key(key), member) }
+        nil
+      end
+
       def clear!
         with_redis(nil) do |redis|
-          keys = redis.keys(key('*'))
+          keys = redis.keys(key('*')) + redis.keys(member_key('*'))
           redis.del(*keys) if keys.any?
         end
       end
@@ -88,6 +119,7 @@ module Sync
       private
 
         def key(name) = "sync:stream:#{@namespace}#{name}"
+        def member_key(name) = "sync:set:#{@namespace}#{name}"
 
         # Redis stream entries are field/value pairs. The payload is small and opaque to the
         # client, which only ever reads the id — it is here so the deferred DOM-ops path has

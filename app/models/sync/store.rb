@@ -11,6 +11,18 @@ module Sync
   #   head(names)              => { stream_name => id }   # missing/unknown streams map to nil
   #   available?               => true/false
   #
+  # Plus a second, unrelated shape for presence and locks — a set whose members expire:
+  #
+  #   mark(key, member, at:, ttl:)   => nil                # a command, not a query
+  #   members(key, since:)           => [member, …]        # fresher than `since`, sorted
+  #   forget(key, member)            => nil
+  #
+  # It is a sorted set scored by last-seen time, and everything awkward about presence falls out
+  # of that one choice. Several tabs are several members grouped by user at display time. A hard
+  # disconnect never fires `unsubscribed`, and ages out. A server restart leaves ghosts, and they
+  # age out too while live tabs re-register on their next heartbeat. When the last tab leaves
+  # there is nobody to sweep the key, so the key's own expiry collects it.
+  #
   # Ids are Redis stream ids — "<milliseconds>-<sequence>" — and are monotonic *within* a stream.
   # They are opaque to callers: compare them with Sync::Stream.newer?, never with String#<=>,
   # which orders "…-10" before "…-2".
@@ -23,7 +35,7 @@ module Sync
         @current ||= build
       end
 
-      delegate :append, :head, :available?, :clear!, to: :current
+      delegate :append, :head, :mark, :members, :forget, :available?, :clear!, to: :current
 
       private
 
