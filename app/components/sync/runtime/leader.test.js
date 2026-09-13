@@ -246,12 +246,13 @@ describe('Leader', () => {
     const name = `codaset.sync.test.${Math.random()}`
     const seen = []
 
-    const leader = new Leader({ locks, name }).start()
+    const leader = new Leader({ locks, name, replay: true }).start()
     await tick()
     leader.publish({ roster: ['alice', 'bob'] })
     await tick(20)
 
-    const latecomer = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    const latecomer = new Leader({ locks, name, replay: true, onMessage: (m) => seen.push(m) })
+      .start()
     await tick(20)
 
     expect(seen).toEqual([{ roster: ['alice', 'bob'] }])
@@ -267,14 +268,15 @@ describe('Leader', () => {
     const name = `codaset.sync.test.${Math.random()}`
     const seen = []
 
-    const leader = new Leader({ locks, name }).start()
+    const leader = new Leader({ locks, name, replay: true }).start()
     await tick()
     leader.publish({ n: 1 })
     leader.publish({ n: 2 })
     leader.publish({ n: 3 })
     await tick(20)
 
-    const latecomer = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    const latecomer = new Leader({ locks, name, replay: true, onMessage: (m) => seen.push(m) })
+      .start()
     await tick(20)
 
     expect(seen).toEqual([{ n: 3 }])
@@ -294,5 +296,46 @@ describe('Leader', () => {
     expect(seen).toEqual([])
     expect(alone.isLeader).toBe(true)
     alone.stop()
+  })
+
+  test('replay is off by default, so a latecomer is told nothing it did not ask for', async () => {
+    // `<sync-stream>` relies on this. A tab renders fresh server HTML on load, so a replayed
+    // fragment can only ever be older than what it already has — applying one would walk the page
+    // backwards for no gain. Presence opts in because its roster exists nowhere but the channel.
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const seen = []
+
+    const leader = new Leader({ locks, name }).start()
+    await tick()
+    leader.publish({ heads: { 'cards:org:a': '2-0' } })
+    await tick(20)
+
+    const latecomer = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    await tick(20)
+
+    expect(seen).toEqual([])
+
+    leader.stop()
+    latecomer.stop()
+  })
+
+  test('a live publish still reaches an existing follower when replay is off', async () => {
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const seen = []
+
+    const leader = new Leader({ locks, name }).start()
+    await tick()
+    const follower = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    await tick()
+
+    leader.publish({ heads: { 'cards:org:a': '2-0' } })
+    await tick(20)
+
+    expect(seen).toEqual([{ heads: { 'cards:org:a': '2-0' } }])
+
+    leader.stop()
+    follower.stop()
   })
 })

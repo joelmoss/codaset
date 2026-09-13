@@ -48,7 +48,9 @@ WebComponent.register(
 
       this.sequencer = new Sequencer({
         heads: this.json('heads'),
-        fetchFragment: (signal) => this.fetchFragment(signal),
+        // Forwards the options too. Dropping them here is invisible — `fetchFragment` defaults
+        // them and carries on — and it silently turned every reconcile back into an ordinary run.
+        fetchFragment: (signal, options) => this.fetchFragment(signal, options),
         // Returns the morph promise. The sequencer awaits it and only then adopts the heads, so a
         // morph that throws is retried instead of being recorded as applied.
         onFragment: async ({ heads, html }) => {
@@ -249,6 +251,13 @@ WebComponent.register(
     // Resolves with the leader's fragment if one arrives within the grace window, otherwise null.
     // Never rejects: a miss is an ordinary outcome, not a failure.
     waitForPushedFragment(signal) {
+      // A listener added to an already-aborted signal never fires. `Sequencer#run` aborts the
+      // previous controller synchronously before starting the next run, so a superseded call still
+      // suspended at `await settled()` arrives here with a dead signal — and would then arm
+      // `this.pushed`, clobbering the live run's handler and costing it the fragment it was waiting
+      // for. Nothing is coming for a run nobody is waiting on.
+      if (signal.aborted) return Promise.resolve(null)
+
       return new Promise((resolve) => {
         const done = (value) => {
           clearTimeout(timer)
@@ -264,7 +273,7 @@ WebComponent.register(
       })
     }
 
-    async fetchFragment(signal) {
+    async fetchFragment(signal, { authoritative = false } = {}) {
       // Wait for this tab's own optimistic writes to settle before asking the server anything.
       // Fetching mid-drag would return a board that still has the card in its old column and morph
       // it back under the cursor. Waiting rather than skipping is what makes it converge: the
@@ -282,7 +291,11 @@ WebComponent.register(
 
       // A follower takes the leader's copy when there is one. The leader never waits — nothing is
       // coming — so `pushed` is only ever armed on a tab that holds no subscription.
-      if (!this.leader?.isLeader) {
+      //
+      // Except on a reconcile. That run exists to catch a write whose signal never arrived, and
+      // another tab is no more likely to have heard that signal than this one, so accepting its
+      // copy would answer the question with the same silence that raised it.
+      if (!authoritative && !this.leader?.isLeader) {
         const pushed = await this.waitForPushedFragment(signal)
         if (pushed) return pushed
       }

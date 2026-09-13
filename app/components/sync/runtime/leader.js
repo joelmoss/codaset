@@ -51,6 +51,11 @@
 // Hence `hello`: a starting tab asks, and a leader repeats the last thing it published. Only the
 // last — these are current-state messages, so a backlog would be a queue of things already wrong.
 //
+// **Opt in with `replay: true`, and only where a follower has no other source.** Presence does:
+// its roster exists nowhere but the channel. `<sync-stream>` does NOT, and must not — a new tab
+// renders fresh server HTML on load, so a replayed fragment can only ever be older than what it
+// already has, and applying one would move the page backwards for no gain.
+//
 // ## The API seam
 //
 // `navigator.locks.request(name, callback)` holds the lock for as long as the callback's promise is
@@ -82,7 +87,8 @@ export class Leader {
     channelFactory = (channelName) => new BroadcastChannel(channelName),
     onMessage = () => {},
     onElected = () => {},
-    onDemoted = () => {}
+    onDemoted = () => {},
+    replay = false
   } = {}) {
     this.name = name
     this.locks = locks
@@ -90,6 +96,7 @@ export class Leader {
     this.onMessage = onMessage
     this.onElected = onElected
     this.onDemoted = onDemoted
+    this.replay = replay
   }
 
   get isLeader() {
@@ -114,7 +121,7 @@ export class Leader {
       // This is not a substitute for gap detection, which still covers everything that happens
       // *after* a tab is listening. It covers the one moment gap detection cannot: before.
       if (kind === HELLO) {
-        if (this.#isLeader && this.#last !== null) this.#send(this.#last)
+        if (this.replay && this.#isLeader && this.#last !== null) this.#send(this.#last)
         return
       }
 
@@ -181,7 +188,7 @@ export class Leader {
   publish(message) {
     if (!this.#isLeader) return false
 
-    this.#last = message
+    if (this.replay) this.#last = message
     this.#send(message)
     return true
   }
