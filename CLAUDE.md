@@ -35,10 +35,14 @@ server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass
 `bin/dev` alone gives you the real adapter. `bin/jobs` is for production, where jobs and requests
 scale separately.
 
-`bin/ci` deliberately calls `bin/rails test` rather than `bin/dev test`: CI has no `.env.local` and
-no Docker, and tests need neither (Action Cable uses the `test` adapter and `Sync::Store` the memory
-adapter). Locally, prefer `bin/dev test` — Dotenv skips `.env.local` in the test environment, so a
-bare `bin/rails test` misses `WIP` and produces a pile of bogus route-helper errors.
+`bin/ci` calls `env WIP=1 bin/rails test` rather than `bin/dev test`: CI has no `.env.local` and no
+Docker, and the suite needs neither of those (Action Cable uses the `test` adapter and `Sync::Store`
+the memory adapter) — but it **does** need `WIP`, because the whole authenticated app is behind
+`if ENV.key?('WIP')` in `routes.rb`. Without it every route helper is undefined and the run dies
+with ~100 NoMethodErrors that read like a broken app rather than a missing flag.
+
+Locally, prefer `bin/dev test`, which supplies `WIP` from `.env.local` — Dotenv skips that file in
+the test environment, so a bare `bin/rails test` misses it.
 
 **System tests are out of `bin/ci` on purpose** (`config/ci.rb` has the step commented, with the
 reason). They drive two real Chromium browsers over a real WebSocket, so they set

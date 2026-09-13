@@ -10,7 +10,12 @@ CI.run do
   step 'Security: Gem audit', 'bin/bundler-audit'
   step 'Security: Brakeman code analysis',
        'bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error'
-  step 'Tests: Rails', 'bin/rails test'
+  # WIP=1 because the entire authenticated app is behind `if ENV.key?('WIP')` in routes.rb. The gate
+  # exists to keep unfinished routes out of a deployed app, not out of the test suite — without it
+  # every route helper is undefined and the run dies with ~100 NoMethodErrors that look like a
+  # broken app rather than a missing flag. `bin/dev test` supplies it from .env.local; CI has no
+  # such file, so it is set here.
+  step 'Tests: Rails', 'env WIP=1 bin/rails test'
   step 'Tests: JS (bun)', 'bun test'
   step 'Tests: Seeds', 'env RAILS_ENV=test bin/rails db:seed:replant'
 
