@@ -3,6 +3,17 @@
 # Kanban board with three columns (todo / doing / done) for one workflow phase.
 # Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 # Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
+#
+# ## Why every node carries an `id`
+#
+# Idiomorph matches old nodes to new ones by id. Without one it falls back to positional matching,
+# which on a reordered board means every card is destroyed and recreated: focus lost, drag state
+# lost, running transitions killed, and a view transition that animates nothing because the "same"
+# card is a different element on both sides. The ids are what make a morph a move.
+#
+# States contain a colon (`dev:todo`), which is legal in an HTML id but has to be escaped in a CSS
+# selector, so they are slugged. Ids are additive — `ns.js` still selects on the `data-*`
+# attributes, which carry the unslugged values.
 module Components
   class Kanban::Board < Application
     include Phlex::Rails::Helpers::Routes
@@ -14,22 +25,27 @@ module Components
     prop :columns, _Array(::CardsController::KanbanColumn)
 
     def view_template
-      kanban_board(class: :@base, data: { phase: @phase, update_url: '/cards' }) do
+      kanban_board(id: "kanban-#{slug(@phase)}", class: :@base,
+                   data: { phase: @phase, update_url: '/cards' }) do
         @columns.each { |column| render_column(column) }
       end
     end
 
     private
 
+      def slug(state) = state.tr(':', '_')
+
       def render_column(column)
-        kanban_column(class: :@column, data: { state: column.state },
+        state = slug(column.state)
+
+        kanban_column(id: "column-#{state}", class: :@column, data: { state: column.state },
                       'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
             h2(class: :@column_title) { column.state.split(':').last }
-            span(class: :@count) { count_label_for(column) }
+            span(id: "count-#{state}", class: :@count) { count_label_for(column) }
           end
 
-          div(class: :@dropzone, data: { target: 'dropzone' }) do
+          div(id: "dropzone-#{state}", class: :@dropzone, data: { target: 'dropzone' }) do
             column.cards.each { |card| render_card(card) }
           end
         end
@@ -37,6 +53,7 @@ module Components
 
       def render_card(card)
         article(
+          id: "card-#{card.id}",
           class: :@card,
           draggable: 'true',
           data: { card_id: card.id, card_state: card.kanban_state },

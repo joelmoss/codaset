@@ -1,0 +1,168 @@
+import { describe, test, expect } from 'bun:test'
+import { Sequencer } from '/app/components/sync/runtime/sequencer.js'
+
+const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// debounceMs 0 keeps the coalescing behaviour (a pending timer is still a pending timer) while
+// letting a test await a single macrotask instead of a real 60ms.
+function build(overrides = {}) {
+  const calls = []
+  const statuses = []
+  const fragments = []
+
+  const sequencer = new Sequencer({
+    heads: { 'cards:org:a': '1-0' },
+    debounceMs: 0,
+    retryBaseMs: 0,
+    fetchFragment: async () => {
+      calls.push(Date.now())
+      return { status: 'ok', heads: { 'cards:org:a': '2-0' }, html: '<p>new</p>' }
+    },
+    onFragment: (result) => fragments.push(result),
+    onStatus: (status) => statuses.push(status),
+    onSignedOut: () => statuses.push('signed-out'),
+    ...overrides
+  })
+
+  return { sequencer, calls, statuses, fragments }
+}
+
+describe('Sequencer', () => {
+  test('drops a signal naming the id it already holds', async () => {
+    const { sequencer, calls } = build()
+
+    expect(sequencer.observe({ 'cards:org:a': '1-0' })).toBe(false)
+    await tick()
+    expect(calls.length).toBe(0)
+  })
+
+  test('refetches on a newer id', async () => {
+    const { sequencer, calls, fragments } = build()
+
+    expect(sequencer.observe({ 'cards:org:a': '2-0' })).toBe(true)
+    await tick()
+    expect(calls.length).toBe(1)
+    expect(fragments[0].html).toBe('<p>new</p>')
+  })
+
+  test('refetches on a LOWER id too — a flushed Redis must not wedge the page', async () => {
+    // The ambiguous case: a lower id is either a Redis restart or a delayed delivery, and there is
+    // no way to tell from here. Both resolve identically — ask the server, adopt its answer.
+    const { sequencer, calls } = build({ heads: { 'cards:org:a': '9-0' } })
+
+    expect(sequencer.observe({ 'cards:org:a': '2-0' })).toBe(true)
+    await tick()
+    expect(calls.length).toBe(1)
+  })
+
+  test('a stream it has never seen is unknown, so it refetches', async () => {
+    const { sequencer, calls } = build()
+
+    sequencer.observe({ 'cards:user:me': '5-0' })
+    await tick()
+    expect(calls.length).toBe(1)
+  })
+
+  test('adopts heads only from the fetched fragment, never from a signal', async () => {
+    const { sequencer } = build({
+      fetchFragment: async () => ({ status: 'ok', heads: { 'cards:org:a': '3-0' }, html: '' })
+    })
+
+    sequencer.observe({ 'cards:org:a': '99-0' })
+    // Still holding the rendered id while the fetch is in flight. Adopting '99-0' here and then
+    // failing the fetch would leave the client believing it is current forever.
+    expect(sequencer.heads['cards:org:a']).toBe('1-0')
+
+    await tick()
+    expect(sequencer.heads['cards:org:a']).toBe('3-0')
+  })
+
+  test('coalesces a burst of signals into one fetch', async () => {
+    const { sequencer, calls } = build()
+
+    for (let i = 2; i < 12; i++) sequencer.observe({ 'cards:org:a': `${i}-0` })
+    await tick()
+    expect(calls.length).toBe(1)
+  })
+
+  test('retries after a transport failure and reports offline on the third', async () => {
+    let attempts = 0
+    const { sequencer, statuses } = build({
+      fetchFragment: async () => {
+        attempts += 1
+        throw new Error('network down')
+      }
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(10)
+    sequencer.stop()
+
+    expect(attempts).toBeGreaterThanOrEqual(3)
+    expect(statuses).toContain('offline')
+  })
+
+  test('recovers to live after a failure', async () => {
+    let attempts = 0
+    const { sequencer, statuses } = build({
+      fetchFragment: async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('blip')
+        return { status: 'ok', heads: { 'cards:org:a': '2-0' }, html: '' }
+      }
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(10)
+    expect(sequencer.status).toBe('live')
+    expect(statuses.at(-1)).toBe('live')
+  })
+
+  test('a 404 is terminal, not offline', async () => {
+    const { sequencer, statuses, calls } = build({
+      fetchFragment: async () => {
+        calls.push(1)
+        return { status: 'gone' }
+      }
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(10)
+
+    expect(sequencer.status).toBe('gone')
+    expect(statuses).toContain('gone')
+    expect(statuses).not.toContain('offline')
+
+    // Terminal: further signals do nothing.
+    sequencer.observe({ 'cards:org:a': '3-0' })
+    await tick(10)
+    expect(calls.length).toBe(1)
+  })
+
+  test('a signed-out response stops and hands off', async () => {
+    const { sequencer, statuses } = build({
+      fetchFragment: async () => ({ status: 'signed-out' })
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick()
+    expect(statuses).toContain('signed-out')
+  })
+
+  test('stop() cancels a pending refetch', async () => {
+    const { sequencer, calls } = build()
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    sequencer.stop()
+    await tick(10)
+    expect(calls.length).toBe(0)
+  })
+
+  test('resync() fetches without a signal — for a commit whose XADD never landed', async () => {
+    const { sequencer, calls } = build()
+
+    sequencer.resync()
+    await tick()
+    expect(calls.length).toBe(1)
+  })
+})

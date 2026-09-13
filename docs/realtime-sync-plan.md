@@ -128,7 +128,7 @@ Each silently breaks the feature and costs hours to diagnose.
    `connect_src`, so it inherits `'self' https:`. Per CSP3 `'self'` does match `wss://` on an https
    document, so it works today — but it rests entirely on that one token, since `https:` does not
    match `wss:`. Set `connect_src` explicitly.
-3. **Kanban nodes have no DOM `id`.** `Components::Kanban::Board#render_card` emits only
+3. **DONE (2026-09-13).** **Kanban nodes have no DOM `id`.** `Components::Kanban::Board#render_card` emits only
    `data-card-id`; columns, counters and dropzones have no ids at all. Idiomorph's whole value is
    id-aware matching — without stable ids a morph destroys and recreates every card, losing focus,
    drag state and animations. `@phase` contains `:` (`deploy:staging`), legal in an HTML `id` but
@@ -319,17 +319,26 @@ app/components/sync/
 
 `runtime/` has no `ns.rb`; if `bin/rails zeitwerk:check` objects, add an `ignore` for it.
 
-- **`protocol.js`** — pure functions over the Action Cable v1 JSON protocol: `cableUrl`,
-  `identifierFor`, frame builders, `decode`, `backoffMs`. `identifier` is an opaque *string* the
-  server echoes byte-for-byte, so build it once and index subscriptions by it.
-- **`socket.js`** — one `CableSocket` per tab over native `WebSocket`, subprotocols
-  `['actioncable-v1-json', 'actioncable-unsupported']`. Cookies ride the same-origin upgrade
-  automatically, which is how the existing `Connection#connect` finds the session. Reject
+- **`protocol.js`** — ~~frame builders, `decode`, `cableUrl`, `identifierFor`~~ **REVISED — T21.**
+  `@rails/actioncable` owns the wire protocol, so this collapses to what the library has no opinion
+  about: `compareIds` (T7) and the `heads`-vs-signal branch. That branch exists because `type` is
+  `'heads'` on the subscribe transmit and the record's `polymorphic_name` on a signal; it is encoded
+  once, in `isHeads`/`headsIn`, rather than at every call site.
+- **`socket.js`** — ~~one `CableSocket` per tab over native `WebSocket` … Reject
   `@rails/actioncable`: one dependency is the budget, its npm `latest` is 7.2.x against Rails 8.1
-  here, and it ships a `ConnectionMonitor` we would fight.
+  here, and it ships a `ConnectionMonitor` we would fight.~~ **WRONG — retracted 2026-09-13, see the
+  T21 spike result below.** `@rails/actioncable@8.1.301` is byte-identical to the JS the
+  `actioncable-8.1.3.1` gem ships, has zero runtime dependencies, and the `ConnectionMonitor` does
+  the staleness, backoff and resubscribe work by hand-rolling. `socket.js` is now a latched
+  `createConsumer()` and nothing else.
 
-  Staleness is checked **on demand**, not on an interval — background tabs throttle timers to
-  ≥1/min, exactly when the check matters. Two missed 3-second pings means dead.
+  ~~Staleness is checked **on demand**, not on an interval~~ — `ConnectionMonitor.poll()` is a real
+  interval, which is strictly better: it is OV4-A's foreground watchdog for free. Two missed
+  3-second pings still means dead (`staleThreshold = 6`), and `visibilityDidChange()` covers the
+  throttled-background-tab case the on-demand design was reaching for.
+
+  The consumer is latched on `globalThis` under `Symbol.for`, not a module-level `let` — that
+  resolves the "does Proscenium bundle per entrypoint" unknown by making the answer not matter.
 - **`morph.js`** — the Idiomorph wrapper holding all "don't clobber the user" policy. Idiomorph has
   **no** built-in permanent-node concept (that is Turbo's `data-turbo-permanent`, implemented on
   these same callbacks), so `data-sync-preserve` is ours:
@@ -344,13 +353,37 @@ app/components/sync/
   - `document.startViewTransition()` when available and `prefers-reduced-motion` is unset. Name only
     the nodes actually moving (two identical `view-transition-name`s abort the whole transition) and
     clear them in `finished.finally`.
-  - `Element.moveBefore()` where supported (Chrome 133+) so a card moving between columns keeps
-    focus and running transitions; it throws `HierarchyRequestError` on a connectedness mismatch, so
-    the `try`/`catch` + `insertBefore` fallback is not optional.
-- **`sequencer.js`** — id newer than held → refetch; older or equal → drop; **lower than held →
-  refetch** (the Redis-flush guard). Refetches debounced ~60ms and coalesced, one in flight with an
-  `AbortController`, newest token wins, exponential retry, `offline` after three failures. A
-  redirect or 401 on the refetch means signed out → reload.
+  - ~~`Element.moveBefore()` … the `try`/`catch` + `insertBefore` fallback is not optional.~~
+    **NOT OURS TO WRITE — Idiomorph 0.8.0 already does it**, fallback included (`moveBefore()` in
+    `idiomorph.esm.js`). Verified by reading the dist, not assumed. All we owe it is stable ids,
+    which is Phase 0 blocker 3.
+- **`sequencer.js`** — ~~id newer than held → refetch; older or equal → drop; lower than held →
+  refetch~~ **REVISED — that rule contradicted itself** ("older or equal → drop" and "lower than
+  held → refetch" are the same case). The resolution is direction-blind: **`id !== held` → refetch,
+  `===` → drop.** A lower id is ambiguous — a flushed Redis restarting its sequence, or a delayed
+  delivery overtaken by one already applied — and there is no way to tell them apart on the client.
+  Both resolve identically: ask the server, adopt whatever it stamps on the answer. Correctness
+  should not depend on the direction of a comparison. `compareIds` still ships (T7; T14's coalescing
+  needs it) but the core rule does not lean on it.
+
+  **The held id is written only from a rendered fragment, never from a signal.** Adopting an id off
+  the wire and then failing the refetch leaves a client holding an id newer than its own DOM: it
+  believes it is current and nothing will ever correct it. Same argument as the head-before-data
+  ordering in `sync_fragment.rb`, on the other side of the wire.
+
+  **No `actor_id` filter.** `Entry.build` stamps `Current.user&.id` — the *user*, not the per-tab
+  actor. Skipping a refetch when it matches would mean tab B never updates from tab A's write. A
+  per-tab filter needs the server to read `X-Sync-Actor`, which is `writes.js`.
+
+  Refetches debounced ~60ms and coalesced (a pending timer is left alone, not restarted, so a fast
+  enough stream of writes cannot postpone the refetch indefinitely), one in flight with an
+  `AbortController`, newest token wins, exponential retry, `offline` after three failures but
+  **retrying past it** — going quiet is what turns a blip into a page that never updates again. 404
+  is terminal (`gone`), not offline. A redirect or 401 means signed out → reload.
+
+  The `heads` transmit on subscribe subsumes T21's "resync only when `reconnected`": every
+  connection, first or fiftieth, opens by naming the current heads, so a gap opened while
+  disconnected arrives as an ordinary mismatch. No `reconnected` branch anywhere.
 - **`writes.js`** — per-tab `actorId` in `sessionStorage`, `beginWrite()` → `{requestId, settled}`,
   and `syncFetch` carrying `Accept: text/html` (JSON is a 406 here — no JSON renderer), the CSRF
   token, `X-Sync-Actor` and `X-Sync-Request`.
@@ -580,13 +613,15 @@ reads.
 
 Each step is shippable; the early ones need no server work.
 
-1. Phase 0 blockers + `bun add idiomorph`.
+1. ~~Phase 0 blockers + `bun add idiomorph`.~~ **DONE** (idiomorph 0.8.0).
 2. **The `_baseline` clobber fix, on its own.** Independent of everything else and the only item that
-   fixes a bug users are hitting today.
-3. `protocol.js`, `socket.js`, `morph.js`, `sequencer.js` + tests — pure client, no server.
-4. DOM ids on `kanban/board/ns.rb`, shipped alone.
-5. `Sync::Store` + `Sync::Stream` + `Sync::Buffer` + `Syncable` + channels + `SyncFragment`.
-6. `<sync-stream>` on `cards#index` — first visible sync.
+   fixes a bug users are hitting today. **Still open — T5.**
+3. ~~`protocol.js`, `socket.js`, `morph.js`, `sequencer.js` + tests — pure client, no server.~~
+   **DONE**, 36 JS tests.
+4. ~~DOM ids on `kanban/board/ns.rb`, shipped alone.~~ **DONE**, asserted in the controller test.
+5. ~~`Sync::Store` + `Sync::Stream` + `Sync::Buffer` + `Syncable` + channels + `SyncFragment`.~~
+   **DONE**, verified against a live server.
+6. `<sync-stream>` on `cards#index` — first visible sync. **← next**
 7. `writes.js` + the kanban rework + the 204 response.
 8. `cards#show`.
 9. Presence.
@@ -832,7 +867,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Architecture Issue 1 — plan:310 vs plan:359
   - Files: `app/components/sync/stream/ns.{rb,js}`, `app/components/sync/runtime/sequencer.js`
   - Verify: `users(:two)` sees changes from both acme and globex
-- [ ] **T7 (P1, human: ~30min / CC: ~5min)** — sync runtime — compareIds on the `<ms>-<seq>` pair
+- [x] **T7 (P1, human: ~30min / CC: ~5min)** — sync runtime — compareIds on the `<ms>-<seq>` pair — **DONE**
   - Surfaced by: Architecture Issue 4
   - Files: `app/components/sync/runtime/protocol.js`
   - Verify: same-millisecond seq 2 vs 10 ordering

@@ -7,6 +7,7 @@
       "dependencies": {
         "@rails/actioncable": "8.1.301",
         "@rubygems/proscenium-ui": "^0.2.1",
+        "idiomorph": "0.8.0",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "latest",
@@ -45,6 +46,8 @@
     "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 
     "happy-dom": ["happy-dom@20.9.0", "", { "dependencies": { "@types/node": ">=20.0.0", "@types/whatwg-mimetype": "^3.0.2", "@types/ws": "^8.18.1", "entities": "^7.0.1", "whatwg-mimetype": "^3.0.0", "ws": "^8.18.3" } }, "sha512-GZZ9mKe8r646NUAf/zemnGbjYh4Bt8/MqASJY+pSm5ZDtc3YQox+4gsLI7yi1hba6o+eCsGxpHn5+iEVn31/FQ=="],
+
+    "idiomorph": ["idiomorph@0.8.0", "", {}, "sha512-R47JBL+6jHDQvcnbppIUtXXcxi5h6+wuCEEZXnRhUltsgzPFKzThL5PuHppP9ypJuy+7WawcY1TsSBD/iQbMhw=="],
 
     "sourdough-toast": ["sourdough-toast@github:mikker/sourdough-toast#016c3d8", {}, "mikker-sourdough-toast-016c3d8", "sha512-851EbgTN6beAEG8tNc/EJJmb5UI3UtK+I+SsV4TzBmK0GO6e3Ue7lUD7HI1SRWmGG4fkTD+bz+3jkJYFAB6i3w=="],
 
