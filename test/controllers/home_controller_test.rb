@@ -20,6 +20,27 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(theirs.title)}/, response.body)
   end
 
+  test 'the dashboard costs the same number of queries however many cards it lists' do
+    # The N+1 this is guarding: the list renders a state badge per row, and `current_state` fires
+    # its own `transitions` lookup unless the relation preloaded one. Asserting the *shape* rather
+    # than a fixed number, so an unrelated query added elsewhere does not fail this and a
+    # reintroduced per-row query still does.
+    card = lambda do |title|
+      Card.create!(title:, type: :feature, creator: users(:two), assignee: users(:one))
+          .tap { it.transition_to!('dev:doing') }
+    end
+
+    card.call('Only one')
+    one = count_queries { get root_path(tab: 'assigned') }
+    assert_response :success
+
+    4.times { |i| card.call("Extra #{i}") }
+    many = count_queries { get root_path(tab: 'assigned') }
+    assert_response :success
+
+    assert_equal one, many, 'query count grew with the number of cards, so the N+1 is back'
+  end
+
   test 'tab strip shows a per-tab count' do
     Card.create!(title: 'A1', type: :feature, creator: users(:two),
                  assignee: users(:one))
@@ -78,4 +99,13 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_operator response.body.index(mine_new.title), :<,
                     response.body.index(mine_old.title)
   end
+
+  private
+
+    def count_queries(&)
+      count = 0
+      counter = ->(*, payload) { count += 1 if !payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      count
+    end
 end

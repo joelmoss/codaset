@@ -87,7 +87,10 @@ class CardsController < ApplicationController
         scope = collection.joins(:transitions)
                           .where(transitions: { most_recent: true, to_state: state })
 
-        cards = scope.select('cards.*, transitions.to_state AS kanban_state')
+        # The same alias `with_current_state` uses, so the board reads `current_state` like
+        # everything else. This scope cannot use that scope — it needs an inner join filtered to
+        # one state, which is the column doing double duty as both the filter and the value.
+        cards = scope.select("cards.*, transitions.to_state AS #{Card::CURRENT_STATE_ALIAS}")
                      .order(created_at: :desc)
                      .limit(PER_COLUMN_LIMIT)
                      .to_a

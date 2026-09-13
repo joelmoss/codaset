@@ -56,7 +56,7 @@ module Components
           id: "card-#{card.id}",
           class: :@card,
           draggable: 'true',
-          data: { card_id: card.id, card_state: card.kanban_state },
+          data: { card_id: card.id, card_state: card.current_state },
           'on-dragstart': 'onDragStart',
           'on-dragend': 'onDragEnd'
         ) do
