@@ -622,4 +622,55 @@ describe('<sync-stream>', () => {
     // The signal is still fanned out; the render is not, because there was none.
     expect(published.filter((message) => message.type === 'sync-fragment')).toEqual([])
   })
+
+  test('a follower mid-drag ignores a fragment that predates its own write', async () => {
+    // `settled()` runs BEFORE the shared-fragment wait, so a fragment broadcast while this tab has
+    // a write pending is not captured — the tab is not listening yet. That is the right outcome
+    // rather than a missed optimisation: a fragment rendered before our write landed would morph
+    // our own change back out from under us, exactly what the drag barrier exists to prevent.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    const write = beginWrite()
+    signal()
+    await tick(80)
+
+    host.receiveFromLeader({
+      type: 'sync-fragment',
+      url: host.refetchUrl().href,
+      heads: { 'cards:org:a': '2-0' },
+      html: '<article id="card-1">stale, from before our write</article>'
+    })
+    await tick(20)
+    expect(host.querySelector('#card-1').textContent).toBe('before')
+
+    write.done()
+    await tick(250)
+
+    // Fetched fresh on the other side of the barrier instead of taking the stale copy.
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('a superseded follower fetch does not surface as an error', async () => {
+    // Aborting resolves the fragment wait with null and falls through to fetch() with an
+    // already-aborted signal. That rejects, and the sequencer's token check swallows it because
+    // the run is superseded — so a burst must not report offline or log.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    follow(host)
+
+    const statuses = []
+    host.addEventListener('sync-stream:status', (event) => statuses.push(event.detail.status))
+
+    signal('2-0')
+    await tick(5)
+    signal('3-0')
+    await tick(300)
+
+    expect(statuses).not.toContain('offline')
+    expect(host.sequencer.status).toBe('live')
+  })
 })

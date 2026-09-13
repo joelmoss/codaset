@@ -6,6 +6,17 @@
 //
 // The fragment is viewer-independent by construction — that is what makes broadcasting it safe —
 // so the one viewer-dependent thing, "which of these is me", is stamped here.
+//
+// ## The trust boundary on the follower path
+//
+// A follower sets `innerHTML` from a message the leader fans out, and BroadcastChannel is scoped to
+// the ORIGIN rather than to this app. So the real boundary is "who can run script on this origin":
+// a script in another tab, which normally cannot touch this DOM at all, can reach it through the
+// channel. Fine while every route here is this app — `/demo` and `/letter_thief` are both
+// `Rails.env.development?` — and not fine the day the origin serves user-supplied or third-party
+// script. There is no useful check to add short of a server-issued secret, because anything the
+// leader could send to prove itself travels over the same channel an attacker is already reading.
+// See the matching note in app/components/sync/stream/ns.js.
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { subscribe } from '/app/components/sync/runtime/socket.js'
 import { Leader } from '/app/components/sync/runtime/leader.js'

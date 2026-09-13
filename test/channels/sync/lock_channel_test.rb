@@ -91,6 +91,26 @@ class Sync::LockChannelTest < ActionCable::Channel::TestCase
     assert_empty Sync::Lock.holders(@card.id)
   end
 
+  test 'claiming on a rejected subscription records nothing and does not raise' do
+    # `@card_id` is nil when subscribe rejected, and the actions are reachable from the client
+    # regardless. Without the guard this would claim against "lock:card:" — a real key, shared by
+    # every rejected connection, that nothing would ever release.
+    other = Current.set(session: nil) do
+      Card.create!(title: 'Theirs', type: :feature, creator: users(:two),
+                   organisation: organisations(:globex))
+    end
+    subscribe(card_id: other.id)
+    assert_predicate subscription, :rejected?
+
+    assert_nothing_raised do
+      subscription.claim('field' => 'title')
+      subscription.release('field' => 'title')
+    end
+
+    assert_empty Sync::Lock.holders(other.id)
+    assert_empty Sync::Lock.holders('')
+  end
+
   test 'subscribing broadcasts the current holders, so a late arrival is not blind' do
     assert_broadcast_on("locks:card:#{@card.id}", type: 'locks', fields: {}) do
       subscribe(card_id: @card.id)

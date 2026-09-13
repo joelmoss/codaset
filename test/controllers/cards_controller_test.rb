@@ -598,6 +598,22 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                  'the qa link dropped the project filter')
   end
 
+  test 'the project filter survives a sync refetch' do
+    # The client refetches `location.href` with sync_fragment=1, so the filter rides along in the
+    # query string. If it did not, every live update would silently widen the board back out to
+    # every project — and only for people who left it open.
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    in_project('Scoped card', 'dev:todo', apollo)
+    create_card_in('Unscoped card', 'dev:todo')
+
+    get cards_path(project_id: apollo.id, sync_fragment: 1)
+
+    assert_response :success
+    assert_match 'Scoped card', response.body
+    assert_no_match(/Unscoped card/, response.body)
+    assert_match(/<sync-stream/, response.body)
+  end
+
   test 'index honours ?phase=plan and renders only plan:* cards' do
     plan_todo = create_card_in('Plan todo', 'plan:todo')
     dev_todo  = create_card_in('Dev todo',  'dev:todo')
