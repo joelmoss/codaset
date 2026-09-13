@@ -11,31 +11,6 @@ someday.
 
 ## Sync
 
-### Soft-lock UI for fields someone else is editing
-
-**What:** Claim a short-TTL lock per card field (`sync:lock:card:<uuid>`, holder keyed on user id,
-not connection) while someone has it focused, and show that in the UI on other people's screens.
-
-**Why:** Field-level baseline diffing already stops two people editing *different* fields from
-clobbering each other. It cannot help when they edit the *same* field — that resolves last-write-
-wins, silently. A lock makes the collision visible before it happens.
-
-**Pros:** The store already has the expiring-set primitive presence uses
-(`Sync::Store#mark`/`#members`/`#forget`), so this is a model plus some UI. Keyed on user id rather
-than connection, so a second tab never locks out the first.
-
-**Cons:** **Advisory only — the server must never reject a write to a claimed field.** Locks expire
-and connections die silently, and a rejected write in an MPA means a 422 re-render: a cure worse
-than the disease. Which makes the lock decoration, and decoration needs to earn its complexity.
-
-**Context:** Protecting what you are *currently typing* is `data-sync-preserve` in
-`app/components/sync/runtime/morph.js`, and that works whether or not a lock exists. The lock only
-buys advance warning.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** Presence (shipped).
-
 ### Server-authored DOM ops as a fast path
 
 **What:** For writes whose effect on the DOM is known and small — a card moving column, a counter
@@ -185,3 +160,22 @@ The fallback is the existing path rather than new machinery: a follower waits 15
 and otherwise fetches. A silent leader, a failed fetch, a tab that died mid-flight all land in the
 same place, so there is nothing to starve on and no liveness protocol to get wrong. A leader also
 publishes only after its own morph succeeded, so it never recommends a render it could not use.
+
+### Soft-lock UI for fields someone else is editing
+
+Done. `Sync::Lock` (the expiring-set primitive presence uses), `Sync::LockChannel`, and a
+`<sync-locks>` element that claims a field on focus, releases it on blur, refreshes while you stay
+in it, and marks the labels of fields other people hold.
+
+The entry's own Con was that a lock is decoration and decoration has to earn its complexity. It
+earns it on the row of the conflict table nothing else covers: baseline diffing already protects
+two people editing *different* fields, and has nothing to say when they want the same one. That
+still resolves last-write-wins — this only makes it visible first.
+
+Advisory throughout, exactly as the entry demanded. No controller consults a lock, nothing is
+disabled, no submit is blocked, and the marker sits on the label rather than the control so it
+cannot read as "you may not type here".
+
+Keyed on the person rather than the connection, so a second tab never locks you out of a field you
+already hold. A closing tab releases everything it held instead of waiting out the TTL, because a
+closed tab blurs nothing and a stale lock is worse than no lock.
