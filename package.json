@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@rails/actioncable": "8.1.301",
-    "@rubygems/proscenium-ui": "^0.2.1"
+    "@rubygems/proscenium-ui": "^0.2.1",
+    "idiomorph": "0.8.0"
   }
 }

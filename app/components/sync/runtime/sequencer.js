@@ -1,0 +1,189 @@
+// Decides when the DOM is out of date and fetches the replacement.
+//
+// The whole sync design reduces to one comparison. The server stamps every rendered fragment with
+// the stream head ids it was built from, and broadcasts a new head id after every write. If the id
+// the client holds is not the id the server just named, this client's HTML predates that write.
+//
+//   signal head === held head   →  nothing to do, drop it
+//   signal head !== held head   →  refetch, and adopt whatever the server stamps on the answer
+//
+// **Both directions refetch, deliberately.** A *newer* id is the ordinary case. A *lower* id is
+// ambiguous — a flushed Redis restarting its sequence, or a delayed delivery overtaken by one
+// already applied — and there is no way to tell them apart from here. Both resolve the same way:
+// go and ask, adopt the server's answer. Making the core rule direction-blind means it cannot be
+// wedged by a clock, a restart or a reordering. `compareIds` still exists, for the coalescing in
+// T14, but correctness does not rest on it.
+//
+// **The held id only ever comes from a rendered fragment**, never from a signal. Adopt an id off
+// the wire and a refetch that then fails leaves the client holding an id newer than its own DOM:
+// it believes it is current, and nothing will ever tell it otherwise. That is the single failure
+// mode in this design with no self-correcting path — see the ordering argument in
+// app/controllers/concerns/sync_fragment.rb.
+//
+//         signal ──▶ differs? ──no──▶ drop
+//                       │
+//                      yes
+//                       ▼
+//                 debounce 60ms ──▶ fetch (one in flight, newest wins)
+//                       ▲                       │
+//                       │                   ┌───┴────┬──────────┐
+//                    backoff ◀── throw ──  ok      gone     signed-out
+//                                            │        │           │
+//                                     adopt heads   stop      reload
+//                                      + morph
+export class Sequencer {
+  #held = new Map()
+  #timer = null
+  #controller = null
+  #token = 0
+  #failures = 0
+  #status = 'live'
+  #stopped = false
+
+  // `fetchFragment(signal)` resolves to one of:
+  //   { status: 'ok', heads: { stream: id }, html }  — the authoritative replacement
+  //   { status: 'gone' }                             — 404; the thing this page shows is deleted
+  //   { status: 'signed-out' }                       — the session ended mid-flight
+  // Anything thrown is treated as a transport failure and retried. Keeping HTTP knowledge out of
+  // here is what lets the ordering logic be tested without a network.
+  constructor({
+    heads = {},
+    fetchFragment,
+    onFragment,
+    onStatus = () => {},
+    onSignedOut = () => globalThis.location?.reload(),
+    onError = () => {},
+    debounceMs = 60,
+    retryBaseMs = 250,
+    retryMaxMs = 30_000,
+    offlineAfter = 3
+  }) {
+    this.adopt(heads)
+    this.fetchFragment = fetchFragment
+    this.onFragment = onFragment
+    this.onStatus = onStatus
+    this.onSignedOut = onSignedOut
+    this.onError = onError
+    this.debounceMs = debounceMs
+    this.retryBaseMs = retryBaseMs
+    this.retryMaxMs = retryMaxMs
+    this.offlineAfter = offlineAfter
+  }
+
+  get status() {
+    return this.#status
+  }
+
+  get heads() {
+    return Object.fromEntries(this.#held)
+  }
+
+  // Takes the ids a freshly rendered fragment was built from. The only writer of #held.
+  adopt(heads) {
+    for (const [stream, id] of Object.entries(heads ?? {})) this.#held.set(stream, id ?? null)
+  }
+
+  // Takes any channel message — the `heads` transmit on subscribe or a per-write signal — and
+  // refetches if any named stream has moved off the id we hold.
+  //
+  // The subscribe transmit is why no `reconnected` branch is needed anywhere: every connection,
+  // first or fiftieth, opens by naming the current heads, and a gap opened while disconnected
+  // shows up as an ordinary mismatch.
+  observe(heads) {
+    if (this.#stopped) return false
+
+    const stale = Object.entries(heads ?? {}).some(
+      ([stream, id]) => this.#held.get(stream) !== id
+    )
+    if (stale) this.#schedule(this.debounceMs)
+    return stale
+  }
+
+  // Unconditional resync. The periodic reconcile (T15) and any "I might have missed something"
+  // path calls this; it exists because a commit whose XADD never landed produces no signal at all,
+  // so no transport can surface it.
+  resync() {
+    if (!this.#stopped) this.#schedule(0)
+  }
+
+  stop() {
+    this.#stopped = true
+    clearTimeout(this.#timer)
+    this.#timer = null
+    this.#controller?.abort()
+    this.#controller = null
+  }
+
+  #schedule(delay) {
+    // Coalescing: a burst of signals during a drag sequence collapses into one fetch, because the
+    // pending timer is left alone rather than restarted. Restarting it would let a fast enough
+    // stream of writes postpone the refetch indefinitely.
+    if (this.#timer !== null) return
+
+    this.#timer = setTimeout(() => {
+      this.#timer = null
+      this.#run()
+    }, delay)
+  }
+
+  async #run() {
+    if (this.#stopped) return
+
+    // Newest wins. The in-flight request is abandoned rather than awaited: its answer is stamped
+    // with older heads by definition, and applying it after the newer one would move the DOM
+    // backwards.
+    this.#controller?.abort()
+    const controller = new AbortController()
+    this.#controller = controller
+    const token = ++this.#token
+
+    // Stays 'offline' across retries rather than flickering back to 'syncing' each attempt.
+    if (this.#status === 'live') this.#setStatus('syncing')
+
+    let result
+    try {
+      result = await this.fetchFragment(controller.signal)
+    } catch (error) {
+      if (token !== this.#token) return // superseded; an abort is not a failure
+      this.#fail(error)
+      return
+    }
+
+    if (token !== this.#token || this.#stopped) return
+
+    if (result?.status === 'signed-out') {
+      this.stop()
+      this.onSignedOut()
+      return
+    }
+
+    if (result?.status === 'gone') {
+      this.stop()
+      this.#status = 'gone'
+      this.onStatus('gone')
+      return
+    }
+
+    this.#failures = 0
+    this.adopt(result.heads)
+    this.onFragment?.(result)
+    this.#setStatus('live')
+  }
+
+  #fail(error) {
+    this.#failures += 1
+    if (this.#failures >= this.offlineAfter) this.#setStatus('offline')
+
+    // Keep retrying past the offline threshold. Going quiet is what turns a thirty-second network
+    // blip into a page that never updates again until someone reloads it.
+    const delay = Math.min(this.retryBaseMs * 2 ** (this.#failures - 1), this.retryMaxMs)
+    this.#schedule(delay)
+    this.onError?.(error)
+  }
+
+  #setStatus(status) {
+    if (status === this.#status) return
+    this.#status = status
+    this.onStatus(status)
+  }
+}

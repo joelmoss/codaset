@@ -261,6 +261,14 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/data-card-state="dev:todo"/, response.body)
     assert_match(/<kanban-column[^>]+data-state="dev:todo"/, response.body)
     assert_match(/data-target="dropzone"/, response.body)
+
+    # Idiomorph matches nodes by id. Without these a morph destroys and recreates every card
+    # instead of moving it, which loses focus, drag state and any running transition. The colon
+    # in a state is slugged so the id is usable in a CSS selector.
+    assert_match(/<article[^>]+id="card-#{card.id}"/, response.body)
+    assert_match(/<kanban-column[^>]+id="column-dev_todo"/, response.body)
+    assert_match(/id="dropzone-dev_todo"/, response.body)
+    assert_match(/id="count-dev_todo"/, response.body)
   end
 
   test 'index honours ?phase=plan and renders only plan:* cards' do
