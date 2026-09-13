@@ -237,4 +237,62 @@ describe('Leader', () => {
     expect(live.isLeader).toBe(true)
     live.stop()
   })
+
+  test('a tab that arrives late is caught up with the last message', async () => {
+    // The one moment gap detection cannot cover. A follower holds no subscription of its own, so
+    // without this it renders nothing until something else happens to change — which for a quiet
+    // room is never.
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const seen = []
+
+    const leader = new Leader({ locks, name }).start()
+    await tick()
+    leader.publish({ roster: ['alice', 'bob'] })
+    await tick(20)
+
+    const latecomer = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    await tick(20)
+
+    expect(seen).toEqual([{ roster: ['alice', 'bob'] }])
+
+    leader.stop()
+    latecomer.stop()
+  })
+
+  test('only the last message is replayed, never a backlog', async () => {
+    // These are current-state messages: a roster, a set of heads. Replaying the ones before it
+    // would be handing a new tab a queue of things that are already wrong.
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const seen = []
+
+    const leader = new Leader({ locks, name }).start()
+    await tick()
+    leader.publish({ n: 1 })
+    leader.publish({ n: 2 })
+    leader.publish({ n: 3 })
+    await tick(20)
+
+    const latecomer = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    await tick(20)
+
+    expect(seen).toEqual([{ n: 3 }])
+
+    leader.stop()
+    latecomer.stop()
+  })
+
+  test('a room with no leader answers a latecomer with nothing, rather than hanging', async () => {
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const seen = []
+
+    const alone = new Leader({ locks, name, onMessage: (m) => seen.push(m) }).start()
+    await tick(20)
+
+    expect(seen).toEqual([])
+    expect(alone.isLeader).toBe(true)
+    alone.stop()
+  })
 })

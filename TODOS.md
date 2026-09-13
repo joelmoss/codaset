@@ -11,31 +11,6 @@ someday.
 
 ## Sync
 
-### One WebSocket per browser, not one per tab
-
-**What:** Route `<sync-presence>` through leader election too, or move the Action Cable consumer
-into a `SharedWorker`, so a browser opens one socket rather than one per tab.
-
-**Why:** Leader election shipped for `<sync-stream>`, which collapsed ten `BoardChannel`
-subscriptions to one — but `<sync-presence>` still subscribes from every tab, so every tab still
-opens a WebSocket. The socket count is untouched.
-
-**Pros:** The remaining win is the one people notice on a laptop battery. `Leader` is already built,
-tested and in production use, so the presence route is the same wiring again.
-
-**Cons:** Presence is per-connection *by design* — that is what makes a closed tab leave the room —
-so a leader holding one presence connection for five tabs changes what presence means, not just how
-it is plumbed. The roster dedupes by user, so the visible stack would not change, but the heartbeat
-and `unsubscribed` semantics would. A `SharedWorker` avoids that entirely and is the bigger change.
-
-**Context:** `app/components/sync/runtime/leader.js` documents both non-wins in its header.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** None.
-
-**Source:** Leader-tab election PR, "What this does not collapse".
-
 ### Share one fetched fragment across tabs
 
 **What:** Let the leader fetch the fragment once and hand the HTML to followers, instead of every
@@ -197,3 +172,22 @@ shows "All projects" as current in that case, so the page still says what it is 
 Links rather than a `<select>`, matching the phase nav above it and needing no JavaScript. A
 select plus an auto-submitting form is the right shape once one organisation carries more projects
 than fit on a row; nothing does yet.
+
+### One WebSocket per browser, not one per tab
+
+Done, by routing `<sync-presence>` through leader election rather than the SharedWorker the entry
+offered as the alternative. Two facts settled the fork:
+
+- Action Cable connects lazily. `ensureActiveConnection` fires from `subscriptions.add` and nowhere
+  else, so a tab that subscribes to nothing opens no WebSocket. `<sync-stream>` was already a
+  follower in duplicate tabs; presence was the only thing still holding a socket open in each.
+- The entry's stated Con — "presence is per-connection by design" — does not bite. The roster
+  de-duplicates by user, so counting browsers instead of tabs renders identically, and the
+  heartbeat is server-side `periodically`, so a backgrounded leader cannot let anyone age out.
+
+The one thing it did need beyond wiring: a tab that opens *after* the last broadcast holds no
+subscription to ask with, so `Leader` gained a `hello`/replay of its last message. Gap detection
+covers everything after you start listening; nothing covered what happened before.
+
+Verified in real Chromium, two tabs in one browser context: the second renders the roster, two
+locks are held (board and presence, one each), and the roster still says one person.

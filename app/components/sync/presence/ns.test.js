@@ -162,4 +162,62 @@ describe('<sync-presence>', () => {
 
     expect(socket().sent.some((frame) => frame.command === 'unsubscribe')).toBe(true)
   })
+
+  test('the elected tab is the one that subscribes', async () => {
+    // happy-dom has no navigator.locks, so every element elects itself — the documented degraded
+    // path, and the one that has to keep working since it is what a browser without the Web Locks
+    // API does too.
+    render()
+    await tick(10)
+
+    expect(FakeWebSocket.instances.length).toBe(1)
+    expect(socket().sent.some((frame) => frame.command === 'subscribe')).toBe(true)
+  })
+
+  test('a follower opens no subscription, and therefore no socket at all', async () => {
+    // The whole point of routing presence through the leader. Action Cable connects lazily, on the
+    // first subscriptions.create, so a tab that subscribes to nothing costs no WebSocket — and
+    // presence was the last thing holding one open in every duplicate tab.
+    const held = []
+    const element = render()
+    await tick(10)
+    FakeWebSocket.instances = []
+
+    // Demote it the way a real election would: another tab already holds the lock.
+    element.leader.stop()
+    Object.defineProperty(element.leader, 'isLeader', { value: false, configurable: true })
+    element.leader.onElected = () => held.push('elected')
+
+    await tick(10)
+
+    expect(held).toEqual([])
+    expect(FakeWebSocket.instances.length).toBe(0)
+    expect(element.subscription).toBeNull()
+  })
+
+  test('a follower still renders the roster the leader fans out', async () => {
+    const element = render({ me: 'u2' })
+    await tick(10)
+
+    // Exactly what onMessage receives from the leader's BroadcastChannel.
+    element.apply({ type: 'presence', html: stack('u1', 'u2') })
+
+    expect(element.querySelectorAll('[data-user-id]').length).toBe(2)
+    expect(element.querySelector('[data-user-id="u2"]').hasAttribute('data-self')).toBe(true)
+  })
+
+  test('a hidden leader hands the room to a visible tab', async () => {
+    const element = render()
+    await tick(10)
+
+    const calls = []
+    element.leader.stop = () => calls.push('stop')
+    element.leader.start = () => calls.push('start')
+
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+
+    expect(calls).toEqual(['stop', 'start'])
+  })
 })
