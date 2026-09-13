@@ -15,6 +15,11 @@ import { morph, watchDirty } from '/app/components/sync/runtime/morph.js'
 import { headsIn } from '/app/components/sync/runtime/protocol.js'
 import { settled } from '/app/components/sync/runtime/writes.js'
 
+// How often to ask the server anyway, regardless of signals. Long enough that an idle board costs
+// one request every few minutes, short enough that a dropped XADD is a nuisance rather than a bug
+// report. Overridable per element so a test does not have to wait five minutes.
+const RECONCILE_MS = 5 * 60 * 1000
+
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'sync-stream'
@@ -26,6 +31,14 @@ WebComponent.register(
         heads: this.json('heads'),
         fetchFragment: (signal) => this.fetchFragment(signal),
         onFragment: ({ heads, html }) => {
+          // The set of streams a page depends on changes with its content: move a card to another
+          // project and it now depends on that project's name instead of the old one's. The
+          // subscription *params* never change — the channel derives the streams from the card, so
+          // the client cannot name one — which means the head keys are the only place that change
+          // shows up. Re-subscribing makes the server re-derive; the socket is otherwise fixed at
+          // page load, and the card would keep listening to the project it left until a reload.
+          if (this.streamsChanged(heads)) this.resubscribe(this.json('subscription'))
+
           // The attribute is written back as well as the sequencer's own map. The map is what
           // drives the comparison, but a morph only ever replaces this element's children, so
           // without this the attribute keeps saying whatever the page was first rendered with —
@@ -47,24 +60,33 @@ WebComponent.register(
 
       this.stopWatchingDirty = watchDirty(this)
 
-      // Both messages a channel sends — the `heads` transmit on subscribe and a per-write signal —
-      // normalise to the same stream-to-id map, so there is one code path and no `reconnected`
-      // branch: every connection opens by naming the current heads, and a gap opened while
-      // disconnected arrives as an ordinary mismatch.
-      this.subscription = subscribe(this.json('subscription'), {
-        received: (data) => this.sequencer.observe(headsIn(data))
-      })
+      this.resubscribe(this.json('subscription'))
 
       // The one people forget. A back-navigation restores the page from bfcache with a dead socket
       // and a stale head: it looks live and never updates again. Closing on pagehide is also what
       // keeps the page bfcache-eligible in the first place.
       window.addEventListener('pageshow', this.onPageShow)
       window.addEventListener('online', this.onOnline)
+
+      // Periodic reconciliation. `ConnectionMonitor` already handles the transport half of OV4 —
+      // it polls on a real interval, detects two missed 3s pings as stale, and reopens on
+      // visibilitychange. This is the half no transport can provide: a commit whose XADD never
+      // landed produces no signal at all, so a perfectly healthy socket delivers nothing and both
+      // sides think they agree. Only asking anyway finds it.
+      //
+      // Cheap because it goes through the sequencer: if the heads match, the answer is one
+      // conditional fetch and no morph. Skipped while hidden — a background tab has nothing to
+      // reconcile for, and the visibilitychange handler covers coming back.
+      const every = Number(this.getAttribute('reconcile-ms')) || RECONCILE_MS
+      this.reconcileTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') this.sequencer?.resync()
+      }, every)
     }
 
     disconnectedCallback() {
       super.disconnectedCallback()
 
+      clearInterval(this.reconcileTimer)
       window.removeEventListener('pageshow', this.onPageShow)
       window.removeEventListener('online', this.onOnline)
       this.subscription?.unsubscribe()
@@ -77,6 +99,22 @@ WebComponent.register(
     }
 
     onOnline = () => this.sequencer?.resync()
+
+    streamsChanged(heads) {
+      const held = Object.keys(this.json('heads')).sort().join('\u0000')
+      return held !== Object.keys(heads ?? {}).sort().join('\u0000')
+    }
+
+    // Both messages a channel sends — the `heads` transmit on subscribe and a per-write signal —
+    // normalise to the same stream-to-id map, so there is one code path and no `reconnected`
+    // branch: every connection opens by naming the current heads, and a gap opened while
+    // disconnected arrives as an ordinary mismatch.
+    resubscribe(params) {
+      this.subscription?.unsubscribe()
+      this.subscription = subscribe(params, {
+        received: (data) => this.sequencer.observe(headsIn(data))
+      })
+    }
 
     json(name) {
       try {

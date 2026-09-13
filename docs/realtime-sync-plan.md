@@ -919,7 +919,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Performance Issue 13
   - Files: `app/components/sync/runtime/sequencer.js`, `app/models/sync/`
   - Verify: measure request volume on a second viewer during a rapid drag sequence
-- [ ] **T15 (P2, human: ~3h / CC: ~20min)** — sync runtime — Foreground watchdog + periodic reconcile
+- [x] **T15 (P2, human: ~3h / CC: ~20min)** — sync runtime — Foreground watchdog + periodic reconcile — **DONE**. The watchdog half came free with ConnectionMonitor (T21); the reconcile is a 5-minute interval, skipped while hidden.
   - Surfaced by: outside voice OV4
   - Files: `app/components/sync/runtime/socket.js`, `sequencer.js`
   - Verify: half-open socket on a visible tab recovers
@@ -935,7 +935,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Code Quality Issue 9
   - Files: `app/components/sync/runtime/sequencer.js`, `app/components/sync/stream/ns.js`
   - Verify: delete a card with its page open; assert the deleted message, not offline
-- [ ] **T19 (P2, human: ~3h / CC: ~20min)** — models — Signal from Project and Organisation
+- [x] **T19 (P2, human: ~3h / CC: ~20min)** — models — Signal from Project and Organisation — **DONE**, on their own streams rather than fanning out through their cards.
   - Surfaced by: outside voice OV6
   - Files: `app/models/project.rb`, `app/models/organisation.rb`
   - Verify: rename a project with a card page open; destroy a project and assert its cards signal

@@ -108,7 +108,7 @@ module Sync
         new(
           key: key_for(record),
           operation:,
-          streams: Streams.for_write(**snapshots(record, operation)),
+          streams: record.sync_streams(**snapshots(record, operation)),
           actor_id: Current.user&.id
         )
       end

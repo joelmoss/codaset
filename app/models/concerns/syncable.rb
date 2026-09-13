@@ -35,4 +35,17 @@ module ModelConcerns::Syncable
     # inside a surviving outer transaction from publishing a change that never happened.
     after_rollback { Sync::Buffer.discard(self) }
   end
+
+  # The streams this write must bump, given the record's attributes before and after it. `after` is
+  # nil on destroy.
+  #
+  # Both snapshots, so a record that moves between tenants or between people notifies the side it
+  # left as well as the side it joined — the case everyone forgets is the *old* one, and forgetting
+  # it leaves the record sitting on someone's board forever, 404ing when they click it.
+  #
+  # Defaults to Card's mapping because Card is what the collection streams are named after.
+  # Anything else a page renders — an organisation's name, a project's name — overrides this with
+  # its own stream. See Sync::Streams for why those get streams of their own rather than bumping
+  # every card they contain.
+  def sync_streams(before:, after: nil) = Sync::Streams.for_write(before:, after:)
 end

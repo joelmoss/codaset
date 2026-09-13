@@ -107,8 +107,25 @@ class CardsController < ApplicationController
     def sync_stream_names
       case action_name
       when 'index' then Sync::Streams.for_user(Current.user)
-      when 'show' then [Sync::Streams.for_record(params[:id])]
+      when 'show' then show_stream_names
       end
+    end
+
+    # The card, plus its organisation and project — the page renders both of their names, so a
+    # rename of either makes it stale.
+    #
+    # Named before the card is loaded, per the head-before-data rule, which is why this reads the
+    # three ids on their own rather than using @resource: at this point in the filter chain there
+    # is no @resource yet. One extra `pick` per card page view, against a primary key.
+    #
+    # The window between reading these ids and reading the heads is harmless. A card that moves to
+    # another project in that gap means we read the old project's head — but the card's own stream
+    # bumped for that same move, so the client refetches and picks up the new set.
+    def show_stream_names
+      ids = collection.where(id: params[:id]).pick(:id, :organisation_id, :project_id)
+      return [Sync::Streams.for_record(params[:id])] if ids.nil?
+
+      Sync::Streams.for_card_page_ids(*ids)
     end
 
     def creatable_params = params.expect card: writable_attrs
