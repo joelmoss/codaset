@@ -119,6 +119,11 @@ module ModelConcerns::Stateful
   # The preloaded branch is what makes `with_current_state` work without any caller knowing. A list
   # that adds the scope pays one query; one that forgets pays N and stays correct, so the
   # optimisation can be added or dropped anywhere without a second code path to keep in step.
+  #
+  # It is a cache, and the only thing that invalidates it is the `lock!` in `transition_to!`:
+  # `reload` re-runs the query without the custom SELECT, the attribute stops existing, and this
+  # goes back to asking. Keep that. Without it, a preloaded record would carry on reporting the
+  # state it was loaded with after its own write — silently, and only on the write path.
   def current_state
     if has_attribute?(CURRENT_STATE_ALIAS)
       return self[CURRENT_STATE_ALIAS] || self.class.initial_state
