@@ -161,30 +161,6 @@ exists yet, so this is a note for whoever adds it, not work to schedule.
 
 ## Models
 
-### Convert remaining model-validation messages to locale keys
-
-**What:** Sweep the app's model validations so every `errors.add` uses a symbol key backed by
-`config/locales/en.yml`, not an inline string. The per-type workflows PR converted only the files
-it touched (`Stateful#unreachable`, `Card`'s `project` messages); other models likely still inline
-strings.
-
-**Why:** House rule — error/flash messages live in locale files, and tests assert keys not text.
-The codebase is currently inconsistent (some keys, some inline strings).
-
-**Pros:** Full consistency; one place to edit/translate messages; tests assert keys.
-
-**Cons:** App-wide grep + test updates across files unrelated to any single feature; needs en.yml
-entries for each.
-
-**Context:** Deliberately scoped to touched files in the workflows PR (decision D6) to avoid a
-half-done sweep. `Card#organisation_id` already uses `:unauthorised`; follow that pattern.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** None
-
-**Source:** `/plan-eng-review` TODO-2 (deferred from the per-type workflows PR).
-
 ## Completed
 
 ### Scope `CardsController#collection` to cards visible to the current user
@@ -219,3 +195,16 @@ The Kanban's `kanban_state` alias was renamed to the same constant and `Kanban::
 
 Guarded by `HomeControllerTest#test_the_dashboard_costs_the_same_number_of_queries...`, which
 asserts the shape (same count at 1 card and at 5) rather than a fixed number.
+
+### Convert remaining model-validation messages to locale keys
+
+Already done — the entry's premise ("other models likely still inline strings") was a guess, and
+verifying it found nothing to sweep. Every `errors.add` in `app/` passes a symbol:
+
+- `Card#type` `:unsupported_state`, `#organisation_id` `:unauthorised`,
+  `#project` `:requires_organisation` / `:organisation_mismatch`
+- `Stateful#state` `:unreachable`
+- `Crud` `:moved_by_someone_else`
+
+All six resolve in `config/locales/en.yml`. No inline flash message strings (the only `flash[]`
+writes are a development-only OTP code), and no `message:` options anywhere in `app/`.
