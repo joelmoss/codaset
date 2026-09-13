@@ -17,6 +17,8 @@ class CardsController < ApplicationController
 
   def index
     @phase          = params[:phase].presence_in(PHASES) || 'dev'
+    @project        = scoped_project
+    @projects       = selectable_projects
     @kanban_columns = kanban_columns_for(@phase)
   end
 
@@ -84,8 +86,8 @@ class CardsController < ApplicationController
     def kanban_columns_for(phase)
       LANES.map do |lane|
         state = "#{phase}:#{lane}"
-        scope = collection.joins(:transitions)
-                          .where(transitions: { most_recent: true, to_state: state })
+        scope = board_scope.joins(:transitions)
+                           .where(transitions: { most_recent: true, to_state: state })
 
         # The same alias `with_current_state` uses, so the board reads `current_state` like
         # everything else. This scope cannot use that scope — it needs an inner join filtered to
@@ -103,10 +105,44 @@ class CardsController < ApplicationController
 
     def collection = Card.visible_to(Current.user)
 
+    # The board's scope: everything the viewer can see, optionally narrowed to one project.
+    # Separate from `collection` because Crud uses that for every other action, and a filter that
+    # belongs to one view has no business narrowing `show` or `update`.
+    def board_scope
+      return collection if @project.nil?
+
+      collection.where(project_id: @project.id)
+    end
+
+    # Resolved against what the viewer can actually see rather than trusted from the query string.
+    #
+    # An unknown or forbidden id falls back to the whole board instead of 404ing. `project_id` is a
+    # filter, and the honest answer to a filter that cannot be applied is everything — a deleted
+    # project or a stale bookmark should not take someone's board away from them. The picker
+    # renders "All projects" as current in that case, so the page still says what it is showing.
+    def scoped_project
+      id = params[:project_id].presence
+      return nil if id.nil?
+
+      selectable_projects.find { it.id == id }
+    end
+
+    # Memoised: the picker renders this and `scoped_project` validates against it, and they should
+    # not disagree or pay twice.
+    def selectable_projects
+      @selectable_projects ||=
+        Project.where(organisation_id: Current.user.organisation_ids).order(:name).to_a
+    end
+
     # The streams this page's content depends on, named without touching the database — read
-    # before the rows, per ControllerConcerns::SyncFragment. The board is not project-scoped
-    # (collection is visible_to), so it depends on every org the viewer belongs to plus their own
-    # orphan stream; a card detail page depends only on that card.
+    # before the rows, per ControllerConcerns::SyncFragment. The board depends on every org the
+    # viewer belongs to plus their own orphan stream; a card detail page depends only on that card.
+    #
+    # `?project_id=` does not add `project:<id>`. Filtering changes which cards are *displayed*, not
+    # which writes can change them — a card joining or leaving the filtered project still arrives on
+    # its organisation stream, because that is where card writes go. The project's own stream exists
+    # for its NAME, and the only thing rendering that name here is the picker, which sits outside
+    # <sync-stream> and is not morphed anyway.
     def sync_stream_names
       case action_name
       when 'index' then Sync::Streams.for_user(Current.user)

@@ -510,6 +510,78 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_not_equal before[stream], after[stream]
   end
 
+  # --- ?project_id= scoping --------------------------------------------------------------------
+
+  test 'index without ?project_id renders every project, which is the v1 default' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    in_project('Scoped card', 'dev:todo', apollo)
+    create_card_in('Unscoped card', 'dev:todo')
+
+    get cards_path
+
+    assert_response :success
+    assert_match 'Scoped card', response.body
+    assert_match 'Unscoped card', response.body
+  end
+
+  test 'index honours ?project_id and renders only that project' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    in_project('Scoped card', 'dev:todo', apollo)
+    create_card_in('Unscoped card', 'dev:todo')
+
+    get cards_path(project_id: apollo.id)
+
+    assert_response :success
+    assert_match 'Scoped card', response.body
+    assert_no_match(/Unscoped card/, response.body)
+  end
+
+  test 'a project in an organisation the viewer is not in cannot scope the board' do
+    # The id is a filter, and it is resolved against what the viewer can see rather than trusted.
+    # Silently filtering by someone else's project would confirm it exists.
+    theirs = Project.create!(name: 'Theirs', organisation: organisations(:globex))
+    create_card_in('Mine', 'dev:todo')
+
+    get cards_path(project_id: theirs.id)
+
+    assert_response :success
+    assert_match 'Mine', response.body,
+                 'a forbidden filter took the board away instead of falling back'
+  end
+
+  test 'an unknown project id falls back to the whole board rather than 404ing' do
+    # A deleted project or a stale bookmark should not cost someone their board.
+    create_card_in('Still here', 'dev:todo')
+
+    get cards_path(project_id: SecureRandom.uuid)
+
+    assert_response :success
+    assert_match 'Still here', response.body
+  end
+
+  test 'the picker offers every project in the viewer organisations, and marks the current one' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Theirs', organisation: organisations(:globex))
+
+    get cards_path(project_id: apollo.id)
+
+    assert_response :success
+    assert_match 'Apollo', response.body
+    assert_no_match(/Theirs/, response.body, 'the picker listed a project from another org')
+    assert_match(%r{aria-current="page"[^>]*>Apollo</a>}, response.body,
+                 'the scoped project is not marked as current')
+  end
+
+  test 'switching phase keeps the project filter, so the board does not widen behind you' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+
+    get cards_path(project_id: apollo.id)
+
+    assert_response :success
+    assert_match(/href="[^"]*phase=qa[^"]*project_id=#{apollo.id}/, response.body,
+                 'the qa link dropped the project filter')
+  end
+
   test 'index honours ?phase=plan and renders only plan:* cards' do
     plan_todo = create_card_in('Plan todo', 'plan:todo')
     dev_todo  = create_card_in('Dev todo',  'dev:todo')
@@ -698,6 +770,12 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     def sync_stream_heads(body)
       attribute = body[/<sync-stream[^>]+heads="([^"]*)"/, 1]
       JSON.parse(CGI.unescapeHTML(attribute.to_s))
+    end
+
+    def in_project(title, state, project)
+      Card.create!(title: title, type: :feature, creator: users(:one),
+                   organisation_id: project.organisation_id, project: project)
+          .tap { it.transition_to!(state) }
     end
 
     def create_card_in(title, state)

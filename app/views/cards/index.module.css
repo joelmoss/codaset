@@ -5,3 +5,14 @@
   gap: var(--space);
   flex-wrap: wrap;
 }
+
+.projects {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs, 0.5rem);
+  flex-wrap: wrap;
+
+  & a[aria-current='page'] {
+    font-weight: 600;
+  }
+}
