@@ -35,7 +35,19 @@ export async function morph(host, html, { viewTransition = true } = {}) {
   const run = () => Idiomorph.morph(host, html, CONFIG)
 
   if (viewTransition && canViewTransition()) {
-    await document.startViewTransition(run).finished.catch(() => {})
+    const transition = document.startViewTransition(run)
+
+    // Two promises, and they fail for different reasons. `finished` rejects when the *animation*
+    // is skipped or interrupted — another transition starting, a tab going to the background —
+    // which is not an error and is swallowed. `updateCallbackDone` rejects only when `run` itself
+    // threw, and that one has to propagate: awaiting `finished` alone made a failed morph
+    // indistinguishable from a successful one, which is exactly what let the sequencer adopt heads
+    // for a DOM that was never updated.
+    //
+    // Awaiting the update rather than the animation also means callers resolve when the DOM is
+    // correct, not when the last frame has painted.
+    transition.finished.catch(() => {})
+    await transition.updateCallbackDone
   } else {
     run()
   }

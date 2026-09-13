@@ -42,7 +42,7 @@ module Sync
       # that must mirror visible_to.
       def collection_for(attributes)
         organisation_id = fetch(attributes, :organisation_id)
-        return ["cards:org:#{organisation_id}"] if organisation_id.present?
+        return [for_organisation_board(organisation_id)] if organisation_id.present?
 
         [fetch(attributes, :creator_id), fetch(attributes, :assignee_id)]
           .compact_blank.uniq.map { |user_id| "cards:user:#{user_id}" }
@@ -50,6 +50,10 @@ module Sync
 
       # The card's own stream, which its detail page subscribes to.
       def for_record(card_id) = "card:#{card_id}"
+
+      # One organisation's slice of the board. Named on its own because presence needs it: it is
+      # the largest thing on this page that every viewer agrees on. See Views::Cards::Index.
+      def for_organisation_board(organisation_id) = "cards:org:#{organisation_id}"
 
       # Organisations and projects get their own streams rather than bumping the streams of every
       # card they contain. A card detail page renders its organisation's and project's *names*, so
@@ -93,7 +97,7 @@ module Sync
       # What a board subscribes to. The dual of collection_for: a user reaches org streams for
       # every organisation they belong to, plus their own personal stream for orphans.
       def for_user(user)
-        user.organisation_ids.map { |id| "cards:org:#{id}" } << "cards:user:#{user.id}"
+        user.organisation_ids.map { |id| for_organisation_board(id) } << "cards:user:#{user.id}"
       end
     end
 

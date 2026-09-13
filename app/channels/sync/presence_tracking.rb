@@ -77,7 +77,6 @@ module Sync
         user_ids = Presence.user_ids(@presence_room)
         return if !force && user_ids == @presence_user_ids
 
-        @presence_user_ids = user_ids
         # Ordered to match the roster, which is ordered by last beat, so the stack does not
         # reshuffle itself for no reason.
         users = ::User.where(id: user_ids).index_by(&:id).values_at(*user_ids).compact
@@ -85,6 +84,12 @@ module Sync
           presence_stream_name(@presence_room),
           { type: 'presence', html: Components::Sync::Presence::Stack.new(users:).call }
         )
+
+        # Recorded as sent only once it has been. Assigning before the render meant a rescued
+        # failure still counted as delivered, and the next beat — comparing equal, seeing no change
+        # — sent nothing. One transient error and the stack stays wrong until somebody else happens
+        # to arrive or leave.
+        @presence_user_ids = user_ids
       rescue StandardError => e
         # Presence is decoration. It must never take the sync channel down with it, and the sync
         # channel is what makes the page correct.

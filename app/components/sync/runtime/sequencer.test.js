@@ -74,7 +74,9 @@ describe('Sequencer', () => {
     // failing the fetch would leave the client believing it is current forever.
     expect(sequencer.heads['cards:org:a']).toBe('1-0')
 
-    await tick()
+    // tick(10), not tick(): the heads are adopted after the fragment has been applied, which is
+    // one more turn of the loop than it used to be.
+    await tick(10)
     expect(sequencer.heads['cards:org:a']).toBe('3-0')
   })
 
@@ -101,6 +103,49 @@ describe('Sequencer', () => {
 
     expect(attempts).toBeGreaterThanOrEqual(3)
     expect(statuses).toContain('offline')
+  })
+
+  test('a morph that throws is a failure, not an update — heads stay put', async () => {
+    // The one failure with no self-correcting path. Adopt the heads before the fragment is on the
+    // page and a morph that throws leaves this client claiming ids for a DOM it never rendered:
+    // every later signal names those ids, compares equal, and is dropped forever.
+    const { sequencer, statuses } = build({
+      onFragment: async () => {
+        throw new Error('idiomorph blew up')
+      }
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(10)
+    sequencer.stop()
+
+    expect(sequencer.heads['cards:org:a']).toBe('1-0')
+    expect(sequencer.status).not.toBe('live')
+    expect(statuses).toContain('offline')
+  })
+
+  test('a failed morph retries itself until the fragment lands', async () => {
+    let fetches = 0
+    let attempts = 0
+    const { sequencer } = build({
+      fetchFragment: async () => {
+        fetches += 1
+        return { status: 'ok', heads: { 'cards:org:a': '2-0' }, html: '' }
+      },
+      onFragment: async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('first morph blew up')
+      }
+    })
+
+    sequencer.observe({ 'cards:org:a': '2-0' })
+    await tick(10)
+    sequencer.stop()
+
+    // The backoff refetched of its own accord: nothing signalled twice.
+    expect(fetches).toBeGreaterThanOrEqual(2)
+    expect(sequencer.heads['cards:org:a']).toBe('2-0')
+    expect(sequencer.status).toBe('live')
   })
 
   test('recovers to live after a failure', async () => {

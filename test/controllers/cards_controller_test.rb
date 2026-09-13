@@ -444,6 +444,29 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                  'the element must name every stream the board depends on, not just one'
   end
 
+  test 'index gives every organisation its own presence room, not the first one it finds' do
+    # users(:two) is in two organisations. Naming a single room for an aggregate board meant the
+    # room depended on which membership sorted first, so two people looking at the same board could
+    # land in different rooms — and a person with no organisation in a room of one.
+    sign_in_as(users(:two))
+
+    get cards_path
+
+    assert_response :success
+    rooms = response.body.scan(/<sync-presence[^>]+room="([^"]+)"/).flatten
+    assert_equal [organisations(:acme), organisations(:globex)].map { "cards:org:#{it.id}" }.sort,
+                 rooms.sort
+  end
+
+  test 'index gives the personal orphan stream no presence room of its own' do
+    # cards:user:<id> is a room only ever containing the viewer — PresenceChannel will not let
+    # anybody else in — so a stack rendered for it can only ever show one avatar: your own.
+    get cards_path
+
+    assert_response :success
+    assert_no_match(/<sync-presence[^>]+room="cards:user:/, response.body)
+  end
+
   test 'index with ?sync_fragment=1 returns the element alone, no layout' do
     create_card_in('Refetch me', 'dev:todo')
 

@@ -15,7 +15,21 @@ module Views
           h1 { "Kanban — #{@phase}" }
           # Outside <sync-stream> on purpose: it is fed by its own channel, and putting it inside
           # would hand the morph a subtree it has no business replacing.
-          render Components::Sync::Presence.new(room: Sync::Streams.for_user(Current.user).first)
+          #
+          # One stack per organisation, not one for the board. This board is an aggregate — every
+          # organisation the viewer belongs to, plus their own orphans — so no single room means
+          # "here". Picking the first stream put two people looking at the same board into
+          # different rooms whenever their memberships were ordered differently, and put a person
+          # with no organisation alone in a room only they can ever enter.
+          #
+          # An organisation is a room everyone in it agrees on, which is also what keeps the
+          # broadcast fragment viewer-independent — the property that lets presence travel as HTML
+          # at all. Most people belong to one, and see exactly one stack.
+          Current.user.organisation_ids.each do |organisation_id|
+            render Components::Sync::Presence.new(
+              room: Sync::Streams.for_organisation_board(organisation_id)
+            )
+          end
         end
 
         nav do
