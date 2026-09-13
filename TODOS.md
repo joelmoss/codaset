@@ -37,6 +37,13 @@ be clearly worth its own existence.
 **Depends on:** Evidence that refetch volume is actually a problem — the client-side floor
 (`Sequencer#minIntervalMs`) took the measured worst case from ten refetches to four.
 
+**Status (reviewed, not started).** The gate is further away than when this was written, not
+closer. Shared fragments now mean N tabs in one browser cost one fetch between them rather than N,
+on top of the floor already taking ten to four. Building a second code path that must agree with
+the first — where the failure mode is a board that looks right and is wrong — against a gate that
+keeps receding is the wrong trade. Revisit if refetch volume shows up in a real profile, which
+needs production traffic that does not exist yet.
+
 ### Fractional indexing for manual card order
 
 **What:** When cards become manually orderable within a column, store a fractional position rather
@@ -58,6 +65,11 @@ exists yet, so this is a note for whoever adds it, not work to schedule.
 **Effort:** M
 **Priority:** P4
 **Depends on:** Manual ordering being a feature at all.
+
+**Status (reviewed, not started).** Still a note rather than work, and deliberately so. There is no
+manual ordering to make fractional — the board orders by `created_at: :desc` — so building this
+would mean inventing the feature it is advice about. It stays here for whoever adds that feature,
+which is what it was written to be.
 
 ## Models
 
