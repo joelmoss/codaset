@@ -660,7 +660,7 @@ Each step is shippable; the early ones need no server work.
 7. ~~`writes.js` + the kanban rework + the 204 response.~~ **DONE**, verified live.
 8. ~~`cards#show`.~~ **DONE**, verified live.
 9. ~~Presence.~~ **DONE**, verified live with two people on one board.
-10. `leader.js` — written, tested, unwired. **← next**
+10. ~~`leader.js` — written, tested, unwired.~~ **DONE**, and still unwired on purpose.
 
 ## Deliberately not built
 
@@ -980,7 +980,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Test Issue 10
   - Files: `app/models/sync/{presence,lock}.rb` + tests
   - Verify: TTL expiry, multi-tab dedupe, ghost ageing, restart
-- [ ] **T23 (P2, human: ~4h / CC: ~25min)** — leader — Inject lock manager + Playwright pass
+- [x] **T23 (P2, human: ~4h / CC: ~25min)** — leader — Inject lock manager + Playwright pass — **DONE**, browser scenario run against real `navigator.locks` and real `BroadcastChannel` rather than through a Playwright harness that does not exist yet. See the open question under Verification 4.
   - Surfaced by: Test Issue 12 — `navigator.locks` is null under happy-dom
   - Files: `app/components/sync/runtime/leader.js`, `test/system/`
   - Verify: fan-out against real BroadcastChannel; election against the fake; one browser scenario
