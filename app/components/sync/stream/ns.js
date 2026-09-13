@@ -24,13 +24,25 @@ WebComponent.register(
       this.sequencer = new Sequencer({
         heads: this.json('heads'),
         fetchFragment: (signal) => this.fetchFragment(signal),
-        onFragment: ({ html }) => morph(this, html),
+        onFragment: ({ heads, html }) => {
+          // The attribute is written back as well as the sequencer's own map. The map is what
+          // drives the comparison, but a morph only ever replaces this element's children, so
+          // without this the attribute keeps saying whatever the page was first rendered with —
+          // and a stale id sitting in the DOM is a trap for the next person to read it.
+          this.setAttribute('heads', JSON.stringify(heads))
+          morph(this, html)
+        },
         onStatus: (status) => {
           this.dataset.syncStatus = status
           this.dispatch(':status', { detail: { status } })
         },
         onError: (error) => console.warn('[sync-stream]', error)
       })
+
+      // Published up front, not only on the first change. 'live' is the sequencer's starting
+      // state, so nothing would ever set the attribute on a page where nothing goes wrong — and
+      // the offline indicator styles off it.
+      this.dataset.syncStatus = this.sequencer.status
 
       this.stopWatchingDirty = watchDirty(this)
 

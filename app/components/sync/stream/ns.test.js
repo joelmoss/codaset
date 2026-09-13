@@ -77,6 +77,29 @@ afterEach(() => {
 })
 
 describe('<sync-stream>', () => {
+  test('publishes its status attribute from the moment it connects', () => {
+    const host = render({ 'cards:org:a': '1-0' })
+
+    // Not only on the first change: 'live' is the starting state, so a page where nothing goes
+    // wrong would otherwise never carry the attribute the offline indicator styles off.
+    expect(host.dataset.syncStatus).toBe('live')
+  })
+
+  test('writes the fetched heads back onto the attribute', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+
+    // A morph replaces children only, so nothing else would ever update this. Left alone it keeps
+    // claiming whatever the page first rendered with.
+    expect(JSON.parse(host.getAttribute('heads'))).toEqual({ 'cards:org:a': '2-0' })
+  })
+
   test('subscribes to the channel named in its attribute', () => {
     render({ 'cards:org:a': '1-0' })
 
