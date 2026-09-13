@@ -63,6 +63,11 @@ class Views::Layouts::Base < Phlex::HTML
 
       csp_meta_tag
       csrf_meta_tags
+
+      # Who the viewer is, for the one piece of presence the server cannot decide. The avatar stack
+      # is broadcast verbatim to everybody, so "which of these is me" has to be answered on the
+      # client — see app/components/sync/presence/ns.js. The id alone, never the address.
+      meta name: 'current-user-id', content: Current.user.id if Current.user
       render Phlexible::Rails::MetaTagsComponent
       render_social_meta_tags
 

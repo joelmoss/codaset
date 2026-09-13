@@ -12,7 +12,12 @@ module Views
       # morphed in is by construction what a full page load would have shown.
       return render_synced if controller.sync_fragment?
 
-      main { render_synced }
+      main do
+        # Outside <sync-stream>: presence has its own channel and its own fragment, and a morph has
+        # no business replacing a subtree it does not own.
+        render Components::Sync::Presence.new(room: Sync::Streams.for_record(@card.id))
+        render_synced
+      end
     end
 
     private

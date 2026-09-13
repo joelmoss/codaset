@@ -1,1 +1,71 @@
-.stack { display: flex; }
+/* An avatar stack. Overlapping circles of initials, one per person on the page.
+
+   The hue comes from a class, not an inline style. `style="--presence-hue: 217"` is the obvious
+   version and it silently does nothing under this app's CSP: style-src carries a nonce, and a
+   nonce does not cover style *attributes*. The property never lands, every oklch() that reads it
+   is invalid at computed-value time, and the stack renders perfectly except that everybody is
+   transparent. So the buckets are declared here and the server picks one by hashing the user id —
+   same person, same colour, every tab and every server, with no palette to store. */
+.mount {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+
+.stack {
+  display: flex;
+  align-items: center;
+
+  /* Nothing to show is nothing to draw, rather than an empty box that shifts the layout when the
+     first person arrives. */
+  &[data-count='0'] {
+    display: none;
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  user-select: none;
+  cursor: default;
+
+  color: oklch(0.32 0.09 var(--presence-hue));
+  background: oklch(0.88 0.08 var(--presence-hue));
+
+  /* The ring is the page background, not a colour, so overlapping avatars read as separate discs
+     on whatever they are sitting on. */
+  box-shadow: 0 0 0 2px var(--bg-2);
+
+  & + & {
+    margin-left: -0.5rem;
+  }
+}
+
+/* The one viewer-dependent bit, and it is deliberately client-side: the fragment is broadcast
+   verbatim to everyone, so "which of these is me" cannot be baked into it. The element stamps
+   data-self on its own avatar. */
+.avatar[data-self] {
+  order: -1;
+  box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 3px var(--accent-line);
+}
+
+/* Twelve buckets, evenly spaced round the hue wheel. Enough to tell a handful of people apart,
+   which is all an avatar stack is for. */
+.hue_0 { --presence-hue: 0; }
+.hue_1 { --presence-hue: 30; }
+.hue_2 { --presence-hue: 60; }
+.hue_3 { --presence-hue: 90; }
+.hue_4 { --presence-hue: 120; }
+.hue_5 { --presence-hue: 150; }
+.hue_6 { --presence-hue: 180; }
+.hue_7 { --presence-hue: 210; }
+.hue_8 { --presence-hue: 240; }
+.hue_9 { --presence-hue: 270; }
+.hue_10 { --presence-hue: 300; }
+.hue_11 { --presence-hue: 330; }

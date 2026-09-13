@@ -11,7 +11,12 @@ module Views
       return render_board if controller.sync_fragment?
 
       main do
-        h1 { "Kanban — #{@phase}" }
+        header(class: :@masthead) do
+          h1 { "Kanban — #{@phase}" }
+          # Outside <sync-stream> on purpose: it is fed by its own channel, and putting it inside
+          # would hand the morph a subtree it has no business replacing.
+          render Components::Sync::Presence.new(room: Sync::Streams.for_user(Current.user).first)
+        end
 
         nav do
           CardsController::PHASES.each do |p|
