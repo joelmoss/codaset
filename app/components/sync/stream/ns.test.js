@@ -503,4 +503,123 @@ describe('<sync-stream>', () => {
 
     expect(calls).toEqual([])
   })
+
+  // --- Shared fragments -------------------------------------------------------------------------
+  //
+  // Ten tabs on one board used to mean ten fetches and ten renders per write. A follower takes the
+  // leader's copy when the URL matches, and falls back to fetching when anything at all goes wrong.
+
+  const follow = (element) =>
+    Object.defineProperty(element.leader, 'isLeader', { value: false, configurable: true })
+
+  const signal = (head = '2-0') => {
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'Card', id: 'x', operation: 'update', stream: 'cards:org:a', head }
+    })
+  }
+
+  test('a follower applies the leader fragment instead of fetching its own', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    signal()
+    // After the 60ms debounce, so the fetch is running and listening; inside the 150ms grace.
+    await tick(80)
+    host.receiveFromLeader({
+      type: 'sync-fragment',
+      url: host.refetchUrl().href,
+      heads: { 'cards:org:a': '2-0' },
+      html: '<article id="card-1">from the leader</article>'
+    })
+    await tick(60)
+
+    expect(fetches.length).toBe(0)
+    expect(host.querySelector('#card-1').textContent).toBe('from the leader')
+    // The id still comes off the content that actually landed, which is the whole ordering rule.
+    expect(host.sequencer.heads['cards:org:a']).toBe('2-0')
+  })
+
+  test('a fragment for a different URL is ignored, and the tab fetches for itself', async () => {
+    // Two board tabs on different phases share a subscription, and therefore a leader, while
+    // needing completely different fragments. Applying one to the other would show the qa board
+    // to someone looking at dev.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    signal()
+    await tick(80)
+    host.receiveFromLeader({
+      type: 'sync-fragment',
+      url: 'https://example.test/cards?phase=qa&sync_fragment=1',
+      heads: { 'cards:org:a': '9-9' },
+      html: '<article id="card-1">the wrong board</article>'
+    })
+    await tick(250)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+    expect(host.sequencer.heads['cards:org:a']).not.toBe('9-9')
+  })
+
+  test('a follower that is sent nothing still fetches, so a dead leader cannot starve it', async () => {
+    // The entire fallback: no liveness protocol, just the path that was always there.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    signal()
+    await tick(250)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('a leader publishes its fragment, and only after the morph has worked', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+
+    // The leader fans out raw channel signals too — that is the pre-existing path, and a follower
+    // needs them to know when to look. Only the fragments are new.
+    const published = []
+    host.leader.publish = (message) => published.push(message)
+
+    signal()
+    await tick(120)
+
+    const fragments = published.filter((message) => message.type === 'sync-fragment')
+    expect(fragments.length).toBe(1)
+    expect(fragments[0].heads).toEqual({ 'cards:org:a': '2-0' })
+    expect(fragments[0].url).toBe(host.refetchUrl().href)
+    // Published after it landed here, so nothing is recommended that this tab could not use.
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('a leader publishes nothing when its own morph throws', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+
+    const published = []
+    host.leader.publish = (message) => published.push(message)
+    respond = async () => ({
+      ok: true,
+      status: 200,
+      redirected: false,
+      text: async () => '<p>no sync-stream here</p>'
+    })
+
+    signal()
+    await tick(120)
+
+    // The signal is still fanned out; the render is not, because there was none.
+    expect(published.filter((message) => message.type === 'sync-fragment')).toEqual([])
+  })
 })
