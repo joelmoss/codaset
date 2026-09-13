@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+class Sync::LockChannelTest < ActionCable::Channel::TestCase
+  tests Sync::LockChannel
+
+  setup do
+    Sync::Store.current.clear!
+    @user = users(:one)
+    @session = Session.create!(user: @user, user_agent: 'test', ip_address: '127.0.0.1')
+    stub_connection current_user: @user, current_session: @session
+
+    @card = Card.create!(title: 'Shared', type: :feature, creator: @user,
+                         organisation: organisations(:acme))
+  end
+
+  teardown { Sync::Store.current.clear! }
+
+  test 'subscribes to a card the viewer can open' do
+    subscribe(card_id: @card.id)
+
+    assert_predicate subscription, :confirmed?
+    assert_includes subscription.streams, "locks:card:#{@card.id}"
+  end
+
+  test 'a card the viewer cannot open is rejected' do
+    other = Current.set(session: nil) do
+      Card.create!(title: 'Theirs', type: :feature, creator: users(:two),
+                   organisation: organisations(:globex))
+    end
+
+    subscribe(card_id: other.id)
+
+    assert_predicate subscription, :rejected?
+  end
+
+  test 'a missing card id is rejected rather than tracked against nothing' do
+    subscribe
+
+    assert_predicate subscription, :rejected?
+  end
+
+  test 'claiming a field records the viewer as its holder' do
+    subscribe(card_id: @card.id)
+
+    subscription.claim('field' => 'title')
+
+    assert_equal({ 'title' => @user.id }, Sync::Lock.holders(@card.id))
+  end
+
+  test 'the holder is the connected user, never whoever the message names' do
+    # The claim carries a field and nothing else. A forged holder would let someone put another
+    # person's name on a field they are not in.
+    subscribe(card_id: @card.id)
+
+    subscription.claim('field' => 'title', 'user_id' => users(:two).id)
+
+    assert_equal({ 'title' => @user.id }, Sync::Lock.holders(@card.id))
+  end
+
+  test 'a field outside the allowlist claims nothing' do
+    # An unknown name would take a lock that no blur ever releases, because no element on the page
+    # corresponds to it.
+    subscribe(card_id: @card.id)
+
+    subscription.claim('field' => 'created_at')
+    subscription.claim('field' => '')
+
+    assert_empty Sync::Lock.holders(@card.id)
+  end
+
+  test 'releasing gives the field back' do
+    subscribe(card_id: @card.id)
+    subscription.claim('field' => 'title')
+
+    subscription.release('field' => 'title')
+
+    assert_empty Sync::Lock.holders(@card.id)
+  end
+
+  test 'a closing tab releases everything it held, without waiting for the TTL' do
+    # A closed tab blurs nothing. Waiting a full TTL to free fields we already know are abandoned
+    # is the difference between the warning meaning something and meaning nothing.
+    subscribe(card_id: @card.id)
+    subscription.claim('field' => 'title')
+    subscription.claim('field' => 'description')
+
+    unsubscribe
+
+    assert_empty Sync::Lock.holders(@card.id)
+  end
+
+  test 'subscribing broadcasts the current holders, so a late arrival is not blind' do
+    assert_broadcast_on("locks:card:#{@card.id}", type: 'locks', fields: {}) do
+      subscribe(card_id: @card.id)
+    end
+  end
+
+  test 'a claim broadcasts the new holder map to everyone on the card' do
+    subscribe(card_id: @card.id)
+
+    assert_broadcast_on("locks:card:#{@card.id}",
+                        type: 'locks', fields: { 'title' => @user.id }) do
+      subscription.claim('field' => 'title')
+    end
+  end
+end
