@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
 import { adapters } from '@rails/actioncable'
 import { resetConsumer } from '/app/components/sync/runtime/socket.js'
+import { beginWrite } from '/app/components/sync/runtime/writes.js'
 import '/app/components/sync/stream/ns.js'
 
 class FakeWebSocket {
@@ -54,6 +55,7 @@ function render(heads) {
 }
 
 beforeEach(() => {
+  delete globalThis[Symbol.for('codaset.sync.pendingWrites')]
   FakeWebSocket.instances = []
   adapters.WebSocket = FakeWebSocket
   resetConsumer()
@@ -191,6 +193,44 @@ describe('<sync-stream>', () => {
     await tick(120)
 
     expect(host.dataset.syncStatus).toBe('gone')
+  })
+
+  test('holds the refetch until this tab\'s own optimistic write settles (T16)', async () => {
+    // A drag moves the card locally, then PATCHes. Refetching inside that window returns a board
+    // that still has the card in its old column and morphs it back under the cursor.
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+
+    const write = beginWrite()
+    socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '2-0' } }
+    })
+    await tick(120)
+    expect(fetches.length).toBe(0)
+
+    write.done()
+    await tick(120)
+    // One fetch, on the far side of the barrier, seeing the state after our own write.
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  test('a burst of signals during a drag still costs one fetch', async () => {
+    render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+
+    const write = beginWrite()
+    for (let i = 2; i < 12; i++) {
+      socket.emit({ identifier: IDENTIFIER, message: { type: 'Card', stream: 'cards:org:a', head: `${i}-0` } })
+    }
+    await tick(50)
+    write.done()
+    await tick(120)
+
+    expect(fetches.length).toBe(1)
   })
 
   test('unsubscribes and stops when removed from the document', async () => {

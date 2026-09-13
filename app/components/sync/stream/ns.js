@@ -13,6 +13,7 @@ import { subscribe } from '/app/components/sync/runtime/socket.js'
 import { Sequencer } from '/app/components/sync/runtime/sequencer.js'
 import { morph, watchDirty } from '/app/components/sync/runtime/morph.js'
 import { headsIn } from '/app/components/sync/runtime/protocol.js'
+import { settled } from '/app/components/sync/runtime/writes.js'
 
 WebComponent.register(
   class extends WebComponent {
@@ -86,6 +87,14 @@ WebComponent.register(
     }
 
     async fetchFragment(signal) {
+      // Wait for this tab's own optimistic writes to settle before asking the server anything.
+      // Fetching mid-drag would return a board that still has the card in its old column and morph
+      // it back under the cursor. Waiting rather than skipping is what makes it converge: the
+      // fetch that eventually runs sees the state after our own write, so one round trip fixes
+      // everything. The sequencer's debounce means a burst of signals during a drag is still one
+      // fetch on the other side of this.
+      await settled()
+
       const url = new URL(this.getAttribute('url') ?? location.href, location.href)
       url.searchParams.set('sync_fragment', '1')
 
