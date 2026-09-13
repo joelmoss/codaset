@@ -1,14 +1,23 @@
-// One channel subscription per browser instead of one per tab. Wired into `<sync-stream>`.
+// One channel subscription per browser instead of one per tab. Wired into `<sync-stream>` and
+// `<sync-presence>`.
 //
 // Ten tabs on the same board used to mean ten `BoardChannel` subscriptions, and every write
 // delivered ten times. Electing one tab to hold the subscription and fanning its messages out over
 // `BroadcastChannel` collapses that to one of each.
 //
-// ## What this does not collapse
+// ## Sockets, once presence followed too
 //
-// **Sockets.** `<sync-presence>` subscribes from every tab, so every tab still opens a WebSocket.
-// Presence is per-connection by design — that is what makes a closed tab leave — so routing it
-// through a leader is a separate decision, not an oversight.
+// Action Cable connects lazily — `ensureActiveConnection` fires from `subscriptions.add` and
+// nowhere else — so a tab that subscribes to nothing opens no WebSocket. Presence was the last
+// thing keeping one open in every duplicate tab; now a follower holds no subscriptions at all and
+// costs no socket.
+//
+// That makes presence count browsers rather than tabs, which is the truer answer anyway: the
+// roster already de-duplicates by user, so the stack renders identically. And the heartbeat is
+// Action Cable's server-side `periodically`, not a client timer, so a backgrounded leader cannot
+// let anyone age out of a room while a visible tab is open.
+//
+// ## What this still does not collapse
 //
 // **Refetches.** Every follower still fetches and morphs its own fragment, because the fragment is
 // per-viewer and sharing one would mean trusting another tab's render. Ten tabs, ten renders,
@@ -30,6 +39,12 @@
 // while the lock changes hands notices on the next one it does get, and the periodic reconcile
 // catches even total silence. So handover is just "some other tab takes the lock".
 //
+// The exception is a tab that arrives *after* the last broadcast. Gap detection covers everything
+// that happens while you are listening; it cannot cover what happened before you were. A follower
+// holds no subscription to ask with, so a new tab in a quiet room would render nothing, forever.
+// Hence `hello`: a starting tab asks, and a leader repeats the last thing it published. Only the
+// last — these are current-state messages, so a backlog would be a queue of things already wrong.
+//
 // ## The API seam
 //
 // `navigator.locks.request(name, callback)` holds the lock for as long as the callback's promise is
@@ -42,12 +57,18 @@
 // including cross-instance delivery, so it is left alone by default.
 const DEFAULT_CHANNEL = 'codaset.sync'
 
+// Envelope kinds. Messages are wrapped so a new tab's "catch me up" cannot be mistaken for a
+// payload, which matters because payloads are whatever the caller publishes.
+const MESSAGE = 'message'
+const HELLO = 'hello'
+
 export class Leader {
   #channel = null
   #released = null
   #isLeader = false
   #controller = null
   #generation = 0
+  #last = null
 
   constructor({
     name = DEFAULT_CHANNEL,
@@ -78,10 +99,28 @@ export class Leader {
 
     this.#channel = this.channelFactory(this.name)
     this.#channel.onmessage = (event) => {
+      const { kind, payload } = event.data ?? {}
+
+      // A tab that arrives after the last broadcast has missed it, and it holds no subscription of
+      // its own to ask with — that is the whole point of following. So it says hello, and the
+      // leader repeats the last thing it published.
+      //
+      // This is not a substitute for gap detection, which still covers everything that happens
+      // *after* a tab is listening. It covers the one moment gap detection cannot: before.
+      if (kind === HELLO) {
+        if (this.#isLeader && this.#last !== null) this.#send(this.#last)
+        return
+      }
+
       // A leader ignores its own fan-out. BroadcastChannel does not deliver to the sender, but a
       // future tab that both leads and follows would otherwise loop.
-      if (!this.#isLeader) this.onMessage(event.data)
+      if (!this.#isLeader) this.onMessage(payload)
     }
+
+    // Said unconditionally. Election is asynchronous, so a tab does not yet know whether it is
+    // about to lead; a leader receives no answer because BroadcastChannel skips the sender, and an
+    // empty room is answered by nobody. Either way it costs one message.
+    this.#channel.postMessage({ kind: HELLO })
 
     // No lock manager means every tab acts alone — which is exactly today's behaviour, so the
     // degraded path is the one already in production. Never a reason to fail.
@@ -129,11 +168,20 @@ export class Leader {
 
   // Leader-side: hand a message to every other tab. A no-op for a follower, so callers do not have
   // to branch on leadership.
+  //
+  // The last message is remembered so a tab that opens later can be caught up. Only the last one:
+  // these are current-state messages — a roster, a set of heads — where the newest supersedes
+  // everything before it, so a backlog would be a queue of things already wrong.
   publish(message) {
     if (!this.#isLeader) return false
 
-    this.#channel?.postMessage(message)
+    this.#last = message
+    this.#send(message)
     return true
+  }
+
+  #send(payload) {
+    this.#channel?.postMessage({ kind: MESSAGE, payload })
   }
 
   stop() {
@@ -149,6 +197,7 @@ export class Leader {
 
     this.#released?.()
     this.#released = null
+    this.#last = null
     this.#controller?.abort()
     this.#controller = null
     this.#channel?.close()

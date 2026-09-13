@@ -8,6 +8,13 @@
 // so the one viewer-dependent thing, "which of these is me", is stamped here.
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { subscribe } from '/app/components/sync/runtime/socket.js'
+import { Leader } from '/app/components/sync/runtime/leader.js'
+import { subscriptionKey } from '/app/components/sync/runtime/protocol.js'
+
+// Namespaced away from <sync-stream>'s elections, which are keyed on their own subscription
+// params. A board tab holds an election per organisation room here and one for the board channel
+// there, and they must not collide.
+const LEADER_PREFIX = 'codaset.presence:'
 
 WebComponent.register(
   class extends WebComponent {
@@ -19,21 +26,69 @@ WebComponent.register(
       const room = this.getAttribute('room')
       if (!room) return
 
-      this.subscription = subscribe(
-        { channel: 'Sync::PresenceChannel', room },
-        {
-          received: (data) => {
-            if (data?.type !== 'presence') return
-            this.innerHTML = data.html
-            this.markSelf()
-          }
+      this.params = { channel: 'Sync::PresenceChannel', room }
+
+      // One subscription per browser per room, not one per tab — and here that is the difference
+      // between a tab opening a WebSocket and opening nothing at all. Action Cable connects lazily,
+      // on the first `subscriptions.create`, so a tab whose <sync-stream> is already a follower and
+      // whose presence is too holds no subscriptions and therefore no socket. Presence was the last
+      // thing keeping one open in every duplicate tab.
+      //
+      // Counting browsers rather than tabs is also the truer answer to "who is here": the roster
+      // already de-duplicates by user, so the stack looks identical either way.
+      //
+      // The heartbeat is Action Cable's server-side `periodically`, not a client timer, so a
+      // backgrounded leader cannot let anyone age out of the room while a visible tab is open.
+      this.leader = new Leader({
+        name: LEADER_PREFIX + subscriptionKey(this.params),
+        onMessage: (data) => this.apply(data),
+        onElected: () => this.subscribeToRoom(),
+        onDemoted: () => {
+          this.subscription?.unsubscribe()
+          this.subscription = null
         }
-      )
+      })
+      this.leader.start()
+
+      document.addEventListener('visibilitychange', this.onVisibilityChange)
     }
 
     disconnectedCallback() {
       super.disconnectedCallback()
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+      this.leader?.stop()
       this.subscription?.unsubscribe()
+    }
+
+    // Same hazard as <sync-stream>, same answer. If the hidden leader's socket dies, the server
+    // drops it from the room and everyone else watches this person leave — while a visible tab in
+    // the same browser sits there showing a roster nothing will ever correct, because the lock is
+    // still held by the tab that died quietly. Hand it to a visible tab instead.
+    onVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') return
+      if (!this.leader?.isLeader) return
+
+      this.leader.stop()
+      this.leader.start()
+    }
+
+    subscribeToRoom() {
+      this.subscription?.unsubscribe()
+      this.subscription = subscribe(this.params, {
+        received: (data) => {
+          this.apply(data)
+          // Raw, so a follower sees exactly what the channel sent and the filtering below happens
+          // once per tab rather than being something the leader decided on its behalf.
+          this.leader.publish(data)
+        }
+      })
+    }
+
+    apply(data) {
+      if (data?.type !== 'presence') return
+
+      this.innerHTML = data.html
+      this.markSelf()
     }
 
     // No morph: the stack is a handful of spans with no user state in them, nothing is focusable

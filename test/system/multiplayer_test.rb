@@ -102,6 +102,36 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector "sync-presence [data-user-id='#{alice.id}'][data-self]"
   end
 
+  test 'a second tab shows the roster without opening a connection of its own' do
+    card('Shared work', 'dev:todo')
+
+    sign_in(page, alice)
+    visit cards_path
+    assert_selector 'sync-presence [data-user-id]', count: 1
+
+    page.driver.with_playwright_page do |leader|
+      follower = leader.context.new_page
+      follower.goto(leader.url)
+
+      # The roster reaches it over BroadcastChannel, replayed by the leader — this tab holds no
+      # presence subscription, so nothing on the wire would ever have told it otherwise. Without
+      # the replay a quiet room leaves a new tab blank indefinitely.
+      follower.wait_for_selector("sync-presence [data-user-id='#{alice.id}']")
+
+      # Two elections, both settled in this browser: the board channel and the presence room.
+      held = leader.evaluate(<<~JS)
+        navigator.locks.query().then((state) =>
+          state.held.filter((lock) => lock.name.startsWith('codaset.')).length
+        )
+      JS
+      assert_equal 2, held, 'presence and the board should hold one lock each, no more'
+
+      # And the roster still says one person, not two: a browser is one presence, however many
+      # tabs it has open.
+      assert_equal 1, follower.query_selector_all('sync-presence [data-user-id]').size
+    end
+  end
+
   test 'a card page follows its own card, and says so when it is deleted' do
     subject = card('Watch me', 'dev:todo')
 
