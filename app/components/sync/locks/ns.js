@@ -21,7 +21,8 @@ import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_componen
 import { subscribe } from '/app/components/sync/runtime/socket.js'
 
 // A third of Sync::Lock::TTL. Two missed refreshes still leave the hold alive, which matters on a
-// connection bad enough to drop one.
+// connection bad enough to drop one. Overridable per element so a test does not have to wait ten
+// seconds to find out whether the thing this module exists for actually runs.
 const REFRESH_MS = 10_000
 
 // Rails names fields `card[title]`. The lock channel's allowlist is the bare attribute.
@@ -38,6 +39,7 @@ WebComponent.register(
       if (!card) return
 
       this.held = null
+      this.refreshMs = Number(this.getAttribute('refresh-ms')) || REFRESH_MS
       this.subscription = subscribe(
         { channel: 'Sync::LockChannel', card_id: card },
         {
@@ -85,7 +87,9 @@ WebComponent.register(
       clearInterval(this.refresh)
       this.held = field
       this.subscription?.perform('claim', { field })
-      this.refresh = setInterval(() => this.subscription?.perform('claim', { field }), REFRESH_MS)
+      this.refresh = setInterval(
+        () => this.subscription?.perform('claim', { field }), this.refreshMs
+      )
     }
 
     fieldOf(element) {

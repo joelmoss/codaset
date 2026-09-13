@@ -103,9 +103,17 @@ class Sync::LockTest < ActiveSupport::TestCase
     assert_empty Sync::Lock.holders(@card)
   end
 
-  test 'the TTL leaves room for a missed refresh' do
-    # A lock that expires inside one refresh interval flickers on a slow connection, which reads as
-    # the other person repeatedly starting and stopping.
-    assert_operator Sync::Lock::TTL, :>, Sync::Lock::REFRESH * 2
+  test 'a hold survives a missed refresh' do
+    # `TTL > REFRESH * 2` is arithmetic, not behaviour — it would pass with the ageing logic
+    # entirely removed. What matters is that a dropped refresh does not drop the lock, because on a
+    # slow connection that reads as the other person repeatedly starting and stopping.
+    Sync::Lock.claim(@card, field: 'title', user_id: @alice)
+
+    advance Sync::Lock::REFRESH * 2
+    assert_equal({ 'title' => @alice }, Sync::Lock.holders(@card), 'one missed refresh dropped it')
+
+    Sync::Lock.claim(@card, field: 'title', user_id: @alice)
+    advance Sync::Lock::TTL + 1.second
+    assert_empty Sync::Lock.holders(@card), 'and it still lapses once nothing refreshes it'
   end
 end

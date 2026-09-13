@@ -223,6 +223,17 @@ WebComponent.register(
     // browser means same session and same viewer, so the only thing left is the URL — and two board
     // tabs on different phases share a subscription, and therefore a leader, while needing entirely
     // different fragments. A mismatch is dropped and the tab fetches for itself.
+    //
+    // **The URL check routes; it does not authenticate.** BroadcastChannel is scoped to the
+    // ORIGIN, not to this app, so the real trust boundary is "who can run script on this origin" —
+    // and a script in another tab, which normally cannot touch this DOM at all, can reach it here.
+    // That is fine while every route on the origin is this app: `/demo` and `/letter_thief` are
+    // both `Rails.env.development?` in config/routes.rb, and nothing else serves foreign content.
+    //
+    // It stops being fine the day this origin serves user-supplied or third-party script. If you
+    // are adding such a route, this path needs a real authenticity check first — and note that a
+    // shared token would have to travel over this same channel to reach followers, so it would
+    // have to come from the server, not from the leader.
     acceptPushedFragment(data) {
       if (data.url !== this.refetchUrl().href) return
 
@@ -261,8 +272,12 @@ WebComponent.register(
       // everything. The sequencer's debounce means a burst of signals during a drag is still one
       // fetch on the other side of this.
       //
-      // Ahead of the shared-fragment wait, not after it: a tab mid-drag must not apply anybody's
-      // render, its own or a leader's, until its own write has landed.
+      // Ahead of the shared-fragment wait, not after it, and the consequence is deliberate: a
+      // fragment broadcast while this tab has a write pending is NOT captured, because the tab is
+      // not listening yet. That looks like a missed optimisation and is the opposite — a fragment
+      // the leader rendered before our write landed would morph our own change back out from under
+      // us, which is precisely what the barrier exists to prevent. Missing it costs one fetch;
+      // taking it would cost the user their drag.
       await settled()
 
       // A follower takes the leader's copy when there is one. The leader never waits — nothing is

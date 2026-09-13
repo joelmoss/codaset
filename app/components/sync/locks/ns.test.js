@@ -60,7 +60,7 @@ function setCurrentUser(id) {
 function render({ card = CARD, me = ME } = {}) {
   setCurrentUser(me)
   document.body.innerHTML = `
-    <sync-locks ${card ? `card="${card}"` : ''}>
+    <sync-locks ${card ? `card="${card}"` : ''} refresh-ms="30">
       <label for="card_title">Title</label>
       <input id="card_title" name="card[title]">
       <label for="card_description">Description</label>
@@ -199,5 +199,45 @@ describe('<sync-locks>', () => {
     await tick()
 
     expect(socket().sent.some((frame) => frame.command === 'unsubscribe')).toBe(true)
+  })
+
+  test('a field you stay in is re-claimed, so it never lapses under you', async () => {
+    // The reason the timer exists. The TTL has to be short or an abandoned field stays busy long
+    // after its editor left, and a short TTL means a field you are still sitting in would lapse
+    // while you think. Nothing else in this file would notice if the interval stopped running.
+    const host = render()
+    await tick(10)
+
+    host.querySelector('#card_title').focus()
+    await tick(110)
+
+    const claims = performed().filter((m) => m.action === 'claim' && m.field === 'title')
+    expect(claims.length).toBeGreaterThan(1)
+  })
+
+  test('blurring stops the refreshing, rather than holding a field nobody is in', async () => {
+    const host = render()
+    await tick(10)
+    host.querySelector('#card_title').focus()
+    await tick(50)
+
+    host.querySelector('#card_title').blur()
+    const after = performed().length
+    await tick(110)
+
+    expect(performed().length).toBe(after)
+  })
+
+  test('leaving the page stops the refreshing too', async () => {
+    const host = render()
+    await tick(10)
+    host.querySelector('#card_title').focus()
+    await tick(50)
+
+    host.remove()
+    const after = performed().length
+    await tick(110)
+
+    expect(performed().length).toBe(after)
   })
 })
