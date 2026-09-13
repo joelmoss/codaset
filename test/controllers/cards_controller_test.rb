@@ -269,6 +269,59 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_nil response.headers['X-Sync-Head']
   end
 
+  test 'a transition that becomes illegal between validation and save is a 422, not a 500' do
+    @card.transition_to!('dev:todo')
+
+    # The race Stateful cannot close on its own: it validates the move against the state it read at
+    # validation time, then records it in `after_save` under a row lock that re-reads. Another
+    # request landing in between can move the card somewhere the queued transition is no longer
+    # legal from — into the terminal state, or onto a type whose graph does not contain it.
+    #
+    # Simulated at the only point that matters, the raise out of after_save. Doing it for real
+    # would need a second connection, and the code under test cannot tell the difference.
+    raiser = Module.new do
+      def transition_to!(...)
+        raise ModelConcerns::Stateful::InvalidTransition, 'someone got there first'
+      end
+    end
+    Card.prepend(raiser)
+
+    begin
+      patch card_path(@card),
+            params: { card: { state: 'dev:doing' } },
+            headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
+    ensure
+      raiser.module_eval { remove_method :transition_to! }
+    end
+
+    # Somebody got there first. Nothing is broken, so nothing should be a 500 — and the sync client
+    # reverts on a 422 exactly as it does for any other rejected write.
+    assert_response :unprocessable_content
+    assert_equal 'dev:todo', @card.reload.current_state, 'the rejected transition must not persist'
+  end
+
+  test 'the race rescue re-renders the form with a message on the HTML path' do
+    @card.transition_to!('dev:todo')
+
+    raiser = Module.new do
+      def transition_to!(...)
+        raise ModelConcerns::Stateful::InvalidTransition, 'someone got there first'
+      end
+    end
+    Card.prepend(raiser)
+
+    begin
+      patch card_path(@card), params: { card: { title: @card.title, state: 'dev:doing' } }
+    ensure
+      raiser.module_eval { remove_method :transition_to! }
+    end
+
+    assert_response :unprocessable_content
+    # Not a bare 422: the person editing gets told what happened.
+    assert_match I18n.t('activerecord.errors.models.card.attributes.state.moved_by_someone_else'),
+                 response.body
+  end
+
   test 'index defaults to phase=dev and renders only dev:* cards' do
     todo  = create_card_in('Dev todo card',  'dev:todo')
     doing = create_card_in('Dev doing card', 'dev:doing')

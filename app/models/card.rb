@@ -84,6 +84,7 @@ class Card < ApplicationRecord
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
   validate :project_matches_organisation
+  validate :type_supports_state
 
   def to_s = title
 
@@ -118,6 +119,27 @@ class Card < ApplicationRecord
     # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
     # session is active — the concern persists whatever this returns without inspecting it.
     def transition_metadata = { actor_id: Current.user&.id }
+
+    # Each type has its own graph, so changing type can strand a card in a state its new workflow
+    # does not contain — a feature in `plan:doing` becoming a bug, whose pipeline has no planning
+    # phase at all. Nothing raises; the card simply becomes immovable, because every transition is
+    # looked up from a `current_state` the graph does not know and finds an empty permitted set.
+    #
+    # Checked against `state` (the pending value if one was assigned, else the persisted one) and
+    # only while the type is actually changing, so an already-stranded row stays saveable rather
+    # than being locked out of every future edit.
+    #
+    # Changing type and state together does not get around it: `pending_state_must_be_reachable`
+    # evaluates the move from `current_state` in the *new* graph, which does not contain it. That
+    # is the honest answer — there is no correct destination for a `plan:doing` bug, so the card
+    # has to be moved into a state both workflows share before its type can change.
+    def type_supports_state
+      return if type.blank?
+      return if !will_save_change_to_type?
+      return if resolved_state_graph.key?(state)
+
+      errors.add(:type, :unsupported_state, state:)
+    end
 
     # Cross-tenant guard: when a card is saved on behalf of a signed-in user, the chosen
     # organisation must be one they belong to. Skipped for jobs/console/seeds where no session

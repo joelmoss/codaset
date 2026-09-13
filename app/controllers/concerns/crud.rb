@@ -65,8 +65,27 @@ module ControllerConcerns::Crud
     def resource_for_create = collection.build(creatable_params)
     def resource_for_update = resource_for_edit.tap { it.assign_attributes updatable_params }
 
-    def save_resource_on_create(...) = @resource.save
-    def save_resource_on_update(...) = @resource.save(...)
+    def save_resource_on_create(...) = save_resource
+    def save_resource_on_update(...) = save_resource(...)
+
+    # A stateful model validates the transition before saving but *records* it in `after_save`,
+    # under a row lock that re-reads the current state. Between those two moments another request
+    # can move the record somewhere the queued transition is no longer legal from — into the
+    # terminal state, or onto a different type whose graph does not contain it. The save then
+    # raises out of the callback and the transaction rolls back, which is right; answering 500 is
+    # not, because nothing is broken. Somebody simply got there first.
+    #
+    # Turning it into an ordinary validation failure means every caller already handles it: the
+    # HTML path re-renders the form with the message, and the sync path gets the 422 it reverts on.
+    # Fixing the race itself would mean taking the lock before validation, which is a change to
+    # Stateful's contract for every host model, to buy nothing a retry does not.
+    def save_resource(...)
+      @resource.save(...)
+    rescue ModelConcerns::Stateful::InvalidTransition
+      @resource.errors.add(:state, :moved_by_someone_else)
+      false
+    end
+
     def validate_resource_on_create(...) = @resource.validate(...)
     def validate_resource_on_update(...) = @resource.validate(...)
 
