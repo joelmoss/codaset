@@ -326,4 +326,45 @@ class StatefulTest < ActiveSupport::TestCase
       end
     end
   end
+
+  # --- with_current_state ---------------------------------------------------------------------
+
+  test 'with_current_state reads every state in one query' do
+    a = StatefulRecord.create!(title: 'Moved').tap { it.transition_to!('pending_submission') }
+    b = StatefulRecord.create!(title: 'Moved twice')
+    b.transition_to!('pending_submission')
+    b.transition_to!('submitted')
+    never = StatefulRecord.create!(title: 'Never moved')
+
+    states = nil
+    assert_queries_count(1) do
+      states = StatefulRecord.with_current_state.order(:title).map(&:current_state)
+    end
+
+    # 'Never moved' falls back to initial_state off a NULL alias rather than going and looking —
+    # the row an inner join would have dropped entirely.
+    assert_equal %w[pending_submission submitted pending], states
+    assert_equal [a.id, b.id, never.id].sort,
+                 StatefulRecord.with_current_state.map(&:id).sort
+  end
+
+  test 'with_current_state returns one row per record, not one per transition' do
+    # The trap the LEFT JOIN condition exists for. Superseded transitions are marked
+    # `most_recent: NULL`, not false, so a condition matching NULL matches all of them.
+    record.transition_to!('pending_submission')
+    record.transition_to!('submitted')
+    record.transition_to!('paid_out')
+
+    assert_equal 3, record.transitions.count
+    # `.to_a.size`, not `.count`: a relation carrying a custom SELECT cannot be counted in SQL.
+    # That is ordinary Rails rather than anything this scope does, and it is why the scope's own
+    # docs point the count at the unscoped relation.
+    assert_equal 1, StatefulRecord.with_current_state.where(id: record.id).to_a.size
+  end
+
+  test 'current_state without the scope still works, so the optimisation is optional' do
+    record.transition_to!('pending_submission')
+
+    assert_equal 'pending_submission', StatefulRecord.find(record.id).current_state
+  end
 end

@@ -9,32 +9,6 @@ someday.
 
 ## Cards
 
-### Remove the N+1 on `current_state` in card lists
-
-**What:** Card lists (`Components::Card::List#render_state_badge`, `Views::Cards::Show`) call
-`current_state` per card, firing one `transitions` query each. Apply the same SQL alias the Kanban
-already uses to fetch the most-recent state in the list query.
-
-**Why:** Pre-existing N+1 (one transition lookup per row). Low urgency today because lists are
-small, but it grows with the dashboard.
-
-**Pros:** Removes the per-row query; the home dashboard and any card list render in a fixed number
-of queries.
-
-**Cons:** Needs a `select(... transitions.to_state AS ...)` alias on the list scope plus a reader
-the badge can use, mirroring the Kanban path. Some care so `current_state`'s `initial_state`
-fallback (no transitions yet) still works.
-
-**Context:** The Kanban already solves this — see `CardsController#kanban_columns_for` aliasing
-`transitions.to_state AS kanban_state` and `Kanban::Board` reading `card.kanban_state`. This change
-did NOT worsen the N+1; it just leaves it where it was.
-
-**Effort:** S
-**Priority:** P3
-**Depends on:** None
-
-**Source:** `/plan-eng-review` TODO-1 (deferred from the per-type workflows PR).
-
 ### Project scoping on the Kanban (`?project_id=`)
 
 **What:** Add an optional `?project_id=` parameter to `/cards` that filters the Kanban
@@ -232,3 +206,16 @@ returned empty and the card became permanently immovable, with nothing raised or
 Shipped as T19. Both are `Syncable` and signal on streams of their own (`org:<id>`, `project:<id>`)
 rather than fanning out through the cards they contain — an organisation with ten thousand cards
 would otherwise pay ten thousand stream entries to change one word.
+
+### Remove the N+1 on `current_state` in card lists
+
+Done. `ModelConcerns::Stateful` gained a `with_current_state` scope that LEFT JOINs the most-recent
+transition and selects it as `preloaded_current_state`, and `current_state` reads that alias when a
+relation selected one. `ControllerConcerns::CardTabs` adds the scope, so the dashboard and the
+org/project card lists render in a fixed number of queries.
+
+The Kanban's `kanban_state` alias was renamed to the same constant and `Kanban::Board` now reads
+`current_state` like everything else, so there is one alias and one reader rather than two.
+
+Guarded by `HomeControllerTest#test_the_dashboard_costs_the_same_number_of_queries...`, which
+asserts the shape (same count at 1 card and at 5) rather than a fixed number.

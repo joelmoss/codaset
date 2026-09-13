@@ -15,7 +15,10 @@ module ControllerConcerns::CardTabs
 
     def load_card_tabs(within: nil)
       @active_tab = params[:tab].presence_in(TABS) || 'assigned'
+      # `with_current_state` because the list renders a state badge per row, and without it that is
+      # one transitions query per card.
       @cards = cards_for(@active_tab, within)
+               .with_current_state
                .includes(:assignee, :creator, :organisation, :project)
                .order(created_at: :desc)
       @tab_counts = TABS.index_with { cards_for(it, within).count }

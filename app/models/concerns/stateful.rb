@@ -68,6 +68,11 @@ module ModelConcerns::Stateful
   # a recoverable runtime condition.
   class InvalidTransition < StandardError; end
 
+  # The column `with_current_state` selects the most-recent state into. Named rather than inlined
+  # because the scope that writes it and the reader that finds it have to agree, and they live at
+  # opposite ends of this file.
+  CURRENT_STATE_ALIAS = 'preloaded_current_state'
+
   class_methods do
     # Declare the state machine for this model.
     #
@@ -81,6 +86,24 @@ module ModelConcerns::Stateful
       has_many :transitions, -> { order(sort_key: :asc) }, # rubocop:disable Rails/InverseOf
                as: :stateable, dependent: :destroy
 
+      # Folds the current state into the row, so a list of N records costs one query instead of
+      # N+1 — `current_state` otherwise fires `find_by(most_recent: true)` per record.
+      #
+      # The join has to be LEFT, and the condition cannot move into `where(transitions: ...)`:
+      # superseded transitions are marked `most_recent: NULL`, not `false` (see
+      # `apply_pending_state_change`), so matching `[true, nil]` would match *every* transition and
+      # return one row per historic state. `most_recent IS TRUE` keeps the one current row, and
+      # `transitions.id IS NULL` keeps records that have never transitioned at all — which is
+      # exactly the case `initial_state` exists for, and the one an inner join would silently drop.
+      #
+      # Do not chain `.count` onto it. A relation carrying a custom SELECT cannot be counted in
+      # SQL — ordinary Rails, not this scope — so count the unscoped relation instead.
+      scope :with_current_state, lambda {
+        left_joins(:transitions)
+          .where('transitions.most_recent IS TRUE OR transitions.id IS NULL')
+          .select("#{table_name}.*, transitions.to_state AS #{CURRENT_STATE_ALIAS}")
+      }
+
       validate :pending_state_must_be_reachable
       after_save :apply_pending_state_change
     end
@@ -90,8 +113,19 @@ module ModelConcerns::Stateful
   def current_transition = transitions.find_by(most_recent: true)
 
   # Derives the current state from the transition history, falling back to `initial_state` when no
-  # transitions exist yet. Never reads from a column.
-  def current_state = current_transition&.to_state || self.class.initial_state
+  # transitions exist yet. Never reads from a stored state column — but it will read an alias a
+  # relation selected for it.
+  #
+  # The preloaded branch is what makes `with_current_state` work without any caller knowing. A list
+  # that adds the scope pays one query; one that forgets pays N and stays correct, so the
+  # optimisation can be added or dropped anywhere without a second code path to keep in step.
+  def current_state
+    if has_attribute?(CURRENT_STATE_ALIAS)
+      return self[CURRENT_STATE_ALIAS] || self.class.initial_state
+    end
+
+    current_transition&.to_state || self.class.initial_state
+  end
 
   # The state graph applicable to *this* record. Defaults to the class-level graph; host models
   # with per-record graphs (e.g. one graph per `type`) override this to resolve the right one. The
