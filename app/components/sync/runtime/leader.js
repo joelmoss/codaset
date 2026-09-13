@@ -46,6 +46,8 @@ export class Leader {
   #channel = null
   #released = null
   #isLeader = false
+  #controller = null
+  #generation = 0
 
   constructor({
     name = DEFAULT_CHANNEL,
@@ -70,6 +72,10 @@ export class Leader {
   // Starts listening, and stands for election. Returns immediately: leadership arrives later, via
   // onElected, if and when the lock becomes available.
   start() {
+    // Bumped on every start and every stop, and captured by the election callback below. See
+    // `stop()` for what it is defending against.
+    const generation = ++this.#generation
+
     this.#channel = this.channelFactory(this.name)
     this.#channel.onmessage = (event) => {
       // A leader ignores its own fan-out. BroadcastChannel does not deliver to the sender, but a
@@ -91,8 +97,19 @@ export class Leader {
       return this
     }
 
+    // An AbortSignal is the only way to withdraw a request that is still *queued*. Without it a
+    // tab that stops while waiting stays in the queue, is handed the lock whenever the holder
+    // leaves, and then holds it forever — because nothing is left alive to release it. Every live
+    // tab queued behind that corpse waits on it permanently.
+    this.#controller = new AbortController()
+
     this.locks
-      .request(this.name, () => {
+      .request(this.name, { signal: this.#controller.signal }, () => {
+        // What the signal cannot cover: a lock manager that ignores it, and the gap between the
+        // browser choosing this request and `stop()` running. Returning undefined here releases
+        // the lock immediately, which is what a dead tab should do with it.
+        if (generation !== this.#generation) return undefined
+
         this.#isLeader = true
         this.onElected()
         // Held until this promise settles, which is when `stop()` is called or the tab dies. The
@@ -120,6 +137,11 @@ export class Leader {
   }
 
   stop() {
+    // Invalidates any election still in flight. `#released` only exists once the lock has been
+    // *granted*, so it is no help at all to a follower that is still queued — and a follower is
+    // the common case, since there is only ever one leader.
+    this.#generation += 1
+
     if (this.#isLeader) {
       this.#isLeader = false
       this.onDemoted()
@@ -127,6 +149,8 @@ export class Leader {
 
     this.#released?.()
     this.#released = null
+    this.#controller?.abort()
+    this.#controller = null
     this.#channel?.close()
     this.#channel = null
   }

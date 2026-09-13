@@ -12,12 +12,25 @@ function fakeLocks() {
 
   return {
     held,
-    async request(name, callback) {
+    // Both real signatures: request(name, callback) and request(name, options, callback).
+    async request(name, optionsOrCallback, maybeCallback) {
+      const callback = maybeCallback ?? optionsOrCallback
+      const signal = maybeCallback ? optionsOrCallback?.signal : undefined
+
       if (held.has(name)) {
-        // Queue behind the current holder, the way the real API does.
-        await new Promise((resolve) => {
-          queued.set(name, [...(queued.get(name) ?? []), resolve])
+        // Queue behind the current holder, the way the real API does. An abort while queued both
+        // rejects *and leaves the queue* — leaving a dead resolver in it would mean the next
+        // release wakes nobody, which is a different wedge from the one under test.
+        let wake
+        const waited = new Promise((resolve, reject) => {
+          wake = resolve
+          signal?.addEventListener('abort', () => {
+            queued.set(name, (queued.get(name) ?? []).filter((fn) => fn !== wake))
+            reject(new Error('AbortError'))
+          })
         })
+        queued.set(name, [...(queued.get(name) ?? []), wake])
+        await waited
       }
 
       const promise = callback()
@@ -196,5 +209,32 @@ describe('Leader', () => {
     expect(leader.isLeader).toBe(false)
     await tick(5)
     expect(locks.held.size).toBe(0)
+  })
+
+  test('a tab that stops while queued never takes the lock it is waiting for', async () => {
+    // The leak: `#released` only exists once the lock is *granted*, so it does nothing for a
+    // follower still in the queue. Left there, it is handed the lock when the holder leaves and
+    // then holds it forever, because nothing is alive to release it — and every live tab queued
+    // behind it waits permanently.
+    const locks = fakeLocks()
+    const name = `codaset.sync.test.${Math.random()}`
+    const elected = []
+
+    const first = new Leader({ locks, name, onElected: () => elected.push('first') }).start()
+    await tick()
+
+    const leaving = new Leader({ locks, name, onElected: () => elected.push('leaving') }).start()
+    await tick()
+    leaving.stop()
+
+    const live = new Leader({ locks, name, onElected: () => elected.push('live') }).start()
+    await tick()
+
+    first.stop()
+    await tick(10)
+
+    expect(elected).toEqual(['first', 'live'])
+    expect(live.isLeader).toBe(true)
+    live.stop()
   })
 })
