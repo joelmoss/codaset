@@ -50,6 +50,29 @@ jobs:
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
+  # 92 tests that nothing was running. They go through Proscenium's own bundler plugin, which
+  # needs bundler on PATH to locate the gem — hence Ruby here as well as bun.
+  js_test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Set up bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run JS tests
+        run: bun test
+
   test:
     runs-on: ubuntu-latest
 
@@ -120,6 +143,26 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+
+      # This job passed vacuously until now — test/system/ was empty. It drives two real Chromium
+      # browsers over a real WebSocket, so it needs both bun (for Proscenium's assets and the
+      # playwright CLI the driver shells out to) and the browser itself.
+      - name: Set up bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      # Keyed on the lockfile, so a Playwright bump invalidates it and a rerun does not
+      # re-download 94MB every time.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install Chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run System Tests
         env:
