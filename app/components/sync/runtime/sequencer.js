@@ -20,17 +20,32 @@
 // mode in this design with no self-correcting path — see the ordering argument in
 // app/controllers/concerns/sync_fragment.rb.
 //
-//         signal ──▶ differs? ──no──▶ drop
-//                       │
-//                      yes
-//                       ▼
-//                 debounce 60ms ──▶ fetch (one in flight, newest wins)
-//                       ▲                       │
-//                       │                   ┌───┴────┬──────────┐
-//                    backoff ◀── throw ──  ok      gone     signed-out
-//                                            │        │           │
-//                                     adopt heads   stop      reload
-//                                      + morph
+//                     signal / heads transmit
+//                              │
+//                              ▼
+//                    id === held stream id ?
+//                       ╱               ╲
+//                    yes                 no          (newer OR lower — both refetch)
+//                     │                   │
+//                   drop            await pending writes      ← the drag barrier
+//                                         │
+//                                   debounce 60ms
+//                                   + 500ms floor             ← burst rationing
+//                                         │
+//                                    one fetch in flight
+//                                    (AbortController, newest wins)
+//                                         │
+//                      ┌──────────────────┼──────────────────┐
+//                     ok                 404             redirect/401
+//                      │                  │                   │
+//              adopt heads from        gone             signed out
+//              the FRAGMENT,        (terminal)            reload
+//              then morph
+//                      │
+//                 throw ⇒ backoff, 'offline' after 3, keep retrying
+//
+// The held id is written only by the `ok` branch, from the fragment itself. Every other arrow
+// either leaves it alone or stops.
 export class Sequencer {
   #held = new Map()
   #timer = null

@@ -16,6 +16,23 @@
 #     include ModelConcerns::Syncable
 #   end
 #
+# ## Where a signal comes from
+#
+#   card.update(title:, state:)
+#        │
+#        ├── after_save (this concern) ─────────┐
+#        │                                      │
+#        └── Stateful's after_save               ├──▶ Sync::Buffer  ── merge by record
+#             └── transitions.create!            │        │
+#                  └── Transition's after_create ┘        │
+#                                                         ▼
+#                                          after_all_transactions_commit
+#                                                         │
+#                                            XADD + publish, ONCE per stream
+#
+# Three arrows into the buffer, one broadcast out. The merge is what makes that true, and it is
+# also what makes the include-order of Stateful and Syncable irrelevant.
+#
 # ## Callback ordering does not matter
 #
 # Entries are added from inside the transaction and merge by record, so whichever contributor

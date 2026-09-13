@@ -58,6 +58,34 @@ are ours under every option.
 
 ## The central design decision: broadcast signals, not HTML
 
+```
+  A's browser              server                    B's browser
+       │                     │                            │
+       │  PATCH /cards/1     │                            │
+       ├────────────────────▶│                            │
+       │                     │ commit ──┐                 │
+       │   204 No Content    │          │                 │
+       │◀────────────────────┤          ▼                 │
+       │                     │    XADD cards:org:x        │
+       │                     │      => "1757…-7"          │
+       │                     │          │                 │
+       │                     │          │  {stream, head} │   a signal, not HTML
+       │                     │          ├────────────────▶│
+       │                     │          │                 │  held "1757…-3" ≠ "1757…-7"
+       │                     │          │                 │
+       │                     │  GET /cards?sync_fragment=1│
+       │                     │◀───────────────────────────┤   B fetches its OWN render
+       │                     │                            │
+       │                     │  <sync-stream heads=…>     │
+       │                     ├───────────────────────────▶│
+       │                     │                            │  morph children, adopt heads
+```
+
+The signal is a few dozen bytes and identical for everyone. The HTML is per-viewer, and each client
+asks for its own — which is what keeps `creator_label` rendering "you" to the right person, and a
+per-session CSRF token out of everybody else's page.
+
+
 The server never ships state diffs or rendered fragments. It broadcasts a tiny signal —
 *"stream `cards:org:abc` is now at id `1757...-0`"* — and every client that cares re-fetches its own
 authoritative HTML and morphs it into the DOM.
@@ -138,6 +166,32 @@ Each silently breaks the feature and costs hours to diagnose.
 Also `bun add idiomorph` (0.8.0, public npm registry, so `.npmrc`'s `@rubygems` scope is unaffected).
 
 ## Phase 1 — Stream ids on Redis Streams (no migration)
+
+Streams are named as the exact dual of `Card.visible_to`. A card publishes to precisely the streams
+the people who may read it subscribe to, and the asymmetry in the middle is the part that is easy to
+get wrong:
+
+```
+  a card WITH an organisation          a card with NO organisation (an orphan)
+  ───────────────────────────          ──────────────────────────────────────
+        cards:org:<org_id>                 cards:user:<creator_id>
+              ▲                            cards:user:<assignee_id>
+              │                                      ▲
+     every member of that org                        │
+     — including, deliberately,             only those two people
+     nobody else, even an assignee
+     who is not a member
+
+  a viewer subscribes to:  cards:org:<id> for every membership
+                         + cards:user:<their own id>
+```
+
+An org card publishes only to the org stream **even when it has an assignee**, because `visible_to`
+does not grant an assignee access to an org card in an org they do not belong to. Only orphans route
+by person. Get that backwards in either direction and you either leak a card or silently stop
+delivering one, which is why the two halves are tested against `visible_to` itself rather than
+against each other.
+
 
 Each stream is a Redis Stream. Every synced write does one `XADD`, whose server-generated
 `<ms>-<seq>` entry id **is** the version: monotonic per stream, time-ordered, allocated by Redis.
@@ -357,6 +411,35 @@ app/components/sync/
     **NOT OURS TO WRITE — Idiomorph 0.8.0 already does it**, fallback included (`moveBefore()` in
     `idiomorph.esm.js`). Verified by reading the dist, not assumed. All we owe it is stable ids,
     which is Phase 0 blocker 3.
+```
+                     signal / heads transmit
+                              │
+                              ▼
+                    id === held stream id ?
+                       ╱               ╲
+                    yes                 no          (newer OR lower — both)
+                     │                   │
+                   drop            await pending writes      ← the drag barrier
+                                         │
+                                   debounce 60ms
+                                   + 500ms floor             ← burst rationing
+                                         │
+                                    one fetch in flight
+                                    (AbortController, newest wins)
+                                         │
+                      ┌──────────────────┼──────────────────┐
+                     ok                 404             redirect/401
+                      │                  │                   │
+              adopt heads from        gone             signed out
+              the FRAGMENT,        (terminal)            reload
+              then morph
+                      │
+                 throw ⇒ backoff, `offline` after 3, keep retrying
+```
+
+**The held id is written only by the `ok` branch, from the fragment itself.** Every other arrow
+either leaves it alone or stops. That is the invariant the whole design rests on.
+
 - **`sequencer.js`** — ~~id newer than held → refetch; older or equal → drop; lower than held →
   refetch~~ **REVISED — that rule contradicted itself** ("older or equal → drop" and "lower than
   held → refetch" are the same case). The resolution is direction-blind: **`id !== held` → refetch,
@@ -928,7 +1011,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV9
   - Files: `app/channels/sync/presence_tracking.rb`, `app/components/sync/presence/ns.js`
   - Verify: stop heartbeats, assert the entry ages out
-- [ ] **T10 (P1, human: ~10min / CC: ~2min)** — tests — Document `WIP=1 PARALLEL_WORKERS=1`
+- [x] **T10 (P1, human: ~10min / CC: ~2min)** — tests — Document `WIP=1 PARALLEL_WORKERS=1` — **DONE, and superseded.** `bin/dev test` loads `.env.local` itself, so no flags are needed at all; CLAUDE.md documents the entrypoint rather than the workaround.
   - Surfaced by: prior learning `codaset-tests-need-WIP` (confidence 9/10)
   - Files: `docs/realtime-sync-plan.md`, `CLAUDE.md`
   - Verify: `WIP=1 PARALLEL_WORKERS=1 bin/rails test` runs clean
@@ -984,11 +1067,11 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Test Issue 12 — `navigator.locks` is null under happy-dom
   - Files: `app/components/sync/runtime/leader.js`, `test/system/`
   - Verify: fan-out against real BroadcastChannel; election against the fake; one browser scenario
-- [ ] **T24 (P2, human: ~2h / CC: ~15min)** — docs — 3 plan diagrams + 4 inline diagram sites
+- [x] **T24 (P2, human: ~2h / CC: ~15min)** — docs — 3 plan diagrams + 4 inline diagram sites — **DONE**
   - Surfaced by: Architecture Issue 6 — zero diagram characters in 564 lines
   - Files: `docs/realtime-sync-plan.md`, `syncable.rb`, `sync/buffer.rb`, `sync/streams.rb`, `sequencer.js`
   - Verify: the duality diagram shows the 2A arrow explicitly
-- [ ] **T25 (P3, human: ~20min / CC: ~5min)** — TODOS — Close the stale P1, add the DOM-ops entry
+- [x] **T25 (P3, human: ~20min / CC: ~5min)** — TODOS — Close the stale P1, add the DOM-ops entry — **DONE**
   - Surfaced by: Step 0 TODOS cross-reference + TODO 3
   - Files: `TODOS.md`
   - Verify: no entry claims `collection = Card.all`
