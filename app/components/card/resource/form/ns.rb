@@ -8,8 +8,16 @@ module Components
 
     prop :card, ::Card, :positional
 
+    # Every field this form renders. The values are embedded as they were rendered, so the write
+    # can tell an edit from an untouched field — see ControllerConcerns::FieldLevelWrites for why
+    # that distinction is the whole point.
+    BASELINE_ATTRIBUTES = %i[
+      title type description organisation_id project_id assignee_id state
+    ].freeze
+
     def view_template
       form_with model: @card do |form|
+        render_baseline
         if @card.errors.any?
           ul do
             @card.errors.full_messages.each { |msg| li { msg } }
@@ -55,6 +63,24 @@ module Components
     end
 
     private
+
+      # Rendered values, verbatim, under a key nothing permits — the controller reads it
+      # out-of-band with `params.dig`, so it can never be assigned to the record by accident.
+      #
+      # Only for a persisted card: there is nothing to clobber on create, and `state` on a new
+      # record is the initial state rather than anything the user saw.
+      #
+      # `.to_s` on both sides of the comparison. A nil `assignee_id` has to render as "" because
+      # that is what the select submits for "Unassigned"; rendering nil would make every unchanged
+      # blank look like an edit and reintroduce the clobber it exists to stop.
+      def render_baseline
+        return if @card.new_record?
+
+        BASELINE_ATTRIBUTES.each do |attribute|
+          input(type: 'hidden', name: "card[_baseline][#{attribute}]",
+                value: @card.public_send(attribute).to_s)
+        end
+      end
 
       def organisations
         @organisations ||= Current.user.organisations.order(:name).to_a
