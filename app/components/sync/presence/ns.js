@@ -52,6 +52,9 @@ WebComponent.register(
       // backgrounded leader cannot let anyone age out of the room while a visible tab is open.
       this.leader = new Leader({
         name: LEADER_PREFIX + subscriptionKey(this.params),
+        // Replay on, unlike <sync-stream>: a roster exists nowhere but this channel, so a tab that
+        // opens into a quiet room has no other way to learn who is here.
+        replay: true,
         onMessage: (data) => this.apply(data),
         onElected: () => this.subscribeToRoom(),
         onDemoted: () => {

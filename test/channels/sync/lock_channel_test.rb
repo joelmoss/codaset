@@ -111,6 +111,15 @@ class Sync::LockChannelTest < ActionCable::Channel::TestCase
     assert_empty Sync::Lock.holders('')
   end
 
+  test 'a tab that never focused anything still unsubscribes cleanly' do
+    # The common case: someone opens a card, reads it, closes it. `@held` was never initialised,
+    # and `unsubscribed` iterates it.
+    subscribe(card_id: @card.id)
+
+    assert_nothing_raised { unsubscribe }
+    assert_empty Sync::Lock.holders(@card.id)
+  end
+
   test 'subscribing broadcasts the current holders, so a late arrival is not blind' do
     assert_broadcast_on("locks:card:#{@card.id}", type: 'locks', fields: {}) do
       subscribe(card_id: @card.id)

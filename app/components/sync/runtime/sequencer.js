@@ -57,6 +57,7 @@ export class Sequencer {
   #status = 'live'
   #stopped = false
   #lastRunAt = 0
+  #authoritative = false
 
   // `fetchFragment(signal)` resolves to one of:
   //   { status: 'ok', heads: { stream: id }, html }  — the authoritative replacement
@@ -123,7 +124,14 @@ export class Sequencer {
   // path calls this; it exists because a commit whose XADD never landed produces no signal at all,
   // so no transport can surface it.
   resync() {
-    if (!this.#stopped) this.#schedule(0)
+    if (this.#stopped) return
+
+    // Marks the next run as one that must reach the server. A reconcile exists precisely because a
+    // commit whose XADD never landed produces no signal at all, so nothing on the wire can be
+    // trusted to reveal it — including anything another tab is willing to hand over. A reconcile
+    // satisfied from a cache is not a reconcile.
+    this.#authoritative = true
+    this.#schedule(0)
   }
 
   stop() {
@@ -174,9 +182,14 @@ export class Sequencer {
     // Stays 'offline' across retries rather than flickering back to 'syncing' each attempt.
     if (this.#status === 'live') this.#setStatus('syncing')
 
+    // Consumed here rather than in `resync`, so a reconcile coalesced with a signal-driven run
+    // still forces that run to the server. Erring toward one honest fetch.
+    const authoritative = this.#authoritative
+    this.#authoritative = false
+
     let result
     try {
-      result = await this.fetchFragment(controller.signal)
+      result = await this.fetchFragment(controller.signal, { authoritative })
     } catch (error) {
       if (token !== this.#token) return // superseded; an abort is not a failure
       this.#fail(error)

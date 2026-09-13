@@ -673,4 +673,49 @@ describe('<sync-stream>', () => {
     expect(statuses).not.toContain('offline')
     expect(host.sequencer.status).toBe('live')
   })
+
+  test('a reconcile goes to the server, never to another tab', async () => {
+    // The one run that exists because a write's signal may never have arrived at all. Another tab
+    // is no likelier to have heard that signal than this one, so taking its copy would answer the
+    // question with the same silence that raised it.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    host.sequencer.resync()
+    await tick(5)
+    host.receiveFromLeader({
+      type: 'sync-fragment',
+      url: host.refetchUrl().href,
+      heads: { 'cards:org:a': '9-9' },
+      html: '<article id="card-1">from a tab that heard no more than we did</article>'
+    })
+    await tick(700)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+    expect(host.sequencer.heads['cards:org:a']).toBe('2-0')
+  })
+
+  test('an ordinary follower run still prefers the leader copy', async () => {
+    // The bypass is scoped to reconciles; it must not have turned sharing off everywhere.
+    const host = render({ 'cards:org:a': '1-0' })
+    await tick(10)
+    fetches.length = 0
+    follow(host)
+
+    signal()
+    await tick(80)
+    host.receiveFromLeader({
+      type: 'sync-fragment',
+      url: host.refetchUrl().href,
+      heads: { 'cards:org:a': '2-0' },
+      html: '<article id="card-1">shared</article>'
+    })
+    await tick(60)
+
+    expect(fetches.length).toBe(0)
+    expect(host.querySelector('#card-1').textContent).toBe('shared')
+  })
 })
