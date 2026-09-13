@@ -363,6 +363,29 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/id="sync-status-offline".*?<time[^>]+datetime="/m, response.body)
   end
 
+  test 'a viewer in two organisations is live to changes in both' do
+    # The single-head version of this element would have left a two-org viewer watching one of them
+    # and silently blind to the other — and silence is indistinguishable from "nothing happened".
+    sign_in_as(users(:two)) # acme + globex
+
+    get cards_path
+    before = sync_stream_heads(response.body)
+
+    acme = "cards:org:#{organisations(:acme).id}"
+    globex = "cards:org:#{organisations(:globex).id}"
+    assert_includes before.keys, acme
+    assert_includes before.keys, globex
+
+    Card.create!(title: 'Globex work', type: :feature, creator: users(:two),
+                 organisation: organisations(:globex))
+
+    get cards_path
+    after = sync_stream_heads(response.body)
+
+    assert_not_equal before[globex], after[globex], 'the globex head never moved'
+    assert_equal before[acme], after[acme], 'a globex write must not move the acme head'
+  end
+
   test 'index defaults to phase=dev and renders only dev:* cards' do
     todo  = create_card_in('Dev todo card',  'dev:todo')
     doing = create_card_in('Dev doing card', 'dev:doing')

@@ -995,7 +995,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Test Issue 11 + outside voice OV1
   - Files: `app/controllers/concerns/field_level_writes.rb`, `app/components/card/resource/form/ns.rb`
   - Verify: 6 attrs × 2 directions, the 422-retry cycle, duplicate `project_id`, disabled select
-- [ ] **T6 (P1, human: ~2h / CC: ~15min)** — sync runtime — Plural streams/heads + head Map
+- [x] **T6 (P1, human: ~2h / CC: ~15min)** — sync runtime — Plural streams/heads + head Map — **DONE**
   - Surfaced by: Architecture Issue 1 — plan:310 vs plan:359
   - Files: `app/components/sync/stream/ns.{rb,js}`, `app/components/sync/runtime/sequencer.js`
   - Verify: `users(:two)` sees changes from both acme and globex
