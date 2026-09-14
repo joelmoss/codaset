@@ -369,6 +369,7 @@ app/components/sync/
   runtime/    protocol.js  socket.js  sequencer.js  morph.js  writes.js  leader.js  (+ .test.js)
   stream/     ns.rb  ns.js  ns.test.js          # <sync-stream> — the entry point
   presence/   ns.rb  ns.js  ns.module.css  ns.test.js
+  locks/      ns.rb  ns.js  ns.module.css  ns.test.js   # <sync-locks> — soft field locks
 ```
 
 `runtime/` has no `ns.rb`; if `bin/rails zeitwerk:check` objects, add an `ignore` for it.
@@ -799,6 +800,15 @@ Each step is shippable; the early ones need no server work.
   own fragment. Also: a hidden tab releases the lock, since a throttled background leader would
   leave visible followers waiting blind on the five-minute reconcile.
 
+  **Both of those since collapsed too (2026-09-14).** `<sync-presence>` follows as well, so a
+  duplicate tab holds no subscription and therefore no socket — Action Cable connects lazily, on
+  the first `subscriptions.create`. And a leader publishes the fragment it rendered, so followers
+  on the same URL take that copy instead of fetching their own. The ordering rule survives it:
+  `heads` and `html` travel together and the sequencer still morphs before it adopts, with a URL
+  check because two board tabs on different phases share a leader while needing different
+  fragments. A reconcile is the exception and always reaches the server, since another tab is no
+  likelier to have heard a signal that never arrived.
+
 Add `TODOS.md` entries for the deferred items (soft-lock UI, DOM-op fast path,
 fractional indexing, extending sync to organisations/projects, and the pre-existing `type` × `state`
 graph hazard where a concurrent type change can leave a card in a state absent from its own graph),
@@ -1098,7 +1108,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: outside voice OV10
   - Files: scratch branch
   - Verify: subscribe, reconnect and resubscribe work against this server; record the answer
-- [x] **T22 (P2, human: ~4h / CC: ~25min)** — presence/lock — Injectable clock + TTL matrix — **DONE for presence.** The key-expiry claim is NOT testable through the injected clock (Redis enforces it against its own), so it lives in the store contract with one real 1.2s sleep, proven on both adapters. `Sync::Lock` is not built — see the soft-lock entry in TODOS.
+- [x] **T22 (P2, human: ~4h / CC: ~25min)** — presence/lock — Injectable clock + TTL matrix — **DONE for presence.** The key-expiry claim is NOT testable through the injected clock (Redis enforces it against its own), so it lives in the store contract with one real 1.2s sleep, proven on both adapters. `Sync::Lock` built 2026-09-14, with `Sync::LockChannel` and `<sync-locks>`; it shares this clock.
   - Surfaced by: Test Issue 10
   - Files: `app/models/sync/{presence,lock}.rb` + tests
   - Verify: TTL expiry, multi-tab dedupe, ghost ageing, restart
