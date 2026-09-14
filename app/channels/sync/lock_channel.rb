@@ -35,7 +35,7 @@ module Sync
       # Every field this connection was holding, not just the focused one. A closed tab blurs
       # nothing, and waiting a full TTL to release what we already know is gone is the difference
       # between "Alex is editing this" meaning something and meaning nothing.
-      @held.to_a.each { Lock.release(@card_id, field: it, user_id: current_user.id) }
+      @held.to_a.each { Lock.release(@card_id, field: it, **holder) }
       broadcast_holders
     end
 
@@ -44,7 +44,7 @@ module Sync
       return if field.nil?
 
       held << field
-      Lock.claim(@card_id, field:, user_id: current_user.id)
+      Lock.claim(@card_id, field:, **holder)
       broadcast_holders
     end
 
@@ -53,13 +53,19 @@ module Sync
       return if field.nil?
 
       held.delete(field)
-      Lock.release(@card_id, field:, user_id: current_user.id)
+      Lock.release(@card_id, field:, **holder)
       broadcast_holders
     end
 
     private
 
       def held = @held ||= Set.new
+
+      # Identifies this connection's holds, so a second tab of the same person releasing a field
+      # does not release theirs. Distinct per subscription, exactly like presence.
+      def holder = { user_id: current_user.id, connection_id: }
+
+      def connection_id = @connection_id ||= SecureRandom.uuid
 
       def permitted_field(data)
         return nil if @card_id.nil?
