@@ -18,12 +18,19 @@ module Sync
   # So this buys one thing: advance warning. Two people who want the same field still resolve
   # last-write-wins, but they can see it coming instead of discovering it afterwards.
   #
-  # ## Keyed on the person, not the connection
+  # ## Keyed on the connection, reported by person
   #
-  # Presence keys members by `user_id:connection_id`, because two tabs really are two watchers.
-  # A lock is the opposite: opening a second tab must not lock you out of a field you already hold
-  # in the first. So the member is the field and the person, and a second claim by the same person
-  # is the same claim with a fresher score.
+  # The member is `field:user_id:connection_id` and `holders` reports `field => user_id`, which
+  # separates two things that look like one.
+  #
+  # Keying on the person alone was the first attempt, so that a second tab could not lock you out
+  # of a field you already held. It cannot anyway — `<sync-locks>` never marks a hold whose holder
+  # is you — and it cost something real: two tabs of yours in the same field shared ONE member, so
+  # blurring or closing either told everyone else the field was free while the other tab was still
+  # in it. The warning came back only on the next refresh, up to a full interval later.
+  #
+  # Reporting by person is what keeps the display right: three members for one field (your two tabs
+  # and somebody else's) still name one holder, and it is the earliest.
   #
   # ## Why the TTL is short
   #
@@ -43,28 +50,29 @@ module Sync
       # bare `to: :Presence` resolves against the singleton class and raises at call time.
       delegate :now, to: :'Sync::Presence'
 
-      # Takes, or renews, one person's hold on one field.
-      def claim(card_id, field:, user_id:)
-        Store.mark(key(card_id), member(field, user_id), at: now, ttl: TTL.to_i)
+      # Takes, or renews, one connection's hold on one field.
+      def claim(card_id, field:, user_id:, connection_id:)
+        Store.mark(key(card_id), member(field, user_id, connection_id), at: now, ttl: TTL.to_i)
         nil
       end
 
-      # Gives it back on blur. Everything else relies on ageing out.
-      def release(card_id, field:, user_id:)
-        Store.forget(key(card_id), member(field, user_id))
+      # Gives it back on blur. Releases only this connection's hold, so another tab of the same
+      # person keeps theirs. Everything else relies on ageing out.
+      def release(card_id, field:, user_id:, connection_id:)
+        Store.forget(key(card_id), member(field, user_id, connection_id))
         nil
       end
 
       # `{ field => user_id }` for every field currently held, stale holds dropped as a side effect
       # of the read.
       #
-      # One holder per field. The store returns oldest first and `to_h` keeps the LAST of a
-      # repeated key, so reversing first makes the *earliest* live holder win — otherwise the
-      # warning would flip to whoever focused most recently, and two people arriving together
-      # would make it flicker between them.
+      # One holder per field, named by person rather than by connection. The store returns oldest
+      # first and `to_h` keeps the LAST of a repeated key, so reversing first makes the *earliest*
+      # live holder win — otherwise the warning would flip to whoever focused most recently, and
+      # two people arriving together would make it flicker between them.
       def holders(card_id)
         Store.members(key(card_id), since: now - TTL)
-             .map { it.split(':', 2) }
+             .map { it.split(':', 3).first(2) }
              .reverse
              .to_h
       end
@@ -73,9 +81,9 @@ module Sync
 
       private
 
-        # Field names are `[a-z_]`, so `:` cannot appear in the first half and a plain split is
-        # unambiguous even though the second half is a UUID.
-        def member(field, user_id) = "#{field}:#{user_id}"
+        # Field names are `[a-z_]` and both ids are UUIDs, so `:` appears nowhere inside a part and
+        # the split is unambiguous.
+        def member(field, user_id, connection_id) = "#{field}:#{user_id}:#{connection_id}"
     end
   end
 end
