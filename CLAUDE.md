@@ -138,6 +138,28 @@ which mixes in Proscenium asset sideloading + CSS modules + Phlexible's auto-lay
 instance variables flow into views via `Phlexible::Rails::ControllerVariables` + the
 `controller_variable :name` declaration in the view class.
 
+### Real-time sync
+
+Read `docs/realtime-sync-plan.md` before changing anything under `app/components/sync/`,
+`app/models/sync/` or `app/channels/sync/` — the design intent is documented there and in the file
+headers, and most of it is load-bearing rather than stylistic.
+
+The shape in one paragraph: a write appends to a Redis stream and broadcasts a tiny **signal**, and
+every client refetches **its own** render of the same action with `sync_fragment=1` and morphs it in.
+Nothing broadcasts HTML except the presence stack and the lock roster, both of which are
+viewer-independent by construction. The one invariant everything rests on: a client adopts a stream
+id only from a fragment it actually rendered, and only after the morph succeeded.
+
+Per-browser rather than per-tab, via `runtime/leader.js` and the Web Locks API: one tab holds each
+channel subscription and fans messages out over `BroadcastChannel`, and publishes the fragment it
+rendered so followers on the same URL do not refetch. A duplicate tab therefore holds no
+subscription and opens no WebSocket at all. Election is keyed on the subscription params, so a board
+tab and a card tab never share a leader.
+
+`Sync::Lock` and `<sync-locks>` mark fields somebody else is editing. **Advisory only** — no
+controller consults a lock, nothing is disabled, and the marker sits on the label rather than the
+control so it cannot read as "you may not type here".
+
 ## Conventions
 
 These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`). Read the file —
