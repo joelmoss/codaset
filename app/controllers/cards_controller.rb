@@ -7,19 +7,26 @@ class CardsController < ApplicationController
 
   syncs :index, :show
 
-  # Workflow phases shown as Kanban boards, in pipeline order. Each combines with LANES to form the
-  # column states, e.g. "deploy:staging" + "todo" => "deploy:staging:todo".
-  PHASES = %w[plan dev qa deploy:staging deploy:production].freeze
-  LANES  = %w[todo doing done].freeze
   PER_COLUMN_LIMIT = 50
 
-  KanbanColumn = Data.define(:state, :cards, :total)
+  KanbanColumn = Data.define(:lane, :cards, :total)
 
+  # The board shows one project's workflow, because that is the only scope a set of pipelines
+  # exists in. A pipeline is a row owned by a project and its name is editable, so a board keyed
+  # on the name across projects would move cards between boards on a rename and merge two
+  # projects' unrelated `review` pipelines into one column.
+  #
+  # Landing with no project picks up where the viewer left off, and only asks when it genuinely
+  # cannot know — see `resolve_board_project`.
   def index
-    @phase          = params[:phase].presence_in(PHASES) || 'dev'
-    @project        = scoped_project
-    @projects       = selectable_projects
-    @kanban_columns = kanban_columns_for(@phase)
+    @projects = selectable_projects
+    @project = resolve_board_project
+    return render_project_picker if @project.nil?
+
+    session[:board_project_id] = @project.id
+    @pipelines = @project.pipelines.active.in_order.to_a
+    @pipeline  = resolve_board_pipeline
+    @kanban_columns = @pipeline ? kanban_columns_for(@pipeline) : []
   end
 
   # A sync client refetches its own fragment off the broadcast, so it has no use for a response
@@ -79,19 +86,23 @@ class CardsController < ApplicationController
 
     def location_after_save = @resource
 
-    # Builds one KanbanColumn per workflow lane (todo/doing/done) for the given phase.
-    # Each column carries up to PER_COLUMN_LIMIT cards plus a total count for the badge.
-    # The select aliases transitions.to_state as kanban_state to avoid the N+1 that
-    # current_state would trigger via Stateful#current_transition.
-    def kanban_columns_for(phase)
-      LANES.map do |lane|
-        state = "#{phase}:#{lane}"
+    # One column per lane, for one pipeline. Each carries up to PER_COLUMN_LIMIT cards plus a
+    # total for the badge.
+    #
+    # Filtered on `pipeline_id`, not on a pipeline name: the row is the identity, so renaming a
+    # pipeline relabels the board rather than emptying it.
+    #
+    # Closed cards are excluded. They keep a position so reopening can restore it, but they are
+    # not work in progress and a board is a list of work in progress.
+    def kanban_columns_for(pipeline)
+      Card::BOARD_LANES.map do |lane|
         scope = board_scope.joins(:transitions)
-                           .where(transitions: { most_recent: true, to_state: state })
+                           .where(transitions: { most_recent: true, to_state: lane,
+                                                 pipeline_id: pipeline.id })
 
         # The same alias `with_current_state` uses, so the board reads `current_state` like
         # everything else. This scope cannot use that scope — it needs an inner join filtered to
-        # one state, which is the column doing double duty as both the filter and the value.
+        # one lane, which is the column doing double duty as both the filter and the value.
         cards = scope.select("cards.*, transitions.to_state AS #{Card::CURRENT_STATE_ALIAS}")
                      .order(created_at: :desc)
                      .limit(PER_COLUMN_LIMIT)
@@ -99,36 +110,46 @@ class CardsController < ApplicationController
 
         total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
-        KanbanColumn.new(state:, cards:, total:)
+        KanbanColumn.new(lane:, cards:, total:)
       end
     end
 
     def collection = Card.visible_to(Current.user)
 
-    # The board's scope: everything the viewer can see, optionally narrowed to one project.
-    # Separate from `collection` because Crud uses that for every other action, and a filter that
-    # belongs to one view has no business narrowing `show` or `update`.
-    def board_scope
-      return collection if @project.nil?
+    # The board's scope: what the viewer can see, narrowed to the one project whose workflow is on
+    # screen. Separate from `collection` because Crud uses that for every other action, and a
+    # filter belonging to one view has no business narrowing `show` or `update`.
+    def board_scope = collection.where(project_id: @project.id, closed_at: nil)
 
-      collection.where(project_id: @project.id)
-    end
-
-    # Resolved against what the viewer can actually see rather than trusted from the query string.
+    # `?project_id=`, else the last board this session looked at, else the only project there is.
+    # nil means "cannot tell" and the picker is rendered — never a silent pick, because landing on
+    # somebody else's board and not noticing is worse than one extra click.
     #
-    # An unknown or forbidden id falls back to the whole board instead of 404ing. `project_id` is a
-    # filter, and the honest answer to a filter that cannot be applied is everything — a deleted
-    # project or a stale bookmark should not take someone's board away from them. The picker
-    # renders "All projects" as current in that case, so the page still says what it is showing.
-    def scoped_project
-      id = params[:project_id].presence
-      return nil if id.nil?
+    # Every candidate is resolved against `selectable_projects`, so a stale or hand-crafted id
+    # falls through to the picker rather than leaking a project the viewer cannot see.
+    # Memoised, and deliberately callable before the action body: `sync_stream_names` has to name
+    # the project's stream *before* any data is read (see SyncFragment), and it cannot do that
+    # without resolving the same project the board is about to render.
+    def resolve_board_project
+      return @resolve_board_project if defined?(@resolve_board_project)
 
-      selectable_projects.find { it.id == id }
+      @resolve_board_project = find_selectable(params[:project_id]) ||
+                               (selectable_projects.one? ? selectable_projects.first : nil) ||
+                               find_selectable(session[:board_project_id])
     end
 
-    # Memoised: the picker renders this and `scoped_project` validates against it, and they should
-    # not disagree or pay twice.
+    def find_selectable(id) = id.presence && selectable_projects.find { it.id == id }
+
+    # Which of the project's pipelines the board is showing. Defaults to the first by position.
+    def resolve_board_pipeline
+      id = params[:pipeline_id].presence
+      (id && @pipelines.find { it.id == id }) || @pipelines.first
+    end
+
+    def render_project_picker = render_plex_view(action: 'choose_project')
+
+    # Memoised: the picker renders this and `resolve_board_project` validates against it, and they
+    # should not disagree or pay twice.
     def selectable_projects
       @selectable_projects ||=
         Project.where(organisation_id: Current.user.organisation_ids).order(:name).to_a
@@ -145,9 +166,18 @@ class CardsController < ApplicationController
     # <sync-stream> and is not morphed anyway.
     def sync_stream_names
       case action_name
-      when 'index' then Sync::Streams.for_user(Current.user)
+      when 'index' then board_stream_names
       when 'show' then show_stream_names
       end
+    end
+
+    # The board's own streams, plus the scoped project's. The project stream carries pipeline
+    # renames as well as its own — see Pipeline#sync_streams — and the board now renders pipeline
+    # names as column headings, so a rename really does make this page stale.
+    def board_stream_names
+      names = Sync::Streams.for_user(Current.user)
+      project = resolve_board_project
+      project ? names + [Sync::Streams.for_project(project.id)] : names
     end
 
     # The card, plus its organisation and project — the page renders both of their names, so a
@@ -168,10 +198,17 @@ class CardsController < ApplicationController
     end
 
     def creatable_params = params.expect card: writable_attrs
+
     # Filtered against the values the form was rendered with, so submitting an untouched field is
     # not an instruction to write it. Without this, two people with the same card open overwrite
     # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
-    def updatable_params = baseline_filtered(params.expect(card: [*writable_attrs, :state]))
+    # `state` and `pipeline_id` are the two halves of a position, and `closed_reason` drives
+    # close/reopen. None are on the card form — the show page's affordances own them — which is
+    # why they are update-only and why `BASELINE_ATTRIBUTES` deliberately excludes them.
+    def updatable_params
+      baseline_filtered(params.expect(card: [*writable_attrs, :state, :pipeline_id,
+                                             :closed_reason]))
+    end
 
     def writable_attrs = %i[title type description organisation_id project_id assignee_id]
 end

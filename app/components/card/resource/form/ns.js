@@ -5,26 +5,33 @@ WebComponent.register(
     static componentName = 'card-form-selectors'
     static actions = { change: ['applyOrgFilter'] }
 
-    // Hide and disable any project option whose data-organisation-id doesn't match the currently
-    // selected organisation. Disable the project select entirely when no org is selected, and
-    // clear the selected project if it would otherwise leak across organisations. The initial
-    // page-load state is rendered server-side, so this handler only runs on org changes.
+    // Project and assignee both belong to the selected organisation, so both re-filter when it
+    // changes. The initial page-load state is rendered server-side, so this only runs on changes.
     applyOrgFilter() {
-      const org = this.$organisationTarget
-      const project = this.$projectTarget
+      const orgId = this.$organisationTarget.value
 
-      const orgId = org.value
-      let selectedStillValid = project.value === ''
+      // A project cannot exist without an organisation, so the select is disabled until one is
+      // picked. An assignee can: an orphan card may be assigned to anyone, which is what Card's
+      // assignee validation allows, so that select stays open and offers everyone.
+      this.filterByOrg(this.$projectTarget, orgId, { disableWhenUnscoped: true })
+      this.filterByOrg(this.$assigneeTarget, orgId, { disableWhenUnscoped: false })
+    }
 
-      project.querySelectorAll('option[data-organisation-id]').forEach((opt) => {
-        const matches = orgId !== '' && opt.dataset.organisationId === orgId
+    // Hide and disable every option belonging to another organisation, and clear the selection if
+    // it would otherwise leak across organisations.
+    filterByOrg(select, orgId, { disableWhenUnscoped }) {
+      const unscoped = orgId === ''
+      let selectedStillValid = select.value === ''
+
+      select.querySelectorAll('option[data-organisation-id]').forEach((opt) => {
+        const matches = unscoped ? !disableWhenUnscoped : opt.dataset.organisationId === orgId
         opt.hidden = !matches
         opt.disabled = !matches
-        if (matches && opt.value === project.value) selectedStillValid = true
+        if (matches && opt.value === select.value) selectedStillValid = true
       })
 
-      if (!selectedStillValid) project.value = ''
-      project.disabled = orgId === ''
+      if (!selectedStillValid) select.value = ''
+      select.disabled = disableWhenUnscoped && unscoped
     }
   }
 )

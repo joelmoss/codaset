@@ -119,9 +119,29 @@ a controller-level redirect, not at the model layer. Cards optionally belong to 
 row**. Every transition is appended to the polymorphic `transitions` table; the row flagged
 `most_recent: true` defines `current_state`, falling back to `initial_state` when no transitions
 exist. Read its module-level docs before using or extending it — the design intent (audit trail,
-frozen graph, `:any` wildcard, opaque `metadata` jsonb) is documented inline. `Card` is the first
-adopter; its graph treats every workflow lane (`triage`, `plan:*`, `dev:*`, `qa:*`) as `:any`
-(free movement) and only `closed:*` as terminal.
+frozen graph, `:any` wildcard, opaque `metadata` jsonb) is documented inline.
+
+A host whose state has **more than one dimension** overrides `transition_attributes` with the
+extra columns; they are written on the transition row and compared against the current one, so a
+change to any of them counts as a move even when `to_state` is unchanged. `clear_pending_transition_state`
+is the matching seam for clearing whatever bookkeeping that reads from. `record_transition!` writes
+a row *without* consulting the graph, for system actions that must succeed regardless — draining a
+deleted pipeline, resetting a card whose project changed.
+
+**Every lane in a multi-dimensional graph must reach itself.** `transition_to!` re-checks the graph,
+so without the self-edges a move that changes only the second dimension raises `InvalidTransition`.
+
+### Card workflow
+
+See `WORKFLOW.md`. A card's position is a **pipeline** (a row owned by a Project, editable) plus a
+**lane** (fixed: `triage`, `todo`, `doing`, `done`, `paused`), stored as `transitions.pipeline_id` +
+`transitions.to_state`. `triage` means no pipeline, both ways. Nothing is terminal — closing is what
+finishes a card, and it is orthogonal to position: a closed card keeps its pipeline and lane, and
+reopening restores them. Card type gates nothing.
+
+The board shows **one project's** workflow, because a set of pipelines only exists in that scope.
+Deleting a pipeline drains its cards to `triage` and archives it; rows are never destroyed, because
+history references them.
 
 ### CRUD controllers
 

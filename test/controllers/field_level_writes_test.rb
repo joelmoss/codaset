@@ -14,7 +14,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     @card = Card.create!(title: 'Original title', type: :feature, description: 'Original body',
                          creator: users(:one), organisation_id: organisations(:acme).id,
                          project: @project, assignee: users(:one))
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
   end
 
   # Values as the form renders them, which is what the browser sends back untouched.
@@ -103,7 +103,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
 
   test 'an untouched state does not revert a concurrent transition, or forge a transition row' do
     form = baseline_for(@card)
-    @card.transition_to!('dev:doing')
+    move_card(@card, 'dev', 'doing')
 
     # Worse than the title case: a stale state select would move the card back AND append a real
     # transition row to do it, so the audit trail would record a move nobody made.
@@ -112,7 +112,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
             params: { card: form.merge(title: 'B renamed it').merge(_baseline: form) }
     end
 
-    assert_equal 'dev:doing', @card.reload.current_state
+    assert_equal 'doing', @card.reload.current_state
     assert_equal 'B renamed it', @card.title
   end
 
@@ -130,7 +130,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
       assignee_id: users(:two).id,
       organisation_id: other_org.id,
       project_id: other_project.id,
-      state: 'dev:doing'
+      **position_params(@card, 'dev', 'doing')
     }
 
     stale_submit(changes)
@@ -143,7 +143,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_equal users(:two), @card.assignee
     assert_equal other_org.id, @card.organisation_id
     assert_equal other_project.id, @card.project_id
-    assert_equal 'dev:doing', @card.current_state
+    assert_equal 'doing', @card.current_state
   end
 
   test 'clearing a field to blank is a change, not an untouched field' do

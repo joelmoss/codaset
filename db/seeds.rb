@@ -13,6 +13,15 @@
 # Seeded RNG keeps the generated spread reproducible across runs and machines.
 rng = Random.new(20_240_527)
 
+# --- System pipelines -----------------------------------------------------------------------------
+
+# The built-in workflow sequence, shared by every card with no project of its own, and the template
+# every new project copies. Mirrored in test/fixtures/pipelines.yml, because `db:test:prepare`
+# loads the schema and never runs this file.
+Pipeline::DEFAULT_NAMES.each_with_index do |name, index|
+  Pipeline.system.find_or_create_by!(name:) { it.position = index + 1 }
+end
+
 # --- People ---------------------------------------------------------------------------------------
 
 people = %w[
@@ -95,33 +104,20 @@ descriptions = [
   'Waiting on the API v2 work to land before this can start.'
 ]
 
-# Weighted, type-aware pools so the board looks lived-in AND each seeded state is valid for its
-# type: bugs skip planning, features/chores plan first, everything flows through to deploy.
-# 'triage' entries become cards with no transition recorded. Keyed by the type symbol used below.
-deploy_tail = [
-  *(['deploy:staging:todo'] * 3), *(['deploy:staging:doing'] * 2), *(['deploy:staging:done'] * 2),
-  *(['deploy:production:todo'] * 2), *(['deploy:production:doing'] * 1),
-  *(['deploy:production:done'] * 3)
+# Weighted lane pools so the board looks lived-in. A position is a pipeline plus a lane, and card
+# type no longer picks the pipeline — every card in a project can enter any of its pipelines — so
+# one pool serves every type. 'triage' entries become cards with no transition recorded at all.
+position_pool = [
+  *(['triage'] * 16),
+  *([%w[plan todo]] * 8), *([%w[plan doing]] * 5), *([%w[plan paused]] * 2),
+  *([%w[plan done]] * 4),
+  *([%w[dev todo]] * 12), *([%w[dev doing]] * 9), *([%w[dev paused]] * 2), *([%w[dev done]] * 6),
+  *([%w[qa todo]] * 6), *([%w[qa doing]] * 4), *([%w[qa done]] * 4),
+  *([['deploy:staging', 'todo']] * 3), *([['deploy:staging', 'doing']] * 2),
+  *([['deploy:staging', 'done']] * 2),
+  *([['deploy:production', 'todo']] * 2), *([['deploy:production', 'doing']] * 1),
+  *([['deploy:production', 'done']] * 3)
 ]
-closed_tail = [
-  *(['closed:complete'] * 8), *(['closed:duplicate'] * 2), *(['closed:unplanned'] * 2)
-]
-state_pools = {
-  bug: [
-    *(['triage'] * 16),
-    *(['dev:todo'] * 12), *(['dev:doing'] * 9), *(['dev:paused'] * 2), *(['dev:done'] * 6),
-    *(['qa:todo'] * 6), *(['qa:doing'] * 4), *(['qa:done'] * 4),
-    *deploy_tail, *closed_tail
-  ],
-  feature: [
-    *(['triage'] * 16),
-    *(['plan:todo'] * 8), *(['plan:doing'] * 5), *(['plan:paused'] * 2), *(['plan:done'] * 4),
-    *(['dev:todo'] * 10), *(['dev:doing'] * 8), *(['dev:paused'] * 2), *(['dev:done'] * 5),
-    *(['qa:todo'] * 5), *(['qa:doing'] * 3), *(['qa:done'] * 3),
-    *deploy_tail, *closed_tail
-  ]
-}
-state_pools[:chore] = state_pools[:feature]
 
 needed = card_target - Card.count
 needed = 0 if needed.negative?
@@ -157,8 +153,19 @@ needed.times do
   stamp = rng.rand(0..90).days.ago - rng.rand(0..86_399).seconds
   card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
 
-  state = state_pools.fetch(type).sample(random: rng)
-  if state != 'triage'
-    card.transition_to!(state, metadata: { actor_id: creator.id, source: 'seed' })
-  end
+  # A position is (pipeline, lane), and the pipeline has to be one this card can actually reach —
+  # its project's copy, or the system set when it has no project. 'triage' leaves the card with no
+  # transition at all, which is what the initial state is for.
+  position = position_pool.sample(random: rng)
+  next if position == 'triage'
+
+  pipeline_name, lane = position
+  pipeline = Pipeline.active.for_project(card.project_id).find_by(name: pipeline_name)
+  next if pipeline.nil?
+
+  metadata = { actor_id: creator.id, source: 'seed' }
+  # `paused` is reachable only from `doing`, so a seeded pause goes through it — which is also what
+  # a real one looks like in the history.
+  card.transition_to!('doing', pipeline_id: pipeline.id, metadata:) if lane == 'paused'
+  card.transition_to!(lane, pipeline_id: pipeline.id, metadata:)
 end

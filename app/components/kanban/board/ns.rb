@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
-# Kanban board with three columns (todo / doing / done) for one workflow phase.
+# Kanban board with four columns (todo / doing / done / paused) for one pipeline.
 # Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
+#
+# A drag changes the LANE and never the pipeline, so the PATCH carries `card[state]` alone. The
+# card keeps its own pipeline because `Card#pipeline_id` reads through to its current transition
+# when nothing was assigned — which is also why the column does not need to know a pipeline id.
 # Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
 #
 # ## Why every node carries an `id`
@@ -11,9 +15,8 @@
 # lost, running transitions killed, and a view transition that animates nothing because the "same"
 # card is a different element on both sides. The ids are what make a morph a move.
 #
-# States contain a colon (`dev:todo`), which is legal in an HTML id but has to be escaped in a CSS
-# selector, so they are slugged. Ids are additive — `ns.js` still selects on the `data-*`
-# attributes, which carry the unslugged values.
+# Lane names are plain words, so they need no slugging. Ids are additive — `ns.js` selects on the
+# `data-*` attributes.
 module Components
   class Kanban::Board < Application
     include Phlex::Rails::Helpers::Routes
@@ -21,31 +24,29 @@ module Components
     register_element :kanban_board
     register_element :kanban_column
 
-    prop :phase,   String
+    prop :pipeline, _Nilable(::Pipeline)
     prop :columns, _Array(::CardsController::KanbanColumn)
 
     def view_template
-      kanban_board(id: "kanban-#{slug(@phase)}", class: :@base,
-                   data: { phase: @phase, update_url: '/cards' }) do
+      kanban_board(id: "kanban-#{@pipeline&.id}", class: :@base,
+                   data: { pipeline_id: @pipeline&.id, update_url: '/cards' }) do
         @columns.each { |column| render_column(column) }
       end
     end
 
     private
 
-      def slug(state) = state.tr(':', '_')
-
       def render_column(column)
-        state = slug(column.state)
+        lane = column.lane
 
-        kanban_column(id: "column-#{state}", class: :@column, data: { state: column.state },
+        kanban_column(id: "column-#{lane}", class: :@column, data: { state: lane },
                       'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
-            h2(class: :@column_title) { column.state.split(':').last }
-            span(id: "count-#{state}", class: :@count) { count_label_for(column) }
+            h2(class: :@column_title) { lane }
+            span(id: "count-#{lane}", class: :@count) { count_label_for(column) }
           end
 
-          div(id: "dropzone-#{state}", class: :@dropzone, data: { target: 'dropzone' }) do
+          div(id: "dropzone-#{lane}", class: :@dropzone, data: { target: 'dropzone' }) do
             column.cards.each { |card| render_card(card) }
           end
         end

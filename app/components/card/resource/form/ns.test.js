@@ -3,7 +3,7 @@ import '/app/components/card/resource/form/ns.js'
 
 // Mirrors what the Phlex template emits — the server renders disabled state on the project
 // select when no org is selected, and hidden+disabled on options whose org doesn't match.
-const render = ({ org = '', project = '' } = {}) => {
+const render = ({ org = '', project = '', assignee = '' } = {}) => {
   const projectDisabledAttr = org === '' ? 'disabled' : ''
   const optionAttrs = (optOrg) =>
     org !== '' && optOrg === org ? '' : 'hidden disabled'
@@ -24,11 +24,19 @@ const render = ({ org = '', project = '' } = {}) => {
         <option value="P_B1" data-organisation-id="ORG_B" ${optionAttrs('ORG_B')}
                 ${project === 'P_B1' ? 'selected' : ''}>Globex One</option>
       </select>
+      <select data-target="assignee" name="card[assignee_id]">
+        <option value="" ${assignee === '' ? 'selected' : ''}>Unassigned</option>
+        <option value="U_A1" data-organisation-id="ORG_A" ${optionAttrs('ORG_A')}
+                ${assignee === 'U_A1' ? 'selected' : ''}>ada@acme.test</option>
+        <option value="U_B1" data-organisation-id="ORG_B" ${optionAttrs('ORG_B')}
+                ${assignee === 'U_B1' ? 'selected' : ''}>grace@globex.test</option>
+      </select>
     </card-form-selectors>
   `
   return {
     org: document.querySelector('[data-target="organisation"]'),
-    project: document.querySelector('[data-target="project"]')
+    project: document.querySelector('[data-target="project"]'),
+    assignee: document.querySelector('[data-target="assignee"]')
   }
 }
 
@@ -91,4 +99,32 @@ describe('card-form-selectors', () => {
 
     expect(project.value).toBe('P_A1')
   })
+})
+
+test('switching organisation re-filters the assignee list', () => {
+  const { org, assignee } = render({ org: 'ORG_A', assignee: 'U_A1' })
+
+  org.value = 'ORG_B'
+  fireChange(org)
+
+  const acme = assignee.querySelector('[value="U_A1"]')
+  const globex = assignee.querySelector('[value="U_B1"]')
+
+  expect(acme.hidden).toBe(true)
+  expect(globex.hidden).toBe(false)
+  expect(assignee.value).toBe('')
+})
+
+// An orphan card may be assigned to anyone — Card's assignee validation only constrains a card
+// that has an organisation. So clearing the org opens the list rather than disabling it, which is
+// the opposite of what the project select does.
+test('clearing the organisation opens the assignee list rather than disabling it', () => {
+  const { org, assignee, project } = render({ org: 'ORG_A', assignee: 'U_A1' })
+
+  org.value = ''
+  fireChange(org)
+
+  expect(assignee.disabled).toBe(false)
+  expect(assignee.querySelector('[value="U_A1"]').hidden).toBe(false)
+  expect(project.disabled).toBe(true)
 })

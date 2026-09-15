@@ -43,8 +43,13 @@ class Sync::StreamsTest < ActiveSupport::TestCase
 
   # The case most likely to be got wrong: assignment does NOT grant access to an org card, so the
   # assignee's personal stream must not be in the routing set.
+  # Saved without validation on purpose. Card now refuses a non-member assignee, but the routing
+  # rule must not *depend* on that validation — rows predating it, or written around it, still have
+  # to route correctly. This is the defence-in-depth half.
   test 'org card does not reach an assignee who is not a member' do
-    card = build_card(organisation: acme, assignee: stranger)
+    card = build_card(organisation: acme)
+    card.assignee = stranger
+    card.save!(validate: false)
 
     assert_not_includes Sync::Streams.collection_for(card.attributes),
                         "cards:user:#{stranger.id}"

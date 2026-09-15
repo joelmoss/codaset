@@ -11,8 +11,11 @@ module Components
     # Every field this form renders. The values are embedded as they were rendered, so the write
     # can tell an edit from an untouched field — see ControllerConcerns::FieldLevelWrites for why
     # that distinction is the whole point.
+    # No `state`: this form does not render a position control, so there is no baseline for one.
+    # Leaving it in would have `baseline_filtered` compare an Advance or Pause post against a
+    # value this form never showed, and drop the write silently — see FieldLevelWrites.
     BASELINE_ATTRIBUTES = %i[
-      title type description organisation_id project_id assignee_id state
+      title type description organisation_id project_id assignee_id
     ].freeze
 
     def view_template
@@ -45,15 +48,9 @@ module Components
 
           form.label :project
           render_project_select(form)
-        end
 
-        form.label :assignee
-        form.collection_select :assignee_id, User.order(:email_address), :id, :email_address,
-                               include_blank: 'Unassigned'
-
-        if (states = state_options)
-          form.label :state
-          form.select :state, states
+          form.label :assignee
+          render_assignee_select(form)
         end
 
         hr
@@ -118,18 +115,36 @@ module Components
         @projects ||= ::Project.where(organisation_id: organisations.map(&:id)).order(:name).to_a
       end
 
-      # Returns the states this card can move to — its type's own states (movement is free within a
-      # type), with its current state included — or nil when no state field should be rendered.
-      # Hidden for unsaved records and for cards in the terminal state, where the type's graph
-      # permits no further transitions.
-      def state_options
-        return nil if @card.new_record?
+      # Assignees are filtered to the selected organisation for the same reason projects are, and
+      # by the same mechanism: every option carries its org id, options outside the selection are
+      # rendered hidden and disabled so the form is correct before any JavaScript runs, and the
+      # web component takes over on subsequent changes.
+      #
+      # An orphan card has no organisation to filter by, so it may be assigned to anyone — which is
+      # exactly what Card's assignee validation permits.
+      def render_assignee_select(form)
+        form.select :assignee_id, assignee_options, { include_blank: 'Unassigned' },
+                    { data: { target: 'assignee' } }
+      end
 
-        case @card.resolved_state_graph.fetch(@card.current_state, [])
-        in :any         then @card.resolved_state_graph.keys
-        in []           then nil
-        in [*permitted] then (permitted + [@card.current_state]).uniq
+      # `[text, value, html_attributes]` triples, one entry per (user, organisation) pair, so a
+      # user who belongs to two of the viewer's organisations can be offered under either.
+      def assignee_options
+        memberships.map do |membership|
+          attrs = { data: { organisation_id: membership.organisation_id } }
+          if membership.organisation_id != @card.organisation_id
+            attrs[:hidden] = true
+            attrs[:disabled] = true
+          end
+
+          [membership.user.email_address, membership.user_id, attrs]
         end
+      end
+
+      def memberships
+        @memberships ||= OrganisationMembership
+                         .where(organisation_id: organisations.map(&:id))
+                         .includes(:user).order('users.email_address').to_a
       end
   end
 end

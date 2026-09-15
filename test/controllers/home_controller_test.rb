@@ -27,7 +27,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     # reintroduced per-row query still does.
     card = lambda do |title|
       Card.create!(title:, type: :feature, creator: users(:two), assignee: users(:one))
-          .tap { it.transition_to!('dev:doing') }
+          .tap { move_card(it, 'dev', 'doing') }
     end
 
     card.call('Only one')

@@ -9,6 +9,74 @@ someday.
 
 ## Cards
 
+### A surface for moving a card backwards or sideways between pipelines
+
+**What:** A "Move to…" control on the card page, letting a user send a card to any active pipeline
+in its project, or back to triage.
+
+**Why:** The card form renders no position control, and a Kanban drag only changes lane. The only
+pipeline move left is Advance, which goes forward one step. A card advanced one pipeline too far
+cannot be brought back by any UI.
+
+**Pros:** Closes the one functional gap this change ships with; the natural home for bulk moves.
+
+**Cons:** A third position control beside Advance and Pause; needs a rule for which lane a moved
+card lands in (probably `todo`).
+
+**Context:** Deliberate — position was taken off the form so the triage/pipeline pair can never be
+posted inconsistently. `Card#pipeline_id=` and the position validations already exist to serve
+this; it is UI work, not model work.
+
+**Effort:** S · **Priority:** P1 · **Depends on:** nothing
+
+### An audit trail for close and reopen
+
+**What:** Record close and reopen as events, so "who closed this, when, and why" survives a reopen.
+
+**Why:** Closure is three columns on `cards`, and `reopen!` clears all three. Reopening erases the
+only record the card was ever closed. The previous `closed:*` transitions kept that permanently.
+
+**Pros:** Restores parity; a card closed as `duplicate`, reopened, then closed as `complete` tells
+its own story.
+
+**Cons:** Needs somewhere to put the events — a `stream` column on `transitions` so the table
+carries two independent streams, or a small `card_closures` table.
+
+**Context:** A regression against the pre-pipeline behaviour, taken knowingly. The columns stay
+either way; the events are additive.
+
+**Effort:** M · **Priority:** P2 · **Depends on:** cheapest alongside other `transitions` schema work
+
+### A card can enter a pipeline while it is being archived
+
+**What:** Serialise pipeline lifecycle changes against card moves.
+
+**Why:** A move validates the pipeline as active, `drain_and_archive!` then empties and archives it,
+and the move lands afterwards. The card ends up in an archived pipeline — a state the design says
+cannot exist, and one with no exit.
+
+**Pros:** Closes the one window where the archive invariant can be violated. The fix is a row lock
+on the pipeline inside the move, revalidated under it.
+
+**Cons:** A second lock on a path that already locks the card, so lock ordering (pipeline, then
+card) has to be consistent or it deadlocks.
+
+**Context:** `Stateful#write_transition!` already takes `lock!` on the card. `drain_and_archive!`
+wraps its work in a transaction but takes no lock on the pipeline, so nothing serialises the two.
+Millisecond-wide and single-user today, but a correctness hole rather than a performance one.
+
+**Effort:** S · **Priority:** P2 · **Depends on:** nothing
+
+### Drag-to-reorder pipelines
+
+**What:** Replace the `position` number field on the pipelines index with drag-to-reorder.
+
+**Why:** Typing position numbers is fine for five pipelines and tedious beyond that.
+
+**Cons:** Needs a bulk reorder endpoint; positions are renumbered contiguously on save already.
+
+**Effort:** S · **Priority:** P3 · **Depends on:** nothing
+
 ## Sync
 
 ### Server-authored DOM ops as a fast path
@@ -82,31 +150,11 @@ whole sync layer's stream naming is derived from — `Sync::Streams` is written 
 tested against it directly, so a card is published to precisely the people the scope would let read
 it. The orphan case the entry called a product decision was settled as creator-or-assignee.
 
-### The `type` x `state` graph hazard
-
-Shipped as T20 of the real-time sync work. Each card type has its own state graph, so changing type
-could leave a card in a state its new workflow had no entry for — every permitted-set lookup then
-returned empty and the card became permanently immovable, with nothing raised or logged.
-`Card#type_supports_state` rejects the change while the type is actually moving.
-
 ### Extending sync to organisations and projects
 
 Shipped as T19. Both are `Syncable` and signal on streams of their own (`org:<id>`, `project:<id>`)
 rather than fanning out through the cards they contain — an organisation with ten thousand cards
 would otherwise pay ten thousand stream entries to change one word.
-
-### Remove the N+1 on `current_state` in card lists
-
-Done. `ModelConcerns::Stateful` gained a `with_current_state` scope that LEFT JOINs the most-recent
-transition and selects it as `preloaded_current_state`, and `current_state` reads that alias when a
-relation selected one. `ControllerConcerns::CardTabs` adds the scope, so the dashboard and the
-org/project card lists render in a fixed number of queries.
-
-The Kanban's `kanban_state` alias was renamed to the same constant and `Kanban::Board` now reads
-`current_state` like everything else, so there is one alias and one reader rather than two.
-
-Guarded by `HomeControllerTest#test_the_dashboard_costs_the_same_number_of_queries...`, which
-asserts the shape (same count at 1 card and at 5) rather than a fixed number.
 
 ### Convert remaining model-validation messages to locale keys
 
@@ -123,18 +171,29 @@ writes are a development-only OTP code), and no `message:` options anywhere in `
 
 ### Project scoping on the Kanban (`?project_id=`)
 
-Done, as D2 chose: optional, with the global board still the default. `?project_id=` narrows
-`board_scope`; the picker in the nav lists every project in the viewer's organisations and marks
-the current one. Phase links carry the filter, so switching phase does not widen the board behind
-you.
+Done, then **superseded**: the board now *requires* a project rather than filtering to one.
 
-An unknown or forbidden id falls back to the whole board rather than 404ing — the parameter is a
-filter, and a deleted project or a stale bookmark should not cost someone their board. The picker
-shows "All projects" as current in that case, so the page still says what it is showing.
+Pipelines are rows owned by a project with editable names, so a board keyed on a name across
+projects moved cards between boards on a rename and merged two projects' unrelated `review`
+pipelines into one column. Columns come from pipeline **ids** now, which only exist inside one
+project's scope.
 
-Links rather than a `<select>`, matching the phase nav above it and needing no JavaScript. A
-select plus an auto-submitting form is the right shape once one organisation carries more projects
-than fit on a row; nothing does yet.
+The "falls back to the whole board" behaviour went with it — there is no set of columns an
+unscoped board could draw. `/cards` resolves to `?project_id=`, else the project remembered in the
+session, else straight through when the viewer has exactly one; failing all three it renders a
+picker rather than guessing. A forbidden or unknown id falls through to the picker, so it still
+never confirms that someone else's project exists.
+
+### Remove the N+1 on `current_state` in card lists
+
+Done, and extended. `Stateful.with_current_state` folds the lane into the row; `Card.with_current_position`
+adds the pipeline name alongside it, so a list rendering "dev · doing" per row costs one query
+rather than two per card.
+
+### The `type` x `state` graph hazard
+
+Gone rather than fixed: card type no longer selects a workflow, so there is no per-type graph for a
+type change to strand a card in. `Card#type_supports_state` and its locale key are deleted.
 
 ### One WebSocket per browser, not one per tab
 

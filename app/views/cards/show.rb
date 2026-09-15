@@ -50,41 +50,73 @@ module Views
           a(href: root_path, class: :@back_link) { '← Your cards' }
           render_advance_control
           render_pause_control
+          render_closure_control
           a(href: edit_card_path(@card), class: :@edit_link) { 'Edit card' }
         end
       end
 
-      # A one-click move along the card's recommended pipeline ("Resume" for a paused card). Posts
-      # to CardsController#update via method override; the free state <select> on the edit form
-      # still allows any in-type move. Hidden at the terminal/closed/typeless states (no next step).
+      # A one-click move along the card's recommended progression ("Resume" for a paused card).
+      # Hidden when there is no next step: a closed card, or a project whose pipelines have all
+      # been archived and so has nowhere to send a triage card.
+      #
+      # These affordances own position now — the card form renders no state control at all — so
+      # they post BOTH halves of it, which is also what keeps the triage/pipeline pair coherent.
       def render_advance_control
-        next_state = @card.recommended_next_state
-        return if next_state.nil?
+        target = @card.recommended_next_position
+        return if target.nil?
 
-        verb = @card.current_state.end_with?(':paused') ? 'Resume' : 'Advance'
-        render_state_action(next_state, "#{verb} → #{next_state}",
+        pipeline, lane = target
+        verb = @card.current_state == 'paused' ? 'Resume' : 'Advance'
+        render_state_action(pipeline, lane, "#{verb} → #{pipeline.name} · #{lane}",
                             form_class: :@advance_form, button_class: :@advance_button)
       end
 
-      # A one-click "Pause" for a card actively in a phase's :doing lane (plan/dev). Sits beside
-      # Advance; hidden everywhere else.
+      # A one-click "Pause" for a card actively in a pipeline's doing lane. Sits beside Advance;
+      # hidden everywhere else. Pausing never changes pipeline, so it posts the current one.
       def render_pause_control
-        paused = @card.pausable_state
-        return if paused.nil?
+        return if !@card.pausable?
 
-        render_state_action(paused, 'Pause', form_class: :@pause_form,
-                                             button_class: :@pause_button)
+        render_state_action(@card.pipeline, 'paused', 'Pause',
+                            form_class: :@pause_form, button_class: :@pause_button)
       end
 
-      # Renders a method-override PATCH form that moves the card to `target`. Shared by the
-      # Advance/Resume and Pause affordances; both reuse CardsController#update.
-      def render_state_action(target, label, form_class:, button_class:)
+      # Renders a method-override PATCH form that moves the card. Shared by Advance/Resume and
+      # Pause; both reuse CardsController#update.
+      def render_state_action(pipeline, lane, label, form_class:, button_class:)
         form(action: card_path(@card), method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[state]', value: target)
+          input(type: 'hidden', name: 'card[pipeline_id]', value: pipeline&.id)
+          input(type: 'hidden', name: 'card[state]', value: lane)
           button(type: 'submit', class: button_class) { label }
+        end
+      end
+
+      # Closing is orthogonal to position: the card keeps its pipeline and lane, and reopening
+      # restores them. So this sits apart from Advance and Pause, and stays available even on a
+      # card that has reached the end of the last pipeline.
+      def render_closure_control
+        return render_reopen_control if @card.closed?
+
+        form(action: card_path(@card), method: 'post', class: :@close_form) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          select(name: 'card[closed_reason]', class: :@close_reason) do
+            ::Card.closed_reasons.each_key { |reason| option(value: reason) { reason } }
+          end
+          button(type: 'submit', class: :@close_button) { 'Close' }
+        end
+      end
+
+      def render_reopen_control
+        form(action: card_path(@card), method: 'post', class: :@close_form) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          input(type: 'hidden', name: 'card[closed_reason]', value: '')
+          button(type: 'submit', class: :@close_button) { 'Reopen' }
         end
       end
 
@@ -96,7 +128,8 @@ module Views
               span(class: :@type_icon, data: { type: @card.type },
                    aria: { label: "Type: #{@card.type}" }, title: @card.type)
             end
-            render_state_badge(@card.current_state)
+            render_state_badge(@card.current_state, label: @card.position_label)
+            span(class: :@closed_badge, title: closed_title) { 'closed' } if @card.closed?
           end
         end
       end
@@ -145,7 +178,9 @@ module Views
 
       def render_timeline_item(transition)
         li(class: :@timeline_item) do
-          div(class: :@timeline_state) { render_state_badge(transition.to_state) }
+          div(class: :@timeline_state) do
+            render_state_badge(transition.to_state, label: timeline_label(transition))
+          end
           div(class: :@timeline_meta) do
             span(class: :@timeline_actor) { actor_for(transition) }
             span(class: :@timeline_dot) { '·' }
@@ -158,9 +193,23 @@ module Views
         end
       end
 
-      def render_state_badge(state, inline: false)
+      # `state` picks the tone, `label` is what is shown — they differ because the tone is keyed on
+      # the lane alone while the label carries the pipeline too.
+      def render_state_badge(state, label: nil, inline: false)
         classes = inline ? %i[@badge @badge_inline] : :@badge
-        span(class: classes, data: { tone: tone_for(state) }) { state }
+        span(class: classes, data: { tone: tone_for(state) }) { label || state }
+      end
+
+      def closed_title
+        "Closed as #{@card.closed_reason} by #{user_label(@card.closed_by)}"
+      end
+
+      # History rows name the pipeline they were in. A pipeline deleted since reads as "(removed)"
+      # — the FK nullifies on the one path that destroys a pipeline, Project#destroy.
+      def timeline_label(transition)
+        return transition.to_state if transition.pipeline_id.nil?
+
+        "#{transition.pipeline&.name || '(removed)'} · #{transition.to_state}"
       end
 
       def user_label(user) = user&.email_address || 'Unassigned'

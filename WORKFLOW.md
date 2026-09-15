@@ -1,56 +1,53 @@
-## Bug
+# Workflow
 
-triage
- - dev:todo
-  - dev:doing
-   - paused
-   - dev:done
-    - deploy:staging:todo
-     - deploy:staging:doing
-      - deploy:staging:done
-       - deploy:production:todo
-        - deploy:production:doing
-        - deploy:production:done
+A card's position is two things: which **pipeline** it is in, and which **lane** of that pipeline.
 
-## Feature
+## Lanes (fixed)
 
-triage
- - plan:todo
-  - plan:doing
-   - paused
-   - plan:done
- - dev:todo
-  - dev:doing
-   - paused
-   - dev:done
-    - deploy:staging:todo
-     - deploy:staging:doing
-      - deploy:staging:done
-       - deploy:production:todo
-        - deploy:production:doing
-        - deploy:production:done
+Not customisable. The same five everywhere, so `doing` means the same thing in every project.
 
-## Chore
+```
+  triage ──▶ todo ──▶ doing ──▶ done      Arrows are the recommended progression that
+    ▲         ▲         │  ▲      │       "Advance" follows. Movement between these four
+    └─────────┴─────────┴──┼──────┘       is otherwise free, including backwards.
+                           │
+                           ▼
+                        paused            Only from doing. Only back to doing.
+```
 
-triage
- - plan:todo
-  - plan:doing
-   - paused
-   - plan:done
- - dev:todo
-  - dev:doing
-   - paused
-   - dev:done
-    - deploy:staging:todo
-     - deploy:staging:doing
-      - deploy:staging:done
-       - deploy:production:todo
-        - deploy:production:doing
-        - deploy:production:done
+* `triage` means **no pipeline**. It is the only lane without one, and the invariant holds both
+  ways: a card in any other lane has a pipeline, and a card with no pipeline is in triage.
+* Nothing is terminal. A card at `done` in the last pipeline can still be moved.
 
-## Any type of issue
+## Pipelines (data, owned by a project)
 
- - closed (can be closed at any stage)
-  - unplanned
-  - duplicate
-  - completed
+Each project owns an ordered list, created from the built-in set and editable from
+`/organisations/:id/projects/:id/pipelines`:
+
+```
+  plan  ──▶  dev  ──▶  qa  ──▶  deploy:staging  ──▶  deploy:production
+```
+
+Cards in a project may enter any of its pipelines. **Card type does not gate this** — `bug`,
+`feature` and `chore` are a label and a filter, nothing more. A card with no project uses the
+system set (`project_id IS NULL`), which is not editable.
+
+## Closing
+
+Orthogonal to position, and the only thing that means "finished". A closed card keeps its pipeline
+and lane, and reopening restores them exactly. Reasons: `duplicate`, `unplanned`, `complete`.
+
+## Deleting a pipeline
+
+Always drains its cards back to `triage` first, then archives it. The row is never destroyed —
+history rows reference it, and destroying one would blank its name out of every timeline that
+passed through it. An archived pipeline with no cards is invisible everywhere.
+
+## Where each part lives
+
+| | |
+| --- | --- |
+| Lanes, the graph, the position API | `app/models/card.rb` |
+| Pipelines, archival, draining | `app/models/pipeline.rb` |
+| The two-dimensional transition machinery | `app/models/concerns/stateful.rb` |
+| The board | `app/controllers/cards_controller.rb`, `app/components/kanban/board/` |

@@ -15,60 +15,64 @@ class Card < ApplicationRecord
   belongs_to :organisation, optional: true
   belongs_to :project, optional: true
 
-  # Per-type workflows. Each card type has its own recommended pipeline and its own set of states.
-  # Movement is free *within* a type — every state maps to :any, which the Stateful concern scopes
-  # to this graph's own keys, so e.g. a bug can never reach plan:*. The pipeline order below is the
-  # recommended progression surfaced by the "Advance" affordance, not a hard constraint.
-  #
-  #   bug:            triage → dev:* → qa:* → deploy:staging:* → deploy:production:*
-  #   feature/chore:  triage → plan:* → dev:* → qa:* → deploy:staging:* → deploy:production:*
-  #
-  #   *:doing ⇄ *:paused (plan/dev only)   ·   closed:* reachable from anywhere (reopenable)
-  #   deploy:production:done is the one terminal state.
-  PIPELINES = {
-    'bug' => %w[
-      triage
-      dev:todo dev:doing dev:done
-      qa:todo qa:doing qa:done
-      deploy:staging:todo deploy:staging:doing deploy:staging:done
-      deploy:production:todo deploy:production:doing deploy:production:done
-    ].freeze,
-    'feature' => %w[
-      triage
-      plan:todo plan:doing plan:done
-      dev:todo dev:doing dev:done
-      qa:todo qa:doing qa:done
-      deploy:staging:todo deploy:staging:doing deploy:staging:done
-      deploy:production:todo deploy:production:doing deploy:production:done
-    ].freeze
-  }.tap { it['chore'] = it['feature'] }.freeze
+  # Who closed it. No inverse: nobody asks a user for the cards they have closed, and declaring one
+  # would put a collection on User that nothing reads.
+  belongs_to :closed_by, class_name: 'User', optional: true, inverse_of: false
 
-  # Paused lanes per type (off each phase's :doing), and where resuming returns to.
-  PAUSED_BY_TYPE = {
-    'bug' => %w[dev:paused].freeze,
-    'feature' => %w[plan:paused dev:paused].freeze,
-    'chore' => %w[plan:paused dev:paused].freeze
+  # A card's position is two dimensions: which PIPELINE it is in, and which LANE of that pipeline.
+  # The lanes are fixed and live here; the pipelines are rows, owned by a project, so each project
+  # shapes its own sequence. See Pipeline.
+  #
+  #   triage ──▶ todo ──▶ doing ──▶ done      Arrows are the recommended progression that
+  #     ▲         ▲         │  ▲      │       "Advance" follows. Movement between these four
+  #     └─────────┴─────────┴──┼──────┘       is otherwise free.
+  #                            │
+  #                            ▼
+  #                         paused            Only from doing. Only back to doing.
+  #
+  #   triage ⟺ pipeline_id IS NULL     ·     nothing is terminal; closing is what finishes a card
+  #
+  # Card type no longer gates any of this — every pipeline in a project is open to every card in
+  # it. `bug`/`feature`/`chore` are a label and a filter.
+  LANES = %w[triage todo doing done paused].freeze
+
+  # The lanes the board renders as columns. `triage` is excluded because it has its own tab, and
+  # because a triage card is by definition not in the pipeline the board is showing.
+  BOARD_LANES = %w[todo doing done paused].freeze
+
+  # Every lane reaches ITSELF. That is load-bearing rather than decorative: a card moving between
+  # pipelines keeps its lane, and `Stateful#transition_to!` re-checks this graph on the way in, so
+  # without the self-edges every pipeline-only move would raise InvalidTransition — the exact move
+  # this two-dimensional position exists to support.
+  LANE_GRAPH = {
+    'triage' => %w[triage todo doing done].freeze,
+    'todo' => %w[triage todo doing done].freeze,
+    'doing' => %w[triage todo doing done paused].freeze,
+    'done' => %w[triage todo doing done].freeze,
+    'paused' => %w[doing paused].freeze
   }.freeze
-  PAUSED_RESUMES_TO = { 'plan:paused' => 'plan:doing', 'dev:paused' => 'dev:doing' }.freeze
 
-  # Inverse of PAUSED_RESUMES_TO: the paused lane a working (:doing) state can pause into.
-  PAUSE_TARGETS = PAUSED_RESUMES_TO.invert.freeze
+  # Closing is orthogonal to position: a closed card keeps its (pipeline, lane), and reopening
+  # restores it exactly. That is why these are columns rather than another lane, and why a card
+  # that has shipped is still movable — closure, not position, is what says "finished".
+  enum :closed_reason, { duplicate: 0, unplanned: 1, complete: 2 }, prefix: :closed
 
-  # Closeable from any state and (per product decision) reopenable, so they map to :any too.
-  CLOSED_STATES = %w[closed:duplicate closed:unplanned closed:complete].freeze
+  stateful initial: 'triage', graph: LANE_GRAPH
 
-  # The single terminal state: once shipped to production, the card is done.
-  TERMINAL_STATE = 'deploy:production:done'
+  # The column `with_current_position` selects the current pipeline's name into.
+  PIPELINE_NAME_ALIAS = 'preloaded_pipeline_name'
 
-  # Per-type adjacency map: every state → :any (free movement, scoped to the type's own keys),
-  # except the terminal end. Inner hashes are frozen too — the concern's graph.freeze is shallow.
-  STATE_GRAPH = PIPELINES.to_h do |type, pipeline|
-    states = pipeline + PAUSED_BY_TYPE.fetch(type) + CLOSED_STATES
-    [type, states.index_with { :any }.merge(TERMINAL_STATE => [].freeze).freeze]
-  end
-  STATE_GRAPH.freeze
-
-  stateful initial: 'triage', graph: STATE_GRAPH
+  # `with_current_state` folds the lane into the row; this adds the other half of the position, so
+  # a list rendering "dev · doing" per row costs one query rather than two per card.
+  #
+  # Lives here rather than in Stateful because the pipeline is Card's second dimension, not
+  # something the concern knows about. LEFT JOIN because a card in triage has no pipeline, which is
+  # the normal case rather than an edge one.
+  scope :with_current_position, lambda {
+    with_current_state
+      .joins('LEFT OUTER JOIN pipelines ON pipelines.id = transitions.pipeline_id')
+      .select("pipelines.name AS #{PIPELINE_NAME_ALIAS}")
+  }
 
   # Cards the given user may read and write: anything in an organisation they belong to, plus
   # orphans (no organisation) they created or are assigned to. A NULL organisation_id matches no
@@ -84,34 +88,101 @@ class Card < ApplicationRecord
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
   validate :project_matches_organisation
-  validate :type_supports_state
+  validate :assignee_belongs_to_organisation
+  validate :lane_and_pipeline_agree
+  validate :pipeline_is_available
+  validate :pause_stays_in_one_pipeline
+  validate :closed_card_cannot_move
+
+  # Closing through the attributes API: the show page posts a reason, or a blank one to reopen,
+  # and the timestamp and actor follow from it. `close!`/`reopen!` are the direct equivalents.
+  #
+  # Runs on save rather than on assignment so `closed_card_cannot_move` still sees the card as it
+  # was — otherwise closing a card would trip the guard that stops a closed card moving.
+  before_save :sync_closure_stamp, if: :closed_reason_changed?
+  after_save :reset_position_when_project_changes
 
   def to_s = title
 
-  # The workflow graph for this card's type, resolving the Stateful concern's per-record hook.
-  # Falls back to an empty graph for a typeless in-memory card, so it permits no transitions
-  # rather than raising on a missing key.
-  def resolved_state_graph = STATE_GRAPH.fetch(type, {})
+  # ── Position ────────────────────────────────────────────────────────────────────────────────
 
-  # The next state along this card's recommended pipeline — what the "Advance" affordance moves to.
-  # A paused card resumes to its phase's :doing lane; a closed, terminal, or typeless card has no
-  # recommended next step (returns nil), and the affordance is hidden.
-  def recommended_next_state
-    return if type.blank?
+  # The pipeline half of the position. Lives on the transition row, not on the card, for the same
+  # reason the lane does — see ModelConcerns::Stateful.
+  def pipeline = current_transition&.pipeline
 
-    state = current_state
-    return PAUSED_RESUMES_TO[state] if PAUSED_RESUMES_TO.key?(state)
-    return if CLOSED_STATES.include?(state)
+  # `@pipeline_assigned` distinguishes "nothing was assigned" from "nil was assigned", and the
+  # blank option in a picker means triage. Collapsing the two would make triage unreachable
+  # through the attributes API, which is the path both Advance-from-triage and the pipeline drain
+  # depend on.
+  def pipeline_id = @pipeline_assigned ? @pending_pipeline_id : current_transition&.pipeline_id
 
-    pipeline = PIPELINES.fetch(type)
-    index = pipeline.index(state)
-    pipeline[index + 1] if index
+  # Queues a pipeline move. Also queues the lane, because Stateful keys its pending machinery off
+  # `@pending_state` — without this a pipeline-only change would never reach the after_save.
+  def pipeline_id=(value)
+    @pipeline_assigned = true
+    @pending_pipeline_id = value.presence
+    @pipeline_id ||= current_state
   end
 
-  # The paused lane for this card's current phase when it's actively in progress (the :doing lane
-  # of a phase that supports pausing — plan or dev). nil when pausing doesn't apply. Drives the
-  # optional "Pause" affordance.
-  def pausable_state = PAUSE_TARGETS[current_state]
+  # Pipelines this card may enter: its project's, or the system set when it has no project.
+  #
+  # `defined?` rather than comparing to nil. For a card with no project both the memo key and
+  # `project_id` are nil on the first call, so an `==` guard would report a hit and hand back the
+  # uninitialised ivar — and every caller doing `.first` would get NoMethodError on nil.
+  def available_pipelines
+    return @available_pipelines if defined?(@available_pipelines_key) &&
+                                   @available_pipelines_key == project_id
+
+    @available_pipelines_key = project_id
+    @available_pipelines = Pipeline.active.for_project(project_id).in_order.to_a
+  end
+
+  # Reads the alias a relation selected for it, exactly as `current_state` does, so a list that
+  # adds `with_current_position` pays one query and one that forgets pays N and stays correct.
+  def current_pipeline_name
+    return self[PIPELINE_NAME_ALIAS] if has_attribute?(PIPELINE_NAME_ALIAS)
+
+    pipeline&.name
+  end
+
+  # How a position reads: "dev · doing", or just "triage" when there is no pipeline.
+  def position_label
+    name = current_pipeline_name
+    name ? "#{name} · #{current_state}" : current_state
+  end
+
+  def closed? = closed_at.present?
+  def pausable? = current_state == 'doing' && !closed?
+
+  # The next (pipeline, lane) along the recommended progression — what "Advance" moves to. nil
+  # when there is no sensible next step, and the affordance is hidden: a closed card, or a project
+  # whose pipelines have all been archived and so has nowhere to send a triage card.
+  def recommended_next_position
+    return if closed?
+
+    case current_state
+    when 'triage' then available_pipelines.first&.then { [it, 'todo'] }
+    when 'paused', 'todo' then [pipeline, 'doing']
+    when 'doing' then [pipeline, 'done']
+    when 'done' then next_pipeline&.then { [it, 'todo'] }
+    end
+  end
+
+  # The pipeline after this card's current one, by position. nil at the end of the sequence.
+  def next_pipeline
+    return if pipeline.nil?
+
+    index = available_pipelines.index { it.id == pipeline.id }
+    available_pipelines[index + 1] if index
+  end
+
+  # ── Closure ─────────────────────────────────────────────────────────────────────────────────
+
+  def close!(reason:, by: Current.user)
+    update!(closed_at: Time.current, closed_reason: reason, closed_by: by)
+  end
+
+  def reopen! = update!(closed_at: nil, closed_reason: nil, closed_by: nil)
 
   private
 
@@ -120,25 +191,79 @@ class Card < ApplicationRecord
     # session is active — the concern persists whatever this returns without inspecting it.
     def transition_metadata = { actor_id: Current.user&.id }
 
-    # Each type has its own graph, so changing type can strand a card in a state its new workflow
-    # does not contain — a feature in `plan:doing` becoming a bug, whose pipeline has no planning
-    # phase at all. Nothing raises; the card simply becomes immovable, because every transition is
-    # looked up from a `current_state` the graph does not know and finds an empty permitted set.
-    #
-    # Checked against `state` (the pending value if one was assigned, else the persisted one) and
-    # only while the type is actually changing, so an already-stranded row stays saveable rather
-    # than being locked out of every future edit.
-    #
-    # Changing type and state together does not get around it: `pending_state_must_be_reachable`
-    # evaluates the move from `current_state` in the *new* graph, which does not contain it. That
-    # is the honest answer — there is no correct destination for a `plan:doing` bug, so the card
-    # has to be moved into a state both workflows share before its type can change.
-    def type_supports_state
-      return if type.blank?
-      return if !will_save_change_to_type?
-      return if resolved_state_graph.key?(state)
+    def sync_closure_stamp
+      if closed_reason.present?
+        self.closed_at ||= Time.current
+        self.closed_by ||= Current.user
+      else
+        self.closed_at = nil
+        self.closed_by = nil
+      end
+    end
 
-      errors.add(:type, :unsupported_state, state:)
+    # The pipeline half of this card's position, handed to Stateful so it lands on the transition
+    # row alongside the lane. A change to it counts as a move even when the lane is unchanged.
+    def transition_attributes = { pipeline_id: }
+
+    # Cleared once per save by Stateful, so a second save does not replay the move.
+    def clear_pending_transition_state = @pipeline_assigned = false
+
+    # `triage` is the lane for a card that is not in any pipeline, and the only such lane. Both
+    # directions, so neither half can be posted without the other.
+    def lane_and_pipeline_agree
+      in_triage = state == 'triage'
+      return if in_triage == pipeline_id.nil?
+
+      errors.add(:state, in_triage ? :triage_requires_no_pipeline : :lane_requires_pipeline)
+    end
+
+    # Only when the pipeline is actually changing. A card parked in an archived pipeline must still
+    # be able to change lane — the rule is that no card may move *into* an archived pipeline, not
+    # that a card already there is frozen.
+    def pipeline_is_available
+      return if pipeline_id.blank?
+      return if pipeline_id == current_transition&.pipeline_id
+      return if available_pipelines.any? { it.id == pipeline_id }
+
+      errors.add(:pipeline_id, :unavailable)
+    end
+
+    # Pausing is a within-pipeline move: you pause the work you are doing, you do not pause into
+    # somewhere else.
+    def pause_stays_in_one_pipeline
+      return if state != 'paused'
+      return if pipeline_id == current_transition&.pipeline_id
+
+      errors.add(:state, :pause_changes_pipeline)
+    end
+
+    # A closed card holds its position so reopening can restore it. Closing itself is not a
+    # transition, so a card can always be closed — it is moving a closed card that is blocked.
+    def closed_card_cannot_move
+      return if !closed? || closed_at_changed?
+      return if @pending_state.nil? && !@pipeline_assigned
+
+      errors.add(:state, :closed)
+    end
+
+    # Reassigning a project strands a card in a pipeline the new project does not own.
+    #
+    # After the save, not before: `record_transition!` locks the row, and locking refuses a record
+    # with unsaved changes — the project change itself is one. Declared after Stateful's own
+    # after_save, so an explicit move in the same update is applied first and then corrected.
+    #
+    # Through `record_transition!` rather than the attributes API because the graph would refuse it
+    # (a paused card cannot reach triage) and the closed guard would refuse it outright — yet
+    # neither may be left pointing at a pipeline their project does not own.
+    def reset_position_when_project_changes
+      return if !saved_change_to_project_id?
+
+      pipeline_id = current_transition&.pipeline_id
+      return if pipeline_id.nil?
+      return if available_pipelines.any? { it.id == pipeline_id }
+
+      metadata = { actor_id: Current.user&.id, source: 'project_change' }
+      record_transition!('triage', pipeline_id: nil, metadata:)
     end
 
     # Cross-tenant guard: when a card is saved on behalf of a signed-in user, the chosen
@@ -164,5 +289,14 @@ class Card < ApplicationRecord
       elsif project.organisation_id != organisation_id
         errors.add(:project, :organisation_mismatch)
       end
+    end
+
+    # Owning a card means being able to see it. An assignee outside the card's organisation would
+    # hold a card that `visible_to` hides from them — a queue entry they cannot open.
+    def assignee_belongs_to_organisation
+      return if assignee_id.blank? || organisation_id.blank?
+      return if organisation.organisation_memberships.exists?(user_id: assignee_id)
+
+      errors.add(:assignee, :not_a_member)
     end
 end

@@ -64,9 +64,11 @@ module Components
              aria: { label: "Type: #{card.type}" }, title: card.type)
       end
 
+      # Reads the aliased columns `with_current_position` selected, so this costs no query per row.
+      # Closed is a separate marker rather than a tone, because a card is closed *and* somewhere.
       def render_state_badge(card)
-        state = card.current_state
-        span(class: :@badge, data: { tone: tone_for(state) }) { state }
+        span(class: :@badge, data: { tone: tone_for(card.current_state) }) { card.position_label }
+        span(class: :@closed, title: 'Closed') { 'closed' } if card.closed?
       end
 
       def assignee_cell(card)

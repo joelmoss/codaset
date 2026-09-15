@@ -1,0 +1,13 @@
+project-confirm-delete {
+  display: grid;
+  gap: var(--space);
+
+  form {
+    display: grid;
+    gap: var(--space);
+  }
+
+  input[type="submit"] {
+    background: var(--danger);
+  }
+}

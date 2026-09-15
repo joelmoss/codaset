@@ -10,12 +10,15 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_15_100002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
+    t.datetime "closed_at"
+    t.uuid "closed_by_id"
+    t.integer "closed_reason"
     t.datetime "created_at", null: false
     t.uuid "creator_id", null: false
     t.string "description"
@@ -25,6 +28,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
     t.integer "type"
     t.datetime "updated_at", null: false
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
+    t.index ["closed_by_id"], name: "index_cards_on_closed_by_id"
     t.index ["creator_id"], name: "index_cards_on_creator_id"
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
@@ -80,6 +84,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
     t.index ["creator_id"], name: "index_organisations_on_creator_id"
   end
 
+  create_table "pipelines", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.uuid "project_id"
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "name"], name: "index_pipelines_on_project_id_and_name", unique: true, where: "(archived_at IS NULL)"
+    t.index ["project_id"], name: "index_pipelines_on_project_id"
+  end
+
   create_table "projects", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name"
@@ -101,11 +116,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
     t.datetime "created_at", null: false
     t.jsonb "metadata", default: {}, null: false
     t.boolean "most_recent"
+    t.uuid "pipeline_id"
     t.integer "sort_key", null: false
     t.uuid "stateable_id", null: false
     t.string "stateable_type", null: false
     t.string "to_state", null: false
     t.datetime "updated_at", null: false
+    t.index ["pipeline_id"], name: "index_transitions_on_pipeline_id"
     t.index ["stateable_type", "stateable_id", "most_recent"], name: "idx_transitions_parent_most_recent", unique: true, where: "most_recent"
     t.index ["stateable_type", "stateable_id", "sort_key"], name: "idx_transitions_parent_sort_key", unique: true
     t.index ["stateable_type", "to_state", "created_at"], name: "idx_transitions_type_state_created"
@@ -121,10 +138,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_18_214052) do
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "projects"
   add_foreign_key "cards", "users", column: "assignee_id"
+  add_foreign_key "cards", "users", column: "closed_by_id"
   add_foreign_key "cards", "users", column: "creator_id"
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
+  add_foreign_key "pipelines", "projects"
   add_foreign_key "projects", "organisations"
   add_foreign_key "sessions", "users"
+  add_foreign_key "transitions", "pipelines", on_delete: :nullify
 end

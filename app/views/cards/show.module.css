@@ -350,3 +350,50 @@
   font-size: 0.7rem;
   padding: 0.1rem 0.5rem;
 }
+
+/* Closing is orthogonal to position, so it sits apart from Advance and Pause: a reason and a
+   verb, rather than a target. */
+.close_form {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0;
+}
+
+.close_reason {
+  font: inherit;
+  color: var(--text-2);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.5rem;
+}
+
+.close_button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.85rem;
+
+  &:hover {
+    color: var(--text);
+    border-color: var(--line);
+  }
+}
+
+/* A closed card is closed AND somewhere, so this sits beside the position badge rather than
+   replacing it. */
+.closed_badge {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--text-2);
+  border-radius: var(--radius);
+  padding: 0.15rem 0.45rem;
+}

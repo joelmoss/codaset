@@ -1,0 +1,25 @@
+# The system set: the built-in sequence, shared by every card that has no project of its own.
+# Mirrors Pipeline::DEFAULT_NAMES.
+#
+# These live here as well as in db/seeds.rb because `db:test:prepare` loads db/schema.rb and never
+# runs seeds — without them the table is empty in test, `available_pipelines` returns [], and every
+# position assertion fails with a triage/pipeline validation error rather than "no pipelines exist".
+system_plan:
+  name: plan
+  position: 1
+
+system_dev:
+  name: dev
+  position: 2
+
+system_qa:
+  name: qa
+  position: 3
+
+system_deploy_staging:
+  name: deploy:staging
+  position: 4
+
+system_deploy_production:
+  name: deploy:production
+  position: 5

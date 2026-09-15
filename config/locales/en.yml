@@ -42,10 +42,20 @@ en:
             project:
               requires_organisation: "requires an organisation to be selected"
               organisation_mismatch: "must belong to the selected organisation"
-            type:
-              unsupported_state: "has no %{state} state — move the card out of it first"
             state:
               moved_by_someone_else: "was changed by someone else while you had this open"
+              triage_requires_no_pipeline: "is triage, which cannot be in a pipeline"
+              lane_requires_pipeline: "needs a pipeline — only triage has none"
+              pause_changes_pipeline: "can only be paused within its current pipeline"
+              closed: "cannot be changed while the card is closed"
+            pipeline_id:
+              unavailable: "is not one of this card's available pipelines"
+            assignee:
+              not_a_member: "must be a member of the card's organisation"
+        pipeline:
+          attributes:
+            base:
+              system_pipeline_immutable: "the built-in pipelines cannot be changed"
 
   authentication:
     code_sent: "We emailed you a sign-in code."

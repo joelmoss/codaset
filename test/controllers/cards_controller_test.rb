@@ -154,28 +154,39 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @card.reload.assignee
   end
 
-  test 'edit form renders the state select with the current state preselected' do
-    @card.transition_to!('plan:todo')
+  # Position is owned by the show page's affordances and the board, not the form. Keeping a lane
+  # select here would let somebody post a lane without the pipeline that has to travel with it.
+  test 'edit form renders no position control at all' do
+    move_card(@card, 'plan', 'todo')
 
     get edit_card_path(@card)
 
     assert_response :success
-    assert_match(/select[^>]+name="card\[state\]"/, response.body)
-    assert_match(/<option selected="selected" value="plan:todo"/, response.body)
+    assert_no_match(/name="card\[state\]"/, response.body)
+    assert_no_match(/name="card\[pipeline_id\]"/, response.body)
+  end
+
+  # `state` must stay out of BASELINE_ATTRIBUTES: the form never renders it, so a baseline for it
+  # would make every Advance and Pause look unchanged and be dropped by FieldLevelWrites.
+  test 'the edit form publishes no baseline for a field it does not render' do
+    get edit_card_path(@card)
+
+    assert_no_match(/card\[_baseline\]\[state\]/, response.body)
   end
 
   test 'update transitions the card when state changes' do
     assert_difference -> { @card.transitions.count }, 1 do
-      patch card_path(@card), params: { card: { title: @card.title, state: 'dev:doing' } }
+      patch card_path(@card),
+            params: { card: { title: @card.title, **position_params(@card, 'dev', 'doing') } }
     end
 
     assert_redirected_to card_path(@card)
-    assert_equal 'dev:doing', @card.reload.current_state
+    assert_equal 'doing', @card.reload.current_state
     assert_equal({ 'actor_id' => users(:one).id }, @card.current_transition.metadata)
   end
 
   test 'update does not record a transition when the state is unchanged' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     assert_no_difference -> { @card.transitions.count } do
       patch card_path(@card),
@@ -183,26 +194,25 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal 'Renamed', @card.reload.title
-    assert_equal 'dev:todo', @card.current_state
+    assert_equal 'todo', @card.current_state
   end
 
-  test 'update reports an invalid transition without persisting either change' do
-    # A bug has no planning states, so plan:doing is unreachable regardless of free movement.
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one),
-                       organisation_id: organisations(:acme).id)
-
-    assert_no_difference -> { bug.transitions.count } do
-      patch card_path(bug), params: { card: { title: 'Renamed', state: 'plan:doing' } }
+  test 'update reports an incoherent position without persisting either change' do
+    # A lane other than triage needs a pipeline, and the two always travel together. Posting one
+    # without the other is the shape this rejects.
+    assert_no_difference -> { @card.transitions.count } do
+      patch card_path(@card), params: { card: { title: 'Renamed', state: 'doing' } }
     end
 
     assert_response :unprocessable_entity
-    assert_equal 'triage', bug.reload.current_state
-    assert_not_equal 'Renamed', bug.title
+    assert_equal 'triage', @card.reload.current_state
+    assert_not_equal 'Renamed', @card.title
   end
 
   test 'update keeps the existing state when the model fails to save' do
     assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card), params: { card: { title: '', state: 'plan:doing' } }
+      patch card_path(@card),
+            params: { card: { title: '', **position_params(@card, 'plan', 'doing') } }
     end
 
     assert_response :unprocessable_entity
@@ -213,24 +223,24 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # This is the exact request shape app/components/kanban/board/component.js
     # sends. If Rails ever changes its format negotiation here, the kanban
     # drag-and-drop UX breaks (406 / UnknownFormat) — this test fails first.
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     patch card_path(@card),
-          params: { card: { state: 'dev:doing' } },
+          params: { card: { **position_params(@card, 'dev', 'doing') } },
           headers: {
             'Accept' => 'text/html',
             'X-Requested-With' => 'XMLHttpRequest'
           }
 
     assert_response :redirect
-    assert_equal 'dev:doing', @card.reload.current_state
+    assert_equal 'doing', @card.reload.current_state
   end
 
   test 'update answers 204 with no body when X-Sync-Request is present' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     patch card_path(@card),
-          params: { card: { state: 'dev:doing' } },
+          params: { card: { **position_params(@card, 'dev', 'doing') } },
           headers: {
             'Accept' => 'text/html',
             'X-Requested-With' => 'XMLHttpRequest',
@@ -241,7 +251,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # downloads the whole cards#show page and discards it.
     assert_response :no_content
     assert_empty response.body
-    assert_equal 'dev:doing', @card.reload.current_state
+    assert_equal 'doing', @card.reload.current_state
   end
 
   test 'a failed sync write answers 422 with no body, so the client reverts' do
@@ -257,10 +267,10 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'a sync write carries no head id — the client learns it from the signal' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     patch card_path(@card),
-          params: { card: { state: 'dev:doing' } },
+          params: { card: { **position_params(@card, 'dev', 'doing') } },
           headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
 
     # Adopting a head from a write response is the same "holding an id newer than my own DOM"
@@ -270,7 +280,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'a transition that becomes illegal between validation and save is a 422, not a 500' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     # The race Stateful cannot close on its own: it validates the move against the state it read at
     # validation time, then records it in `after_save` under a row lock that re-reads. Another
@@ -288,7 +298,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     begin
       patch card_path(@card),
-            params: { card: { state: 'dev:doing' } },
+            params: { card: { **position_params(@card, 'dev', 'doing') } },
             headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
     ensure
       raiser.module_eval { remove_method :transition_to! }
@@ -297,11 +307,11 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # Somebody got there first. Nothing is broken, so nothing should be a 500 — and the sync client
     # reverts on a 422 exactly as it does for any other rejected write.
     assert_response :unprocessable_content
-    assert_equal 'dev:todo', @card.reload.current_state, 'the rejected transition must not persist'
+    assert_equal 'todo', @card.reload.current_state, 'the rejected transition must not persist'
   end
 
   test 'the race rescue re-renders the form with a message on the HTML path' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     raiser = Module.new do
       def transition_to!(...)
@@ -311,7 +321,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     Card.prepend(raiser)
 
     begin
-      patch card_path(@card), params: { card: { title: @card.title, state: 'dev:doing' } }
+      patch card_path(@card),
+            params: { card: { title: @card.title, **position_params(@card, 'dev', 'doing') } }
     ensure
       raiser.module_eval { remove_method :transition_to! }
     end
@@ -349,7 +360,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the sync-stream renders both status banners, preserved through a morph' do
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     # Rendered up front and switched by CSS, so reporting a problem never needs the element to
@@ -368,7 +379,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # and silently blind to the other — and silence is indistinguishable from "nothing happened".
     sign_in_as(users(:two)) # acme + globex
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
     before = sync_stream_heads(response.body)
 
     acme = "cards:org:#{organisations(:acme).id}"
@@ -379,22 +390,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     Card.create!(title: 'Globex work', type: :feature, creator: users(:two),
                  organisation: organisations(:globex))
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
     after = sync_stream_heads(response.body)
 
     assert_not_equal before[globex], after[globex], 'the globex head never moved'
     assert_equal before[acme], after[acme], 'a globex write must not move the acme head'
   end
 
-  test 'index defaults to phase=dev and renders only dev:* cards' do
-    todo  = create_card_in('Dev todo card',  'dev:todo')
-    doing = create_card_in('Dev doing card', 'dev:doing')
-    done  = create_card_in('Dev done card',  'dev:done')
-    plan  = create_card_in('Plan only',      'plan:todo')
-    qa    = create_card_in('QA only',        'qa:todo')
-    closed = create_card_in('Closed card',   'closed:complete')
+  test 'index renders only the cards in the pipeline it is showing' do
+    todo  = create_card_in('Dev todo card', 'dev', 'todo')
+    doing = create_card_in('Dev doing card', 'dev', 'doing')
+    done  = create_card_in('Dev done card', 'dev', 'done')
+    plan  = create_card_in('Plan only', 'plan', 'todo')
+    qa    = create_card_in('QA only', 'qa', 'todo')
+    closed = create_card_in('Closed card', 'dev', 'todo')
+    closed.close!(reason: :complete, by: users(:one))
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     assert_match todo.title,   response.body
@@ -407,9 +419,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'index renders cards as draggable items with the data attributes the JS needs' do
-    card = create_card_in('Drag me', 'dev:todo')
+    card = create_card_in('Drag me', 'dev', 'todo')
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     # `draggable` is an enumerated HTML attribute, not boolean: `<article draggable>`
@@ -418,29 +430,30 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/<article[^>]+draggable="true"/, response.body,
                  'cards must render with draggable="true" (string), not bare draggable')
     assert_match(/data-card-id="#{card.id}"/, response.body)
-    assert_match(/data-card-state="dev:todo"/, response.body)
-    assert_match(/<kanban-column[^>]+data-state="dev:todo"/, response.body)
+    assert_match(/data-card-state="todo"/, response.body)
+    assert_match(/<kanban-column[^>]+data-state="todo"/, response.body)
     assert_match(/data-target="dropzone"/, response.body)
 
     # Idiomorph matches nodes by id. Without these a morph destroys and recreates every card
     # instead of moving it, which loses focus, drag state and any running transition. The colon
     # in a state is slugged so the id is usable in a CSS selector.
     assert_match(/<article[^>]+id="card-#{card.id}"/, response.body)
-    assert_match(/<kanban-column[^>]+id="column-dev_todo"/, response.body)
-    assert_match(/id="dropzone-dev_todo"/, response.body)
-    assert_match(/id="count-dev_todo"/, response.body)
+    assert_match(/<kanban-column[^>]+id="column-todo"/, response.body)
+    assert_match(/id="dropzone-todo"/, response.body)
+    assert_match(/id="count-todo"/, response.body)
   end
 
   test 'index wraps the board in <sync-stream> carrying the heads it rendered from' do
-    create_card_in('Live me', 'dev:todo')
+    create_card_in('Live me', 'dev', 'todo')
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     assert_match(/<sync-stream[^>]+subscription="[^"]*Sync::BoardChannel/, response.body)
 
     heads = sync_stream_heads(response.body)
-    assert_equal Sync::Streams.for_user(users(:one)).sort, heads.keys.sort,
+    expected = Sync::Streams.for_user(users(:one)) + [Sync::Streams.for_project(board_project.id)]
+    assert_equal expected.sort, heads.keys.sort,
                  'the element must name every stream the board depends on, not just one'
   end
 
@@ -450,7 +463,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # land in different rooms — and a person with no organisation in a room of one.
     sign_in_as(users(:two))
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     rooms = response.body.scan(/<sync-presence[^>]+room="([^"]+)"/).flatten
@@ -461,16 +474,17 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test 'index gives the personal orphan stream no presence room of its own' do
     # cards:user:<id> is a room only ever containing the viewer — PresenceChannel will not let
     # anybody else in — so a stack rendered for it can only ever show one avatar: your own.
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     assert_no_match(/<sync-presence[^>]+room="cards:user:/, response.body)
   end
 
   test 'index with ?sync_fragment=1 returns the element alone, no layout' do
-    create_card_in('Refetch me', 'dev:todo')
+    create_card_in('Refetch me', 'dev', 'todo')
 
-    get cards_path(sync_fragment: 1)
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id,
+                   sync_fragment: 1)
 
     assert_response :success
     assert_match(/\A\s*<sync-stream/, response.body)
@@ -482,10 +496,11 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the fragment shows the same cards as the full page, filtered the same way' do
-    plan = create_card_in('Plan card', 'plan:todo')
-    dev  = create_card_in('Dev card', 'dev:todo')
+    plan = create_card_in('Plan card', 'plan', 'todo')
+    dev  = create_card_in('Dev card', 'dev', 'todo')
 
-    get cards_path(phase: 'plan', sync_fragment: 1)
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('plan').id,
+                   sync_fragment: 1)
 
     assert_response :success
     assert_match plan.title, response.body
@@ -493,14 +508,16 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the fragment stamps a head that moved after a write' do
-    create_card_in('First', 'dev:todo')
+    create_card_in('First', 'dev', 'todo')
 
-    get cards_path(sync_fragment: 1)
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id,
+                   sync_fragment: 1)
     before = sync_stream_heads(response.body)
 
-    create_card_in('Second', 'dev:todo')
+    create_card_in('Second', 'dev', 'todo')
 
-    get cards_path(sync_fragment: 1)
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id,
+                   sync_fragment: 1)
     after = sync_stream_heads(response.body)
 
     stream = "cards:org:#{organisations(:acme).id}"
@@ -528,22 +545,44 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   # --- ?project_id= scoping --------------------------------------------------------------------
 
-  test 'index without ?project_id renders every project, which is the v1 default' do
+  # A board is one project's workflow, so there is no set of columns an unscoped board could draw.
+  # With more than one project and nothing remembered, it asks rather than guessing.
+  test 'index without ?project_id renders the picker when it cannot tell which board' do
+    Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
+
+    get cards_path
+
+    assert_response :success
+    assert_match 'Which board?', response.body
+  end
+
+  test 'index goes straight through when the viewer has exactly one project' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
-    in_project('Scoped card', 'dev:todo', apollo)
-    create_card_in('Unscoped card', 'dev:todo')
+    in_project('Scoped card', 'plan', 'todo', apollo)
 
     get cards_path
 
     assert_response :success
     assert_match 'Scoped card', response.body
-    assert_match 'Unscoped card', response.body
+  end
+
+  test 'index remembers the last board and returns to it' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
+    in_project('Scoped card', 'plan', 'todo', apollo)
+
+    get cards_path(project_id: apollo.id)
+    get cards_path
+
+    assert_response :success
+    assert_match 'Scoped card', response.body
   end
 
   test 'index honours ?project_id and renders only that project' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
-    in_project('Scoped card', 'dev:todo', apollo)
-    create_card_in('Unscoped card', 'dev:todo')
+    in_project('Scoped card', 'plan', 'todo', apollo)
+    create_card_in('Unscoped card', 'dev', 'todo')
 
     get cards_path(project_id: apollo.id)
 
@@ -552,31 +591,33 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Unscoped card/, response.body)
   end
 
+  # Resolved against what the viewer can see rather than trusted, so a foreign id falls through to
+  # the picker rather than confirming the project exists by scoping to it.
   test 'a project in an organisation the viewer is not in cannot scope the board' do
-    # The id is a filter, and it is resolved against what the viewer can see rather than trusted.
-    # Silently filtering by someone else's project would confirm it exists.
     theirs = Project.create!(name: 'Theirs', organisation: organisations(:globex))
-    create_card_in('Mine', 'dev:todo')
+    Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
 
     get cards_path(project_id: theirs.id)
 
     assert_response :success
-    assert_match 'Mine', response.body,
-                 'a forbidden filter took the board away instead of falling back'
+    assert_match 'Which board?', response.body
+    assert_no_match(/Theirs/, response.body)
   end
 
-  test 'an unknown project id falls back to the whole board rather than 404ing' do
-    # A deleted project or a stale bookmark should not cost someone their board.
-    create_card_in('Still here', 'dev:todo')
+  test 'an unknown project id falls through to the picker rather than 404ing' do
+    Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
 
     get cards_path(project_id: SecureRandom.uuid)
 
     assert_response :success
-    assert_match 'Still here', response.body
+    assert_match 'Which board?', response.body
   end
 
   test 'the picker offers every project in the viewer organisations, and marks the current one' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
     Project.create!(name: 'Theirs', organisation: organisations(:globex))
 
     get cards_path(project_id: apollo.id)
@@ -588,13 +629,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                  'the scoped project is not marked as current')
   end
 
-  test 'switching phase keeps the project filter, so the board does not widen behind you' do
+  test 'switching pipeline keeps the project, so the board does not widen behind you' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
 
     get cards_path(project_id: apollo.id)
 
     assert_response :success
-    assert_match(/href="[^"]*phase=qa[^"]*project_id=#{apollo.id}/, response.body,
+    assert_match(/href="[^"]*project_id=#{apollo.id}/, response.body,
                  'the qa link dropped the project filter')
   end
 
@@ -603,8 +644,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # query string. If it did not, every live update would silently widen the board back out to
     # every project — and only for people who left it open.
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
-    in_project('Scoped card', 'dev:todo', apollo)
-    create_card_in('Unscoped card', 'dev:todo')
+    in_project('Scoped card', 'plan', 'todo', apollo)
+    create_card_in('Unscoped card', 'dev', 'todo')
 
     get cards_path(project_id: apollo.id, sync_fragment: 1)
 
@@ -614,47 +655,65 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/<sync-stream/, response.body)
   end
 
-  test 'index honours ?phase=plan and renders only plan:* cards' do
-    plan_todo = create_card_in('Plan todo', 'plan:todo')
-    dev_todo  = create_card_in('Dev todo',  'dev:todo')
+  test 'index honours ?pipeline_id and renders only the cards in that pipeline' do
+    plan_todo = create_card_in('Plan todo', 'plan', 'todo')
+    dev_todo  = create_card_in('Dev todo', 'dev', 'todo')
 
-    get cards_path(phase: 'plan')
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('plan').id)
 
     assert_response :success
     assert_match plan_todo.title, response.body
     assert_no_match(/#{Regexp.escape(dev_todo.title)}/, response.body)
   end
 
-  test 'index honours ?phase=qa and renders only qa:* cards' do
-    qa_doing  = create_card_in('QA doing',  'qa:doing')
-    dev_doing = create_card_in('Dev doing', 'dev:doing')
+  test 'index honours a second ?pipeline_id and renders only the cards in it' do
+    qa_doing  = create_card_in('QA doing', 'qa', 'doing')
+    dev_doing = create_card_in('Dev doing', 'dev', 'doing')
 
-    get cards_path(phase: 'qa')
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('qa').id)
 
     assert_response :success
     assert_match qa_doing.title, response.body
     assert_no_match(/#{Regexp.escape(dev_doing.title)}/, response.body)
   end
 
-  test 'index falls back to phase=dev for unknown phase values' do
-    dev_card  = create_card_in('Dev fallback card',  'dev:todo')
-    plan_card = create_card_in('Plan no-show card',  'plan:todo')
+  test 'index falls back to the first pipeline for an unknown pipeline_id' do
+    plan_card = create_card_in('Plan fallback card', 'plan', 'todo')
+    dev_card  = create_card_in('Dev no-show card', 'dev', 'todo')
 
-    get cards_path(phase: 'junk')
+    get cards_path(project_id: board_project.id, pipeline_id: SecureRandom.uuid)
 
     assert_response :success
-    assert_match dev_card.title, response.body
-    assert_no_match(/#{Regexp.escape(plan_card.title)}/, response.body)
+    assert_match plan_card.title, response.body
+    assert_no_match(/#{Regexp.escape(dev_card.title)}/, response.body)
+  end
+
+  # The streams have to be named before any data is read, so the resolution the board is about to
+  # do has to happen early enough for the project's stream to be named too. A single-project viewer
+  # arriving with no query string is the case that catches it: nothing in params, nothing in the
+  # session, and the project only known once it has been resolved.
+  test 'a bare board names the resolved project stream, not just the user streams' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    in_project('Scoped card', 'plan', 'todo', apollo)
+
+    get cards_path
+
+    assert_response :success
+    heads = sync_stream_heads(response.body)
+    assert_includes heads.keys, Sync::Streams.for_project(apollo.id),
+                    'a pipeline rename would not reach this board'
   end
 
   test 'index does not include cards from organisations the user is not a member of' do
     other = Current.set(session: nil) do
-      Card.create!(title: 'Tenant two dev card', type: :feature, creator: users(:two),
-                   organisation_id: organisations(:globex).id)
+      theirs = Project.create!(name: 'Theirs', organisation: organisations(:globex))
+      card = Card.create!(title: 'Tenant two dev card', type: :feature, creator: users(:two),
+                          organisation_id: organisations(:globex).id, project: theirs)
+      card.update!(pipeline_id: theirs.pipelines.find_by!(name: 'dev').id, state: 'todo')
+      card
     end
-    other.transition_to!('dev:todo')
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
@@ -662,15 +721,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'index renders an empty board with response 200 when no cards match' do
     # @card from setup is in triage; no other cards exist.
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
   end
 
   test 'index returns top 50 per column with total count preserved in the badge' do
-    51.times { |i| create_card_in("Filler #{i}", 'dev:todo') }
+    51.times { |i| create_card_in("Filler #{i}", 'dev', 'todo') }
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     assert_match(/50 of 51/, response.body)
@@ -678,15 +737,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
   test 'index orders cards within a column by created_at DESC' do
     older = Card.create!(title: 'Older dev card', type: :feature, creator: users(:one),
-                         organisation_id: organisations(:acme).id)
+                         organisation_id: organisations(:acme).id, project: board_project)
     # update_columns intentionally skips callbacks/validations to backdate created_at
     # without re-running save logic.
     older.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
-    older.transition_to!('dev:todo')
+    move_card(older, 'dev', 'todo')
 
-    newer = create_card_in('Newer dev card', 'dev:todo')
+    newer = create_card_in('Newer dev card', 'dev', 'todo')
 
-    get cards_path
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
     older_pos = response.body.index(older.title)
@@ -697,61 +756,64 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                     'newer card should appear before older card (created_at DESC)'
   end
 
-  test 'index honours ?phase=deploy:staging and renders only deploy:staging:* cards' do
-    staging = create_card_in('Staging card', 'deploy:staging:todo')
-    dev     = create_card_in('Dev only', 'dev:todo')
+  test 'index renders a pipeline whose name contains a colon' do
+    staging = create_card_in('Staging card', 'deploy:staging', 'todo')
+    dev     = create_card_in('Dev only', 'dev', 'todo')
 
-    get cards_path(phase: 'deploy:staging')
+    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('deploy:staging').id)
 
     assert_response :success
     assert_match staging.title, response.body
     assert_no_match(/#{Regexp.escape(dev.title)}/, response.body)
   end
 
-  test 'index honours ?phase=deploy:production and renders only deploy:production:* cards' do
-    prod = create_card_in('Prod card', 'deploy:production:todo')
-    dev  = create_card_in('Dev only', 'dev:todo')
+  test 'index renders the last pipeline in the sequence' do
+    prod = create_card_in('Prod card', 'deploy:production', 'todo')
+    dev  = create_card_in('Dev only', 'dev', 'todo')
 
-    get cards_path(phase: 'deploy:production')
+    get cards_path(project_id: board_project.id,
+                   pipeline_id: board_pipeline('deploy:production').id)
 
     assert_response :success
     assert_match prod.title, response.body
     assert_no_match(/#{Regexp.escape(dev.title)}/, response.body)
   end
 
-  test 'edit form for a bug omits planning states from the select' do
+  # Type used to pick the workflow, so a bug could never reach a planning state. Pipelines are a
+  # property of the project now, and every card in it can enter any of them.
+  test 'card type no longer restricts which pipelines a card may enter' do
     bug = create_bug
-    bug.transition_to!('dev:todo')
+    plan = Pipeline.system.find_by!(name: 'plan')
 
-    get edit_card_path(bug)
+    bug.update!(pipeline_id: plan.id, state: 'todo')
 
-    assert_response :success
-    assert_match(/value="dev:doing"/, response.body)
-    assert_no_match(/value="plan:todo"/, response.body)
+    assert_equal 'plan', bug.reload.pipeline.name
   end
 
-  test 'edit form for a closed card still offers the state select (reopenable)' do
-    @card.transition_to!('closed:complete')
-
-    get edit_card_path(@card)
-
-    assert_response :success
-    assert_match(/name="card\[state\]"/, response.body)
-    assert_match(/value="dev:todo"/, response.body)
-  end
-
-  test 'show renders the Advance control targeting the recommended next state' do
-    @card.transition_to!('dev:todo')
+  # Closure is reversible and orthogonal to position, so the show page swaps Close for Reopen
+  # rather than hiding the control.
+  test 'a closed card offers a Reopen control instead of Close' do
+    @card.close!(reason: :complete, by: users(:one))
 
     get card_path(@card)
 
     assert_response :success
-    assert_match(/name="card\[state\]"[^>]+value="dev:doing"/, response.body)
+    assert_match(/Reopen/, response.body)
+    assert_no_match(/>Close</, response.body)
+  end
+
+  test 'show renders the Advance control targeting the recommended next state' do
+    move_card(@card, 'dev', 'todo')
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_match(/name="card\[state\]"[^>]+value="doing"/, response.body)
     assert_match(/Advance/, response.body)
   end
 
   test 'show omits the Advance control at the terminal state' do
-    @card.transition_to!('deploy:production:done')
+    move_card(@card, 'deploy:production', 'done')
 
     get card_path(@card)
 
@@ -760,26 +822,26 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the Advance control PATCHes the card to its recommended next state' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
-    patch card_path(@card), params: { card: { state: @card.recommended_next_state } }
+    patch card_path(@card), params: { card: { state: @card.recommended_next_position.last } }
 
     assert_redirected_to card_path(@card)
-    assert_equal 'dev:doing', @card.reload.current_state
+    assert_equal 'doing', @card.reload.current_state
   end
 
   test 'show renders a Pause control from a :doing lane' do
-    @card.transition_to!('dev:doing')
+    move_card(@card, 'dev', 'doing')
 
     get card_path(@card)
 
     assert_response :success
-    assert_match(/name="card\[state\]"[^>]+value="dev:paused"/, response.body)
+    assert_match(/name="card\[state\]"[^>]+value="paused"/, response.body)
     assert_match(/Pause/, response.body)
   end
 
   test 'show omits the Pause control outside a :doing lane' do
-    @card.transition_to!('dev:todo')
+    move_card(@card, 'dev', 'todo')
 
     get card_path(@card)
 
@@ -787,13 +849,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Pause/, response.body)
   end
 
-  test 'the Pause control PATCHes the card to its phase paused lane' do
-    @card.transition_to!('dev:doing')
+  test 'the Pause control PATCHes the card to the paused lane of its pipeline' do
+    move_card(@card, 'dev', 'doing')
 
-    patch card_path(@card), params: { card: { state: @card.pausable_state } }
+    patch card_path(@card), params: { card: { **position_params(@card, 'dev', 'paused') } }
 
     assert_redirected_to card_path(@card)
-    assert_equal 'dev:paused', @card.reload.current_state
+    assert_equal 'paused', @card.reload.current_state
   end
 
   private
@@ -804,16 +866,22 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
       JSON.parse(CGI.unescapeHTML(attribute.to_s))
     end
 
-    def in_project(title, state, project)
-      Card.create!(title: title, type: :feature, creator: users(:one),
-                   organisation_id: project.organisation_id, project: project)
-          .tap { it.transition_to!(state) }
+    # A board shows one project's workflow, so every card that is expected to appear on one has
+    # to live in a project. This is the default board project for tests that do not care which.
+    def board_project
+      @board_project ||= Project.create!(name: 'Board', organisation: organisations(:acme))
     end
 
-    def create_card_in(title, state)
-      Card.create!(title: title, type: :feature, creator: users(:one),
-                   organisation_id: organisations(:acme).id)
-          .tap { it.transition_to!(state) }
+    def board_pipeline(name) = board_project.pipelines.find_by!(name:)
+
+    def in_project(title, pipeline_name, lane, project)
+      card = Card.create!(title: title, type: :feature, creator: users(:one),
+                          organisation_id: project.organisation_id, project: project)
+      move_card(card, pipeline_name, lane)
+    end
+
+    def create_card_in(title, pipeline_name, lane)
+      in_project(title, pipeline_name, lane, board_project)
     end
 
     def create_bug

@@ -179,3 +179,13 @@
   border: 1px dashed var(--line-2);
   border-radius: var(--radius);
 }
+
+/* Beside the position badge, not instead of it: a closed card still has a pipeline and a lane. */
+.closed {
+  margin-left: 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--muted);
+}

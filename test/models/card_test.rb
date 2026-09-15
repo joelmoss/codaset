@@ -71,160 +71,283 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.added?(:project, :organisation_mismatch)
   end
 
-  # --- Type changes vs. the per-type graph ------------------------------------------------------
+  # --- Position: pipeline x lane ------------------------------------------------------------------
 
-  test 'changing type is rejected when the new workflow has no such state' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('plan:doing')
-
-    feature.type = :bug
-
-    # A bug's pipeline has no planning phase. Allowing this would leave the card in a state its own
-    # graph does not contain, which makes every future transition look up an empty permitted set —
-    # immovable, with nothing raised to say why.
-    assert_not feature.valid?
-    assert feature.errors.added?(:type, :unsupported_state, state: 'plan:doing')
+  def orphan(**attrs)
+    Card.create!({ title: 'A card', type: :bug, creator: users(:one) }.merge(attrs))
   end
 
-  test 'changing type is allowed when both workflows share the state' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('dev:todo')
+  test 'a new card starts in triage with no pipeline' do
+    card = orphan
 
-    feature.type = :bug
-
-    assert_predicate feature, :valid?
-    assert feature.save
-    assert_predicate feature.reload, :bug?
-    assert_equal 'dev:todo', feature.current_state
+    assert_equal 'triage', card.current_state
+    assert_nil card.pipeline
   end
 
-  test 'changing type and state together is still rejected from a state the new type lacks' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('plan:doing')
-
-    feature.assign_attributes(type: :bug, state: 'dev:todo')
-
-    # There is no correct destination for a plan:doing bug, so the move has to happen in two steps:
-    # into a state both workflows share, then the type change.
-    assert_not feature.valid?
-    assert feature.errors.added?(:state, :unreachable, from: 'plan:doing', to: 'dev:todo')
+  test 'a card with no project is offered the system pipelines' do
+    assert_equal Pipeline::DEFAULT_NAMES, orphan.available_pipelines.map(&:name)
   end
 
-  test 'a card already stranded in a foreign state stays saveable' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('plan:doing')
-    # How such a row gets there: a save that skipped validation, or a graph edited after the fact.
-    feature.type = :bug
-    feature.save(validate: false)
-
-    # The guard only fires while the type is changing. Firing on every save would lock an existing
-    # bad row out of every future edit, including the rename that might precede fixing it.
-    feature.reload.title = 'Renamed'
-    assert_predicate feature, :valid?
+  # The memo key and project_id are both nil here, so a guard comparing them would report a hit on
+  # the first call and hand back an uninitialised ivar — and every `.first` would raise on nil.
+  test 'available_pipelines is a list, not nil, on a projectless card first call' do
+    assert_kind_of Pipeline, Card.new(title: 'x', creator: users(:one)).available_pipelines.first
   end
 
-  # --- Per-type workflows -------------------------------------------------------------------------
+  test 'a project is offered its own pipelines, not the system set' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    card = orphan(organisation: organisations(:acme), project:)
 
-  test 'a bug rejects planning states (cross-type guard)' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
+    assert_equal Pipeline::DEFAULT_NAMES, card.available_pipelines.map(&:name)
+    assert_equal [project.id], card.available_pipelines.map(&:project_id).uniq
+  end
 
-    assert_not bug.can_transition_to?('plan:todo')
-    assert_raises(ModelConcerns::Stateful::InvalidTransition) do
-      bug.transition_to!('plan:doing')
+  test 'card type no longer gates which pipelines a card may enter' do
+    bug = orphan(type: :bug)
+    bug.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
+
+    assert_equal 'plan', bug.pipeline.name
+  end
+
+  # The self-edges in LANE_GRAPH are what make this work: transition_to! re-checks the graph, so
+  # without 'todo' => [... 'todo' ...] a move that keeps the lane raises InvalidTransition.
+  test 'a pipeline-only move records a transition' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
+
+    assert_difference -> { card.transitions.count }, 1 do
+      card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
+    end
+
+    assert_equal 'dev', card.pipeline.name
+    assert_equal 'todo', card.current_state
+  end
+
+  test 'assigning the same pipeline and lane again records nothing' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
+
+    assert_no_difference -> { card.transitions.count } do
+      card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
     end
   end
 
-  test 'a bug reaches dev, qa and deploy states' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
+  test 'triage requires no pipeline, and every other lane requires one' do
+    card = orphan
 
-    assert bug.can_transition_to?('dev:todo')
-    assert bug.can_transition_to?('qa:done')
-    assert bug.can_transition_to?('deploy:production:done')
+    card.assign_attributes(pipeline_id: pipelines(:system_dev).id, state: 'triage')
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:state, :triage_requires_no_pipeline)
+
+    card = orphan
+    card.state = 'todo'
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:state, :lane_requires_pipeline)
   end
 
-  test 'a feature reaches planning states' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+  test 'a card can be sent back to triage, which clears its pipeline' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.update!(pipeline_id: nil, state: 'triage')
 
-    assert feature.can_transition_to?('plan:todo')
-    feature.transition_to!('plan:doing')
-    assert_equal 'plan:doing', feature.current_state
+    assert_equal 'triage', card.current_state
+    assert_nil card.pipeline
   end
 
-  test 'movement is free within a type, including backwards' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('dev:done')
+  test 'a pipeline outside the card available set is rejected' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    foreign = project.pipelines.in_order.first
+    card = orphan # no project, so only the system set is available
 
-    assert feature.can_transition_to?('plan:todo')
+    card.assign_attributes(pipeline_id: foreign.id, state: 'todo')
+
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:pipeline_id, :unavailable)
   end
 
-  test 'closed cards are reopenable' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('closed:complete')
+  test 'an archived pipeline cannot be entered' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    dev = project.pipelines.find_by!(name: 'dev')
+    dev.update!(archived_at: Time.current)
+    card = orphan(organisation: organisations(:acme), project:)
 
-    assert feature.can_transition_to?('dev:todo')
+    card.assign_attributes(pipeline_id: dev.id, state: 'todo')
+
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:pipeline_id, :unavailable)
   end
 
-  test 'deploy:production:done is terminal' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
-    bug.transition_to!('deploy:production:done')
+  test 'a card already in an archived pipeline can still change lane and leave' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    dev = project.pipelines.find_by!(name: 'dev')
+    card = orphan(organisation: organisations(:acme), project:)
+    card.update!(pipeline_id: dev.id, state: 'todo')
+    dev.update!(archived_at: Time.current)
 
-    assert_not bug.can_transition_to?('deploy:production:todo')
-    assert_raises(ModelConcerns::Stateful::InvalidTransition) do
-      bug.transition_to!('dev:todo')
-    end
+    card.update!(state: 'doing')
+    assert_equal 'doing', card.current_state
+
+    card.update!(pipeline_id: nil, state: 'triage')
+    assert_nil card.pipeline
   end
 
-  test 'recommended_next_state follows the type pipeline' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
+  # --- Pausing --------------------------------------------------------------------------------
 
-    assert_equal 'dev:todo', bug.recommended_next_state # bug skips planning
-    assert_equal 'plan:todo', feature.recommended_next_state
+  test 'pausing works from doing in any pipeline' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_qa).id, state: 'doing')
 
-    bug.transition_to!('dev:doing')
-    assert_equal 'dev:done', bug.recommended_next_state
+    assert_predicate card, :pausable?
+    card.update!(state: 'paused')
+    assert_equal 'paused', card.current_state
+    assert_equal 'qa', card.pipeline.name
   end
 
-  test 'recommended_next_state resumes a paused card to its phase doing lane' do
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('dev:paused')
+  test 'pausing is rejected from any lane but doing' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
 
-    assert_equal 'dev:doing', feature.recommended_next_state
+    assert_not_predicate card, :pausable?
+    card.state = 'paused'
+    assert_not_predicate card, :valid?
   end
 
-  test 'recommended_next_state is nil at the terminal, when closed, and when typeless' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
-    bug.transition_to!('deploy:production:done')
-    assert_nil bug.recommended_next_state
+  test 'a paused card resumes to doing in the same pipeline' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.update!(state: 'paused')
 
-    closed = Card.create!(title: 'Dup', type: :bug, creator: users(:one))
-    closed.transition_to!('closed:duplicate')
-    assert_nil closed.recommended_next_state
-
-    assert_nil Card.new(title: 'No type', creator: users(:one)).recommended_next_state
+    assert_equal [card.pipeline, 'doing'], card.recommended_next_position
   end
 
-  test 'pausable_state returns the phase paused lane from a :doing lane' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
-    bug.transition_to!('dev:doing')
-    assert_equal 'dev:paused', bug.pausable_state
+  test 'pausing cannot change pipeline at the same time' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
 
-    feature = Card.create!(title: 'Shiny', type: :feature, creator: users(:one))
-    feature.transition_to!('plan:doing')
-    assert_equal 'plan:paused', feature.pausable_state
+    card.assign_attributes(pipeline_id: pipelines(:system_qa).id, state: 'paused')
+
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:state, :pause_changes_pipeline)
   end
 
-  test 'pausable_state is nil outside a pausable :doing lane' do
-    bug = Card.create!(title: 'Crash', type: :bug, creator: users(:one))
-    assert_nil bug.pausable_state          # triage
+  # --- Advance --------------------------------------------------------------------------------
 
-    bug.transition_to!('dev:done')
-    assert_nil bug.pausable_state          # done, not doing
+  test 'recommended_next_position walks lanes then crosses to the next pipeline' do
+    card = orphan
+    plan, dev = Pipeline.system.in_order.first(2)
 
-    bug.transition_to!('qa:doing')
-    assert_nil bug.pausable_state          # qa has no paused lane
+    assert_equal [plan, 'todo'], card.recommended_next_position
 
-    bug.transition_to!('dev:paused')
-    assert_nil bug.pausable_state          # already paused
+    card.update!(pipeline_id: plan.id, state: 'todo')
+    assert_equal [plan, 'doing'], card.recommended_next_position
+
+    card.update!(state: 'doing')
+    assert_equal [plan, 'done'], card.recommended_next_position
+
+    card.update!(state: 'done')
+    assert_equal [dev, 'todo'], card.recommended_next_position
+  end
+
+  # Nothing is terminal: closure, not position, is what finishes a card.
+  test 'done in the last pipeline has no next step but is still movable' do
+    card = orphan
+    last = Pipeline.system.in_order.last
+    card.update!(pipeline_id: last.id, state: 'done')
+
+    assert_nil card.recommended_next_position
+    card.update!(state: 'todo')
+    assert_equal 'todo', card.current_state
+  end
+
+  test 'recommended_next_position is nil when the project has no active pipelines' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    project.pipelines.each { it.update!(archived_at: Time.current) }
+    card = orphan(organisation: organisations(:acme), project:)
+
+    assert_nil card.recommended_next_position
+  end
+
+  # --- Closure ---------------------------------------------------------------------------------
+
+  test 'closing preserves position and reopening restores it' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+
+    card.close!(reason: :duplicate, by: users(:one))
+    assert_predicate card, :closed?
+    assert_equal 'doing', card.current_state
+    assert_equal 'dev', card.pipeline.name
+
+    card.reopen!
+    assert_not_predicate card, :closed?
+    assert_equal 'doing', card.current_state
+    assert_equal 'dev', card.pipeline.name
+  end
+
+  test 'a closed card rejects position changes' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.close!(reason: :complete, by: users(:one))
+
+    card.state = 'done'
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:state, :closed)
+  end
+
+  test 'a closed card has no recommended next position' do
+    card = orphan
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.close!(reason: :unplanned, by: users(:one))
+
+    assert_nil card.recommended_next_position
+  end
+
+  # --- Project reassignment --------------------------------------------------------------------
+
+  # Written through record_transition! rather than the attributes API, because the graph would
+  # refuse paused -> triage and the closed guard would refuse it outright — yet neither may leave
+  # the card pointing at a pipeline its new project does not own.
+  test 'changing project resets a paused card to triage' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    card = orphan(organisation: organisations(:acme))
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.update!(state: 'paused')
+
+    card.update!(project:)
+
+    assert_equal 'triage', card.reload.current_state
+    assert_nil card.pipeline
+  end
+
+  test 'changing project resets a closed card to triage' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    card = orphan(organisation: organisations(:acme))
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+    card.close!(reason: :duplicate, by: users(:one))
+
+    card.update!(project:)
+
+    assert_equal 'triage', card.reload.current_state
+    assert_nil card.pipeline
+  end
+
+  # --- Ownership --------------------------------------------------------------------------------
+
+  test 'an assignee must be a member of the card organisation' do
+    card = Card.new(title: 'x', type: :bug, creator: users(:one),
+                    organisation: organisations(:acme), assignee: users(:two))
+    assert_predicate card, :valid? # users(:two) is an acme member
+
+    stranger = User.create!(email_address: 'stranger@example.com')
+    card.assignee = stranger
+
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:assignee, :not_a_member)
+  end
+
+  test 'an orphan card may be assigned to anyone' do
+    stranger = User.create!(email_address: 'stranger@example.com')
+
+    assert_predicate orphan(assignee: stranger), :persisted?
   end
 end

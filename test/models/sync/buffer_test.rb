@@ -33,14 +33,16 @@ class Sync::BufferTest < ActiveSupport::TestCase
 
   test 'a combined attribute and state change signals exactly once' do
     calls = capture_appends do
-      @card.update!(title: 'Renamed', state: 'dev:doing')
+      @card.update!(title: 'Renamed', pipeline_id: pipelines(:system_dev).id, state: 'doing')
     end
 
     assert_equal 1, calls.size, 'the card row and its transition row must merge into one signal'
   end
 
   test 'a bare transition_to! signals once' do
-    calls = capture_appends { @card.transition_to!('dev:doing') }
+    calls = capture_appends do
+      @card.transition_to!('doing', pipeline_id: pipelines(:system_dev).id)
+    end
 
     assert_equal 1, calls.size
     assert_includes calls.first.keys, "card:#{@card.id}"
