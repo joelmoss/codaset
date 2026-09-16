@@ -11,7 +11,7 @@ module Views
         p do
           plain <<~TEXT
             Cards move through these in order. Every card in this project can enter any of them —
-            the lanes within each (todo, doing, done, paused) are fixed.
+            the lanes within each (todo, doing, paused, done) are fixed.
           TEXT
         end
 

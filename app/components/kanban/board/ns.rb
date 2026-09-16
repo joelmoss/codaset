@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Kanban board with four columns (todo / doing / done / paused) for one pipeline.
+# Kanban board with four columns (todo / doing / paused / done) for one pipeline.
 # Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 #
 # A drag changes the LANE and never the pipeline, so the PATCH carries `card[state]` alone. The

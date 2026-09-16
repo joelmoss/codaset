@@ -38,7 +38,7 @@ class Card < ApplicationRecord
 
   # The lanes the board renders as columns. `triage` is excluded because it has its own tab, and
   # because a triage card is by definition not in the pipeline the board is showing.
-  BOARD_LANES = %w[todo doing done paused].freeze
+  BOARD_LANES = %w[todo doing paused done].freeze
 
   # Every lane reaches ITSELF. That is load-bearing rather than decorative: a card moving between
   # pipelines keeps its lane, and `Stateful#transition_to!` re-checks this graph on the way in, so
