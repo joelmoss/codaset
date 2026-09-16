@@ -9,6 +9,55 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                          organisation_id: organisations(:acme).id)
   end
 
+  test 'board drops persist order within a lane and between lanes' do
+    project = Project.create!(name: 'Ordered board', organisation: organisations(:acme))
+    @card.update!(project:)
+    move_card(@card, 'dev', 'todo')
+    others = %w[First Last].map do |title|
+      card = Card.create!(title:, type: :feature, creator: users(:one), project:,
+                          organisation: organisations(:acme))
+      move_card(card, 'dev', 'doing')
+      card
+    end
+    first, last = others
+    first.update!(board_position: 1)
+    last.update!(board_position: 2)
+
+    patch card_path(@card), params: { card: { state: 'doing' }, before_card_id: last.id },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :no_content
+    assert_equal 'doing', @card.reload.current_state
+    assert_equal [first.id, @card.id, last.id],
+                 Card.where(id: [@card.id, *others.map(&:id)]).in_board_order.pluck(:id)
+
+    transitions = @card.transitions.count
+    patch card_path(@card), params: { card: { state: 'doing' }, before_card_id: first.id },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :no_content
+    assert_equal transitions, @card.transitions.count
+    get cards_path(project_id: project.id, pipeline_id: @card.pipeline_id)
+    assert_select '#dropzone-doing article', count: 3 do |cards|
+      assert_equal([@card.id, first.id, last.id], cards.pluck('data-card-id'))
+    end
+
+    patch card_path(@card), params: { card: { state: 'doing' }, before_card_id: '' },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :no_content
+    assert_equal [first.id, last.id, @card.id],
+                 Card.where(id: [@card.id, *others.map(&:id)]).in_board_order.pluck(:id)
+  end
+
+  test 'board rejects a destination anchor in a different lane atomically' do
+    project = Project.create!(name: 'Stale anchor', organisation: organisations(:acme))
+    @card.update!(project:)
+    move_card(@card, 'dev', 'todo')
+    patch card_path(@card), params: { card: { state: 'doing' }, before_card_id: @card.id },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :unprocessable_content
+    assert_equal 'todo', @card.reload.current_state
+    assert_equal 0, @card.board_position
+  end
+
   test 'create accepts an assignee' do
     post cards_path,
          params: { card: { title: 'Wire payments', type: 'feature',

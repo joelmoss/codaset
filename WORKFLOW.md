@@ -32,6 +32,12 @@ Cards in a project may enter any of its pipelines. **Card type does not gate thi
 `feature` and `chore` are a label and a filter, nothing more. A card with no project uses the
 system set (`project_id IS NULL`), which is not editable.
 
+## Card order
+
+Drag cards within a lane or above/below another card in a different lane. The insertion line shows
+where the card will land. Order is saved on the card and shared by everyone viewing the board;
+reordering within a lane does not add a workflow transition. Lane changes still follow the graph.
+
 ## Closing
 
 Orthogonal to position, and the only thing that means "finished". A closed card keeps its pipeline

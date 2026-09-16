@@ -58,6 +58,26 @@
 }
 
 .card {
+  position: relative;
+
+  &[data-insert]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    pointer-events: none;
+  }
+
+  &[data-insert="before"]::after {
+    top: calc(var(--space) / -4 - 2px);
+  }
+
+  &[data-insert="after"]::after {
+    bottom: calc(var(--space) / -4 - 2px);
+  }
   background: var(--bg-2);
   border: 1px solid var(--line-2);
   border-radius: var(--radius);

@@ -41,9 +41,10 @@ const makeDataTransfer = () => {
   }
 }
 
-const fireEvent = (target, type, dataTransfer) => {
+const fireEvent = (target, type, dataTransfer, clientY = 0) => {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', { value: dataTransfer, configurable: true })
+  Object.defineProperty(event, 'clientY', { value: clientY })
   target.dispatchEvent(event)
   return event
 }
@@ -89,7 +90,7 @@ describe('kanban-board', () => {
     // Nothing to follow any more, and following was what paid for that download.
     expect(opts.redirect).toBeUndefined()
     // Body is URL-encoded form data (Rails CRUD path expects form params, not JSON)
-    expect(opts.body).toBe('card%5Bstate%5D=dev%3Adoing')
+    expect(opts.body).toBe('card%5Bstate%5D=dev%3Adoing&before_card_id=')
   })
 
   test('PATCH returning !ok reverts the card to the original column', async () => {
@@ -144,4 +145,49 @@ describe('kanban-board', () => {
     expect(cardA.dataset.dragging).toBeUndefined()
     expect(doingCol.dataset.over).toBeUndefined()
   })
+})
+
+for (const sameLane of [true, false]) {
+  for (const y of [5, 25, 50]) {
+    test(`insert at ${y} in ${sameLane ? 'same' : 'another'} lane`, async () => {
+      const { todoCol, doingCol, cardA } = renderBoard()
+      const column = sameLane ? todoCol : doingCol
+      const zone = column.querySelector('[data-target="dropzone"]')
+      for (const [index, id] of ['B', 'C'].entries()) {
+        const card = cardA.cloneNode(true)
+        card.dataset.cardId = id
+        card.dataset.cardState = column.dataset.state
+        card.getBoundingClientRect = () => ({ top: index * 20, height: 20 })
+        zone.append(card)
+      }
+      globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
+      const dt = makeDataTransfer()
+      fireEvent(cardA, 'dragstart', dt)
+      fireEvent(column, 'dragover', dt, y)
+      fireEvent(column, 'drop', dt, y)
+      fireEvent(cardA, 'dragend', dt)
+      await flushPromises()
+      const expected = y === 5 ? ['A', 'B', 'C'] : y === 25 ? ['B', 'A', 'C'] : ['B', 'C', 'A']
+      expect([...zone.children].map((card) => card.dataset.cardId)).toEqual(expected)
+      if (!sameLane || y !== 5) {
+        const body = new URLSearchParams(globalThis.fetch.mock.calls[0][1].body)
+        expect(body.get('before_card_id')).toBe(y === 5 ? 'B' : y === 25 ? 'C' : '')
+      }
+    })
+  }
+}
+
+test('failed reorder restores the exact original slot', async () => {
+  const { todoCol, cardA } = renderBoard()
+  const zone = cardA.parentElement
+  for (const id of ['B', 'C']) {
+    const card = cardA.cloneNode(true)
+    card.dataset.cardId = id
+    zone.append(card)
+  }
+  const cardB = zone.children[1]
+  globalThis.fetch = mock(async () => ({ ok: false, status: 422 }))
+  performDrag(cardB, todoCol)
+  await flushPromises()
+  expect([...zone.children].map((card) => card.dataset.cardId)).toEqual(['A', 'B', 'C'])
 })

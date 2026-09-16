@@ -102,6 +102,50 @@ class Card < ApplicationRecord
   before_save :sync_closure_stamp, if: :closed_reason_changed?
   after_save :reset_position_when_project_changes
 
+  scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
+
+  # Serialize board reorders per pipeline. Resolve the anchor against the full destination lane,
+  # including cards beyond the board's display limit, and commit lane and order together.
+  def move_on_board(state:, before_id:)
+    destination = pipeline
+    if destination.nil? || project_id.nil? || BOARD_LANES.exclude?(state)
+      errors.add(:base, 'Card is no longer on this board')
+      return false
+    end
+
+    destination.with_lock do
+      with_lock do
+        if pipeline_id != destination.id || closed?
+          errors.add(:base, 'Card is no longer on this board')
+          return false
+        end
+
+        siblings = self.class.where(project_id:, organisation_id:, closed_at: nil)
+                       .joins(:transitions)
+                       .where(transitions: { most_recent: true, pipeline_id:, to_state: state })
+                       .where.not(id:).in_board_order.to_a
+        index = before_id.present? ? siblings.index { it.id == before_id } : siblings.size
+        if index.nil?
+          errors.add(:base, 'The target card has moved; try again')
+          return false
+        end
+
+        siblings.insert(index, self)
+        update!(state:, board_position: index + 1, updated_at: Time.current)
+        siblings.each_with_index do |card, offset|
+          next if card.id == id || card.board_position == offset + 1
+
+          # The moving card's commit broadcasts the new board after the whole transaction.
+          card.update_columns(board_position: offset + 1) # rubocop:disable Rails/SkipsModelValidations
+        end
+      end
+    end
+    true
+  rescue ActiveRecord::RecordInvalid, ModelConcerns::Stateful::InvalidTransition
+    errors.add(:base, 'Card could not be moved') if errors.empty?
+    false
+  end
+
   def to_s = title
 
   # ── Position ────────────────────────────────────────────────────────────────────────────────

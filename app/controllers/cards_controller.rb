@@ -43,7 +43,12 @@ class CardsController < ApplicationController
   def update
     return super if !sync_write?
 
-    save_resource_on_update
+    if params.key?(:before_card_id)
+      @resource.move_on_board(state: params.require(:card).permit(:state)[:state],
+                              before_id: params[:before_card_id])
+    else
+      save_resource_on_update
+    end
     return head :unprocessable_content if @resource.errors.any?
 
     head :no_content
@@ -59,6 +64,12 @@ class CardsController < ApplicationController
       super
       @organisation = @resource.organisation
       @project = @resource.project
+    end
+
+    def resource_for_update
+      return resource_for_edit if sync_write? && params.key?(:before_card_id)
+
+      super
     end
 
     def resource_for_new = collection.new(new_card_defaults)
@@ -104,7 +115,7 @@ class CardsController < ApplicationController
         # everything else. This scope cannot use that scope — it needs an inner join filtered to
         # one lane, which is the column doing double duty as both the filter and the value.
         cards = scope.select("cards.*, transitions.to_state AS #{Card::CURRENT_STATE_ALIAS}")
-                     .order(created_at: :desc)
+                     .in_board_order
                      .limit(PER_COLUMN_LIMIT)
                      .to_a
 

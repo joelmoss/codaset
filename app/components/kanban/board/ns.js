@@ -12,38 +12,68 @@ WebComponent.register(
     }
 
     onDragStart(event, card) {
+      if (this.saving) {
+        event.preventDefault()
+        return
+      }
+      this.draggedCard = card
       event.dataTransfer.setData('text/plain', card.dataset.cardId)
       event.dataTransfer.effectAllowed = 'move'
       card.dataset.dragging = 'true'
     }
 
+    insertionTarget(column, y, card) {
+      return [...column.querySelectorAll('[data-card-id]')].find((candidate) => {
+        if (candidate === card) return false
+        const rect = candidate.getBoundingClientRect()
+        return y < rect.top + rect.height / 2
+      }) ?? null
+    }
+
+    clearIndicators() {
+      this.$$('kanban-column[data-over]').forEach((c) => delete c.dataset.over)
+      this.$$('[data-insert]').forEach((c) => delete c.dataset.insert)
+    }
+
     onDragOver(event, column) {
+      if (!this.draggedCard || this.saving) return
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
+      this.clearIndicators()
       column.dataset.over = 'true'
+      const before = this.insertionTarget(column, event.clientY, this.draggedCard)
+      if (before) before.dataset.insert = 'before'
+      else {
+        const cards = [...column.querySelectorAll('[data-card-id]')]
+          .filter((card) => card !== this.draggedCard)
+        const last = cards.at(-1)
+        if (last) last.dataset.insert = 'after'
+      }
     }
 
     onDragEnd(event, card) {
       delete card.dataset.dragging
-      this.$$('kanban-column[data-over]').forEach((c) => {
-        delete c.dataset.over
-      })
+      this.draggedCard = null
+      this.clearIndicators()
     }
 
     async onDrop(event, column) {
       event.preventDefault()
       const cardId = event.dataTransfer.getData('text/plain')
       const card = this.$(`[data-card-id="${cardId}"]`)
-      if (!card) return
+      if (!card || card !== this.draggedCard || this.saving) return
 
       const fromState = card.dataset.cardState
       const toState = column.dataset.state
-      delete column.dataset.over
-      if (fromState === toState) return
+      this.clearIndicators()
+      const before = this.insertionTarget(column, event.clientY, card)
 
       const dropzone = column.querySelector('[data-target="dropzone"]')
       const originalParent = card.parentElement
-      dropzone.prepend(card)
+      const originalNextId = card.nextElementSibling?.dataset.cardId
+      if (originalParent === dropzone && card.nextElementSibling === before) return
+      this.saving = true
+      dropzone.insertBefore(card, before)
       card.dataset.cardState = toState
 
       // The barrier spans the optimistic move AND its revert, not just the request. A sync morph
@@ -56,25 +86,26 @@ WebComponent.register(
       // If we let an exception escape, the optimistic move sticks despite no save.
       let ok = false
       try {
-        ok = await this.patchCard(cardId, toState)
+        ok = await this.patchCard(cardId, toState, before?.dataset.cardId)
       } catch {
         ok = false
       } finally {
-        if (!ok) this.revert(cardId, originalParent, fromState)
+        if (!ok) this.revert(cardId, originalParent, fromState, originalNextId)
         // Released only after the revert, so the two can never interleave.
+        this.saving = false
         write.done()
       }
     }
 
     // Both nodes are re-resolved rather than trusted. The barrier makes a morph during the await
     // unlikely, not impossible — it is bounded by a timeout — and a morph swaps these elements for
-    // new ones, leaving the captured pair detached. Prepending into a detached parent would not
+    // new ones, leaving the captured pair detached. Inserting into a detached parent would not
     // fail: the card would simply disappear from the board, which is worse than not reverting.
     //
     // The id lookup is the reliable path (Components::Kanban::Board gives every node one). The
     // isConnected check is the fallback for markup without ids, and rejects a stale reference for
     // the same reason.
-    revert(cardId, originalParent, fromState) {
+    revert(cardId, originalParent, fromState, originalNextId) {
       const card = this.$(`[data-card-id="${cardId}"]`)
       if (!card) return
 
@@ -82,13 +113,15 @@ WebComponent.register(
       const parent = byId ?? (originalParent?.isConnected ? originalParent : null)
       if (!parent) return
 
-      parent.prepend(card)
+      const next = [...parent.children].find((node) => node.dataset.cardId === originalNextId)
+      parent.insertBefore(card, next ?? null)
       card.dataset.cardState = fromState
     }
 
-    async patchCard(id, state) {
+    async patchCard(id, state, beforeId) {
       const body = new URLSearchParams()
       body.set('card[state]', state)
+      body.set('before_card_id', beforeId ?? '')
 
       // Form-encoded body; syncFetch supplies Accept: text/html (application/json is a 406 here,
       // and */* leaves respond_with unable to pick a format) plus X-Sync-Request, which is what

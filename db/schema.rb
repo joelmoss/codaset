@@ -10,12 +10,13 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_15_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_16_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
+    t.integer "board_position", default: 0, null: false
     t.datetime "closed_at"
     t.uuid "closed_by_id"
     t.integer "closed_reason"

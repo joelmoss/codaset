@@ -3,9 +3,9 @@
 # Kanban board with four columns (todo / doing / paused / done) for one pipeline.
 # Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 #
-# A drag changes the LANE and never the pipeline, so the PATCH carries `card[state]` alone. The
-# card keeps its own pipeline because `Card#pipeline_id` reads through to its current transition
-# when nothing was assigned — which is also why the column does not need to know a pipeline id.
+# A drag changes the lane and order, keeping the pipeline. The PATCH carries `card[state]` and
+# a destination anchor. `Card#pipeline_id` reads through to its current transition when nothing
+# was assigned, so the column does not need to know a pipeline id.
 # Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
 #
 # ## Why every node carries an `id`
