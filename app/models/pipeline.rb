@@ -75,7 +75,9 @@ class Pipeline < ApplicationRecord
   # Ids are collected up front: the relation filters on `most_recent`, which each write changes, so
   # iterating it live would skip rows as they leave the set underneath the cursor.
   def drain_and_archive!(actor: nil)
-    transaction do
+    # Match board reorders: pipeline first, then cards. Taking this lock only in update! below
+    # would deadlock with a reorder holding the pipeline while waiting for a card being drained.
+    with_lock('FOR NO KEY UPDATE') do
       ids = cards_here.pluck(:id)
       metadata = { actor_id: actor&.id, source: 'pipeline_drain' }
       Card.where(id: ids).find_each { it.record_transition!('triage', pipeline_id: nil, metadata:) }

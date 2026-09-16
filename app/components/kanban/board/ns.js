@@ -1,6 +1,8 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
 
+const SAVE_TIMEOUT_MS = 15_000
+
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'kanban-board'
@@ -72,28 +74,37 @@ WebComponent.register(
       const originalParent = card.parentElement
       const originalNextId = card.nextElementSibling?.dataset.cardId
       if (originalParent === dropzone && card.nextElementSibling === before) return
-      this.saving = true
-      dropzone.insertBefore(card, before)
-      card.dataset.cardState = toState
+      // Anchor the visible bottom, not the end of a lane that may have hidden cards.
+      const after = before ? null : [...dropzone.querySelectorAll('[data-card-id]')]
+        .filter((candidate) => candidate !== card).at(-1)
 
       // The barrier spans the optimistic move AND its revert, not just the request. A sync morph
       // landing in that window would replace the board with the server's view — which still has
       // the card in its old column — and leave the references below pointing at nodes that are no
       // longer in the document, so the revert would silently do nothing.
       const write = beginWrite()
+      this.saving = true
 
       // Critical: any failure (server error, fetch reject, network drop) must revert.
       // If we let an exception escape, the optimistic move sticks despite no save.
       let ok = false
       try {
-        ok = await this.patchCard(cardId, toState, before?.dataset.cardId)
+        dropzone.insertBefore(card, before)
+        card.dataset.cardState = toState
+        ok = await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
       } catch {
         ok = false
       } finally {
-        if (!ok) this.revert(cardId, originalParent, fromState, originalNextId)
-        // Released only after the revert, so the two can never interleave.
-        this.saving = false
-        write.done()
+        try {
+          if (!ok) this.revert(cardId, originalParent, fromState, originalNextId)
+        } finally {
+          // Released after the revert, including when a detached DOM makes the revert fail.
+          this.saving = false
+          write.done()
+          // A failed response can still follow a committed write. Re-read after the rollback,
+          // even if sync already adopted that commit while its response was stalled.
+          if (!ok) this.dispatchEvent(new CustomEvent('sync:refresh', { bubbles: true }))
+        }
       }
     }
 
@@ -118,21 +129,29 @@ WebComponent.register(
       card.dataset.cardState = fromState
     }
 
-    async patchCard(id, state, beforeId) {
+    async patchCard(id, state, beforeId, afterId) {
       const body = new URLSearchParams()
       body.set('card[state]', state)
       body.set('before_card_id', beforeId ?? '')
+      if (afterId) body.set('after_card_id', afterId)
 
       // Form-encoded body; syncFetch supplies Accept: text/html (application/json is a 406 here,
       // and */* leaves respond_with unable to pick a format) plus X-Sync-Request, which is what
       // makes the controller answer 204 instead of a 303 this would then follow — downloading a
       // whole card page per drag only to discard it.
-      const response = await syncFetch(`/cards/${id}`, {
-        method: 'PATCH',
-        body: body.toString(),
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      })
-      return response.ok
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
+      try {
+        const response = await syncFetch(`/cards/${id}`, {
+          method: 'PATCH',
+          body: body.toString(),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          signal: controller.signal
+        })
+        return response.ok
+      } finally {
+        clearTimeout(timeout)
+      }
     }
   }
 )

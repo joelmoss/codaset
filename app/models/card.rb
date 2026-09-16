@@ -106,14 +106,22 @@ class Card < ApplicationRecord
 
   # Serialize board reorders per pipeline. Resolve the anchor against the full destination lane,
   # including cards beyond the board's display limit, and commit lane and order together.
-  def move_on_board(state:, before_id:)
+  def move_on_board(state:, before_id: nil, after_id: nil)
+    if before_id.present? && after_id.present?
+      errors.add(:base, 'Choose one destination anchor')
+      return false
+    end
+
     destination = pipeline
     if destination.nil? || project_id.nil? || BOARD_LANES.exclude?(state)
       errors.add(:base, 'Card is no longer on this board')
       return false
     end
 
-    destination.with_lock do
+    # Ordinary state changes lock the card before inserting a transition. Its pipeline foreign
+    # key takes KEY SHARE, so FOR UPDATE here would deadlock against that card lock. NO KEY UPDATE
+    # still serializes board reorders while allowing those transition inserts to finish.
+    destination.with_lock('FOR NO KEY UPDATE') do
       with_lock do
         if pipeline_id != destination.id || closed?
           errors.add(:base, 'Card is no longer on this board')
@@ -124,7 +132,13 @@ class Card < ApplicationRecord
                        .joins(:transitions)
                        .where(transitions: { most_recent: true, pipeline_id:, to_state: state })
                        .where.not(id:).in_board_order.to_a
-        index = before_id.present? ? siblings.index { it.id == before_id } : siblings.size
+        index = if before_id.present?
+                  siblings.index { it.id == before_id }
+                elsif after_id.present?
+                  siblings.index { it.id == after_id }&.+(1)
+                else
+                  siblings.size
+                end
         if index.nil?
           errors.add(:base, 'The target card has moved; try again')
           return false

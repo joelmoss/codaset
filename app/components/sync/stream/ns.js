@@ -116,6 +116,7 @@ WebComponent.register(
       // keeps the page bfcache-eligible in the first place.
       window.addEventListener('pageshow', this.onPageShow)
       window.addEventListener('online', this.onOnline)
+      this.addEventListener('sync:refresh', this.onRefresh)
       document.addEventListener('visibilitychange', this.onVisibilityChange)
 
       // Periodic reconciliation. `ConnectionMonitor` already handles the transport half of OV4 —
@@ -139,12 +140,15 @@ WebComponent.register(
       clearInterval(this.reconcileTimer)
       window.removeEventListener('pageshow', this.onPageShow)
       window.removeEventListener('online', this.onOnline)
+      this.removeEventListener('sync:refresh', this.onRefresh)
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       this.leader?.stop()
       this.subscription?.unsubscribe()
       this.sequencer?.stop()
       this.stopWatchingDirty?.()
     }
+
+    onRefresh = () => this.sequencer?.resync()
 
     onPageShow = (event) => {
       if (event.persisted) this.sequencer?.resync()

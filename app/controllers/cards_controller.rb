@@ -43,9 +43,9 @@ class CardsController < ApplicationController
   def update
     return super if !sync_write?
 
-    if params.key?(:before_card_id)
+    if board_move?
       @resource.move_on_board(state: params.require(:card).permit(:state)[:state],
-                              before_id: params[:before_card_id])
+                              before_id: params[:before_card_id], after_id: params[:after_card_id])
     else
       save_resource_on_update
     end
@@ -55,6 +55,8 @@ class CardsController < ApplicationController
   end
 
   private
+
+    def board_move? = params.key?(:before_card_id) || params.key?(:after_card_id)
 
     def sync_write? = request.headers.key?('X-Sync-Request')
 
@@ -67,7 +69,7 @@ class CardsController < ApplicationController
     end
 
     def resource_for_update
-      return resource_for_edit if sync_write? && params.key?(:before_card_id)
+      return resource_for_edit if sync_write? && board_move?
 
       super
     end

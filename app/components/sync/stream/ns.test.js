@@ -99,6 +99,20 @@ afterEach(() => {
 })
 
 describe('<sync-stream>', () => {
+  test('a failed optimistic write refreshes authoritative HTML even with an adopted head', async () => {
+    const host = render({ 'cards:org:a': '2-0' })
+    const card = host.querySelector('#card-1')
+    // A PATCH committed and its head was adopted, then its stalled response timed out and the
+    // board rolled back locally. An ordinary signal with the same head would now be ignored.
+    card.textContent = 'rolled back after timeout'
+    card.dispatchEvent(new CustomEvent('sync:refresh', { bubbles: true }))
+    await tick(120)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+    expect(JSON.parse(host.getAttribute('heads'))).toEqual({ 'cards:org:a': '2-0' })
+  })
+
   test('publishes its status attribute from the moment it connects', () => {
     const host = render({ 'cards:org:a': '1-0' })
 

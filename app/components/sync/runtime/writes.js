@@ -18,8 +18,8 @@
 //
 // An earlier design had each tab stamp `X-Sync-Actor` so it could ignore the echo of its own
 // write. That is wrong here, not merely unnecessary. A drag commits the card row and a transition
-// row: the column count badges change, and the server orders each column by `created_at: :desc`
-// while the optimistic move just prepends. The originating tab is precisely the one whose DOM is
+// row: the column count badges change, and concurrent moves or a full column can change which
+// cards are visible. The originating tab is precisely the one whose DOM is
 // a guess — it needs the refetch more than the others do, not less.
 const PENDING = Symbol.for('codaset.sync.pendingWrites')
 const SETTLE_TIMEOUT_MS = 5_000
@@ -94,10 +94,11 @@ export function settled({ timeoutMs = SETTLE_TIMEOUT_MS } = {}) {
 // optimistic DOM change and its revert, which is wider than the request — releasing the barrier
 // when the response arrives would let a morph in just before the revert ran. Whoever owns the
 // optimistic mutation owns the barrier.
-export function syncFetch(url, { method = 'POST', body, headers = {} } = {}) {
+export function syncFetch(url, { method = 'POST', body, headers = {}, signal } = {}) {
   return fetch(url, {
     method,
     body,
+    signal,
     credentials: 'same-origin',
     headers: {
       Accept: 'text/html',

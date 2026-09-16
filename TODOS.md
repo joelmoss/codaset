@@ -62,8 +62,9 @@ on the pipeline inside the move, revalidated under it.
 card) has to be consistent or it deadlocks.
 
 **Context:** `Stateful#write_transition!` already takes `lock!` on the card. `drain_and_archive!`
-wraps its work in a transaction but takes no lock on the pipeline, so nothing serialises the two.
-Millisecond-wide and single-user today, but a correctness hole rather than a performance one.
+now takes a pipeline lock before draining cards, matching board reorders. Ordinary pipeline-entry
+validation still happens outside that protocol, so it can race with archival. This remains a
+correctness hole rather than a performance issue.
 
 **Effort:** S · **Priority:** P2 · **Depends on:** nothing
 
@@ -114,30 +115,28 @@ needs production traffic that does not exist yet.
 
 ### Fractional indexing for manual card order
 
-**What:** When cards become manually orderable within a column, store a fractional position rather
-than an integer rank, so an insert touches one row.
+**What:** Replace integer `board_position` ranks with fractional positions so most inserts touch
+one card rather than renumbering the destination lane.
 
-**Why:** The board orders by `created_at: :desc` today, so there is no ordering to conflict over.
-The moment there is, integer ranks mean a drag rewrites every row below the insertion point — which
-is both a wide write and a guaranteed conflict between two people dragging at once.
+**Why:** Manual ordering now exists. A reorder serializes writes per pipeline and renumbers the
+full destination lane, including cards beyond the board's 50-card display limit. Large lanes can
+therefore require many updates for one drag.
 
-**Pros:** An insert is one row and one signal. Two concurrent inserts in the same place produce
-different keys rather than a lost update.
+**Pros:** Smaller transactions and less contention for large, busy boards.
 
-**Cons:** Keys grow under repeated inserts at the same point and need occasional rebalancing. Adds
-a column and a comparison rule.
+**Cons:** Keys can grow under repeated inserts and need occasional rebalancing. Concurrent inserts
+need a defined collision policy and deterministic tie-breaking.
 
-**Context:** `CardsController#kanban_columns_for` orders by `created_at: :desc`. Nothing manual
-exists yet, so this is a note for whoever adds it, not work to schedule.
+**Context:** `CardsController#kanban_columns_for` sorts by `board_position`, then descending creation
+time and ID. Drops carry a before/after card anchor, so the server can preserve the chosen position
+without the client knowing about hidden cards.
 
 **Effort:** M
 **Priority:** P4
-**Depends on:** Manual ordering being a feature at all.
+**Depends on:** Evidence of ordering latency or contention on large lanes.
 
-**Status (reviewed, not started).** Still a note rather than work, and deliberately so. There is no
-manual ordering to make fractional — the board orders by `created_at: :desc` — so building this
-would mean inventing the feature it is advice about. It stays here for whoever adds that feature,
-which is what it was written to be.
+**Status (not started).** Manual ordering has shipped using integer ranks. Fractional indexing
+remains a performance improvement; measure the existing path before replacing it.
 
 ## Models
 

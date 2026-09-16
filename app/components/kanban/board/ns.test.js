@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, mock } from 'bun:test'
+import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
 import '/app/components/kanban/board/ns.js'
 
 const renderBoard = () => {
@@ -172,6 +172,7 @@ for (const sameLane of [true, false]) {
       if (!sameLane || y !== 5) {
         const body = new URLSearchParams(globalThis.fetch.mock.calls[0][1].body)
         expect(body.get('before_card_id')).toBe(y === 5 ? 'B' : y === 25 ? 'C' : '')
+        expect(body.get('after_card_id')).toBe(y === 50 ? 'C' : null)
       }
     })
   }
@@ -190,4 +191,61 @@ test('failed reorder restores the exact original slot', async () => {
   performDrag(cardB, todoCol)
   await flushPromises()
   expect([...zone.children].map((card) => card.dataset.cardId)).toEqual(['A', 'B', 'C'])
+})
+
+
+test('a stalled save aborts, restores the card and allows another drag', async () => {
+  const { board, todoCol, doingCol, cardA } = renderBoard()
+  let expire
+  const refresh = mock(() => {
+    expect(globalThis[Symbol.for('codaset.sync.pendingWrites')].count).toBe(0)
+  })
+  board.addEventListener('sync:refresh', refresh)
+  const realSetTimeout = globalThis.setTimeout
+  const timer = spyOn(globalThis, 'setTimeout').mockImplementation((callback, delay, ...args) => {
+    if (delay === 15_000) {
+      expire = callback
+      return realSetTimeout(() => {}, 60_000)
+    }
+    return realSetTimeout(callback, delay, ...args)
+  })
+  let signal
+  globalThis.fetch = mock((url, options) => {
+    signal = options.signal
+    return new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Timed out', 'AbortError')))
+    })
+  })
+  try {
+    performDrag(cardA, doingCol)
+    expect(board.saving).toBe(true)
+    expire()
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(board.saving).toBe(false)
+    expect(cardA.parentElement).toBe(todoCol.querySelector('[data-target="dropzone"]'))
+    globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
+    performDrag(cardA, doingCol)
+    await flushPromises()
+    expect(cardA.dataset.cardState).toBe('dev:doing')
+  } finally {
+    timer.mockRestore()
+  }
+})
+
+test('a failed optimistic DOM move releases saving and the write barrier', async () => {
+  const { board, doingCol, cardA } = renderBoard()
+  const zone = doingCol.querySelector('[data-target="dropzone"]')
+  const insertion = spyOn(zone, 'insertBefore').mockImplementation(() => { throw new Error('Detached') })
+  globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
+  try {
+    performDrag(cardA, doingCol)
+    await flushPromises()
+    expect(board.saving).toBe(false)
+    expect(globalThis[Symbol.for('codaset.sync.pendingWrites')].count).toBe(0)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  } finally {
+    insertion.mockRestore()
+  }
 })

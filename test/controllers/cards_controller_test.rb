@@ -58,6 +58,63 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @card.board_position
   end
 
+  test 'dropping after the last visible card keeps a same-lane move visible' do
+    project = Project.create!(name: 'Long lane', organisation: organisations(:acme))
+    @card.update!(project:)
+    move_card(@card, 'dev', 'todo')
+    cards = Array.new(51) do |index|
+      Card.create!(title: "Card #{index}", type: :feature, creator: users(:one), project:,
+                   organisation: organisations(:acme), state: 'doing',
+                   pipeline_id: @card.pipeline_id, board_position: index + 1)
+    end
+    moving = cards.first
+    last_visible = cards[CardsController::PER_COLUMN_LIMIT - 1]
+
+    patch card_path(moving),
+          params: { card: { state: 'doing' }, before_card_id: '', after_card_id: last_visible.id },
+          headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+
+    assert_response :no_content
+    assert_equal 50, moving.reload.board_position
+    assert_equal 51, cards.last.reload.board_position
+    get cards_path(project_id: project.id, pipeline_id: @card.pipeline_id)
+    assert_select '#dropzone-doing article', count: 50 do |rendered|
+      assert_equal moving.id, rendered.last['data-card-id']
+    end
+  end
+
+  test 'cross-lane after-anchor inserts before hidden cards and rejects stale anchors' do
+    project = Project.create!(name: 'After anchor', organisation: organisations(:acme))
+    @card.update!(project:)
+    move_card(@card, 'dev', 'todo')
+    anchor = Card.create!(title: 'Anchor', type: :feature, creator: users(:one), project:,
+                          organisation: organisations(:acme), state: 'doing',
+                          pipeline_id: @card.pipeline_id, board_position: 1)
+    successor = Card.create!(title: 'Successor', type: :feature, creator: users(:one), project:,
+                             organisation: organisations(:acme), state: 'doing',
+                             pipeline_id: @card.pipeline_id, board_position: 2)
+    patch card_path(@card), params: { card: { state: 'doing' }, after_card_id: anchor.id },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :no_content
+    assert_equal 'doing', @card.reload.current_state
+    assert_equal [anchor.id, @card.id, successor.id],
+                 project.cards.where(id: [anchor.id, @card.id, successor.id])
+                        .in_board_order.pluck(:id)
+
+    anchor.update!(state: 'done')
+    patch card_path(@card), params: { card: { state: 'todo' }, after_card_id: anchor.id },
+                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :unprocessable_content
+    assert_equal 'doing', @card.reload.current_state
+    assert_equal 2, @card.board_position
+
+    patch card_path(@card),
+          params: { card: { state: 'done' }, before_card_id: anchor.id, after_card_id: anchor.id },
+          headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
+    assert_response :unprocessable_content
+    assert_equal 'doing', @card.reload.current_state
+  end
+
   test 'create accepts an assignee' do
     post cards_path,
          params: { card: { title: 'Wire payments', type: 'feature',
