@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides shared guidance to Claude Code and Codex when working in this repository.
+Claude Code reads it directly; Codex is directed here by `AGENTS.md`. Keep shared project
+instructions in this file so both agents use the same guidance.
 
 ## Commands
 
