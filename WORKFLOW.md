@@ -36,7 +36,9 @@ system set (`project_id IS NULL`), which is not editable.
 
 Drag cards within a lane or above/below another card in a different lane. The insertion line shows
 where the card will land. Order is saved on the card and shared by everyone viewing the board;
-reordering within a lane does not add a workflow transition. Lane changes still follow the graph.
+reordering within a lane does not add a workflow transition. Lane changes still follow the
+graph, and a column the card cannot legally reach is not a drop target at all — the browser
+shows the not-allowed cursor rather than accepting the drop and snapping it back.
 Each lane shows its first 50 cards. Drops are relative to the card shown by the insertion line,
 including when additional cards are hidden below it. Failed saves restore the original position;
 a stalled request is cancelled after 15 seconds so dragging can resume. The board then reloads

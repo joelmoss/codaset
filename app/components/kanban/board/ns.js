@@ -37,11 +37,27 @@ WebComponent.register(
       this.$$('[data-insert]').forEach((c) => delete c.dataset.insert)
     }
 
+    // The lane graph is the server's — Card::LANE_GRAPH, rendered onto the board as
+    // `data-lane-graph`. A column this card cannot legally reach gets NO preventDefault, so the
+    // browser draws the not-allowed cursor and `drop` never fires. That is the explanation a
+    // bodiless 422 could never give: the graph refuses paused → todo, the drag used to be offered
+    // anyway, and the card snapped back saying nothing.
+    //
+    // Keyed on `data-card-state`, which onDrop moves optimistically — so a second drag straight
+    // after a first consults the row the card is now in, not the one it came from.
+    //
+    // Indicators are cleared BEFORE the gate, so dragging off a legal column onto a forbidden one
+    // leaves no insertion line lit behind on the column just left.
     onDragOver(event, column) {
       if (!this.draggedCard || this.saving) return
+      this.clearIndicators()
+      this.laneGraph ??= JSON.parse(this.dataset.laneGraph)
+      if (!this.laneGraph[this.draggedCard.dataset.cardState]?.includes(column.dataset.state)) {
+        return
+      }
+
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
-      this.clearIndicators()
       column.dataset.over = 'true'
       const before = this.insertionTarget(column, event.clientY, this.draggedCard)
       if (before) before.dataset.insert = 'before'

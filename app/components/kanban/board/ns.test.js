@@ -1,9 +1,16 @@
 import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
 import '/app/components/kanban/board/ns.js'
 
+// Mirrors Card::LANE_GRAPH's shape: which columns each lane may move to.
+const LANE_GRAPH = JSON.stringify({
+  'dev:todo': ['dev:todo', 'dev:doing'],
+  'dev:doing': ['dev:todo', 'dev:doing', 'dev:paused'],
+  'dev:paused': ['dev:doing', 'dev:paused']
+})
+
 const renderBoard = () => {
   document.body.innerHTML = `
-    <kanban-board>
+    <kanban-board data-lane-graph='${LANE_GRAPH}'>
       <kanban-column data-state="dev:todo" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>todo</h2><span>1</span></header>
         <div data-target="dropzone">
@@ -17,12 +24,17 @@ const renderBoard = () => {
         <header><h2>doing</h2><span>0</span></header>
         <div data-target="dropzone"></div>
       </kanban-column>
+      <kanban-column data-state="dev:paused" on-dragover="onDragOver" on-drop="onDrop">
+        <header><h2>paused</h2><span>0</span></header>
+        <div data-target="dropzone"></div>
+      </kanban-column>
     </kanban-board>
   `
   return {
     board: document.querySelector('kanban-board'),
     todoCol: document.querySelector('[data-state="dev:todo"]'),
     doingCol: document.querySelector('[data-state="dev:doing"]'),
+    pausedCol: document.querySelector('[data-state="dev:paused"]'),
     cardA: document.querySelector('[data-card-id="A"]')
   }
 }
@@ -130,6 +142,61 @@ describe('kanban-board', () => {
     expect(fetchMock).toHaveBeenCalledTimes(0)
     expect(cardA.dataset.cardState).toBe('dev:todo')
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+  })
+
+  // The graph (Card::LANE_GRAPH) refuses todo -> paused. Without the gate the drop was offered,
+  // the card moved optimistically, the PATCH came back a bodiless 422 and it snapped back
+  // silently. Refusing preventDefault is what makes the browser say "not allowed" instead.
+  test('a column outside the card lane graph is not a drop target', async () => {
+    const fetchMock = mock(async () => ({ ok: true, status: 204 }))
+    globalThis.fetch = fetchMock
+
+    const { todoCol, pausedCol, cardA } = renderBoard()
+    const dt = makeDataTransfer()
+    fireEvent(cardA, 'dragstart', dt)
+    const over = fireEvent(pausedCol, 'dragover', dt)
+
+    expect(over.defaultPrevented).toBe(false)
+    expect(pausedCol.dataset.over).toBeUndefined()
+    expect(pausedCol.querySelector('[data-insert]')).toBeFalsy()
+
+    // drop cannot fire without preventDefault, so the card never leaves its column.
+    fireEvent(cardA, 'dragend', dt)
+    expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+    expect(cardA.dataset.cardState).toBe('dev:todo')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  // Leaving a legal column for a forbidden one must not strand the indicator behind.
+  test('moving onto a forbidden column clears the previous column indicator', async () => {
+    const { doingCol, pausedCol, cardA } = renderBoard()
+    const dt = makeDataTransfer()
+    fireEvent(cardA, 'dragstart', dt)
+    fireEvent(doingCol, 'dragover', dt)
+    expect(doingCol.dataset.over).toBe('true')
+
+    fireEvent(pausedCol, 'dragover', dt)
+    expect(doingCol.dataset.over).toBeUndefined()
+    expect(pausedCol.dataset.over).toBeUndefined()
+  })
+
+  // The gate reads the graph off the BOARD and keys it on `data-card-state`, which onDrop moves
+  // optimistically. A per-card copy of the card's own row would still describe `todo` here, and
+  // this legal todo -> doing -> paused sequence would be refused on its second leg.
+  test('the gate follows an optimistic move rather than the lane left behind', async () => {
+    globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
+
+    const { doingCol, pausedCol, cardA } = renderBoard()
+    performDrag(cardA, doingCol)
+    await flushPromises()
+    expect(cardA.dataset.cardState).toBe('dev:doing')
+
+    const dt = makeDataTransfer()
+    fireEvent(cardA, 'dragstart', dt)
+    const over = fireEvent(pausedCol, 'dragover', dt)
+
+    expect(over.defaultPrevented).toBe(true)
+    expect(pausedCol.dataset.over).toBe('true')
   })
 
   test('dragend clears dragging and over data attributes', async () => {

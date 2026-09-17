@@ -6,6 +6,11 @@
 # A drag changes the lane and order, keeping the pipeline. The PATCH carries `card[state]` and
 # a destination anchor. `Card#pipeline_id` reads through to its current transition when nothing
 # was assigned, so the column does not need to know a pipeline id.
+#
+# `data-lane-graph` is Card::LANE_GRAPH, so the client can refuse a drop the server would refuse
+# anyway — see ns.js#onDragOver. It rides on the BOARD rather than on each card because ns.js
+# updates `data-card-state` optimistically on drop: a per-card copy of that card's row would then
+# describe the lane the card just left, and the very next drag would consult the wrong row.
 # Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
 #
 # ## Why every node carries an `id`
@@ -29,7 +34,8 @@ module Components
 
     def view_template
       kanban_board(id: "kanban-#{@pipeline&.id}", class: :@base,
-                   data: { pipeline_id: @pipeline&.id, update_url: '/cards' }) do
+                   data: { pipeline_id: @pipeline&.id, update_url: '/cards',
+                           lane_graph: ::Card::LANE_GRAPH.to_json }) do
         @columns.each { |column| render_column(column) }
       end
     end
