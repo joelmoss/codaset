@@ -1,30 +1,35 @@
 import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
 import '/app/components/kanban/board/ns.js'
 
-// Mirrors Card::LANE_GRAPH's shape: which columns each lane may move to.
+// Card::LANE_GRAPH verbatim. Bare lanes, not `pipeline:lane` — the pipeline is the board's, not
+// the card's, so it appears nowhere in these attributes. A fixture in a shape the server cannot
+// render passes while proving nothing; cards_controller_test asserts the real attribute against
+// the real constant, and this has to agree with it.
 const LANE_GRAPH = JSON.stringify({
-  'dev:todo': ['dev:todo', 'dev:doing'],
-  'dev:doing': ['dev:todo', 'dev:doing', 'dev:paused'],
-  'dev:paused': ['dev:doing', 'dev:paused']
+  triage: ['triage', 'todo', 'doing', 'done'],
+  todo: ['triage', 'todo', 'doing', 'done'],
+  doing: ['triage', 'todo', 'doing', 'done', 'paused'],
+  done: ['triage', 'todo', 'doing', 'done'],
+  paused: ['doing', 'paused']
 })
 
 const renderBoard = () => {
   document.body.innerHTML = `
     <kanban-board data-lane-graph='${LANE_GRAPH}'>
-      <kanban-column data-state="dev:todo" on-dragover="onDragOver" on-drop="onDrop">
+      <kanban-column data-state="todo" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>todo</h2><span>1</span></header>
         <div data-target="dropzone">
-          <article data-card-id="A" data-card-state="dev:todo" draggable="true"
+          <article data-card-id="A" data-card-state="todo" draggable="true"
                    on-dragstart="onDragStart" on-dragend="onDragEnd">
             <h3>Card A</h3>
           </article>
         </div>
       </kanban-column>
-      <kanban-column data-state="dev:doing" on-dragover="onDragOver" on-drop="onDrop">
+      <kanban-column data-state="doing" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>doing</h2><span>0</span></header>
         <div data-target="dropzone"></div>
       </kanban-column>
-      <kanban-column data-state="dev:paused" on-dragover="onDragOver" on-drop="onDrop">
+      <kanban-column data-state="paused" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>paused</h2><span>0</span></header>
         <div data-target="dropzone"></div>
       </kanban-column>
@@ -32,9 +37,9 @@ const renderBoard = () => {
   `
   return {
     board: document.querySelector('kanban-board'),
-    todoCol: document.querySelector('[data-state="dev:todo"]'),
-    doingCol: document.querySelector('[data-state="dev:doing"]'),
-    pausedCol: document.querySelector('[data-state="dev:paused"]'),
+    todoCol: document.querySelector('[data-state="todo"]'),
+    doingCol: document.querySelector('[data-state="doing"]'),
+    pausedCol: document.querySelector('[data-state="paused"]'),
     cardA: document.querySelector('[data-card-id="A"]')
   }
 }
@@ -86,7 +91,7 @@ describe('kanban-board', () => {
 
     expect(doingCol.querySelector('[data-card-id="A"]')).toBeTruthy()
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeFalsy()
-    expect(cardA.dataset.cardState).toBe('dev:doing')
+    expect(cardA.dataset.cardState).toBe('doing')
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, opts] = fetchMock.mock.calls[0]
@@ -102,7 +107,7 @@ describe('kanban-board', () => {
     // Nothing to follow any more, and following was what paid for that download.
     expect(opts.redirect).toBeUndefined()
     // Body is URL-encoded form data (Rails CRUD path expects form params, not JSON)
-    expect(opts.body).toBe('card%5Bstate%5D=dev%3Adoing&before_card_id=')
+    expect(opts.body).toBe('card%5Bstate%5D=doing&before_card_id=')
   })
 
   test('PATCH returning !ok reverts the card to the original column', async () => {
@@ -114,7 +119,7 @@ describe('kanban-board', () => {
 
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
     expect(doingCol.querySelector('[data-card-id="A"]')).toBeFalsy()
-    expect(cardA.dataset.cardState).toBe('dev:todo')
+    expect(cardA.dataset.cardState).toBe('todo')
   })
 
   test('fetch rejecting (network failure) reverts the card', async () => {
@@ -128,7 +133,7 @@ describe('kanban-board', () => {
 
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
     expect(doingCol.querySelector('[data-card-id="A"]')).toBeFalsy()
-    expect(cardA.dataset.cardState).toBe('dev:todo')
+    expect(cardA.dataset.cardState).toBe('todo')
   })
 
   test('drop into the same column is a no-op (no fetch, no DOM move)', async () => {
@@ -140,7 +145,7 @@ describe('kanban-board', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledTimes(0)
-    expect(cardA.dataset.cardState).toBe('dev:todo')
+    expect(cardA.dataset.cardState).toBe('todo')
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
   })
 
@@ -163,7 +168,7 @@ describe('kanban-board', () => {
     // drop cannot fire without preventDefault, so the card never leaves its column.
     fireEvent(cardA, 'dragend', dt)
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
-    expect(cardA.dataset.cardState).toBe('dev:todo')
+    expect(cardA.dataset.cardState).toBe('todo')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -189,7 +194,7 @@ describe('kanban-board', () => {
     const { doingCol, pausedCol, cardA } = renderBoard()
     performDrag(cardA, doingCol)
     await flushPromises()
-    expect(cardA.dataset.cardState).toBe('dev:doing')
+    expect(cardA.dataset.cardState).toBe('doing')
 
     const dt = makeDataTransfer()
     fireEvent(cardA, 'dragstart', dt)
@@ -295,7 +300,7 @@ test('a stalled save aborts, restores the card and allows another drag', async (
     globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
     performDrag(cardA, doingCol)
     await flushPromises()
-    expect(cardA.dataset.cardState).toBe('dev:doing')
+    expect(cardA.dataset.cardState).toBe('doing')
   } finally {
     timer.mockRestore()
   }

@@ -540,6 +540,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/<kanban-column[^>]+data-state="todo"/, response.body)
     assert_match(/data-target="dropzone"/, response.body)
 
+    # The drag gate reads this and refuses a drop the graph forbids. Asserted against the constant
+    # itself rather than a literal, because the failure that matters is the two drifting apart:
+    # the JS fixture in app/components/kanban/board/ns.test.js builds its own markup, so nothing
+    # else ties what the server renders to what the client reads.
+    lane_graph = response.body[/<kanban-board[^>]+data-lane-graph="([^"]*)"/, 1]
+
+    assert_not_nil lane_graph, 'the board must carry the lane graph the drag gate reads'
+    assert_equal Card::LANE_GRAPH, JSON.parse(CGI.unescapeHTML(lane_graph))
+
     # Idiomorph matches nodes by id. Without these a morph destroys and recreates every card
     # instead of moving it, which loses focus, drag state and any running transition. The colon
     # in a state is slugged so the id is usable in a CSS selector.

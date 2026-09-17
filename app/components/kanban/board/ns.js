@@ -51,8 +51,25 @@ WebComponent.register(
     onDragOver(event, column) {
       if (!this.draggedCard || this.saving) return
       this.clearIndicators()
-      this.laneGraph ??= JSON.parse(this.dataset.laneGraph)
-      if (!this.laneGraph[this.draggedCard.dataset.cardState]?.includes(column.dataset.state)) {
+
+      // Parsed once, and a failure is cached as null rather than retried: `??=` would re-throw on
+      // every dragover, ~60 a second while the pointer moves.
+      //
+      // **Fails open.** This gate only duplicates a check the server already enforces, so a
+      // missing or malformed attribute must fall through to the drop, the 422 and the snap-back —
+      // the behaviour that existed before the gate. Throwing here would skip `preventDefault()`,
+      // and a column accepts a drop ONLY when that runs, so one bad attribute would silently kill
+      // dragging on the whole board. Reachable: a morph pulls a fragment rendered by an older
+      // server, with no `data-lane-graph` on it, into this bundle mid-deploy.
+      if (this.laneGraph === undefined) {
+        try {
+          this.laneGraph = JSON.parse(this.dataset.laneGraph)
+        } catch {
+          this.laneGraph = null
+        }
+      }
+      if (this.laneGraph &&
+          !this.laneGraph[this.draggedCard.dataset.cardState]?.includes(column.dataset.state)) {
         return
       }
 
