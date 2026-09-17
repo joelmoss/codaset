@@ -51,8 +51,7 @@ module Sync
       # The card's own stream, which its detail page subscribes to.
       def for_record(card_id) = "card:#{card_id}"
 
-      # One organisation's slice of the board. Named on its own because presence needs it: it is
-      # the largest thing on this page that every viewer agrees on. See Views::Cards::Index.
+      # One organisation's slice of the board.
       def for_organisation_board(organisation_id) = "cards:org:#{organisation_id}"
 
       # Organisations and projects get their own streams rather than bumping the streams of every

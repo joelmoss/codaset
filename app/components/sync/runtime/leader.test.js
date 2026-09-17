@@ -238,54 +238,7 @@ describe('Leader', () => {
     live.stop()
   })
 
-  test('a tab that arrives late is caught up with the last message', async () => {
-    // The one moment gap detection cannot cover. A follower holds no subscription of its own, so
-    // without this it renders nothing until something else happens to change — which for a quiet
-    // room is never.
-    const locks = fakeLocks()
-    const name = `codaset.sync.test.${Math.random()}`
-    const seen = []
-
-    const leader = new Leader({ locks, name, replay: true }).start()
-    await tick()
-    leader.publish({ roster: ['alice', 'bob'] })
-    await tick(20)
-
-    const latecomer = new Leader({ locks, name, replay: true, onMessage: (m) => seen.push(m) })
-      .start()
-    await tick(20)
-
-    expect(seen).toEqual([{ roster: ['alice', 'bob'] }])
-
-    leader.stop()
-    latecomer.stop()
-  })
-
-  test('only the last message is replayed, never a backlog', async () => {
-    // These are current-state messages: a roster, a set of heads. Replaying the ones before it
-    // would be handing a new tab a queue of things that are already wrong.
-    const locks = fakeLocks()
-    const name = `codaset.sync.test.${Math.random()}`
-    const seen = []
-
-    const leader = new Leader({ locks, name, replay: true }).start()
-    await tick()
-    leader.publish({ n: 1 })
-    leader.publish({ n: 2 })
-    leader.publish({ n: 3 })
-    await tick(20)
-
-    const latecomer = new Leader({ locks, name, replay: true, onMessage: (m) => seen.push(m) })
-      .start()
-    await tick(20)
-
-    expect(seen).toEqual([{ n: 3 }])
-
-    leader.stop()
-    latecomer.stop()
-  })
-
-  test('a room with no leader answers a latecomer with nothing, rather than hanging', async () => {
+  test('a tab on its own elects itself and hears nothing', async () => {
     const locks = fakeLocks()
     const name = `codaset.sync.test.${Math.random()}`
     const seen = []
@@ -298,10 +251,10 @@ describe('Leader', () => {
     alone.stop()
   })
 
-  test('replay is off by default, so a latecomer is told nothing it did not ask for', async () => {
-    // `<sync-stream>` relies on this. A tab renders fresh server HTML on load, so a replayed
-    // fragment can only ever be older than what it already has — applying one would walk the page
-    // backwards for no gain. Presence opts in because its roster exists nowhere but the channel.
+  test('a tab that arrives late is told nothing it did not ask for', async () => {
+    // `<sync-stream>` relies on this. A tab renders fresh server HTML on load, heads and all, so a
+    // replayed message can only ever be older than what it already has — applying one would walk
+    // the page backwards for no gain.
     const locks = fakeLocks()
     const name = `codaset.sync.test.${Math.random()}`
     const seen = []
@@ -320,7 +273,7 @@ describe('Leader', () => {
     latecomer.stop()
   })
 
-  test('a live publish still reaches an existing follower when replay is off', async () => {
+  test('a live publish still reaches an existing follower', async () => {
     const locks = fakeLocks()
     const name = `codaset.sync.test.${Math.random()}`
     const seen = []

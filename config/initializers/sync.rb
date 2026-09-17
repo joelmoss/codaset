@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Sync keeps everything ephemeral in Redis: stream head ids now, presence and field locks later.
+# Sync keeps everything ephemeral in Redis: stream head ids and field locks.
 # Nothing here is authoritative — Postgres is. Lose the lot and clients re-fetch.
 #
 # Redis in development as well as production, deliberately. `bin/dev` already starts the container

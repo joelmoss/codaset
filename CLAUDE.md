@@ -168,8 +168,7 @@ headers, and most of it is load-bearing rather than stylistic.
 
 The shape in one paragraph: a write appends to a Redis stream and broadcasts a tiny **signal**, and
 every client refetches **its own** render of the same action with `sync_fragment=1` and morphs it in.
-Nothing broadcasts HTML except the presence stack and the lock roster, both of which are
-viewer-independent by construction. The one invariant everything rests on: a client adopts a stream
+Nothing broadcasts HTML except the lock roster, which is viewer-independent by construction. The one invariant everything rests on: a client adopts a stream
 id only from a fragment it actually rendered, and only after the morph succeeded.
 
 Per-browser rather than per-tab, via `runtime/leader.js` and the Web Locks API: one tab holds each

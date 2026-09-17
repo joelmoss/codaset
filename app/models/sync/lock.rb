@@ -3,9 +3,9 @@
 module Sync
   # Who is editing which field right now.
   #
-  # The same expiring-set primitive as Presence, one set per card, member `"<field>:<user_id>"`.
-  # Claimed on focus, released on blur, and aged out by the score when neither happens — a closed
-  # laptop never blurs anything.
+  # An expiring set per card, member `"<field>:<user_id>"`, scored by last-seen time. Claimed on
+  # focus, released on blur, and aged out by the score when neither happens — a closed laptop never
+  # blurs anything.
   #
   # ## Advisory, and that is the whole design
   #
@@ -34,21 +34,29 @@ module Sync
   #
   # ## Why the TTL is short
   #
-  # Presence can afford a minute of slack; a stale avatar is harmless. A stale lock is worse than
-  # no lock, because it tells someone to wait for an editor who left. Short enough that an
-  # abandoned field frees quickly, long enough to survive a missed refresh while someone thinks.
+  # A stale lock is worse than no lock, because it tells someone to wait for an editor who left.
+  # Short enough that an abandoned field frees quickly, long enough to survive a missed refresh
+  # while someone thinks.
+  #
+  # ## The clock is injectable
+  #
+  # Every behaviour worth testing here is a statement about time — a hold ageing out, a ghost
+  # outliving a restart, a key expiring after the last occupant. Testing those against the real
+  # clock means either sleeping through them or not testing them, and "not testing them" is how a
+  # TTL bug ships and then only appears on a laptop that slept.
   module Lock
     REFRESH = 10.seconds
     TTL = REFRESH * 3
 
     class << self
-      # Shares Presence's injectable clock. The two are the same statement about time and there is
-      # nothing to gain from letting them disagree in a test.
-      #
-      # Fully qualified, for the reason Sync::Stream documents on its own delegate: `delegate`
-      # builds its body by string eval and so has no lexical scope, and inside `class << self` a
-      # bare `to: :Presence` resolves against the singleton class and raises at call time.
-      delegate :now, to: :'Sync::Presence'
+      # Swap in a lambda returning a Time. See the module docs.
+      attr_writer :clock
+
+      def clock = @clock ||= -> { Time.current }
+
+      def reset_clock! = @clock = nil
+
+      def now = clock.call
 
       # Takes, or renews, one connection's hold on one field.
       def claim(card_id, field:, user_id:, connection_id:)

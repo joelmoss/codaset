@@ -78,11 +78,11 @@ module Sync
         wanted.zip(rows).to_h { |name, row| [name, row&.first&.first] }
       end
 
-      # --- Expiring sets (presence, locks) ---------------------------------------------------
+      # --- Expiring sets (field locks) ---------------------------------------------------------
       #
       # These three check the circuit like `append` and `head` do, and it matters more here than
-      # there. This is the presence path, driven by a twenty-second heartbeat on *every* open
-      # connection, so it is the highest-frequency Redis traffic in the system — and without the
+      # there. This is the lock path, driven by a claim on every focus and a refresh every ten
+      # seconds, so it is the highest-frequency Redis traffic in the system — and without the
       # check it was the only traffic that would not back off during an outage, re-reporting to
       # `Rails.error` on each attempt. The breaker existing to damp an outage while the busiest
       # caller ignored it is the wrong way round.

@@ -46,7 +46,7 @@ module Sync
         @mutex.synchronize { wanted.index_with { |name| @heads[name] } }
       end
 
-      # --- Expiring sets (presence, locks) ---------------------------------------------------
+      # --- Expiring sets (field locks) ---------------------------------------------------------
       #
       # A hash of member => score stands in for Redis' sorted set: nothing here needs the ordering
       # that makes it "sorted", only the score, and `members` sorts on the way out.

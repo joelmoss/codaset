@@ -14,9 +14,9 @@
 // ## Marking, and the one viewer-dependent bit
 //
 // The channel broadcasts `{ field: user_id }` — no names, no permissions — so one message serves
-// every subscriber, the same property that lets the presence stack travel as HTML. Which of those
-// holders is *you* is decided here, off the same `current-user-id` meta tag presence uses. Your
-// own lock is never shown: you know you are in that field.
+// every subscriber, which is the property that lets this roster travel as HTML at all. Which of
+// those holders is *you* is decided here, off the `current-user-id` meta tag. Your own lock is
+// never shown: you know you are in that field.
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { subscribe } from '/app/components/sync/runtime/socket.js'
 

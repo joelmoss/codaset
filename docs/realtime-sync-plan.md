@@ -368,7 +368,6 @@ entry point, and a page with no stream loads none of it. (Not `lib/` — not in 
 app/components/sync/
   runtime/    protocol.js  socket.js  sequencer.js  morph.js  writes.js  leader.js  (+ .test.js)
   stream/     ns.rb  ns.js  ns.test.js          # <sync-stream> — the entry point
-  presence/   ns.rb  ns.js  ns.module.css  ns.test.js
   locks/      ns.rb  ns.js  ns.module.css  ns.test.js   # <sync-locks> — soft field locks
 ```
 
@@ -623,7 +622,14 @@ rejection.
 | Same field, simultaneous | LWW + presence | Decided: soft locks, not a text CRDT. |
 | Ordering / collections | N/A today | No manual intra-column order (`order(created_at: :desc)`). When it lands, use fractional indexing. |
 
-## Phase 6 — Presence (avatar stack)
+## Phase 6 — Presence (avatar stack) — BUILT, THEN REMOVED (2026-09-17)
+
+> **Removed from the codebase.** `Sync::Presence`, `Sync::PresenceChannel`,
+> `Sync::PresenceTracking`, `Components::Sync::Presence` and `<sync-presence>` are all gone, along
+> with `leader.js`'s `replay`/`hello` handshake, which presence was the only consumer of. The
+> avatar stacks are no longer rendered on any page. Everything below is kept as the record of what
+> was built and why — it is history, not a description of the code. The lock roster
+> (`<sync-locks>`) is now the only fragment broadcast as HTML.
 
 **The one deliberate exception to "signals, not HTML."** Presence changes on every tab open, close,
 sleep and wake; routing them through the signal path would make one person opening a tab trigger a
@@ -774,7 +780,8 @@ Each step is shippable; the early ones need no server work.
 6. ~~`<sync-stream>` on `cards#index` — first visible sync.~~ **DONE**, verified live.
 7. ~~`writes.js` + the kanban rework + the 204 response.~~ **DONE**, verified live.
 8. ~~`cards#show`.~~ **DONE**, verified live.
-9. ~~Presence.~~ **DONE**, verified live with two people on one board.
+9. ~~Presence.~~ **DONE**, verified live with two people on one board — then **removed**
+   (2026-09-17). See the banner on Phase 6.
 10. ~~`leader.js` — written, tested, unwired.~~ **DONE**, and still unwired on purpose.
 
 ## Deliberately not built

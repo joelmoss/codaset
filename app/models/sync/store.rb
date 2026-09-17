@@ -11,13 +11,13 @@ module Sync
   #   head(names)              => { stream_name => id }   # missing/unknown streams map to nil
   #   available?               => true/false
   #
-  # Plus a second, unrelated shape for presence and locks — a set whose members expire:
+  # Plus a second, unrelated shape for field locks — a set whose members expire:
   #
   #   mark(key, member, at:, ttl:)   => nil                # a command, not a query
   #   members(key, since:)           => [member, …]        # fresher than `since`, sorted
   #   forget(key, member)            => nil
   #
-  # It is a sorted set scored by last-seen time, and everything awkward about presence falls out
+  # It is a sorted set scored by last-seen time, and everything awkward about locks falls out
   # of that one choice. Several tabs are several members grouped by user at display time. A hard
   # disconnect never fires `unsubscribed`, and ages out. A server restart leaves ghosts, and they
   # age out too while live tabs re-register on their next heartbeat. When the last tab leaves

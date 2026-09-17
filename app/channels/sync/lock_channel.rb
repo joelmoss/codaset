@@ -62,7 +62,7 @@ module Sync
       def held = @held ||= Set.new
 
       # Identifies this connection's holds, so a second tab of the same person releasing a field
-      # does not release theirs. Distinct per subscription, exactly like presence.
+      # does not release theirs. Distinct per subscription.
       def holder = { user_id: current_user.id, connection_id: }
 
       def connection_id = @connection_id ||= SecureRandom.uuid
@@ -74,8 +74,8 @@ module Sync
       end
 
       # The holders map is viewer-independent — field to user id, no names, no permissions — so one
-      # broadcast serves every subscriber, the same property that lets the presence stack travel as
-      # HTML. Marking which one is you is the client's job, off the same meta tag presence uses.
+      # broadcast serves every subscriber, which is what lets it travel as HTML at all. Marking
+      # which one is you is the client's job, off the `current-user-id` meta tag.
       def broadcast_holders
         ActionCable.server.broadcast(
           stream_name(@card_id), { type: 'locks', fields: Lock.holders(@card_id) }

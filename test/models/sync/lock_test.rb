@@ -8,9 +8,9 @@ class Sync::LockTest < ActiveSupport::TestCase
 
     # Anchored to the real clock rather than a fixed instant, then advanced only relatively. The
     # memory adapter enforces key expiry against `Time.current`, so a hardcoded fake now is a bomb
-    # that goes off when real time passes it. See Sync::PresenceTest.
+    # that goes off when real time passes it.
     @now = Time.current
-    Sync::Presence.clock = -> { @now }
+    Sync::Lock.clock = -> { @now }
 
     @card = SecureRandom.uuid
     @alice = SecureRandom.uuid
@@ -18,7 +18,7 @@ class Sync::LockTest < ActiveSupport::TestCase
   end
 
   teardown do
-    Sync::Presence.reset_clock!
+    Sync::Lock.reset_clock!
     Sync::Store.current.clear!
   end
 

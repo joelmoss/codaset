@@ -1,21 +1,14 @@
-// One channel subscription per browser instead of one per tab. Wired into `<sync-stream>` and
-// `<sync-presence>`.
+// One channel subscription per browser instead of one per tab. Wired into `<sync-stream>`.
 //
 // Ten tabs on the same board used to mean ten `BoardChannel` subscriptions, and every write
 // delivered ten times. Electing one tab to hold the subscription and fanning its messages out over
 // `BroadcastChannel` collapses that to one of each.
 //
-// ## Sockets, once presence followed too
+// ## And no socket either
 //
 // Action Cable connects lazily — `ensureActiveConnection` fires from `subscriptions.add` and
-// nowhere else — so a tab that subscribes to nothing opens no WebSocket. Presence was the last
-// thing keeping one open in every duplicate tab; now a follower holds no subscriptions at all and
-// costs no socket.
-//
-// That makes presence count browsers rather than tabs, which is the truer answer anyway: the
-// roster already de-duplicates by user, so the stack renders identically. And the heartbeat is
-// Action Cable's server-side `periodically`, not a client timer, so a backgrounded leader cannot
-// let anyone age out of a room while a visible tab is open.
+// nowhere else — so a tab that subscribes to nothing opens no WebSocket. A follower holds no
+// subscriptions at all, and so costs no socket.
 //
 // ## Refetches, once fragments were shared
 //
@@ -45,16 +38,10 @@
 // while the lock changes hands notices on the next one it does get, and the periodic reconcile
 // catches even total silence. So handover is just "some other tab takes the lock".
 //
-// The exception is a tab that arrives *after* the last broadcast. Gap detection covers everything
-// that happens while you are listening; it cannot cover what happened before you were. A follower
-// holds no subscription to ask with, so a new tab in a quiet room would render nothing, forever.
-// Hence `hello`: a starting tab asks, and a leader repeats the last thing it published. Only the
-// last — these are current-state messages, so a backlog would be a queue of things already wrong.
-//
-// **Opt in with `replay: true`, and only where a follower has no other source.** Presence does:
-// its roster exists nowhere but the channel. `<sync-stream>` does NOT, and must not — a new tab
-// renders fresh server HTML on load, so a replayed fragment can only ever be older than what it
-// already has, and applying one would move the page backwards for no gain.
+// Nor does a tab that arrives *after* the last broadcast need catching up. It renders fresh
+// server HTML on load, heads and all, so anything the leader could replay is by definition older
+// than what the tab already has — applying one would move the page backwards for no gain. This is
+// why there is no hello/replay handshake here: the page load is the replay.
 //
 // ## The API seam
 //
@@ -68,10 +55,9 @@
 // including cross-instance delivery, so it is left alone by default.
 const DEFAULT_CHANNEL = 'codaset.sync'
 
-// Envelope kinds. Messages are wrapped so a new tab's "catch me up" cannot be mistaken for a
-// payload, which matters because payloads are whatever the caller publishes.
+// Messages are wrapped rather than posted bare, so a future envelope kind cannot be mistaken for
+// a payload — payloads are whatever the caller publishes.
 const MESSAGE = 'message'
-const HELLO = 'hello'
 
 export class Leader {
   #channel = null
@@ -79,7 +65,6 @@ export class Leader {
   #isLeader = false
   #controller = null
   #generation = 0
-  #last = null
 
   constructor({
     name = DEFAULT_CHANNEL,
@@ -87,8 +72,7 @@ export class Leader {
     channelFactory = (channelName) => new BroadcastChannel(channelName),
     onMessage = () => {},
     onElected = () => {},
-    onDemoted = () => {},
-    replay = false
+    onDemoted = () => {}
   } = {}) {
     this.name = name
     this.locks = locks
@@ -96,7 +80,6 @@ export class Leader {
     this.onMessage = onMessage
     this.onElected = onElected
     this.onDemoted = onDemoted
-    this.replay = replay
   }
 
   get isLeader() {
@@ -113,27 +96,12 @@ export class Leader {
     this.#channel = this.channelFactory(this.name)
     this.#channel.onmessage = (event) => {
       const { kind, payload } = event.data ?? {}
-
-      // A tab that arrives after the last broadcast has missed it, and it holds no subscription of
-      // its own to ask with — that is the whole point of following. So it says hello, and the
-      // leader repeats the last thing it published.
-      //
-      // This is not a substitute for gap detection, which still covers everything that happens
-      // *after* a tab is listening. It covers the one moment gap detection cannot: before.
-      if (kind === HELLO) {
-        if (this.replay && this.#isLeader && this.#last !== null) this.#send(this.#last)
-        return
-      }
+      if (kind !== MESSAGE) return
 
       // A leader ignores its own fan-out. BroadcastChannel does not deliver to the sender, but a
       // future tab that both leads and follows would otherwise loop.
       if (!this.#isLeader) this.onMessage(payload)
     }
-
-    // Said unconditionally. Election is asynchronous, so a tab does not yet know whether it is
-    // about to lead; a leader receives no answer because BroadcastChannel skips the sender, and an
-    // empty room is answered by nobody. Either way it costs one message.
-    this.#channel.postMessage({ kind: HELLO })
 
     // No lock manager means every tab acts alone — which is exactly today's behaviour, so the
     // degraded path is the one already in production. Never a reason to fail.
@@ -181,14 +149,9 @@ export class Leader {
 
   // Leader-side: hand a message to every other tab. A no-op for a follower, so callers do not have
   // to branch on leadership.
-  //
-  // The last message is remembered so a tab that opens later can be caught up. Only the last one:
-  // these are current-state messages — a roster, a set of heads — where the newest supersedes
-  // everything before it, so a backlog would be a queue of things already wrong.
   publish(message) {
     if (!this.#isLeader) return false
 
-    if (this.replay) this.#last = message
     this.#send(message)
     return true
   }
@@ -210,7 +173,6 @@ export class Leader {
 
     this.#released?.()
     this.#released = null
-    this.#last = null
     this.#controller?.abort()
     this.#controller = null
     this.#channel?.close()

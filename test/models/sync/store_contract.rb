@@ -63,8 +63,8 @@ module Sync::StoreContract
 
     # --- Expiring sets ---------------------------------------------------------------------
     #
-    # Presence leans on every one of these, and the two adapters disagreeing about any of them
-    # would mean presence behaves one way in the suite and another in production.
+    # Sync::Lock leans on every one of these, and the two adapters disagreeing about any of them
+    # would mean locks behave one way in the suite and another in production.
 
     test 'members come back in score order' do
       base = Time.current
