@@ -234,14 +234,14 @@ creator's and assignee's personal streams.
 | --- | --- | --- |
 | `cards:org:<uuid>` | members of that org | change signals for org cards |
 | `cards:user:<uuid>` | that user | change signals for their org-less cards |
-| `card:<uuid>` | anyone on that card's detail page | change signals, presence, lock claims |
+| `card:<uuid>` | anyone on that card's detail page | change signals, lock claims |
 
 A write bumps every stream the record touches, using **both the old and new** values of
 `organisation_id` / `project_id` so a card moving between tenants notifies both sides.
 
 ## Phase 1b — `Sync::Store` (memory + Redis adapters)
 
-Redis is now load-bearing for stream ids, presence and locks — but `cable.yml` is `async` in dev and
+Redis is now load-bearing for stream ids and locks — but `cable.yml` is `async` in dev and
 `test` in test, and the cache is `memory_store` / `null_store`, so **nothing in dev or test has
 Redis today** (docker-compose provides it for Sidekiq, but the suite must not require it).
 
@@ -619,7 +619,7 @@ rejection.
 | --- | --- | --- |
 | State / transitions | Append-only log, conflict-free | Concurrent moves serialise on `transition_to!`'s `lock!`; the second is legal because the graph is `:any`, so it wins and the loser sees it within ~100ms. Both survive in the audit trail with `actor_id`. Surface it as a toast, not an error. **No change to `Stateful`.** |
 | Scalar fields | Field-level LWW via baseline diffing | Different-field edits stop colliding entirely. |
-| Same field, simultaneous | LWW + presence | Decided: soft locks, not a text CRDT. |
+| Same field, simultaneous | LWW + soft locks | Decided: soft locks, not a text CRDT. |
 | Ordering / collections | N/A today | No manual intra-column order (`order(created_at: :desc)`). When it lands, use fractional indexing. |
 
 ## Phase 6 — Presence (avatar stack) — BUILT, THEN REMOVED (2026-09-17)

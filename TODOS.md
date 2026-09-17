@@ -196,6 +196,10 @@ type change to strand a card in. `Card#type_supports_state` and its locale key a
 
 ### One WebSocket per browser, not one per tab
 
+> Presence was removed on 2026-09-17, and with it the `hello`/replay handshake described below.
+> `<sync-stream>` still follows per browser; the rest of this entry is the record of how it got
+> there, not a description of the code.
+
 Done, by routing `<sync-presence>` through leader election rather than the SharedWorker the entry
 offered as the alternative. Two facts settled the fork:
 
@@ -233,7 +237,7 @@ publishes only after its own morph succeeded, so it never recommends a render it
 
 ### Soft-lock UI for fields someone else is editing
 
-Done. `Sync::Lock` (the expiring-set primitive presence uses), `Sync::LockChannel`, and a
+Done. `Sync::Lock` (an expiring set per card), `Sync::LockChannel`, and a
 `<sync-locks>` element that claims a field on focus, releases it on blur, refreshes while you stay
 in it, and marks the labels of fields other people hold.
 

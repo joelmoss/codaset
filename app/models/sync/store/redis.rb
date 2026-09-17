@@ -80,10 +80,10 @@ module Sync
 
       # --- Expiring sets (field locks) ---------------------------------------------------------
       #
-      # These three check the circuit like `append` and `head` do, and it matters more here than
-      # there. This is the lock path, driven by a claim on every focus and a refresh every ten
-      # seconds, so it is the highest-frequency Redis traffic in the system — and without the
-      # check it was the only traffic that would not back off during an outage, re-reporting to
+      # These three check the circuit like `append` and `head` do. This is the lock path, driven
+      # by a claim on every focus and a refresh every ten seconds for as long as somebody sits in
+      # a field — so it runs on a timer nothing else here does, and without the check it was the
+      # only traffic that would not back off during an outage, re-reporting to
       # `Rails.error` on each attempt. The breaker existing to damp an outage while the busiest
       # caller ignored it is the wrong way round.
 

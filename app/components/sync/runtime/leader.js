@@ -7,8 +7,12 @@
 // ## And no socket either
 //
 // Action Cable connects lazily — `ensureActiveConnection` fires from `subscriptions.add` and
-// nowhere else — so a tab that subscribes to nothing opens no WebSocket. A follower holds no
-// subscriptions at all, and so costs no socket.
+// nowhere else — so a tab that subscribes to nothing opens no WebSocket. A `<sync-stream>`
+// follower holds no subscription of its own, and so costs no socket.
+//
+// Not the whole page, though: `<sync-locks>` calls `subscribe()` directly rather than electing,
+// so duplicate tabs on `cards#edit` do each open one. Locks are per-connection by design — a
+// second tab of yours is a second holder — which is the one place following would be wrong.
 //
 // ## Refetches, once fragments were shared
 //

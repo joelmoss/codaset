@@ -36,6 +36,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # No transaction to roll back, so anything a test made has to go. Ordered by dependency rather
     # than relying on `dependent:`, because a half-cleaned database fails the *next* test, which is
     # the worst way to find out.
+    #
+    # Redis goes first for that same reason. It has no foreign keys to trip over, so clearing it
+    # last meant one violation in the chain below aborted the block and carried lock and head
+    # state into the next test on top of the half-cleaned database.
+    Sync::Store.current.clear!
+
     Transition.delete_all
     Card.delete_all
     # Project-owned pipelines only. The system set (`project_id IS NULL`) is fixture data every
@@ -47,7 +53,6 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     Session.delete_all
     OneTimePasscode.delete_all
     User.delete_all
-    Sync::Store.current.clear!
   end
 
   private
