@@ -67,8 +67,16 @@ module Sync
 
       def connection_id = @connection_id ||= SecureRandom.uuid
 
+      # Access is re-checked here, not just at subscribe. It is taken away mid-session all the
+      # time — a membership revoked, a card moved to another organisation — and a socket opened
+      # while it was still valid keeps working until the tab closes. Without this, a revoked
+      # connection can go on marking every field of a card it cannot open as busy, and
+      # `<sync-locks>` re-claims every ten seconds, so it would hold them indefinitely. Advisory
+      # locks make that griefing rather than a write, which is why one indexed lookup on the
+      # claim path is the whole fix and no periodic sweep is needed.
       def permitted_field(data)
         return nil if @card_id.nil?
+        return nil if !::Card.visible_to(current_user).exists?(id: @card_id)
 
         data['field'].presence_in(FIELDS)
       end
