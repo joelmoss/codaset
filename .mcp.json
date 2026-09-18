@@ -5,7 +5,8 @@
       "command": "bundle",
       "args": [
         "exec",
-        "rubydex_mcp"
+        "rdx",
+        "mcp"
       ],
       "env": {}
     }
