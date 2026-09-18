@@ -32,6 +32,36 @@ class OrganisationTest < ActiveSupport::TestCase
     assert personal.errors.added?(:base, :personal_immutable)
   end
 
+  # The hole this closes: both guards used to read `personal?`, which is the value just ASSIGNED,
+  # so clearing the flag passed its own check and left an ordinary organisation behind — renamable,
+  # destroyable, and taking every card with it on the way out.
+  test 'the personal flag cannot be cleared, which is what keeps the other guards honest' do
+    personal = organisations(:personal_one)
+
+    assert_not personal.update(personal: false)
+    assert personal.errors.added?(:personal, :immutable)
+    assert_predicate personal.reload, :personal?
+
+    assert_not personal.update(personal: false, name: 'Pwned')
+    assert_equal Organisation::PERSONAL_NAME, personal.reload.name
+  end
+
+  test 'a shared organisation cannot be promoted to personal either' do
+    shared = organisations(:globex)
+
+    assert_not shared.update(personal: true)
+    assert shared.errors.added?(:personal, :immutable)
+  end
+
+  # The rename guard is scoped to the name so it cannot fail a save that changes nothing — an
+  # autosave, a future column, or a bare `valid?` should not come back saying "cannot be renamed".
+  test 'a personal organisation still saves when nothing changed' do
+    personal = organisations(:personal_one)
+
+    assert_predicate personal, :save
+    assert_empty personal.errors
+  end
+
   test 'a user gets only one personal organisation' do
     duplicate = Organisation.new(name: 'Second', creator: users(:one), personal: true)
 

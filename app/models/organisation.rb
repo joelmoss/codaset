@@ -19,7 +19,8 @@ class Organisation < ApplicationRecord
   has_many :cards, dependent: :destroy
 
   validates :name, presence: true
-  validate :personal_organisations_are_immutable, on: :update
+  validate :personal_flag_is_fixed, on: :update
+  validate :personal_name_is_fixed, on: :update
   before_destroy :refuse_to_destroy_personal, prepend: true
 
   def to_s = name
@@ -36,9 +37,26 @@ class Organisation < ApplicationRecord
 
   private
 
-    # Create-only, exactly as Pipeline's system set is: the row has to be writable once to exist.
-    def personal_organisations_are_immutable
-      return if !personal?
+    # The flag itself is the lock, so the lock cannot be picked. Without this, `personal: false`
+    # unlocks the row in the same breath that the guards below check it — and the row is then an
+    # ordinary organisation, renamable and destroyable, with `has_many :cards, dependent: :destroy`
+    # behind it. Both directions: promoting a shared organisation would also collide with the
+    # one-per-creator index, and a validation failure reads better than RecordNotUnique.
+    def personal_flag_is_fixed
+      return if !personal_changed?
+
+      errors.add(:personal, :immutable)
+    end
+
+    # `personal_in_database`, never `personal?` — the latter is the value that has just been
+    # ASSIGNED, and a guard that reads what the caller handed it is not a guard.
+    #
+    # Only the name, and only when it changes. Rejecting every update instead would fail a no-op
+    # `save`, an autosave from an association, or any future column, with an error about renaming
+    # that has nothing to do with what the caller was doing.
+    def personal_name_is_fixed
+      return if !personal_in_database
+      return if !name_changed?
 
       errors.add(:base, :personal_immutable)
     end
@@ -46,7 +64,7 @@ class Organisation < ApplicationRecord
     # `throw :abort` rather than a validation: `destroy` does not run validations, and the guard
     # has to hold for `destroy!`, for a console and for anything that cascades here.
     def refuse_to_destroy_personal
-      return if !personal?
+      return if !personal_in_database
 
       errors.add(:base, :personal_immutable)
       throw :abort
