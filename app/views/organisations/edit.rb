@@ -36,7 +36,7 @@ module Views
               This cannot be undone.
             _
           end
-          render Components::Organisation::ConfirmDelete.new(@organisation)
+          render Components::ConfirmDelete.new([@organisation], label: 'Delete organisation')
         end
       end
     end

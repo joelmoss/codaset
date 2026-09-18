@@ -38,7 +38,7 @@ module Components
 
       # No Turbo in this app, so a sign-out is a real DELETE form. form_with handles the method
       # override and CSRF token for us — matching the delete-form pattern in the
-      # Organisation/Project ConfirmDelete components.
+      # ConfirmDelete component.
       def sign_out_form
         form_with(url: view_context.session_path, method: :delete) do |f|
           f.button 'Sign out', role: 'menuitem'

@@ -15,7 +15,8 @@ module Views
         section(class: :@danger) do
           h2 { 'Delete' }
           p { deletion_warning }
-          render Components::Pipeline::ConfirmDelete.new(@organisation, @project, @pipeline)
+          render Components::ConfirmDelete.new([@organisation, @project, @pipeline],
+                                               label: 'Delete pipeline')
         end
       end
     end

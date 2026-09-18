@@ -37,4 +37,14 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_match here.title, response.body
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
   end
+
+  # The edit page was the one of the three rendering ConfirmDelete with no test behind it, so a
+  # render error there reached the browser before anything else noticed.
+  test 'edit renders the confirm-to-delete form' do
+    get edit_organisation_project_path(organisations(:acme), @project)
+
+    assert_response :success
+    assert_match 'confirm-delete', response.body
+    assert_match @project.name, response.body
+  end
 end

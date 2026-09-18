@@ -1,14 +1,14 @@
 import { describe, test, expect, beforeEach } from 'bun:test'
-import '/app/components/organisation/confirm_delete/ns.js'
+import '/app/components/confirm_delete/ns.js'
 
 const render = ({ expectedName = 'Acme' } = {}) => {
   document.body.innerHTML = `
-    <organisation-confirm-delete data-expected-name="${expectedName}">
+    <confirm-delete data-expected-name="${expectedName}">
       <form action="/organisations/abc" method="post">
         <input type="text" data-target="input" on-input="toggle">
         <input type="submit" data-target="submit" value="Delete organisation" disabled>
       </form>
-    </organisation-confirm-delete>
+    </confirm-delete>
   `
   return {
     input: document.querySelector('[data-target="input"]'),
@@ -21,7 +21,7 @@ const type = (el, value) => {
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-describe('organisation-confirm-delete', () => {
+describe('confirm-delete', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })
@@ -62,6 +62,18 @@ describe('organisation-confirm-delete', () => {
 
     type(input, 'acme')
 
+    expect(submit.disabled).toBe(true)
+  })
+
+  // A name with spaces in it is the common case for every resource this renders for, and the
+  // trailing-space assertion above only proves the comparison is not trimmed on one side.
+  test('a name with internal spaces matches exactly', () => {
+    const { input, submit } = render({ expectedName: 'Acme Corp' })
+
+    type(input, 'Acme Corp')
+    expect(submit.disabled).toBe(false)
+
+    type(input, 'Acme  Corp')
     expect(submit.disabled).toBe(true)
   })
 })

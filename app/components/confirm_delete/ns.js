@@ -2,7 +2,7 @@ import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_componen
 
 WebComponent.register(
   class extends WebComponent {
-    static componentName = 'pipeline-confirm-delete'
+    static componentName = 'confirm-delete'
     static actions = { input: ['toggle'] }
 
     toggle() {
