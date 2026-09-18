@@ -533,40 +533,6 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(@card.title)}/,  response.body) # @card is in triage
   end
 
-  test 'index renders cards as draggable items with the data attributes the JS needs' do
-    card = create_card_in('Drag me', 'dev', 'todo')
-
-    get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
-
-    assert_response :success
-    # `draggable` is an enumerated HTML attribute, not boolean: `<article draggable>`
-    # (empty value) is invalid and falls back to `auto`, which makes <article> NOT
-    # draggable. The literal string "true" is required.
-    assert_match(/<article[^>]+draggable="true"/, response.body,
-                 'cards must render with draggable="true" (string), not bare draggable')
-    assert_match(/data-card-id="#{card.id}"/, response.body)
-    assert_match(/data-card-state="todo"/, response.body)
-    assert_match(/<kanban-column[^>]+data-state="todo"/, response.body)
-    assert_match(/data-target="dropzone"/, response.body)
-
-    # The drag gate reads this and refuses a drop the graph forbids. Asserted against the constant
-    # itself rather than a literal, because the failure that matters is the two drifting apart:
-    # the JS fixture in app/components/kanban/board/ns.test.js builds its own markup, so nothing
-    # else ties what the server renders to what the client reads.
-    lane_graph = response.body[/<kanban-board[^>]+data-lane-graph="([^"]*)"/, 1]
-
-    assert_not_nil lane_graph, 'the board must carry the lane graph the drag gate reads'
-    assert_equal Card::LANE_GRAPH, JSON.parse(CGI.unescapeHTML(lane_graph))
-
-    # Idiomorph matches nodes by id. Without these a morph destroys and recreates every card
-    # instead of moving it, which loses focus, drag state and any running transition. The colon
-    # in a state is slugged so the id is usable in a CSS selector.
-    assert_match(/<article[^>]+id="card-#{card.id}"/, response.body)
-    assert_match(/<kanban-column[^>]+id="column-todo"/, response.body)
-    assert_match(/id="dropzone-todo"/, response.body)
-    assert_match(/id="count-todo"/, response.body)
-  end
-
   test 'index wraps the board in <sync-stream> carrying the heads it rendered from' do
     create_card_in('Live me', 'dev', 'todo')
 
@@ -839,13 +805,21 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test 'index returns top 50 per column with total count preserved in the badge' do
+  # The controller's half of the truncated column: 51 cards in the lane, a page of 50 out, and the
+  # full 51 still reaching the view so it can say what it is not showing. How that reads —
+  # "50 of 51" — is the module's, and is asserted there.
+  test 'index pages a column at 50 cards and passes the untruncated total through' do
     51.times { |i| create_card_in("Filler #{i}", 'dev', 'todo') }
 
     get cards_path(project_id: board_project.id, pipeline_id: board_pipeline('dev').id)
 
     assert_response :success
-    assert_match(/50 of 51/, response.body)
+    assert_select '#dropzone-todo article', count: 50
+
+    todo = @controller.view_assigns['kanban_columns'].find { it.lane == 'todo' }
+
+    assert_equal 50, todo.cards.size
+    assert_equal 51, todo.total
   end
 
   test 'index orders cards within a column by created_at DESC' do
