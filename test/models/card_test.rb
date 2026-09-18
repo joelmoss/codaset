@@ -149,12 +149,28 @@ class CardTest < ActiveSupport::TestCase
 
   # The self-edges in LANE_GRAPH are what make this work: transition_to! re-checks the graph, so
   # without 'todo' => [... 'todo' ...] a move that keeps the lane raises InvalidTransition.
-  test 'a pipeline-only move records a transition' do
+  test 'a pipeline move that restates its lane records a transition' do
     card = personal_card
     card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
 
     assert_difference -> { card.transitions.count }, 1 do
       card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
+    end
+
+    assert_equal 'dev', card.pipeline.name
+    assert_equal 'todo', card.current_state
+  end
+
+  # The one above names the lane it is already in, so it never exercises the pipeline-only path.
+  # This one omits `state:` entirely, which is the case `pipeline_id=` has to queue the lane for:
+  # Stateful keys its pending machinery off `@pending_state`, so with nothing queued the move is
+  # dropped as "no change" — no transition, no error, and the card simply does not move.
+  test 'a pipeline move with no lane named keeps the lane and records a transition' do
+    card = personal_card
+    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
+
+    assert_difference -> { card.transitions.count }, 1 do
+      card.update!(pipeline_id: pipelines(:system_dev).id)
     end
 
     assert_equal 'dev', card.pipeline.name

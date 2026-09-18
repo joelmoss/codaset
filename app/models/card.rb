@@ -178,10 +178,19 @@ class Card < ApplicationRecord
 
   # Queues a pipeline move. Also queues the lane, because Stateful keys its pending machinery off
   # `@pending_state` — without this a pipeline-only change would never reach the after_save.
+  #
+  # Only when nobody named a lane, so a `state=` in the same assignment wins whichever order the
+  # two arrive in. Keeping the lane unchanged is what `Card::LANE_GRAPH`'s self-edges exist to
+  # permit.
+  #
+  # Written as an `if` rather than `@pending_state ||=` on purpose. The cop
+  # `Naming/MemoizedInstanceVariableName` reads `||=` in a setter as memoization and autocorrects
+  # it to `@pipeline_id` — an ivar nothing reads, which silently turns every pipeline-only move
+  # into a no-op. That is not hypothetical; it is where this line had got to.
   def pipeline_id=(value)
     @pipeline_assigned = true
     @pending_pipeline_id = value.presence
-    @pipeline_id ||= current_state
+    @pending_state = current_state if @pending_state.nil?
   end
 
   # Pipelines this card may enter: its project's, or the system set when it has no project.
