@@ -60,9 +60,8 @@ module Views
         target = @card.recommended_next_position
         return if target.nil?
 
-        pipeline, lane = target
         verb = @card.current_state == 'paused' ? 'Resume' : 'Advance'
-        render_state_action(pipeline, lane, "#{verb} → #{pipeline.name} · #{lane}",
+        render_state_action(target, "#{verb} → #{target}",
                             form_class: :@advance_form, button_class: :@advance_button)
       end
 
@@ -71,19 +70,22 @@ module Views
       def render_pause_control
         return if !@card.pausable?
 
-        render_state_action(@card.pipeline, 'paused', 'Pause',
+        render_state_action(Card::Position.new(pipeline: @card.pipeline, lane: 'paused'), 'Pause',
                             form_class: :@pause_form, button_class: :@pause_button)
       end
 
-      # Renders a method-override PATCH form that moves the card. Shared by Advance/Resume and
-      # Pause; both reuse CardsController#update.
-      def render_state_action(pipeline, lane, label, form_class:, button_class:)
+      # Renders a method-override PATCH form that moves the card to a Position. Shared by
+      # Advance/Resume and Pause; both reuse CardsController#update.
+      #
+      # Both halves go on the wire because both halves are the position — a Position cannot be half
+      # submitted, which is the rule it exists to hold.
+      def render_state_action(position, label, form_class:, button_class:)
         form(action: card_path(@card), method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[pipeline_id]', value: pipeline&.id)
-          input(type: 'hidden', name: 'card[state]', value: lane)
+          input(type: 'hidden', name: 'card[pipeline_id]', value: position.pipeline_id)
+          input(type: 'hidden', name: 'card[state]', value: position.lane)
           button(type: 'submit', class: button_class) { label }
         end
       end

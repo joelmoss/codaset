@@ -937,7 +937,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test 'the Advance control PATCHes the card to its recommended next state' do
     move_card(@card, 'dev', 'todo')
 
-    patch card_path(@card), params: { card: { state: @card.recommended_next_position.last } }
+    patch card_path(@card), params: { card: { state: @card.recommended_next_position.lane } }
 
     assert_redirected_to card_path(@card)
     assert_equal 'doing', @card.reload.current_state

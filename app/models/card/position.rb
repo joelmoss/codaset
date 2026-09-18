@@ -38,6 +38,14 @@ class Card
     class << self
       def triage = new(pipeline: nil, lane: TRIAGE)
 
+      # How a position reads: "dev · doing", or bare "triage" when there is no pipeline.
+      #
+      # Takes a NAME rather than a pipeline, so the one definition of the format serves both
+      # callers. A card page holds the record; a list holds only the name, because
+      # `Card.with_current_position` selects it as an alias to avoid a query per row. Building a
+      # Position per row to render one would put that query back.
+      def label(pipeline_name:, lane:) = pipeline_name ? "#{pipeline_name} · #{lane}" : lane.to_s
+
       # True when this pairing is one a card can actually be in. Both directions: triage takes no
       # pipeline, and every other lane requires one.
       #
@@ -58,5 +66,6 @@ class Card
 
     def triage? = lane == TRIAGE
     def pipeline_id = pipeline&.id
+    def to_s = Position.label(pipeline_name: pipeline&.name, lane:)
   end
 end

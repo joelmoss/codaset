@@ -62,6 +62,22 @@ class Card::PositionTest < ActiveSupport::TestCase
                      Card::Position.new(pipeline: pipelines(:system_plan), lane: 'doing')
   end
 
+  test 'a position reads as its pipeline and lane' do
+    assert_equal 'dev · doing', Card::Position.new(pipeline: dev, lane: 'doing').to_s
+  end
+
+  test 'triage reads as itself, with no separator' do
+    assert_equal 'triage', Card::Position.triage.to_s
+  end
+
+  # The format takes a name rather than a record so one definition serves both callers: a card page
+  # holds the pipeline, a list holds only the name off `with_current_position`'s alias. Building a
+  # Position per row to render one would put back the query that alias exists to avoid.
+  test 'the format can be applied to a bare name' do
+    assert_equal 'dev · doing', Card::Position.label(pipeline_name: 'dev', lane: 'doing')
+    assert_equal 'triage', Card::Position.label(pipeline_name: nil, lane: 'triage')
+  end
+
   # `coherent?` takes an id rather than a record, because the validation that asks it runs against
   # queued attributes where no pipeline has been loaded. See Card#lane_and_pipeline_agree.
   test 'coherence can be asked about a bare id' do

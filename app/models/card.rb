@@ -237,26 +237,45 @@ class Card < ApplicationRecord
     pipeline&.name
   end
 
-  # How a position reads: "dev · doing", or just "triage" when there is no pipeline.
+  # Where this card sits, as one value. Loads the pipeline, so it costs a query on a card that was
+  # not loaded with one — fine for a card page, which is where it is wanted. A list wants
+  # `position_label` instead: it renders the same thing off the alias without a query per row.
+  #
+  # Raises Position::Incoherent on a row naming a lane but no pipeline, which the FK on
+  # `transitions.pipeline_id` nullifies into existence if a pipeline is destroyed out from under a
+  # card. Nothing does that: pipelines archive rather than destroy, and the one cascade that
+  # reaches them — Project#destroy — drains every card to triage first. The raise is the assumption
+  # stated out loud, not a case to defend against.
+  def position
+    return Position.triage if current_state == Position::TRIAGE
+
+    Position.new(pipeline:, lane: current_state)
+  end
+
+  # How a position reads: "dev · doing", or just "triage" when there is no pipeline. Formatted by
+  # Position so there is one definition of it, but fed the alias rather than a built Position —
+  # see Card::Position.label for why that split exists.
   def position_label
-    name = current_pipeline_name
-    name ? "#{name} · #{current_state}" : current_state
+    Position.label(pipeline_name: current_pipeline_name, lane: current_state)
   end
 
   def closed? = closed_at.present?
   def pausable? = current_state == 'doing' && !closed?
 
-  # The next (pipeline, lane) along the recommended progression — what "Advance" moves to. nil
-  # when there is no sensible next step, and the affordance is hidden: a closed card, or a project
-  # whose pipelines have all been archived and so has nowhere to send a triage card.
+  # The Position along the recommended progression — what "Advance" moves to. nil when there is no
+  # sensible next step, and the affordance is hidden: a closed card, or a project whose pipelines
+  # have all been archived and so has nowhere to send a triage card.
+  #
+  # Never triage: advancing moves a card into work, never out of it. So every branch here pairs a
+  # pipeline with a lane, and Position's constructor holds that.
   def recommended_next_position
     return if closed?
 
     case current_state
-    when 'triage' then available_pipelines.first&.then { [it, 'todo'] }
-    when 'paused', 'todo' then [pipeline, 'doing']
-    when 'doing' then [pipeline, 'done']
-    when 'done' then next_pipeline&.then { [it, 'todo'] }
+    when 'triage' then available_pipelines.first&.then { Position.new(pipeline: it, lane: 'todo') }
+    when 'paused', 'todo' then Position.new(pipeline:, lane: 'doing')
+    when 'doing' then Position.new(pipeline:, lane: 'done')
+    when 'done' then next_pipeline&.then { Position.new(pipeline: it, lane: 'todo') }
     end
   end
 
@@ -304,12 +323,13 @@ class Card < ApplicationRecord
     # Cleared once per save by Stateful, so a second save does not replay the move.
     def clear_pending_transition_state = @pipeline_assigned = false
 
-    # `triage` is the lane for a card that is not in any pipeline, and the only such lane. Both
-    # directions, so neither half can be posted without the other.
+    # The same rule Position's constructor enforces, asked here so a form post gets a 422 with a
+    # locale key rather than the raise an internal caller would deserve. One rule, two readings —
+    # which is why this asks Position rather than restating it.
     def lane_and_pipeline_agree
-      in_triage = state == 'triage'
-      return if in_triage == pipeline_id.nil?
+      return if Position.coherent?(pipeline_id:, lane: state)
 
+      in_triage = state == Position::TRIAGE
       errors.add(:state, in_triage ? :triage_requires_no_pipeline : :lane_requires_pipeline)
     end
 

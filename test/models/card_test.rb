@@ -177,6 +177,39 @@ class CardTest < ActiveSupport::TestCase
     assert_equal 'todo', card.current_state
   end
 
+  test 'a card hands back where it sits as one value' do
+    card = personal_card
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+
+    assert_equal Card::Position.new(pipeline: pipelines(:system_dev), lane: 'doing'), card.position
+  end
+
+  test 'a card that has never moved is at triage' do
+    assert_equal Card::Position.triage, personal_card.position
+  end
+
+  # `position` loads the pipeline; `position_label` renders the same thing off the alias, so a list
+  # pays one query rather than one per row. Both must agree, or the card page and the list would
+  # disagree about the same card.
+  test 'the label matches the position it describes' do
+    card = personal_card
+    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+
+    assert_equal card.position.to_s, card.position_label
+    assert_equal 'dev · doing', card.position_label
+  end
+
+  test 'the label reads bare triage, with no pipeline' do
+    assert_equal 'triage', personal_card.position_label
+  end
+
+  test 'a list renders its labels without a query per row' do
+    3.times { personal_card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing') }
+    cards = Card.with_current_position.to_a
+
+    assert_queries_count(0) { cards.each(&:position_label) }
+  end
+
   test 'assigning the same pipeline and lane again records nothing' do
     card = personal_card
     card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
@@ -271,7 +304,8 @@ class CardTest < ActiveSupport::TestCase
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.update!(state: 'paused')
 
-    assert_equal [card.pipeline, 'doing'], card.recommended_next_position
+    assert_equal Card::Position.new(pipeline: card.pipeline, lane: 'doing'),
+                 card.recommended_next_position
   end
 
   test 'pausing cannot change pipeline at the same time' do
@@ -290,16 +324,16 @@ class CardTest < ActiveSupport::TestCase
     card = personal_card
     plan, dev = Pipeline.system.in_order.first(2)
 
-    assert_equal [plan, 'todo'], card.recommended_next_position
+    assert_equal Card::Position.new(pipeline: plan, lane: 'todo'), card.recommended_next_position
 
     card.update!(pipeline_id: plan.id, state: 'todo')
-    assert_equal [plan, 'doing'], card.recommended_next_position
+    assert_equal Card::Position.new(pipeline: plan, lane: 'doing'), card.recommended_next_position
 
     card.update!(state: 'doing')
-    assert_equal [plan, 'done'], card.recommended_next_position
+    assert_equal Card::Position.new(pipeline: plan, lane: 'done'), card.recommended_next_position
 
     card.update!(state: 'done')
-    assert_equal [dev, 'todo'], card.recommended_next_position
+    assert_equal Card::Position.new(pipeline: dev, lane: 'todo'), card.recommended_next_position
   end
 
   # Nothing is terminal: closure, not position, is what finishes a card.

@@ -32,6 +32,18 @@ class Card::AtPositionTest < ActiveSupport::TestCase
     assert_equal 2, Card.at(Card::Position.new(pipeline: dev, lane: 'doing')).count
   end
 
+  # The board fetches a page of one column and counts the rest off the same relation, so ordering
+  # and limiting have to compose with this. The controller test asserts the rendered order; this
+  # asserts the query underneath it.
+  test 'the relation takes board order and a limit' do
+    position = Card::Position.new(pipeline: dev, lane: 'doing')
+    3.times { card_at(dev, 'doing') }
+
+    ordered = Card.at(position).in_board_order.to_a
+    assert_equal 3, ordered.size
+    assert_equal Card.at(position).in_board_order.limit(2).to_a, ordered.first(2)
+  end
+
   test 'the relation composes with other scopes' do
     mine = card_at(dev, 'doing')
     position = Card::Position.new(pipeline: dev, lane: 'doing')
