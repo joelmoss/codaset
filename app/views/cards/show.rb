@@ -146,7 +146,7 @@ module Views
           dl(class: :@meta_list) do
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
             meta_item('Created by', creator_label(@card.creator))
-            meta_item('Organisation', @card.organisation&.name, muted: @card.organisation.nil?)
+            meta_item('Organisation', @card.organisation.name)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             meta_item('Created', timestamp(@card.created_at))
             meta_item('Updated', timestamp(@card.updated_at))

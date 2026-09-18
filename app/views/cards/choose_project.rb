@@ -11,12 +11,21 @@ module Views
       main do
         h1 { 'Which board?' }
 
+        # The end of the road for a brand-new account, so it has to offer a way off it. Nothing
+        # redirects here any more — every user is created with their own organisation, so the
+        # membership gate that used to send them somewhere never fires. See Organisation.
         if @projects.empty?
           p do
             plain <<~TEXT
               You have no projects yet. A board shows one project's workflow, so there is nothing
               here to show.
             TEXT
+          end
+
+          p do
+            a(href: new_organisation_project_path(Current.user.personal_organisation)) do
+              'Create your first project'
+            end
           end
           return
         end

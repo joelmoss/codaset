@@ -101,9 +101,12 @@ Add new fake ids to the allowlist file so the manual scan stays honest.
   (`OneTimePasscode.generate_for`). Sessions live in `sessions` table. `Current.session` /
   `Current.user` are `ActiveSupport::CurrentAttributes`. The `Authentication` concern is included
   in `ApplicationController`; controllers opt out with `allow_unauthenticated_access`.
-* **Org membership gate** — `ControllerConcerns::EnsureMembership` redirects authenticated users
-  with no `OrganisationMembership` to `new_organisation_path`. Opt out with
-  `allow_without_membership`.
+* **Every user owns an organisation** — `User` creates a `personal` `Organisation` and its
+  membership on create, so there is no such thing as a user with no organisation, and no such
+  thing as a card without one (`cards.organisation_id` is `NOT NULL`). A personal organisation
+  takes projects, pipelines and a board like any other; what it cannot do is be renamed, be
+  destroyed, or have its `personal` flag changed. A card's organisation is fixed at creation —
+  cards move between the projects of their own organisation, never between organisations.
 * **Tests** — minitest + maxitest, parallelized at the worker count. `with_model` for throwaway
   models (use it when testing concerns), plain Rails YAML fixtures in `test/fixtures/` (loaded via
   `fixtures :all`). Capybara is available for system tests.

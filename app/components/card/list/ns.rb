@@ -79,8 +79,6 @@ module Components
       end
 
       def org_cell(card)
-        return if card.organisation.blank?
-
         a(href: organisation_path(card.organisation)) { card.organisation.name }
       end
 

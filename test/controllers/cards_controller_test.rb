@@ -196,18 +196,16 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                   project.id, organisations(:acme).id
   end
 
-  test 'edit form carries a blank project_id before the project select' do
+  # One control, always enabled, always submitting — the blank option is what "no project" posts.
+  # A second hidden field used to sit in front of it for the disabled case; there is no disabled
+  # case any more, and a duplicate param is how a clear silently becomes a no-op.
+  test 'edit form posts project_id from one enabled select with a blank option' do
     get edit_card_path(@card)
 
     assert_response :success
-    assert_select 'input[type=hidden][name="card[project_id]"][value=""]', count: 1
-
-    # The hidden field is what clears a stale project_id when the select submits nothing. It has
-    # to come first: duplicate params are last-wins, so an enabled select must be able to override
-    # the blank.
-    hidden_at = response.body.index(/<input[^>]*name="card\[project_id\]"/)
-    select_at = response.body.index(/<select[^>]*name="card\[project_id\]"/)
-    assert_operator hidden_at, :<, select_at
+    assert_select 'input[type=hidden][name="card[project_id]"]', count: 0
+    assert_select 'select#card_project_id[disabled]', count: 0
+    assert_select 'select#card_project_id option[value=""]', count: 1
   end
 
   test 'update refuses to remove the organisation from a card that has one' do
@@ -237,6 +235,17 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select 'select#card_organisation_id[disabled]'
+  end
+
+  # The new form is the one place the organisation is still a choice, and it opens on the viewer's
+  # own — a card nobody files anywhere is a personal card, not a guess at whichever org sorts first.
+  test 'the new form opens on the personal organisation and lets it be changed' do
+    get new_card_path
+
+    assert_response :success
+    assert_select 'select#card_organisation_id[disabled]', count: 0
+    assert_select 'select#card_organisation_id option[selected][value=?]',
+                  users(:one).personal_organisation.id
   end
 
   # A personal organisation has exactly one member, so nobody else reaches its cards — not even
@@ -695,6 +704,18 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match 'Which board?', response.body
     assert_no_match(/Theirs/, response.body)
+  end
+
+  # First run: nothing redirects a new account anywhere any more, so the picker's empty state is
+  # where they land and it has to offer a way off it.
+  test 'the picker offers a new account somewhere to go when it has no projects' do
+    get cards_path
+
+    assert_response :success
+    assert_match 'You have no projects yet', response.body
+    assert_select 'a[href=?]',
+                  new_organisation_project_path(users(:one).personal_organisation),
+                  text: 'Create your first project'
   end
 
   test 'an unknown project id falls through to the picker rather than 404ing' do

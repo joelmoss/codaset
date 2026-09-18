@@ -21,11 +21,9 @@ module Components
     def body_template
       super do
         ul(role: 'none') do
-          if @organisations.empty?
-            li(role: 'none', data_empty: true) { 'No organisations yet' }
-          else
-            @organisations.each { |org| render_option(org) }
-          end
+          # No empty state: every user belongs to at least their own personal organisation, which
+          # is created with them. See User#create_personal_organisation!.
+          @organisations.each { |org| render_option(org) }
 
           li(role: 'separator', aria_hidden: true)
 

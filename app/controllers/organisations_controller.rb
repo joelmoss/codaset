@@ -4,8 +4,6 @@ class OrganisationsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::CardTabs
 
-  allow_without_membership only: %i[new create]
-
   # The model refuses the write either way; this turns a 422 nobody asked for into a 404 on a page
   # that should not be reachable. The actions are named in the method rather than in `only:`
   # because they live in ControllerConcerns::Crud, not here.

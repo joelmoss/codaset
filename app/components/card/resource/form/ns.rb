@@ -37,12 +37,13 @@ module Components
         form.label :description
         form.text_area :description
 
-        # Org and project are linked: project options are filtered to the selected org by the
-        # accompanying web component, and the project select is disabled until an org is picked.
+        # Org, project and assignee are linked: the accompanying web component filters the project
+        # and assignee options down to the selected organisation.
         #
-        # Disabled once the card exists, because Card fixes the organisation at creation. A
-        # disabled select submits nothing, so an edit never carries the value at all — the model
-        # validation is there for hand-crafted posts, not for this form.
+        # The organisation select is disabled once the card exists, because Card fixes the
+        # organisation at creation. A disabled select submits nothing, so an edit never carries
+        # the value at all — the model validation is there for hand-crafted posts, not for this
+        # form. It is the only control here that is ever disabled.
         card_form_selectors do
           form.label :organisation
           form.collection_select :organisation_id, organisations, :id, :name,
@@ -88,14 +89,12 @@ module Components
         @organisations ||= Current.user.organisations.order(:name).to_a
       end
 
-      # A select the web component has disabled — an organisation with no projects — submits
-      # nothing, so without the hidden field a stale project_id would survive untouched and the
-      # save would fail on Card's `project_matches_organisation`. This is Rails' own
-      # `include_hidden` trick, which `select` only applies to multiple selects. It has to precede
-      # the select — params are last-wins, so an enabled select overrides the blank — and
-      # `id: nil` stops it stealing the id the project label's `for` points at.
+      # Always enabled, and always submitting: `include_blank` is what "no project" posts, so
+      # clearing one is an ordinary write rather than an absent param. This used to carry a hidden
+      # blank field in front of it, from when the select was disabled for a card with no
+      # organisation — there is no such card now, nothing disables this control, and a hidden
+      # field the select always overrode was only ever dead weight.
       def render_project_select(form)
-        form.hidden_field :project_id, value: '', id: nil
         form.select :project_id, project_options, { include_blank: 'No project' },
                     { data: { target: 'project' } }
       end

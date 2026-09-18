@@ -157,20 +157,8 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_equal 'Plain old overwrite', @card.reload.title
   end
 
-  test 'the duplicate project_id the disabled select emits collapses before filtering' do
-    orphan = Card.create!(title: 'No org', type: :feature, creator: users(:one))
-    form = baseline_for(orphan)
-
-    # render_project_select emits a hidden blank before the select, so a disabled select submits
-    # only the blank. Rack collapses duplicates last-wins before any of this runs.
-    patch card_path(orphan),
-          params: { card: form.merge(title: 'Renamed', project_id: '').merge(_baseline: form) }
-
-    assert_response :redirect
-    orphan.reload
-    assert_equal 'Renamed', orphan.title
-    assert_nil orphan.project_id
-  end
+  # No duplicate-project_id row any more: the form renders one enabled select, so a clear arrives
+  # as a single blank. 'clearing a field to blank is a change' above covers that it is written.
 
   test 'a 422 and retry does not lose the protection' do
     form = baseline_for(@card)

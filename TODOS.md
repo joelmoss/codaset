@@ -140,6 +140,27 @@ remains a performance improvement; measure the existing path before replacing it
 
 ## Models
 
+### Deleting an account
+
+**What:** A way for a user to delete their own account, and something for it to do with the work
+they leave behind.
+
+**Why:** `User#destroy` returns false for everybody today, and always will: a user owns their
+personal organisation from the moment they are created, and `created_organisations` is
+`dependent: :restrict_with_error`. Nothing in the app calls it, so nothing is broken — but there
+is no path off the platform, which is a problem the moment there are real accounts.
+
+**Pros:** The mechanism is already in one place, so the decision is a small diff once it is made.
+
+**Cons:** Needs an answer for the cards and the shared organisations they created, and those
+answers are product decisions rather than model ones — destroy, transfer to another member, or
+anonymise the creator.
+
+**Context:** Deliberate as of the personal-organisation change. `test/models/user_test.rb`
+asserts the current behaviour so a future change to it is a visible one.
+
+**Effort:** M · **Priority:** P3 · **Depends on:** a product answer for the orphaned work
+
 ## Completed
 
 ### Scope `CardsController#collection` to cards visible to the current user

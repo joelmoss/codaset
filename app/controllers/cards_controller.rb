@@ -82,12 +82,16 @@ class CardsController < ApplicationController
     # ids the user can actually pick, so a stale or hand-crafted query string can't slip a foreign
     # org or project into the form.
     #
-    # Falls back to the viewer's personal organisation rather than to nothing. Every card has an
+    # Opens on the viewer's personal organisation rather than on nothing. Every card has an
     # organisation, and the form's select has no blank option, so "nothing" would silently mean
     # "whichever org sorts first" — somebody else's shared one, on a form that looks like a
     # private note.
+    #
+    # No safe navigation: every user owns a personal organisation from the moment they are
+    # created. If that ever stops being true this should say so loudly rather than quietly hand
+    # the form the wrong tenant, which is the exact failure the paragraph above describes.
     def new_card_defaults
-      defaults = { organisation_id: Current.user.personal_organisation&.id }
+      defaults = { organisation_id: Current.user.personal_organisation.id }
 
       org_id = params[:organisation_id].presence
       if org_id && Current.user.organisation_ids.include?(org_id)

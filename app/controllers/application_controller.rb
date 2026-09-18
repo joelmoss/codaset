@@ -7,7 +7,6 @@ class ApplicationController < ActionController::Base
   include Phlexible::Rails::ActionController::ImplicitRender
   include Phlexible::Rails::ActionController::MetaTags
   include ControllerConcerns::Authentication
-  include ControllerConcerns::EnsureMembership
   include Proscenium::UI::Breadcrumbs::Control
 
   layout false
