@@ -12,11 +12,13 @@ WithModel.runner = :minitest
 
 require_relative 'test_helpers/session_test_helper'
 require_relative 'test_helpers/card_position_test_helper'
+require_relative 'test_helpers/phlex_render_test_helper'
 
 module ActiveSupport
   class TestCase
     extend WithModel
     include CardPositionTestHelper
+    include PhlexRenderTestHelper
 
     parallelize(workers: :number_of_processors, threshold: 1)
 
