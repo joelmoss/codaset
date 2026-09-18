@@ -52,7 +52,11 @@ module Components
             span(id: "count-#{lane}", class: :@count) { count_label_for(column) }
           end
 
-          div(id: "dropzone-#{lane}", class: :@dropzone, data: { target: 'dropzone' }) do
+          # `data-sync-scroll` because the lane scrolls its own cards now: a morph that rebuilds
+          # the column would otherwise drop whoever is reading it back to the top. It is the
+          # `id` alongside it that lets the scroll be restored — see morph.js#captureScroll.
+          div(id: "dropzone-#{lane}", class: :@dropzone,
+              data: { target: 'dropzone', sync_scroll: true }) do
             column.cards.each { |card| render_card(card) }
           end
         end

@@ -60,6 +60,16 @@ describe('morph', () => {
     expect(document.getElementById('d').hasAttribute('open')).toBe(true)
   })
 
+  // The drop that paints this ring is the same write that triggers the refetch morphing it in,
+  // so a morph that stripped the attribute would kill the highlight on the only path it has.
+  test('keeps the landed ring on a card the server does not render it on', async () => {
+    host().innerHTML = '<div id="c" data-card-id="1" data-landed="true">card</div>'
+
+    await morph(host(), '<div id="c" data-card-id="1">card</div>')
+
+    expect(document.getElementById('c').dataset.landed).toBe('true')
+  })
+
   test('leaves a dirty field untouched', async () => {
     host().innerHTML = '<form id="f"><input id="t" value="typed" data-sync-dirty></form>'
 

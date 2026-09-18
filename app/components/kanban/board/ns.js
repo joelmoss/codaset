@@ -170,13 +170,27 @@ WebComponent.register(
     //
     // Removing the attribute before setting it, with a reflow between, is what restarts the
     // animation when the same card is dropped twice: re-setting an attribute the element already
-    // has changes nothing, and the second drop would land silently. `animationend` then clears it,
+    // has changes nothing, and the second drop would land silently. The listeners then clear it,
     // so no timer here has to agree with a duration in the stylesheet.
+    //
+    // `animationcancel` as well as `animationend`, because `revert` deletes the attribute to call
+    // off a rejected move — that cancels the animation, `animationend` never fires, and a
+    // once-only listener would sit on the card for the life of the page.
+    //
+    // The attribute survives the refetch this drop triggers because morph.js keeps it; see
+    // `keepAttribute` there for why that is the morph's business rather than ours.
     markLanded(card) {
       delete card.dataset.landed
       void card.offsetWidth
       card.dataset.landed = 'true'
-      card.addEventListener('animationend', () => delete card.dataset.landed, { once: true })
+
+      const clear = () => {
+        delete card.dataset.landed
+        card.removeEventListener('animationend', clear)
+        card.removeEventListener('animationcancel', clear)
+      }
+      card.addEventListener('animationend', clear)
+      card.addEventListener('animationcancel', clear)
     }
 
     async patchCard(id, state, beforeId, afterId) {

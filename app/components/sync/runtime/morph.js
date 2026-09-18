@@ -90,6 +90,12 @@ function keepAttribute(name, element) {
 
   if (name === 'value' && element === document.activeElement) return false
 
+  // `data-landed` is the ring the board paints on the card you just dropped. That drop's own
+  // write is what triggers this morph, so without this the refetch strips the attribute partway
+  // through the animation and the highlight dies on exactly the path it exists for. Client state,
+  // like the two above it: the server never renders it and has no opinion about it.
+  if (name === 'data-landed') return false
+
   return true
 }
 
