@@ -4,13 +4,18 @@
 #
 # Every module in this app reaches Rails through a view context: `form_with` and the route helpers
 # are Rails helpers proxied to it, and Proscenium's sideloading asks it for the controller during
-# `before_template`. Off a request there is none, so the only way to reach roughly 2,750 lines of
+# `before_template`. Off a request there is none, so the only way to reach roughly 2,700 lines of
 # Ruby used to be a full round trip — router, session, authentication, controller, layout — and
 # every assertion about rendered markup had to live in a controller test regardless of what it was
 # really testing.
 #
 # The controller is bare, so `Current` is not set. A module reading `Current.user` needs the test
 # to set it — see SessionTestHelper — rather than expecting the seam to guess a viewer.
+#
+# Components, which take their props explicitly, are what this is for. A `Views::*` class renders
+# through it too, but its controller ivars are all nil and `Phlexible::Rails::AutoLayout` composes
+# nothing, so a view test here can assert an empty-state render no real request would produce, and
+# pass. Assert a view's markup through a request until that gap is closed.
 #
 # The seam is a view context built from a bare controller rather than a fake: `render_in` is
 # phlex-rails' own entry point, the same one ActionView calls, so the module renders through the

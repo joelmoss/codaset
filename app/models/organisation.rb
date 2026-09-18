@@ -31,7 +31,14 @@ class Organisation < ApplicationRecord
   #
   # Destroying needs nothing extra: `has_many :cards, dependent: :destroy` destroys each card
   # through the model, so every one signals for itself.
-  def sync_streams(snapshot) = [Sync::Streams.for_organisation(snapshot[:id])]
+  # Guarded like Pipeline's: a blank id would name the stream `org:`, which nobody subscribes to,
+  # and it would be appended and broadcast with no error and no log.
+  def sync_streams(snapshot)
+    id = snapshot[:id]
+    return [] if id.blank?
+
+    [Sync::Streams.for_organisation(id)]
+  end
 
   private
 

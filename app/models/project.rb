@@ -42,7 +42,14 @@ class Project < ApplicationRecord
 
   # A card page renders this project's name, so a rename makes every one of those pages stale. One
   # entry on the project's own stream covers all of them — see Sync::Streams.
-  def sync_streams(snapshot) = [Sync::Streams.for_project(snapshot[:id])]
+  # Guarded like Pipeline's: a blank id would name the stream `project:`, which nobody subscribes
+  # to, and it would be appended and broadcast with no error and no log.
+  def sync_streams(snapshot)
+    id = snapshot[:id]
+    return [] if id.blank?
+
+    [Sync::Streams.for_project(id)]
+  end
 
   private
 

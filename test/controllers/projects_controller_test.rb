@@ -38,8 +38,9 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
   end
 
-  # The edit page was the one of the three rendering ConfirmDelete with no test behind it, so a
-  # render error there reached the browser before anything else noticed.
+  # This page renders ConfirmDelete and had no test behind it, so a render error reached the
+  # browser before anything else noticed. Organisations already covered its own edit render;
+  # pipelines did not, and now does.
   test 'edit renders the confirm-to-delete form' do
     get edit_organisation_project_path(organisations(:acme), @project)
 

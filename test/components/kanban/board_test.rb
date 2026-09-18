@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require_relative '../../test_helpers/phlex_render_test_helper'
 
 # The board's markup, asserted without a request. These used to be reachable only through
 # `get cards_path`, which is why the cards controller test became the home for every rendering
 # fact in the app. See PhlexRenderTestHelper for the seam.
 class Components::Kanban::BoardTest < ActiveSupport::TestCase
+  include PhlexRenderTestHelper
+
   setup do
     @project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     @pipeline = @project.pipelines.active.in_order.first

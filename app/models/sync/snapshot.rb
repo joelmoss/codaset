@@ -6,9 +6,10 @@ module Sync
   # `Syncable#sync_streams` is handed both snapshots, because the streams a write must bump are the
   # union of the ones it left and the ones it joined — see Sync::Streams. An override naming a
   # stream of its own wants neither of those: it wants one id, and to not care that the pair exists.
-  # Without this it has to know that the after value wins over the before one, and that a snapshot
-  # taken from `record.attributes` carries string keys while a hand-built one in a test carries
-  # symbols. Project, Organisation and Pipeline each restated both rules inline.
+  # Without this it has to know that the after value wins over the before one — which Project,
+  # Organisation and Pipeline each restated inline, hardcoded to the string keys
+  # `record.attributes` produces. Reading either key kind is new here, so a snapshot built by hand
+  # in a test reads the same as one built from a record.
   #
   #   snapshot[:project_id]   # => the value after the write, falling back to the one before it
   #

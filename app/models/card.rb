@@ -60,14 +60,23 @@ class Card < ApplicationRecord
   # The attributes a person edits on the card FORM. Three modules need this set and none of them
   # can derive it from the schema: the controller permits it, the form embeds a baseline of it so
   # a write can tell an edit from an untouched field, and the Lock channel allowlists it so a
-  # field somebody is typing in can be marked busy. They were three literals until they drifted —
-  # a field missing from the baseline clobbers a concurrent edit, a field missing from the Lock
-  # list is edited with no marker, and both fail silently.
+  # field somebody is typing in can be marked busy. They were three separate literals, agreeing by
+  # hand, with Lock's deliberately carrying `state` on top. Nothing checked them against each other,
+  # and both ways of drifting fail silently: a field missing from the baseline clobbers a concurrent
+  # edit, and one missing from the Lock list is edited with no marker.
   #
   # Form-rendered is the boundary, not person-edited. `state`, `pipeline_id` and `closed_reason`
   # are edited too, by the show page's own affordances rather than by this form — which is why
   # Lock names `state` on top of this set, and why the form baseline cannot (see
   # Components::Card::Resource::Form).
+  #
+  # ADDING A FIELD HERE MAKES IT MASS-ASSIGNABLE. One of the three readers is the controller's
+  # `params.expect` allowlist, so a field added for a rendering reason is writable by any POST or
+  # PATCH in the same edit, with no second review. That is the price of the set being shared, and
+  # it is the reason the members that matter carry their own validations — see
+  # `organisation_id_authorised_for_current_user`, `organisation_is_fixed`,
+  # `project_matches_organisation` and `assignee_belongs_to_organisation` below. A new member
+  # needs the same treatment before it goes in.
   EDITABLE_ATTRIBUTES = %i[title type description organisation_id project_id assignee_id].freeze
 
   stateful initial: 'triage', graph: LANE_GRAPH

@@ -17,7 +17,11 @@ module Components
 
     register_element :confirm_delete
 
-    prop :models, Array, :positional
+    # Typed per element, not just as an Array. The three components this replaced each declared
+    # `prop :organisation, ::Organisation` and so on, and a bare `Array` gave that up: a chain in
+    # the wrong order built cleanly and then rendered both the wrong route and the wrong expected
+    # name, which is the one value the confirmation gate compares against.
+    prop :models, _Array(::ApplicationRecord), :positional
     prop :label, String
 
     # One per page, so the label's `for` is a fixed id rather than one derived per resource.
@@ -41,7 +45,11 @@ module Components
 
     private
 
-      # The record being deleted is the last of the ancestry chain the form posts to.
-      def record = @models.last
+      # The record being deleted is the last of the ancestry chain the form posts to. An empty
+      # chain would render a form posting to nowhere with nothing to type, so it says so here
+      # rather than failing on `nil.name` three lines further in.
+      def record
+        @models.last || raise(ArgumentError, 'ConfirmDelete needs at least one model')
+      end
   end
 end

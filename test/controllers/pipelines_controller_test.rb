@@ -73,6 +73,17 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
     assert_nil card.pipeline
   end
 
+  # Every other test that reaches this page asserts a 404, so nothing covered it rendering. It is
+  # the deepest of the three ConfirmDelete call sites — the only one passing a three-record chain
+  # into `form_with` — and a break there would have reached the browser unnoticed.
+  test 'edit renders the confirm-to-delete form' do
+    get edit_organisation_project_pipeline_path(acme, @project, dev)
+
+    assert_response :success
+    assert_match 'confirm-delete', response.body
+    assert_match dev.name, response.body
+  end
+
   test 'an archived pipeline is gone from the index and cannot be edited' do
     delete organisation_project_pipeline_path(acme, @project, dev)
 
