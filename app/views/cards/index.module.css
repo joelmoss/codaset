@@ -1,3 +1,30 @@
+/* The board is an app screen rather than a document: the page itself never scrolls, and each lane
+   scrolls its own cards. Scoped with `:has` so this is the only page that changes — the `main`
+   rule in lib/themes/elements.css is shared by every other one. */
+body:has([data-board-page]) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-board-page] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* `<sync-stream>` has no layout of its own, so it has to pass the height through: without this the
+   board is sized by its content and the lanes have nothing to scroll inside. */
+[data-board-page] sync-stream {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .projects {
   display: flex;
   align-items: baseline;

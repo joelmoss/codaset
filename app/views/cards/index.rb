@@ -10,7 +10,7 @@ module Views
       # morphs in is by construction what a full page load would have shown.
       return render_board if controller.sync_fragment?
 
-      main do
+      main(data: { board_page: true }) do
         header { h1 { "#{@project.name} — #{@pipeline&.name || 'no pipelines'}" } }
 
         render_pipeline_nav

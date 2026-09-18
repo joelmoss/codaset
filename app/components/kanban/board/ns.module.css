@@ -4,6 +4,10 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--space);
   margin-top: var(--space);
+
+  /* Fill whatever the page has left, so the lanes are bounded by the viewport. */
+  flex: 1;
+  min-height: 0;
 }
 
 .column {
@@ -16,7 +20,11 @@
   border: 1px solid var(--line-1);
   border-radius: var(--radius);
   padding: calc(var(--space) / 1.5);
-  min-height: 60vh;
+
+  /* The lane is as tall as the board and no taller; its cards scroll inside it. `min-height: 0`
+     rather than the default `auto` is what lets it stop at that height instead of growing to fit
+     200 cards and pushing the other lanes off the fold. */
+  min-height: 0;
   transition: background 120ms ease, border-color 120ms ease;
 
   &[data-over] {
@@ -54,7 +62,12 @@
   flex-direction: column;
   gap: calc(var(--space) / 2);
   flex: 1;
+
+  /* An explicit min-height is what makes the scroll work: a flex item defaults to
+     `min-height: auto`, refuses to shrink below its content, and `overflow-y` never fires. The
+     value also keeps an empty lane droppable. */
   min-height: calc(var(--space) * 2);
+  overflow-y: auto;
 }
 
 .card {
@@ -98,13 +111,32 @@
     opacity: 0.4;
     transform: scale(0.98);
   }
+
+  /* Where it landed. A ring that fades rather than anything that moves: the card has just been
+     dropped, so shifting it again would fight the eye rather than lead it. `ns.js` removes the
+     attribute on `animationend`, which is also what ends the highlight. */
+  &[data-landed] {
+    animation: card-landed 1.4s ease-out;
+  }
+}
+
+@keyframes card-landed {
+  from {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-card);
+  }
+
+  to {
+    border-color: var(--line-2);
+    box-shadow: 0 0 0 3px transparent, var(--shadow-card);
+  }
 }
 
 .card_head {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0 0 calc(var(--space) / 4) 0;
+  margin: 0;
 }
 
 .card_title {
@@ -154,14 +186,4 @@
   &:hover {
     color: var(--accent);
   }
-}
-
-.card_desc {
-  font-size: 0.85rem;
-  color: var(--text-2);
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }

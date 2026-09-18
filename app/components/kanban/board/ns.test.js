@@ -110,6 +110,26 @@ describe('kanban-board', () => {
     expect(opts.body).toBe('card%5Bstate%5D=doing&before_card_id=')
   })
 
+  test('a landed card is marked so the eye can find it', async () => {
+    globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
+
+    const { doingCol, cardA } = renderBoard()
+    performDrag(cardA, doingCol)
+    await flushPromises()
+
+    expect(cardA.dataset.landed).toBe('true')
+  })
+
+  test('a reverted card is not marked as landed', async () => {
+    globalThis.fetch = mock(async () => ({ ok: false, status: 422 }))
+
+    const { doingCol, cardA } = renderBoard()
+    performDrag(cardA, doingCol)
+    await flushPromises()
+
+    expect(cardA.dataset.landed).toBeUndefined()
+  })
+
   test('PATCH returning !ok reverts the card to the original column', async () => {
     globalThis.fetch = mock(async () => ({ ok: false, status: 422 }))
 

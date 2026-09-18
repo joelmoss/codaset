@@ -124,6 +124,7 @@ WebComponent.register(
       try {
         dropzone.insertBefore(card, before)
         card.dataset.cardState = toState
+        this.markLanded(card)
         ok = await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
       } catch {
         ok = false
@@ -152,6 +153,7 @@ WebComponent.register(
     revert(cardId, originalParent, fromState, originalNextId) {
       const card = this.$(`[data-card-id="${cardId}"]`)
       if (!card) return
+      delete card.dataset.landed
 
       const byId = originalParent?.id ? this.$(`#${CSS.escape(originalParent.id)}`) : null
       const parent = byId ?? (originalParent?.isConnected ? originalParent : null)
@@ -160,6 +162,21 @@ WebComponent.register(
       const next = [...parent.children].find((node) => node.dataset.cardId === originalNextId)
       parent.insertBefore(card, next ?? null)
       card.dataset.cardState = fromState
+    }
+
+    // A drop can move a card by very little — a reorder inside one lane, or into a column the eye
+    // was not on — and the cursor is the last place anyone looks afterwards. So the card says where
+    // it landed itself.
+    //
+    // Removing the attribute before setting it, with a reflow between, is what restarts the
+    // animation when the same card is dropped twice: re-setting an attribute the element already
+    // has changes nothing, and the second drop would land silently. `animationend` then clears it,
+    // so no timer here has to agree with a duration in the stylesheet.
+    markLanded(card) {
+      delete card.dataset.landed
+      void card.offsetWidth
+      card.dataset.landed = 'true'
+      card.addEventListener('animationend', () => delete card.dataset.landed, { once: true })
     }
 
     async patchCard(id, state, beforeId, afterId) {

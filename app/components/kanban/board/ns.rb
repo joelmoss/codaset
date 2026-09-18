@@ -76,7 +76,6 @@ module Components
               a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
             end
           end
-          p(class: :@card_desc) { card.description } if card.description.present?
         end
       end
 
