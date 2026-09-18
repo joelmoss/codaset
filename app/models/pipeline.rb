@@ -52,18 +52,17 @@ class Pipeline < ApplicationRecord
 
   # Cards whose CURRENT position is this pipeline. History is not included: a card that passed
   # through and left does not hold it open.
-  def cards_here
-    Card.joins(:transitions).where(transitions: { most_recent: true, pipeline_id: id })
-  end
+  # "This pipeline, any lane" is a different question from "this position", and stays its own
+  # interface rather than becoming a Position with the lane left out — see
+  # docs/adr/0001-position-is-always-whole.md. What it shares with `Card.at` is the join, which
+  # lives on Transition.
+  def cards_here = Card.joins(:transitions).merge(Transition.in_pipelines(id))
 
   def card_count = self.class.card_counts_for([id]).fetch(id, 0)
 
   # One grouped query for many pipelines, rather than a COUNT each. Prefer it wherever more than
   # one pipeline is being asked about.
-  def self.card_counts_for(ids)
-    Transition.where(stateable_type: 'Card', most_recent: true, pipeline_id: ids)
-              .group(:pipeline_id).count
-  end
+  def self.card_counts_for(ids) = Transition.in_pipelines(ids).group(:pipeline_id).count
 
   # Deleting a pipeline empties it first, so an archived one never holds a card.
   #

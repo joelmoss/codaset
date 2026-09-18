@@ -79,6 +79,30 @@ class Card < ApplicationRecord
   # to its creator's personal one, which they are the only member of. See Organisation.
   scope :visible_to, ->(user) { where(organisation_id: user.organisation_ids) }
 
+  # Cards at a position. Every caller composes further — visible_to, in_board_order, includes,
+  # limit — so this returns a relation rather than an array, and stays countable: the board reads
+  # a column's total off it once the page is full.
+  #
+  # Triage is a different query SHAPE, not a different argument. A card that has never transitioned
+  # has no row to match, and it is in triage; a card that has moved back to triage has a row naming
+  # no pipeline. One anti-join covers both, where every other position is an inner join. Callers
+  # get a relation either way and never have to know which they asked for.
+  scope :at, lambda { |position|
+    if position.triage?
+      where.not(id: Transition.left_triage)
+    else
+      joins(:transitions).merge(Transition.at_position(position.pipeline_id, position.lane))
+    end
+  }
+
+  # Folds the lane into the row for a relation that already joins transitions — which `at` does, on
+  # every branch but triage. Chain it last: a custom SELECT cannot be counted in SQL, so `at` stays
+  # plain until a caller has finished counting. `with_current_state` would do the same job and add
+  # a second, LEFT, join to do it.
+  scope :selecting_current_state, lambda {
+    select("#{table_name}.*, transitions.to_state AS #{CURRENT_STATE_ALIAS}")
+  }
+
   # A card nobody filed anywhere is a personal card, so the creator's own organisation is the
   # default rather than a special case. Before validation so `organisation_id_authorised_for_
   # current_user` and `project_matches_organisation` both judge the value that will be saved: a
@@ -131,8 +155,7 @@ class Card < ApplicationRecord
         end
 
         siblings = self.class.where(project_id:, organisation_id:, closed_at: nil)
-                       .joins(:transitions)
-                       .where(transitions: { most_recent: true, pipeline_id:, to_state: state })
+                       .at(Position.new(pipeline: destination, lane: state))
                        .where.not(id:).in_board_order.to_a
         index = if before_id.present?
                   siblings.index { it.id == before_id }

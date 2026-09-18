@@ -43,16 +43,10 @@ module ControllerConcerns::CardTabs
       end
     end
 
-    # Cards in triage. A card is "in triage" when either no transition exists yet (so it sits at
-    # the initial state) or its most_recent transition is back to 'triage'. Expressed as the
-    # negative of "has a most_recent transition to something other than triage" so a single
-    # anti-join covers both shapes. Without a context this spans every org the user belongs to (the
+    # Cards in triage. Both shapes of it — never transitioned, or moved back — are `Card.at`'s
+    # problem rather than this one. Without a context this spans every org the user belongs to (the
     # home dashboard); an org or project narrows it to that context's cards.
-    def triage_cards(within)
-      non_triage = Transition.where(stateable_type: 'Card', most_recent: true)
-                             .where.not(to_state: 'triage').select(:stateable_id)
-      triage_base(within).where.not(id: non_triage)
-    end
+    def triage_cards(within) = triage_base(within).at(Card::Position.triage)
 
     def triage_base(within)
       case within

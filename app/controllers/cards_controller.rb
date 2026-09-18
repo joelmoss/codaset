@@ -118,17 +118,11 @@ class CardsController < ApplicationController
     # not work in progress and a board is a list of work in progress.
     def kanban_columns_for(pipeline)
       Card::BOARD_LANES.map do |lane|
-        scope = board_scope.joins(:transitions)
-                           .where(transitions: { most_recent: true, to_state: lane,
-                                                 pipeline_id: pipeline.id })
+        scope = board_scope.at(Card::Position.new(pipeline:, lane:))
 
-        # The same alias `with_current_state` uses, so the board reads `current_state` like
-        # everything else. This scope cannot use that scope — it needs an inner join filtered to
-        # one lane, which is the column doing double duty as both the filter and the value.
-        cards = scope.select("cards.*, transitions.to_state AS #{Card::CURRENT_STATE_ALIAS}")
-                     .in_board_order
-                     .limit(PER_COLUMN_LIMIT)
-                     .to_a
+        # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
+        # SELECT cannot be counted in SQL, and the total below counts this same scope.
+        cards = scope.selecting_current_state.in_board_order.limit(PER_COLUMN_LIMIT).to_a
 
         total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
