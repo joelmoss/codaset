@@ -91,8 +91,8 @@ class Pipeline < ApplicationRecord
   # the pages that render pipeline names already subscribe to it.
   #
   # System pipelines have no project and are immutable, so they never signal.
-  def sync_streams(before:, after: nil)
-    project_id = after&.dig('project_id') || before['project_id']
+  def sync_streams(snapshot)
+    project_id = snapshot[:project_id]
     return [] if project_id.blank?
 
     [Sync::Streams.for_project(project_id)]

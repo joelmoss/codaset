@@ -108,7 +108,7 @@ module Sync
         new(
           key: key_for(record),
           operation:,
-          streams: record.sync_streams(**snapshots(record, operation)),
+          streams: record.sync_streams(snapshots(record, operation)),
           actor_id: Current.user&.id
         )
       end
@@ -117,10 +117,10 @@ module Sync
       # attribute values are recoverable without a second query. On destroy there is no "after".
       def self.snapshots(record, operation)
         attributes = record.attributes
-        return { before: attributes, after: nil } if operation == :destroy
+        return Snapshot.new(before: attributes, after: nil) if operation == :destroy
 
         previous = record.saved_changes.transform_values(&:first)
-        { before: attributes.merge(previous), after: attributes }
+        Snapshot.new(before: attributes.merge(previous), after: attributes)
       end
       private_class_method :snapshots
 

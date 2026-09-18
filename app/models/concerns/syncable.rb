@@ -53,16 +53,22 @@ module ModelConcerns::Syncable
     after_rollback { Sync::Buffer.discard(self) }
   end
 
-  # The streams this write must bump, given the record's attributes before and after it. `after` is
-  # nil on destroy.
+  # The streams this write must bump, given a Sync::Snapshot of the record either side of it.
   #
-  # Both snapshots, so a record that moves between tenants or between people notifies the side it
-  # left as well as the side it joined — the case everyone forgets is the *old* one, and forgetting
-  # it leaves the record sitting on someone's board forever, 404ing when they click it.
+  # The default reads both halves of the snapshot, so a record that moves between tenants or
+  # between people notifies the side it left as well as the side it joined — the case everyone
+  # forgets is the *old* one, and forgetting it leaves the record sitting on someone's board
+  # forever, 404ing when they click it. That union is why the pair is carried this far at all.
+  #
+  # An override naming one stream of its own wants a single value rather than the pair, and asks
+  # the snapshot for it: `snapshot[:project_id]`. Which half that came from, and whether the keys
+  # were strings or symbols, are the snapshot's business — see Sync::Snapshot.
   #
   # Defaults to Card's mapping because Card is what the collection streams are named after.
   # Anything else a page renders — an organisation's name, a project's name — overrides this with
   # its own stream. See Sync::Streams for why those get streams of their own rather than bumping
   # every card they contain.
-  def sync_streams(before:, after: nil) = Sync::Streams.for_write(before:, after:)
+  def sync_streams(snapshot)
+    Sync::Streams.for_write(before: snapshot.before, after: snapshot.after)
+  end
 end

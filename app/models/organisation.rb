@@ -31,9 +31,7 @@ class Organisation < ApplicationRecord
   #
   # Destroying needs nothing extra: `has_many :cards, dependent: :destroy` destroys each card
   # through the model, so every one signals for itself.
-  def sync_streams(before:, after: nil)
-    [Sync::Streams.for_organisation(after&.dig('id') || before['id'])]
-  end
+  def sync_streams(snapshot) = [Sync::Streams.for_organisation(snapshot[:id])]
 
   private
 

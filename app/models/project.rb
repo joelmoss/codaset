@@ -42,9 +42,7 @@ class Project < ApplicationRecord
 
   # A card page renders this project's name, so a rename makes every one of those pages stale. One
   # entry on the project's own stream covers all of them — see Sync::Streams.
-  def sync_streams(before:, after: nil)
-    [Sync::Streams.for_project(after&.dig('id') || before['id'])]
-  end
+  def sync_streams(snapshot) = [Sync::Streams.for_project(snapshot[:id])]
 
   private
 
