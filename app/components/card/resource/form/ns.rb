@@ -14,9 +14,7 @@ module Components
     # No `state`: this form does not render a position control, so there is no baseline for one.
     # Leaving it in would have `baseline_filtered` compare an Advance or Pause post against a
     # value this form never showed, and drop the write silently — see FieldLevelWrites.
-    BASELINE_ATTRIBUTES = %i[
-      title type description organisation_id project_id assignee_id
-    ].freeze
+    BASELINE_ATTRIBUTES = ::Card::EDITABLE_ATTRIBUTES
 
     def view_template
       form_with model: @card do |form|

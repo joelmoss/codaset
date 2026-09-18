@@ -18,7 +18,12 @@ module Sync
     # Claims carry a field name, and the only fields worth locking are the ones a person edits.
     # An allowlist rather than a format check: an unknown name would claim a lock nothing ever
     # releases, and the set is small and known.
-    FIELDS = %w[title description type state assignee_id organisation_id project_id].freeze
+    #
+    # The card form's fields plus `state`. `state` is the one field a person edits that the form
+    # does not render — the show page's Advance and Pause affordances own it — so it is named here
+    # rather than added to Card::EDITABLE_ATTRIBUTES, where it would reach the form's baseline and
+    # silently drop those posts. Strings, because a claim arrives off the wire as one.
+    FIELDS = [*::Card::EDITABLE_ATTRIBUTES, :state].map(&:to_s).freeze
 
     def subscribed
       card = ::Card.visible_to(current_user).find_by(id: params[:card_id])

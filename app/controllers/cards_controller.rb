@@ -226,5 +226,5 @@ class CardsController < ApplicationController
                                              :closed_reason]))
     end
 
-    def writable_attrs = %i[title type description organisation_id project_id assignee_id]
+    def writable_attrs = ::Card::EDITABLE_ATTRIBUTES
 end

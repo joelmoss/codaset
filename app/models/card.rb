@@ -57,6 +57,19 @@ class Card < ApplicationRecord
   # that has shipped is still movable — closure, not position, is what says "finished".
   enum :closed_reason, { duplicate: 0, unplanned: 1, complete: 2 }, prefix: :closed
 
+  # The attributes a person edits on the card FORM. Three modules need this set and none of them
+  # can derive it from the schema: the controller permits it, the form embeds a baseline of it so
+  # a write can tell an edit from an untouched field, and the Lock channel allowlists it so a
+  # field somebody is typing in can be marked busy. They were three literals until they drifted —
+  # a field missing from the baseline clobbers a concurrent edit, a field missing from the Lock
+  # list is edited with no marker, and both fail silently.
+  #
+  # Form-rendered is the boundary, not person-edited. `state`, `pipeline_id` and `closed_reason`
+  # are edited too, by the show page's own affordances rather than by this form — which is why
+  # Lock names `state` on top of this set, and why the form baseline cannot (see
+  # Components::Card::Resource::Form).
+  EDITABLE_ATTRIBUTES = %i[title type description organisation_id project_id assignee_id].freeze
+
   stateful initial: 'triage', graph: LANE_GRAPH
 
   # The column `with_current_position` selects the current pipeline's name into.

@@ -441,4 +441,19 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.added?(:assignee, :not_a_member)
     assert_predicate personal_card(assignee: users(:one)), :persisted?
   end
+
+  # The three readings of Card::EDITABLE_ATTRIBUTES, checked against the names written out once
+  # here rather than against the constant — re-deriving it would pass no matter what the three
+  # sites did. Each of them drifting used to fail silently: a field missing from the form baseline
+  # clobbers a concurrent edit, and one missing from the Lock allowlist is edited with no marker.
+  test 'the controller, the form and the Lock channel all read the same editable attributes' do
+    expected = %i[title type description organisation_id project_id assignee_id]
+
+    assert_equal expected, Card::EDITABLE_ATTRIBUTES
+    assert_equal expected, CardsController.new.send(:writable_attrs)
+    assert_equal expected, Components::Card::Resource::Form::BASELINE_ATTRIBUTES
+
+    # Plus `state`, which the form never renders — see Sync::LockChannel::FIELDS.
+    assert_equal [*expected, :state].map(&:to_s).sort, Sync::LockChannel::FIELDS.sort
+  end
 end
