@@ -206,3 +206,24 @@ deviations from defaults matter:
 * **Documentation cop is off**, but module/class docstrings are still expected on non-trivial
   shared infrastructure (see Stateful for the bar).
 * **Metrics cop is off** — long methods are tolerated when they read well.
+
+## Agent skills
+
+Configuration the `mattpocock-skills` engineering skills read. Written by `/setup-matt-pocock-skills`;
+edit the files under `docs/agents/` directly rather than re-running it.
+
+### Issue tracker
+
+GitHub Issues on `joelmoss/codaset`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+Note `TODOS.md` is a separate, older convention and stays as it is: it holds deferred work in a
+What/Why/Pros/Cons/Effort/Priority format, and `docs/realtime-sync-plan.md` instructs deferred sync
+items to be written there. Agent-facing tickets go to GitHub; that file is the human backlog.
+
+### Triage labels
+
+The five canonical roles, each label string equal to its name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
