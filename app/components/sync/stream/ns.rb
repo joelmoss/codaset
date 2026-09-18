@@ -15,7 +15,8 @@ module Components
   # them from the session — so nothing here is a capability and nothing needs signing.
   #
   # `heads` is the map of stream name to the id the markup inside was rendered from. Plural because
-  # a viewer in two organisations depends on two org streams plus their own orphan stream, and a
+  # a viewer in two organisations depends on three org streams — those two plus their own
+  # personal one — and a
   # single-head element would leave them watching one and silently blind to the others.
   #
   # The refetch URL is not an attribute. The client derives it from `location` plus

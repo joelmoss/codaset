@@ -9,43 +9,33 @@ module Sync
   # two halves are tested against `visible_to` itself rather than against each other — see
   # test/models/sync/streams_test.rb.
   #
-  #   Card.visible_to(user):                        publishes to:
-  #   ─────────────────────────────────────         ──────────────────────────
-  #   1.  organisation_id IN user's orgs        ⟺   cards:org:<organisation_id>
-  #   2A. organisation_id IS NULL AND creator   ⟺   cards:user:<creator_id>
-  #   2B. organisation_id IS NULL AND assignee  ⟺   cards:user:<assignee_id>
+  #   Card.visible_to(user):                    publishes to:
+  #   ─────────────────────────────────         ──────────────────────────
+  #   organisation_id IN user's orgs        ⟺   cards:org:<organisation_id>
   #
-  #                          ┌─ has an organisation? ─┐
-  #                        yes                        no
-  #                          │                         │
-  #                 cards:org:<org_id>          cards:user:<creator_id>
-  #                          │                  cards:user:<assignee_id>
-  #              (the assignee gets NOTHING           (and nobody else)
-  #               extra here — rule 1 is the
-  #               only door into an org card)
-  #
-  # Note the asymmetry that makes this correct: a card WITH an organisation publishes only to the
-  # org stream, even when it has an assignee, because visible_to does not grant an assignee access
-  # to an org card in an org they do not belong to. Only orphans route by person.
+  # One rule, because every card has exactly one organisation — a card nobody filed is in its
+  # creator's personal one, which routes like any other. Note what is NOT here: a card publishes
+  # to its organisation's stream and nowhere else, even when it has an assignee, because
+  # `visible_to` does not grant an assignee access to a card in an org they do not belong to.
+  # Adding an assignee stream would deliver cards the reader is not allowed to open.
   #
   # ## Why these take an attribute hash, not a record
   #
   # A write has to notify the people who could see the card *before* it changed as well as those
-  # who can see it now. Reassign an orphan from Alice to Bob and Bob's stream is obvious; Alice's
-  # is the one that gets forgotten, and then the card sits on her board forever, 404ing when she
-  # clicks it. Taking a plain hash means `Sync::Buffer` can pass both the before and after
-  # snapshots through the same function, and the union is right by construction rather than by
-  # someone remembering to list a column.
+  # who can see it now. A card's organisation is fixed at creation, so today the before and after
+  # sets are equal for a move — but the project on a card page's stream set is not, and neither is
+  # the card's own id on a destroy. Taking a plain hash means `Sync::Buffer` passes both snapshots
+  # through the same function and the union is right by construction rather than by someone
+  # remembering to list a column.
   module Streams
     class << self
       # Streams that decide whether a card appears in a *collection* (the board). This is the half
       # that must mirror visible_to.
       def collection_for(attributes)
         organisation_id = fetch(attributes, :organisation_id)
-        return [for_organisation_board(organisation_id)] if organisation_id.present?
+        return [] if organisation_id.blank?
 
-        [fetch(attributes, :creator_id), fetch(attributes, :assignee_id)]
-          .compact_blank.uniq.map { |user_id| "cards:user:#{user_id}" }
+        [for_organisation_board(organisation_id)]
       end
 
       # The card's own stream, which its detail page subscribes to.
@@ -93,10 +83,10 @@ module Sync
         streams
       end
 
-      # What a board subscribes to. The dual of collection_for: a user reaches org streams for
-      # every organisation they belong to, plus their own personal stream for orphans.
+      # What a board subscribes to. The dual of collection_for: one stream per organisation the
+      # user belongs to, their personal one included — it is an organisation like any other.
       def for_user(user)
-        user.organisation_ids.map { |id| for_organisation_board(id) } << "cards:user:#{user.id}"
+        user.organisation_ids.map { |id| for_organisation_board(id) }
       end
     end
 

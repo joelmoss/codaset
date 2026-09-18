@@ -81,8 +81,13 @@ class CardsController < ApplicationController
     # currently scoped org/project so a freshly opened form already targets them. We only honour
     # ids the user can actually pick, so a stale or hand-crafted query string can't slip a foreign
     # org or project into the form.
+    #
+    # Falls back to the viewer's personal organisation rather than to nothing. Every card has an
+    # organisation, and the form's select has no blank option, so "nothing" would silently mean
+    # "whichever org sorts first" — somebody else's shared one, on a form that looks like a
+    # private note.
     def new_card_defaults
-      defaults = {}
+      defaults = { organisation_id: Current.user.personal_organisation&.id }
 
       org_id = params[:organisation_id].presence
       if org_id && Current.user.organisation_ids.include?(org_id)
@@ -170,7 +175,7 @@ class CardsController < ApplicationController
 
     # The streams this page's content depends on, named without touching the database — read
     # before the rows, per ControllerConcerns::SyncFragment. The board depends on every org the
-    # viewer belongs to plus their own orphan stream; a card detail page depends only on that card.
+    # viewer belongs to, their personal one included; a card detail page depends only on that card.
     #
     # `?project_id=` does not add `project:<id>`. Filtering changes which cards are *displayed*, not
     # which writes can change them — a card joining or leaving the filtered project still arrives on

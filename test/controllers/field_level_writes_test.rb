@@ -91,15 +91,8 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_equal other, @card.reload.project
   end
 
-  test 'an untouched organisation does not revert a concurrent move to no organisation' do
-    stale_submit(title: 'B renamed it') do
-      @card.update!(project: nil, organisation_id: nil)
-    end
-
-    @card.reload
-    assert_nil @card.organisation_id
-    assert_equal 'B renamed it', @card.title
-  end
+  # No organisation row in this matrix: a card's organisation is fixed at creation (see Card), so
+  # there is no concurrent change to clobber and no changed value to write.
 
   test 'an untouched state does not revert a concurrent transition, or forge a transition row' do
     form = baseline_for(@card)
@@ -119,16 +112,13 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
   # --- Direction 2: a changed field must still be written ---------------------------------------
 
   test 'every field is still writable when it actually changed' do
-    other_org = organisations(:globex)
-    OrganisationMembership.create!(user: users(:one), organisation: other_org)
-    other_project = Project.create!(name: 'Globex thing', organisation: other_org)
+    other_project = Project.create!(name: 'Roadmap', organisation: organisations(:acme))
 
     changes = {
       title: 'Changed title',
       description: 'Changed body',
       type: 'chore',
       assignee_id: users(:two).id,
-      organisation_id: other_org.id,
       project_id: other_project.id,
       **position_params(@card, 'dev', 'doing')
     }
@@ -141,7 +131,6 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_equal 'Changed body', @card.description
     assert_predicate @card, :chore?
     assert_equal users(:two), @card.assignee
-    assert_equal other_org.id, @card.organisation_id
     assert_equal other_project.id, @card.project_id
     assert_equal 'doing', @card.current_state
   end
@@ -169,18 +158,18 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
   end
 
   test 'the duplicate project_id the disabled select emits collapses before filtering' do
-    @card.update!(project: nil, organisation_id: nil)
-    form = baseline_for(@card.reload)
+    orphan = Card.create!(title: 'No org', type: :feature, creator: users(:one))
+    form = baseline_for(orphan)
 
     # render_project_select emits a hidden blank before the select, so a disabled select submits
     # only the blank. Rack collapses duplicates last-wins before any of this runs.
-    patch card_path(@card),
+    patch card_path(orphan),
           params: { card: form.merge(title: 'Renamed', project_id: '').merge(_baseline: form) }
 
     assert_response :redirect
-    @card.reload
-    assert_equal 'Renamed', @card.title
-    assert_nil @card.project_id
+    orphan.reload
+    assert_equal 'Renamed', orphan.title
+    assert_nil orphan.project_id
   end
 
   test 'a 422 and retry does not lose the protection' do

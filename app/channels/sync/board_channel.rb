@@ -13,7 +13,7 @@ module Sync
   # is a bearer capability with no revocation, and these carry other people's work.
   #
   # The board is not project-scoped (CardsController#collection is Card.visible_to), so a viewer
-  # depends on every organisation they belong to plus their own orphan stream. A viewer in two orgs
+  # depends on every organisation they belong to, their personal one included. A viewer in two orgs
   # listening to only one would see silence from the other, and silence is indistinguishable from
   # "nothing happened".
   class BoardChannel < ApplicationCable::Channel

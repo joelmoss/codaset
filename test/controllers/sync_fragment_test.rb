@@ -109,7 +109,7 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     assert_includes names, "project:#{project.id}"
   end
 
-  test 'an orphan card depends on its own stream alone' do
+  test 'a card with no project depends on its own stream and its organisation' do
     orphan = Card.create!(title: 'No home', type: :feature, creator: users(:one))
 
     names = nil
@@ -125,13 +125,13 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
       Sync::Stream.define_singleton_method(:head, original)
     end
 
-    assert_equal ["card:#{orphan.id}"], names
+    assert_equal ["card:#{orphan.id}", "org:#{organisations(:personal_one).id}"], names
   end
 
   # The board is not project-scoped — collection is Card.visible_to — so it depends on every org
-  # the viewer belongs to plus their own orphan stream. A viewer in two orgs listening to one of
+  # the viewer belongs to, their personal one included. A viewer in two orgs listening to one of
   # them would see updates from that org only, and silence looks exactly like "nothing changed".
-  test 'index depends on every org the viewer belongs to, plus their orphan stream' do
+  test 'index depends on every org the viewer belongs to, their personal one included' do
     sign_in_as(users(:two)) # acme + globex
 
     names = nil
@@ -149,7 +149,7 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
 
     assert_includes names, "cards:org:#{organisations(:acme).id}"
     assert_includes names, "cards:org:#{organisations(:globex).id}"
-    assert_includes names, "cards:user:#{users(:two).id}"
+    assert_includes names, "cards:org:#{organisations(:personal_two).id}"
   end
 
   test 'actions that do not sync read no heads' do

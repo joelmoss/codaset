@@ -46,11 +46,15 @@ module Components
             role: 'menuitem',
             aria_current: ('page' if current),
             data_link: true) { org.name }
-          a(href: view_context.edit_organisation_path(org),
-            role: 'menuitem',
-            data_edit: true,
-            aria_label: "Edit #{org.name}") do
-            span(data_cog: true, aria_hidden: true)
+          # No cog on a personal organisation — it cannot be renamed or deleted, so the only thing
+          # behind that link is a page that 404s.
+          if !org.personal?
+            a(href: view_context.edit_organisation_path(org),
+              role: 'menuitem',
+              data_edit: true,
+              aria_label: "Edit #{org.name}") do
+              span(data_cog: true, aria_hidden: true)
+            end
           end
         end
       end

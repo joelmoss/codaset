@@ -196,59 +196,59 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                   project.id, organisations(:acme).id
   end
 
-  test 'edit form submits a blank project_id when the project select is disabled' do
-    @card.update!(organisation: nil)
-
+  test 'edit form carries a blank project_id before the project select' do
     get edit_card_path(@card)
 
     assert_response :success
     assert_select 'input[type=hidden][name="card[project_id]"][value=""]', count: 1
-    assert_select 'select#card_project_id[disabled]'
 
-    # The select is disabled with no org, so it submits nothing — the hidden field is what clears
-    # a stale project_id. It has to come first: duplicate params are last-wins, so an enabled
-    # select must be able to override the blank.
+    # The hidden field is what clears a stale project_id when the select submits nothing. It has
+    # to come first: duplicate params are last-wins, so an enabled select must be able to override
+    # the blank.
     hidden_at = response.body.index(/<input[^>]*name="card\[project_id\]"/)
     select_at = response.body.index(/<select[^>]*name="card\[project_id\]"/)
     assert_operator hidden_at, :<, select_at
   end
 
-  test 'update can remove the organisation from a card that has a project' do
+  test 'update refuses to remove the organisation from a card that has one' do
     project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
     @card.update!(project:)
 
     patch card_path(@card),
           params: { card: { title: @card.title, organisation_id: '', project_id: '' } }
 
-    assert_response :redirect
-    @card.reload
-    assert_nil @card.organisation_id
-    assert_nil @card.project_id
-
-    # The card must stay reachable afterwards — an orphan is visible to its creator.
-    get card_path(@card)
-    assert_response :success
+    assert_response :unprocessable_entity
+    assert_equal organisations(:acme).id, @card.reload.organisation_id
   end
 
-  test 'show 404s for an orphan card the user neither created nor is assigned to' do
-    orphan = Current.set(session: nil) do
-      Card.create!(title: 'Someone else\'s orphan', type: :feature, creator: users(:two))
+  test 'update refuses to move a personal card into a shared organisation' do
+    personal = Card.create!(title: 'No org', type: :feature, creator: users(:one))
+
+    patch card_path(personal),
+          params: { card: { title: personal.title,
+                            organisation_id: organisations(:acme).id } }
+
+    assert_response :unprocessable_entity
+    assert_equal organisations(:personal_one).id, personal.reload.organisation_id
+  end
+
+  test 'the edit form does not offer to change the organisation' do
+    get edit_card_path(@card)
+
+    assert_response :success
+    assert_select 'select#card_organisation_id[disabled]'
+  end
+
+  # A personal organisation has exactly one member, so nobody else reaches its cards — not even
+  # by being named on one, which is why there is no "assigned outsider" case beside this.
+  test 'show 404s for a card in somebody else personal organisation' do
+    personal = Current.set(session: nil) do
+      Card.create!(title: 'Someone else\'s note', type: :feature, creator: users(:two))
     end
 
-    get card_path(orphan)
+    get card_path(personal)
 
     assert_response :not_found
-  end
-
-  test 'show renders an orphan card the user is assigned to' do
-    orphan = Current.set(session: nil) do
-      Card.create!(title: 'Assigned orphan', type: :feature, creator: users(:two),
-                   assignee: users(:one))
-    end
-
-    get card_path(orphan)
-
-    assert_response :success
   end
 
   test 'update can assign and unassign the card' do

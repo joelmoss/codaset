@@ -39,8 +39,8 @@ en:
           attributes:
             organisation_id:
               unauthorised: "is not one of your organisations"
+              immutable: "cannot be changed once the card has been created"
             project:
-              requires_organisation: "requires an organisation to be selected"
               organisation_mismatch: "must belong to the selected organisation"
             state:
               moved_by_someone_else: "was changed by someone else while you had this open"
@@ -52,6 +52,10 @@ en:
               unavailable: "is not one of this card's available pipelines"
             assignee:
               not_a_member: "must be a member of the card's organisation"
+        organisation:
+          attributes:
+            base:
+              personal_immutable: "your personal organisation cannot be renamed or deleted"
         pipeline:
           attributes:
             base:

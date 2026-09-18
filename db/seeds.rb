@@ -87,6 +87,16 @@ projects_by_org = project_names.each_with_object({}) do |(org, names), acc|
   acc[org] = names.map { |name| Project.find_or_create_by!(name:, organisation: org) }
 end
 
+# --- Personal organisations -----------------------------------------------------------------------
+
+# Every user owns one, created with them — see User. It is where a card goes when it belongs to
+# nobody but its author, and it takes projects, pipelines and a board like any other organisation,
+# which is the point: give each person one project here so that board is not empty in QA. What it
+# cannot do is be renamed or deleted, so there is no cog beside it in the org switcher.
+personal_projects = people.to_h do |person|
+  [person.id, Project.find_or_create_by!(name: 'Notes', organisation: person.personal_organisation)]
+end
+
 # --- Cards ----------------------------------------------------------------------------------------
 
 card_target = 420
@@ -179,11 +189,13 @@ needed.times do
               rng.rand < 0.7 ? org_projects.sample(random: rng) : nil
             end
 
-  # ~15% of cards float free of an org so the home dashboard's "Org" column has something to show;
-  # an org-less card can't carry a project.
+  # ~15% are personal: filed in the creator's own organisation rather than a shared one, which is
+  # what a card nobody filed anywhere looks like now. A personal organisation has exactly one
+  # member, so the only assignee it can offer is the creator.
   if rng.rand < 0.15
-    org = nil
-    project = nil
+    org = creator.personal_organisation
+    project = rng.rand < 0.6 ? personal_projects.fetch(creator.id) : nil
+    members = [creator]
   end
 
   card = Card.create!(

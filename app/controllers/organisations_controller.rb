@@ -6,12 +6,25 @@ class OrganisationsController < ApplicationController
 
   allow_without_membership only: %i[new create]
 
+  # The model refuses the write either way; this turns a 422 nobody asked for into a 404 on a page
+  # that should not be reachable. The actions are named in the method rather than in `only:`
+  # because they live in ControllerConcerns::Crud, not here.
+  before_action :refuse_personal
+
+  MANAGEMENT_ACTIONS = %w[edit update destroy].freeze
+
   def show
     load_card_tabs(within: @organisation)
     super
   end
 
   private
+
+    def refuse_personal
+      return if !action_name.in?(MANAGEMENT_ACTIONS)
+
+      head :not_found if @organisation.personal?
+    end
 
     def resource_for_create
       super.tap do |organisation|

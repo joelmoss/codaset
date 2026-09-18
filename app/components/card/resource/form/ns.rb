@@ -39,11 +39,16 @@ module Components
 
         # Org and project are linked: project options are filtered to the selected org by the
         # accompanying web component, and the project select is disabled until an org is picked.
+        #
+        # Disabled once the card exists, because Card fixes the organisation at creation. A
+        # disabled select submits nothing, so an edit never carries the value at all — the model
+        # validation is there for hand-crafted posts, not for this form.
         card_form_selectors do
           form.label :organisation
           form.collection_select :organisation_id, organisations, :id, :name,
-                                 { include_blank: 'No organisation' },
-                                 { data: { target: 'organisation' },
+                                 {},
+                                 { disabled: @card.persisted?,
+                                   data: { target: 'organisation' },
                                    'on-change': 'applyOrgFilter' }
 
           form.label :project
@@ -83,16 +88,16 @@ module Components
         @organisations ||= Current.user.organisations.order(:name).to_a
       end
 
-      # A disabled select submits nothing, so without the hidden field, clearing the organisation
-      # would leave the card's existing project_id untouched and the save would fail on Card's
-      # `project_matches_organisation` validation. This is Rails' own `include_hidden` trick,
-      # which `select` only applies to multiple selects. It has to precede the select — params
-      # are last-wins, so an enabled select overrides the blank — and `id: nil` stops it stealing
-      # the id the project label's `for` points at.
+      # A select the web component has disabled — an organisation with no projects — submits
+      # nothing, so without the hidden field a stale project_id would survive untouched and the
+      # save would fail on Card's `project_matches_organisation`. This is Rails' own
+      # `include_hidden` trick, which `select` only applies to multiple selects. It has to precede
+      # the select — params are last-wins, so an enabled select overrides the blank — and
+      # `id: nil` stops it stealing the id the project label's `for` points at.
       def render_project_select(form)
         form.hidden_field :project_id, value: '', id: nil
         form.select :project_id, project_options, { include_blank: 'No project' },
-                    { disabled: @card.organisation_id.blank?, data: { target: 'project' } }
+                    { data: { target: 'project' } }
       end
 
       # `[text, value, html_attributes]` triples, so every option carries its own
@@ -120,8 +125,7 @@ module Components
       # rendered hidden and disabled so the form is correct before any JavaScript runs, and the
       # web component takes over on subsequent changes.
       #
-      # An orphan card has no organisation to filter by, so it may be assigned to anyone — which is
-      # exactly what Card's assignee validation permits.
+      # A personal organisation has exactly one member, so its cards offer only their owner.
       def render_assignee_select(form)
         form.select :assignee_id, assignee_options, { include_blank: 'Unassigned' },
                     { data: { target: 'assignee' } }

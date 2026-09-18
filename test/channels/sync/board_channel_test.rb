@@ -7,13 +7,13 @@ class Sync::BoardChannelTest < ActionCable::Channel::TestCase
     stub_connection(current_user: user, current_session: user.sessions.create!)
   end
 
-  test 'streams every org the viewer belongs to, plus their orphan stream' do
-    connect_as(users(:two)) # acme + globex
+  test 'streams every org the viewer belongs to, their personal one included' do
+    connect_as(users(:two)) # acme + globex + personal
     subscribe
 
     assert_has_stream "cards:org:#{organisations(:acme).id}"
     assert_has_stream "cards:org:#{organisations(:globex).id}"
-    assert_has_stream "cards:user:#{users(:two).id}"
+    assert_has_stream "cards:org:#{organisations(:personal_two).id}"
   end
 
   test 'a viewer in one org does not stream another org' do
@@ -32,12 +32,14 @@ class Sync::BoardChannelTest < ActionCable::Channel::TestCase
     assert_no_streams_for "cards:org:#{organisations(:globex).id}"
   end
 
-  test 'a user with no memberships gets only their own stream' do
+  # Nobody has no memberships: a user is created with their personal organisation, so the
+  # narrowest possible board is that one stream.
+  test 'a user in no shared org gets only their personal stream' do
     loner = User.create!(email_address: 'loner@example.com')
     connect_as(loner)
     subscribe
 
-    assert_has_stream "cards:user:#{loner.id}"
+    assert_has_stream "cards:org:#{loner.personal_organisation.id}"
     assert_equal 1, subscription.streams.size
   end
 

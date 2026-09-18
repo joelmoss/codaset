@@ -13,12 +13,24 @@ class UserTest < ActiveSupport::TestCase
     assert_includes(users(:two).created_organisations, organisations(:globex))
   end
 
-  test 'lists organisations through memberships' do
-    assert_equal([organisations(:acme)], users(:one).organisations.to_a)
+  test 'lists organisations through memberships, personal included' do
     assert_equal(
-      [organisations(:acme), organisations(:globex)].sort_by(&:id),
+      [organisations(:acme), organisations(:personal_one)].sort_by(&:id),
+      users(:one).organisations.to_a.sort_by(&:id)
+    )
+    assert_equal(
+      [organisations(:acme), organisations(:globex), organisations(:personal_two)].sort_by(&:id),
       users(:two).organisations.to_a.sort_by(&:id)
     )
+  end
+
+  test 'a new user is created with their own personal organisation, and is its only member' do
+    user = User.create!(email_address: 'fresh@example.com')
+    personal = user.personal_organisation
+
+    assert_predicate personal, :personal?
+    assert_equal Organisation::PERSONAL_NAME, personal.name
+    assert_equal [user], personal.members.to_a
   end
 
   test 'cannot be destroyed while they own organisations' do

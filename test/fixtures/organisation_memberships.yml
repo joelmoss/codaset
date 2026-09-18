@@ -9,3 +9,11 @@ two_acme:
 two_globex:
   user: two
   organisation: globex
+
+one_personal:
+  user: one
+  organisation: personal_one
+
+two_personal:
+  user: two
+  organisation: personal_two

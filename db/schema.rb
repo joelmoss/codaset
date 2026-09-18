@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_16_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_18_174346) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -23,7 +23,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_16_100000) do
     t.datetime "created_at", null: false
     t.uuid "creator_id", null: false
     t.string "description"
-    t.uuid "organisation_id"
+    t.uuid "organisation_id", null: false
     t.uuid "project_id"
     t.string "title"
     t.integer "type"
@@ -81,8 +81,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_16_100000) do
     t.datetime "created_at", null: false
     t.uuid "creator_id", null: false
     t.string "name"
+    t.boolean "personal", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_organisations_on_creator_id"
+    t.index ["creator_id"], name: "index_organisations_on_one_personal_per_creator", unique: true, where: "personal"
   end
 
   create_table "pipelines", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|

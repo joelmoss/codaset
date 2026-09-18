@@ -7,11 +7,15 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:one))
   end
 
+  # Both users are members, so a card here can be created by either and assigned to either. Every
+  # card has an organisation now, and an assignee has to be a member of it — see Card.
+  def acme = organisations(:acme)
+
   test 'created tab lists only cards created by the current user' do
     mine     = Card.create!(title: 'I made this', type: :feature, creator: users(:one),
-                            assignee: users(:two))
+                            organisation: acme, assignee: users(:two))
     theirs   = Card.create!(title: 'They made this', type: :feature, creator: users(:two),
-                            assignee: users(:one))
+                            organisation: acme, assignee: users(:one))
 
     get root_path(tab: 'created')
 
@@ -26,7 +30,8 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     # than a fixed number, so an unrelated query added elsewhere does not fail this and a
     # reintroduced per-row query still does.
     card = lambda do |title|
-      Card.create!(title:, type: :feature, creator: users(:two), assignee: users(:one))
+      Card.create!(title:, type: :feature, creator: users(:two), organisation: acme,
+                   assignee: users(:one))
           .tap { move_card(it, 'dev', 'doing') }
     end
 
@@ -42,11 +47,11 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'tab strip shows a per-tab count' do
-    Card.create!(title: 'A1', type: :feature, creator: users(:two),
+    Card.create!(title: 'A1', type: :feature, creator: users(:two), organisation: acme,
                  assignee: users(:one))
-    Card.create!(title: 'A2', type: :feature, creator: users(:two),
+    Card.create!(title: 'A2', type: :feature, creator: users(:two), organisation: acme,
                  assignee: users(:one))
-    Card.create!(title: 'C1', type: :feature, creator: users(:one),
+    Card.create!(title: 'C1', type: :feature, creator: users(:one), organisation: acme,
                  assignee: users(:two))
 
     get root_path
@@ -81,12 +86,12 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
   test 'lists only cards assigned to the current user, newest first' do
     mine_old = Card.create!(title: 'Mine old', type: :feature, creator: users(:one),
-                            assignee: users(:one))
+                            organisation: acme, assignee: users(:one))
     mine_old.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
     mine_new = Card.create!(title: 'Mine new', type: :feature, creator: users(:one),
-                            assignee: users(:one))
+                            organisation: acme, assignee: users(:one))
     theirs   = Card.create!(title: 'Theirs', type: :feature, creator: users(:two),
-                            assignee: users(:two))
+                            organisation: acme, assignee: users(:two))
     unassigned = Card.create!(title: 'Unassigned', type: :feature, creator: users(:one))
 
     get root_path

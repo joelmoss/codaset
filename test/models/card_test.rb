@@ -48,13 +48,23 @@ class CardTest < ActiveSupport::TestCase
     assert_predicate card, :valid?
   end
 
-  test 'is invalid when a project is selected without an organisation' do
+  # There is no "project without an organisation" case to test on its own: a card that names a
+  # project and nothing else is defaulted to its creator's personal organisation, which the
+  # project does not belong to, so it fails as an ordinary mismatch.
+  test 'a project with no organisation of its own falls back to personal, and mismatches' do
     project = Project.create!(name: 'Marketing site', organisation: organisations(:acme))
-    card = Card.new(title: 'Orphan project', type: :feature, creator: users(:one),
+    card = Card.new(title: 'Unfiled project', type: :feature, creator: users(:one),
                     project: project)
 
     assert_not card.valid?
-    assert card.errors.added?(:project, :requires_organisation)
+    assert_equal users(:one).personal_organisation, card.organisation
+    assert card.errors.added?(:project, :organisation_mismatch)
+  end
+
+  test 'a card with no organisation lands in its creator personal one' do
+    card = Card.create!(title: 'Personal note', type: :feature, creator: users(:one))
+
+    assert_equal users(:one).personal_organisation, card.reload.organisation
   end
 
   test 'is invalid when project belongs to a different organisation' do
@@ -71,21 +81,49 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.added?(:project, :organisation_mismatch)
   end
 
+  test 'an organisation cannot be changed, added or removed once the card exists' do
+    card = personal_card(organisation: organisations(:acme))
+
+    card.organisation = organisations(:globex)
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:organisation_id, :immutable)
+
+    card.organisation = nil
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:organisation_id, :immutable)
+
+    adopted = personal_card
+    adopted.organisation = organisations(:acme)
+    assert_not_predicate adopted, :valid?
+    assert adopted.errors.added?(:organisation_id, :immutable)
+  end
+
+  test 'a card still moves between the projects of its own organisation' do
+    one = Project.create!(name: 'One', organisation: organisations(:acme))
+    two = Project.create!(name: 'Two', organisation: organisations(:acme))
+    card = personal_card(organisation: organisations(:acme), project: one)
+
+    assert card.update(project: two)
+    assert_equal two, card.reload.project
+  end
+
   # --- Position: pipeline x lane ------------------------------------------------------------------
 
-  def orphan(**attrs)
+  # No organisation given, so it lands in users(:one)'s personal one — which is what a card
+  # belonging to nobody but its author means now. See Organisation.
+  def personal_card(**attrs)
     Card.create!({ title: 'A card', type: :bug, creator: users(:one) }.merge(attrs))
   end
 
   test 'a new card starts in triage with no pipeline' do
-    card = orphan
+    card = personal_card
 
     assert_equal 'triage', card.current_state
     assert_nil card.pipeline
   end
 
   test 'a card with no project is offered the system pipelines' do
-    assert_equal Pipeline::DEFAULT_NAMES, orphan.available_pipelines.map(&:name)
+    assert_equal Pipeline::DEFAULT_NAMES, personal_card.available_pipelines.map(&:name)
   end
 
   # The memo key and project_id are both nil here, so a guard comparing them would report a hit on
@@ -96,14 +134,14 @@ class CardTest < ActiveSupport::TestCase
 
   test 'a project is offered its own pipelines, not the system set' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = orphan(organisation: organisations(:acme), project:)
+    card = personal_card(organisation: organisations(:acme), project:)
 
     assert_equal Pipeline::DEFAULT_NAMES, card.available_pipelines.map(&:name)
     assert_equal [project.id], card.available_pipelines.map(&:project_id).uniq
   end
 
   test 'card type no longer gates which pipelines a card may enter' do
-    bug = orphan(type: :bug)
+    bug = personal_card(type: :bug)
     bug.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
 
     assert_equal 'plan', bug.pipeline.name
@@ -112,7 +150,7 @@ class CardTest < ActiveSupport::TestCase
   # The self-edges in LANE_GRAPH are what make this work: transition_to! re-checks the graph, so
   # without 'todo' => [... 'todo' ...] a move that keeps the lane raises InvalidTransition.
   test 'a pipeline-only move records a transition' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
 
     assert_difference -> { card.transitions.count }, 1 do
@@ -124,7 +162,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'assigning the same pipeline and lane again records nothing' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
 
     assert_no_difference -> { card.transitions.count } do
@@ -133,20 +171,20 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'triage requires no pipeline, and every other lane requires one' do
-    card = orphan
+    card = personal_card
 
     card.assign_attributes(pipeline_id: pipelines(:system_dev).id, state: 'triage')
     assert_not_predicate card, :valid?
     assert card.errors.added?(:state, :triage_requires_no_pipeline)
 
-    card = orphan
+    card = personal_card
     card.state = 'todo'
     assert_not_predicate card, :valid?
     assert card.errors.added?(:state, :lane_requires_pipeline)
   end
 
   test 'a card can be sent back to triage, which clears its pipeline' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.update!(pipeline_id: nil, state: 'triage')
 
@@ -157,7 +195,7 @@ class CardTest < ActiveSupport::TestCase
   test 'a pipeline outside the card available set is rejected' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     foreign = project.pipelines.in_order.first
-    card = orphan # no project, so only the system set is available
+    card = personal_card # no project, so only the system set is available
 
     card.assign_attributes(pipeline_id: foreign.id, state: 'todo')
 
@@ -169,7 +207,7 @@ class CardTest < ActiveSupport::TestCase
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     dev = project.pipelines.find_by!(name: 'dev')
     dev.update!(archived_at: Time.current)
-    card = orphan(organisation: organisations(:acme), project:)
+    card = personal_card(organisation: organisations(:acme), project:)
 
     card.assign_attributes(pipeline_id: dev.id, state: 'todo')
 
@@ -180,7 +218,7 @@ class CardTest < ActiveSupport::TestCase
   test 'a card already in an archived pipeline can still change lane and leave' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     dev = project.pipelines.find_by!(name: 'dev')
-    card = orphan(organisation: organisations(:acme), project:)
+    card = personal_card(organisation: organisations(:acme), project:)
     card.update!(pipeline_id: dev.id, state: 'todo')
     dev.update!(archived_at: Time.current)
 
@@ -194,7 +232,7 @@ class CardTest < ActiveSupport::TestCase
   # --- Pausing --------------------------------------------------------------------------------
 
   test 'pausing works from doing in any pipeline' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_qa).id, state: 'doing')
 
     assert_predicate card, :pausable?
@@ -204,7 +242,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'pausing is rejected from any lane but doing' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
 
     assert_not_predicate card, :pausable?
@@ -213,7 +251,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'a paused card resumes to doing in the same pipeline' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.update!(state: 'paused')
 
@@ -221,7 +259,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'pausing cannot change pipeline at the same time' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
 
     card.assign_attributes(pipeline_id: pipelines(:system_qa).id, state: 'paused')
@@ -233,7 +271,7 @@ class CardTest < ActiveSupport::TestCase
   # --- Advance --------------------------------------------------------------------------------
 
   test 'recommended_next_position walks lanes then crosses to the next pipeline' do
-    card = orphan
+    card = personal_card
     plan, dev = Pipeline.system.in_order.first(2)
 
     assert_equal [plan, 'todo'], card.recommended_next_position
@@ -250,7 +288,7 @@ class CardTest < ActiveSupport::TestCase
 
   # Nothing is terminal: closure, not position, is what finishes a card.
   test 'done in the last pipeline has no next step but is still movable' do
-    card = orphan
+    card = personal_card
     last = Pipeline.system.in_order.last
     card.update!(pipeline_id: last.id, state: 'done')
 
@@ -262,7 +300,7 @@ class CardTest < ActiveSupport::TestCase
   test 'recommended_next_position is nil when the project has no active pipelines' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     project.pipelines.each { it.update!(archived_at: Time.current) }
-    card = orphan(organisation: organisations(:acme), project:)
+    card = personal_card(organisation: organisations(:acme), project:)
 
     assert_nil card.recommended_next_position
   end
@@ -270,7 +308,7 @@ class CardTest < ActiveSupport::TestCase
   # --- Closure ---------------------------------------------------------------------------------
 
   test 'closing preserves position and reopening restores it' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
 
     card.close!(reason: :duplicate, by: users(:one))
@@ -285,7 +323,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'a closed card rejects position changes' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.close!(reason: :complete, by: users(:one))
 
@@ -295,7 +333,7 @@ class CardTest < ActiveSupport::TestCase
   end
 
   test 'a closed card has no recommended next position' do
-    card = orphan
+    card = personal_card
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.close!(reason: :unplanned, by: users(:one))
 
@@ -309,7 +347,7 @@ class CardTest < ActiveSupport::TestCase
   # the card pointing at a pipeline its new project does not own.
   test 'changing project resets a paused card to triage' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = orphan(organisation: organisations(:acme))
+    card = personal_card(organisation: organisations(:acme))
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.update!(state: 'paused')
 
@@ -321,7 +359,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'changing project resets a closed card to triage' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = orphan(organisation: organisations(:acme))
+    card = personal_card(organisation: organisations(:acme))
     card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
     card.close!(reason: :duplicate, by: users(:one))
 
@@ -345,9 +383,12 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.added?(:assignee, :not_a_member)
   end
 
-  test 'an orphan card may be assigned to anyone' do
+  test 'a personal card can only be assigned to its owner' do
     stranger = User.create!(email_address: 'stranger@example.com')
+    card = Card.new(title: 'Mine', type: :bug, creator: users(:one), assignee: stranger)
 
-    assert_predicate orphan(assignee: stranger), :persisted?
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:assignee, :not_a_member)
+    assert_predicate personal_card(assignee: users(:one)), :persisted?
   end
 end

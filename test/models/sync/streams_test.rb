@@ -56,51 +56,37 @@ class Sync::StreamsTest < ActiveSupport::TestCase
     assert_routing_matches_visibility(card, stranger, 'acme card / assigned non-member')
   end
 
-  test 'orphan reaches its creator' do
-    card = build_card(organisation: nil)
-    assert_routing_matches_visibility(card, member, 'orphan / creator')
+  # A card nobody filed anywhere is not a special case any more — it lands in its creator's
+  # personal organisation, which routes exactly like a shared one.
+  test 'a personal card reaches its owner' do
+    card = build_card
+    assert_equal member.personal_organisation, card.organisation
+    assert_routing_matches_visibility(card, member, 'personal card / owner')
   end
 
-  test 'orphan reaches its assignee' do
-    card = build_card(organisation: nil, assignee: stranger)
-    assert_routing_matches_visibility(card, stranger, 'orphan / assignee')
+  test 'a personal card does not reach a stranger' do
+    card = build_card
+    assert_routing_matches_visibility(card, stranger, 'personal card / stranger')
   end
 
-  test 'orphan does not reach a stranger' do
-    card = build_card(organisation: nil)
-    assert_routing_matches_visibility(card, stranger, 'orphan / stranger')
-  end
-
-  test 'a user in two orgs subscribes to both, plus their own orphan stream' do
+  test 'a user in two orgs subscribes to both, and to nothing else' do
     names = Sync::Streams.for_user(both)
 
     assert_includes names, "cards:org:#{acme.id}"
     assert_includes names, "cards:org:#{globex.id}"
-    assert_includes names, "cards:user:#{both.id}"
+    assert_not_includes names, "cards:user:#{both.id}"
   end
 
-  # Decision 2A. Reassigning an orphan has to notify the person who is losing it, or the card sits
-  # on their board indefinitely and 404s when they click it.
-  test 'a write covers the streams of both the old and new assignee' do
-    card = build_card(organisation: nil, assignee: member)
+  # Reassignment moves no streams: a card publishes to its organisation and nowhere else, and the
+  # organisation cannot change. Both assignees are members, so both were already subscribed.
+  test 'reassignment does not change where a card publishes' do
+    card = build_card(organisation: acme, assignee: member)
     before = card.attributes
-    card.assignee = stranger
+    card.assignee = both
 
     names = Sync::Streams.for_write(before:, after: card.attributes)
 
-    assert_includes names, "cards:user:#{member.id}", 'old assignee must be notified'
-    assert_includes names, "cards:user:#{stranger.id}", 'new assignee must be notified'
-  end
-
-  test 'a write covers the streams of both the old and new organisation' do
-    card = build_card(organisation: acme)
-    before = card.attributes
-    card.organisation = globex
-
-    names = Sync::Streams.for_write(before:, after: card.attributes)
-
-    assert_includes names, "cards:org:#{acme.id}"
-    assert_includes names, "cards:org:#{globex.id}"
+    assert_equal ["cards:org:#{acme.id}", "card:#{card.id}"], names
   end
 
   test 'a write always includes the card own stream' do

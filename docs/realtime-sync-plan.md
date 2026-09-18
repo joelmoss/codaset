@@ -172,24 +172,25 @@ the people who may read it subscribe to, and the asymmetry in the middle is the 
 get wrong:
 
 ```
-  a card WITH an organisation          a card with NO organisation (an orphan)
-  ───────────────────────────          ──────────────────────────────────────
-        cards:org:<org_id>                 cards:user:<creator_id>
-              ▲                            cards:user:<assignee_id>
-              │                                      ▲
-     every member of that org                        │
-     — including, deliberately,             only those two people
-     nobody else, even an assignee
+  every card has exactly one organisation
+  ───────────────────────────────────────
+        cards:org:<org_id>
+              ▲
+              │
+     every member of that org
+     — and, deliberately, nobody
+     else, not even an assignee
      who is not a member
 
-  a viewer subscribes to:  cards:org:<id> for every membership
-                         + cards:user:<their own id>
+  a viewer subscribes to:  cards:org:<id> for every membership,
+                           their own personal organisation included
 ```
 
-An org card publishes only to the org stream **even when it has an assignee**, because `visible_to`
-does not grant an assignee access to an org card in an org they do not belong to. Only orphans route
-by person. Get that backwards in either direction and you either leak a card or silently stop
-delivering one, which is why the two halves are tested against `visible_to` itself rather than
+A card nobody filed anywhere is not a second case: it lands in its creator's personal organisation,
+which has one member and routes like any other. A card publishes only to its org stream **even when
+it has an assignee**, because `visible_to` does not grant an assignee access to a card in an org
+they do not belong to. Get that backwards in either direction and you either leak a card or silently
+stop delivering one, which is why the two halves are tested against `visible_to` itself rather than
 against each other.
 
 
@@ -227,13 +228,12 @@ every refetch; everything ephemeral lives in the store.
 **Stream names are the dual of `Card.visible_to`** — a card publishes to exactly the streams its
 permitted viewers subscribe to. Note the asymmetry that makes it correct: a card **with** an org
 publishes *only* to `cards:org:<id>`, even when it has an assignee, because `visible_to` does not
-grant an assignee access to an org card in an org they are not in. An org-less card publishes to the
-creator's and assignee's personal streams.
+grant an assignee access to a card in an org they are not in. A card with no organisation of its own
+publishes to its creator's personal organisation, which is an organisation like any other.
 
 | Stream | Subscribers | Carries |
 | --- | --- | --- |
-| `cards:org:<uuid>` | members of that org | change signals for org cards |
-| `cards:user:<uuid>` | that user | change signals for their org-less cards |
+| `cards:org:<uuid>` | members of that org | change signals for that org's cards |
 | `card:<uuid>` | anyone on that card's detail page | change signals, lock claims |
 
 A write bumps every stream the record touches, using **both the old and new** values of
@@ -551,7 +551,7 @@ paths that must not drift. Reusing the real action's data-building is worth the 
 ### Views and the board
 
 - `Views::Cards::Index` — wrap the board in `<sync-stream>`. The board is **not** project-scoped:
-  `collection` is `Card.visible_to(Current.user)`, so it subscribes to `cards:user:<id>` plus
+  `collection` is `Card.visible_to(Current.user)`, so it subscribes to
   `cards:org:<id>` per membership. A handful of streams, and it is what makes a card newly assigned
   to you appear without a reload.
 - `Views::Cards::Show` — **DONE.** Wrapped in `<sync-stream>` on `card:<id>`. Live: a rename and a
@@ -639,7 +639,8 @@ CSS) so one render serves every subscriber. Debounce ~1s so a mass reconnect doe
 
 **A room has to be a place, and the board is not one.** Corrected 2026-09-13, from PR review. The
 board at `/cards?phase=dev` is an aggregate — every organisation the viewer belongs to, plus their
-own orphans — so no single stream on it means "here". Naming one (`Streams.for_user(user).first`)
+own personal organisation — so no single stream on it means "here". Naming one
+(`Streams.for_user(user).first`)
 put two people looking at the same board into different rooms whenever their memberships were
 ordered differently, and put a person with no organisation alone in a room only they can enter.
 The fix is one stack per organisation: an organisation *is* a room everyone in it agrees on, which
@@ -695,7 +696,7 @@ reads.
    - **Streams are the dual of `visible_to`** — the highest-value test here. A matrix asserting
      `Streams.for_card(card) ∩ Streams.for_user(user)` is non-empty *exactly when*
      `Card.visible_to(user)` includes the card: org card / member, org card / non-member, **org card
-     / assignee-but-non-member (must be invisible)**, orphan / creator, orphan / assignee, orphan /
+     / assignee-but-non-member (must be invisible)**, personal card / owner, personal card /
      stranger. Get this wrong in either direction and you leak a card or silently stop delivering one.
    - Buffer: `card.update(title:, state:)` signals **exactly once**; a bare `transition_to!` signals
      once; a rolled-back transaction and a validation failure signal **zero**.
@@ -860,7 +861,7 @@ seven phases, shipped as sequenced PRs.
 ### Architecture
 - **1A — `<sync-stream>` takes plural `streams` / `heads`,** and the sequencer keeps a
   `Map<stream, id>`, refetching when any stream advances. The board is not project-scoped
-  (`collection` is `Card.visible_to`), so it subscribes to `cards:user:<id>` plus one stream per
+  (`collection` is `Card.visible_to`), so it subscribes to one stream per
   membership. The single-stream contract at the element could not express that.
 - **2A — the stream set is derived from a before/after attribute snapshot,** not from named
   columns. `Streams.for_card` takes an attribute hash; the buffer unions `for_card(before)` and

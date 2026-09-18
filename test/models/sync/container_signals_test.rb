@@ -70,10 +70,12 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
     ], Sync::Streams.for_card_page(@card)
   end
 
-  test 'an orphan card page subscribes to its own stream alone' do
-    orphan = Card.create!(title: 'No home', type: :feature, creator: users(:one))
+  test 'a card with no project subscribes to its own stream and its organisation only' do
+    personal = Card.create!(title: 'No home', type: :feature, creator: users(:one))
 
-    assert_equal [Sync::Streams.for_record(orphan.id)], Sync::Streams.for_card_page(orphan)
+    assert_equal [Sync::Streams.for_record(personal.id),
+                  Sync::Streams.for_organisation(organisations(:personal_one).id)],
+                 Sync::Streams.for_card_page(personal)
   end
 
   test 'a container stream is never one of the board collection streams' do

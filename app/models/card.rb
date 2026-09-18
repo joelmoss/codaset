@@ -12,7 +12,7 @@ class Card < ApplicationRecord
 
   belongs_to :creator, class_name: 'User', inverse_of: :created_cards
   belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_cards
-  belongs_to :organisation, optional: true
+  belongs_to :organisation
   belongs_to :project, optional: true
 
   # Who closed it. No inverse: nobody asks a user for the cards they have closed, and declaring one
@@ -74,19 +74,21 @@ class Card < ApplicationRecord
       .select("pipelines.name AS #{PIPELINE_NAME_ALIAS}")
   }
 
-  # Cards the given user may read and write: anything in an organisation they belong to, plus
-  # orphans (no organisation) they created or are assigned to. A NULL organisation_id matches no
-  # membership, so orphans need the explicit clauses — without them a card would vanish the moment
-  # its organisation was removed, while still being listed by the dashboard's assigned/created
-  # tabs, which are scoped by user rather than by org.
-  scope :visible_to, lambda { |user|
-    where(organisation_id: user.organisation_ids)
-      .or(where(organisation_id: nil, creator_id: user.id))
-      .or(where(organisation_id: nil, assignee_id: user.id))
-  }
+  # Cards the given user may read and write: anything in an organisation they belong to. That is
+  # the whole rule, because every card has an organisation — a card nobody filed anywhere belongs
+  # to its creator's personal one, which they are the only member of. See Organisation.
+  scope :visible_to, ->(user) { where(organisation_id: user.organisation_ids) }
+
+  # A card nobody filed anywhere is a personal card, so the creator's own organisation is the
+  # default rather than a special case. Before validation so `organisation_id_authorised_for_
+  # current_user` and `project_matches_organisation` both judge the value that will be saved: a
+  # card handed a project but no organisation still fails on `organisation_mismatch`, which is
+  # the honest answer.
+  before_validation :default_to_personal_organisation, on: :create
 
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
+  validate :organisation_is_fixed, on: :update
   validate :project_matches_organisation
   validate :assignee_belongs_to_organisation
   validate :lane_and_pipeline_agree
@@ -244,6 +246,10 @@ class Card < ApplicationRecord
 
   private
 
+    def default_to_personal_organisation
+      self.organisation ||= creator&.personal_organisation
+    end
+
     # Captures the signed-in user's id on transitions made through the attributes API so the audit
     # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
     # session is active — the concern persists whatever this returns without inspecting it.
@@ -336,21 +342,34 @@ class Card < ApplicationRecord
       errors.add(:organisation_id, :unauthorised)
     end
 
+    # An organisation is chosen once, when the card is created, and is then fixed. Moving a card
+    # between organisations would carry it out of the sight of everyone in the old one and into a
+    # project set it was never triaged against — including moving it out of, or into, somebody's
+    # personal organisation, which is the same thing wearing a different hat. What a card may still
+    # do is move between the PROJECTS of its own organisation, which
+    # `project_matches_organisation` bounds.
+    #
+    # `on: :update` because on a new record the attribute is "changed" the moment it is set.
+    def organisation_is_fixed
+      return if !organisation_id_changed?
+
+      errors.add(:organisation_id, :immutable)
+    end
+
     # A project is always scoped to a single organisation, so a card that points at a project must
-    # also point at that project's organisation. We enforce both halves: pick a project without an
-    # org, or pick a project from a different org, and the card refuses to save.
+    # point at that project's organisation. A card with a project and no organisation of its own
+    # does not reach here as a third case — it has already been defaulted to its creator's
+    # personal organisation, which the project does not belong to, so it fails as a mismatch.
     def project_matches_organisation
       return if project.blank?
+      return if project.organisation_id == organisation_id
 
-      if organisation_id.blank?
-        errors.add(:project, :requires_organisation)
-      elsif project.organisation_id != organisation_id
-        errors.add(:project, :organisation_mismatch)
-      end
+      errors.add(:project, :organisation_mismatch)
     end
 
     # Owning a card means being able to see it. An assignee outside the card's organisation would
-    # hold a card that `visible_to` hides from them — a queue entry they cannot open.
+    # hold a card that `visible_to` hides from them — a queue entry they cannot open. A personal
+    # organisation has one member, so a personal card can only be assigned to its owner.
     def assignee_belongs_to_organisation
       return if assignee_id.blank? || organisation_id.blank?
       return if organisation.organisation_memberships.exists?(user_id: assignee_id)

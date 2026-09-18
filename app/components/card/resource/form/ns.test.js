@@ -1,21 +1,18 @@
 import { describe, test, expect, beforeEach } from 'bun:test'
 import '/app/components/card/resource/form/ns.js'
 
-// Mirrors what the Phlex template emits — the server renders disabled state on the project
-// select when no org is selected, and hidden+disabled on options whose org doesn't match.
-const render = ({ org = '', project = '', assignee = '' } = {}) => {
-  const projectDisabledAttr = org === '' ? 'disabled' : ''
-  const optionAttrs = (optOrg) =>
-    org !== '' && optOrg === org ? '' : 'hidden disabled'
+// Mirrors what the Phlex template emits — hidden+disabled on options whose org doesn't match.
+// Every card has an organisation, so the org select has no blank option.
+const render = ({ org = 'ORG_A', project = '', assignee = '' } = {}) => {
+  const optionAttrs = (optOrg) => (optOrg === org ? '' : 'hidden disabled')
 
   document.body.innerHTML = `
     <card-form-selectors>
       <select data-target="organisation" on-change="applyOrgFilter" name="card[organisation_id]">
-        <option value="" ${org === '' ? 'selected' : ''}>No organisation</option>
         <option value="ORG_A" ${org === 'ORG_A' ? 'selected' : ''}>Acme</option>
         <option value="ORG_B" ${org === 'ORG_B' ? 'selected' : ''}>Globex</option>
       </select>
-      <select data-target="project" name="card[project_id]" ${projectDisabledAttr}>
+      <select data-target="project" name="card[project_id]">
         <option value="" ${project === '' ? 'selected' : ''}>No project</option>
         <option value="P_A1" data-organisation-id="ORG_A" ${optionAttrs('ORG_A')}
                 ${project === 'P_A1' ? 'selected' : ''}>Acme One</option>
@@ -52,17 +49,9 @@ describe('card-form-selectors', () => {
     document.body.innerHTML = ''
   })
 
-  test('server-rendered initial state: no org -> project disabled, no options visible', () => {
-    const { project } = render()
-
-    expect(project.disabled).toBe(true)
-    expect(visibleProjectOptions(project)).toEqual([])
-  })
-
-  test('server-rendered initial state: org pre-selected -> only that org’s options visible', () => {
+  test('server-rendered initial state: only the selected org’s options are visible', () => {
     const { project } = render({ org: 'ORG_A' })
 
-    expect(project.disabled).toBe(false)
     expect(visibleProjectOptions(project)).toEqual(['P_A1', 'P_A2'])
   })
 
@@ -77,17 +66,6 @@ describe('card-form-selectors', () => {
     expect(visibleProjectOptions(project)).toEqual(['P_B1'])
     // P_A1 belongs to ORG_A, so switching to ORG_B must clear it.
     expect(project.value).toBe('')
-  })
-
-  test('clearing org disables project select and clears any selection', () => {
-    const { org, project } = render({ org: 'ORG_A', project: 'P_A2' })
-
-    org.value = ''
-    fireChange(org)
-
-    expect(project.disabled).toBe(true)
-    expect(project.value).toBe('')
-    expect(visibleProjectOptions(project)).toEqual([])
   })
 
   test('keeps the selected project when it still belongs to the chosen org', () => {
@@ -113,18 +91,4 @@ test('switching organisation re-filters the assignee list', () => {
   expect(acme.hidden).toBe(true)
   expect(globex.hidden).toBe(false)
   expect(assignee.value).toBe('')
-})
-
-// An orphan card may be assigned to anyone — Card's assignee validation only constrains a card
-// that has an organisation. So clearing the org opens the list rather than disabling it, which is
-// the opposite of what the project select does.
-test('clearing the organisation opens the assignee list rather than disabling it', () => {
-  const { org, assignee, project } = render({ org: 'ORG_A', assignee: 'U_A1' })
-
-  org.value = ''
-  fireChange(org)
-
-  expect(assignee.disabled).toBe(false)
-  expect(assignee.querySelector('[value="U_A1"]').hidden).toBe(false)
-  expect(project.disabled).toBe(true)
 })

@@ -5,3 +5,15 @@ acme:
 globex:
   name: Globex
   creator: two
+
+# Every user owns one of these, created by a User callback — but fixtures bypass callbacks, so the
+# invariant only holds in tests if they are declared here. See User#create_personal_organisation!.
+personal_one:
+  name: Personal
+  creator: one
+  personal: true
+
+personal_two:
+  name: Personal
+  creator: two
+  personal: true

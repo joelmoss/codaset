@@ -88,6 +88,29 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert Organisation.exists?(organisations(:globex).id)
   end
 
+  # There is nothing to manage: the name is fixed and it cannot be deleted, so the pages that do
+  # those things are not reachable for it.
+  test 'edit, update and destroy 404 for the personal organisation' do
+    personal = organisations(:personal_one)
+
+    get edit_organisation_path(personal)
+    assert_response :not_found
+
+    patch organisation_path(personal), params: { organisation: { name: 'Renamed' } }
+    assert_response :not_found
+
+    delete organisation_path(personal)
+    assert_response :not_found
+
+    assert_equal Organisation::PERSONAL_NAME, personal.reload.name
+  end
+
+  test 'show still renders for the personal organisation' do
+    get organisation_path(organisations(:personal_one))
+
+    assert_response :success
+  end
+
   private
 
     # A second organisation the signed-in user belongs to, so cross-org cards clear the tenant
