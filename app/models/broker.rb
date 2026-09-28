@@ -42,6 +42,20 @@ module Broker
                  end
     end
 
+    # Rate-limit counters (eng D12). Production's Rails.cache is Solid Cache, shared by every
+    # container, and it swallows its own errors, so a failing store lets requests through: limits
+    # fail open, where the replay store fails closed.
+    def rate_limit_store = @rate_limit_store ||= Rails.env.test? ? cache : Rails.cache
+
+    INSTALL_STATUS_LIMIT = 30
+
+    # Counts one install-status check for the user and answers whether they are over 30 in the
+    # hour, across codaset.dev and every Mac together (eng R31). Fails open like the other limits.
+    def install_status_limited?(user)
+      count = rate_limit_store.increment("broker:install_status:#{user.id}", 1, expires_in: 1.hour)
+      count.present? && count > INSTALL_STATUS_LIMIT
+    end
+
     def github_app
       config = Rails.configuration.x.github_app
       config = Rails.application.credentials.github_app if config.blank?

@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+module Broker
+  class DevicesControllerTest < ActionDispatch::IntegrationTest
+    setup do
+      @user = users(:one)
+      @verifier = SecureRandom.urlsafe_base64(48)
+      challenge = Base64.urlsafe_encode64(OpenSSL::Digest.digest('SHA256', @verifier),
+                                          padding: false)
+      @attempt = SignInAttempt.create!(user: @user, login: 'octo', nonce: 'browser-nonce')
+      @code = LoopbackCode.issue!(user_id: @user.id, login: 'octo', code_challenge: challenge,
+                                  attempt_id: @attempt.id, device_name: 'Joel’s MacBook Pro')
+      @key = broker_key
+    end
+
+    def redeem(code: @code, verifier: @verifier, key: @key)
+      broker_request(:post, '/broker/devices', key:, params: { code:, code_verifier: verifier })
+    end
+
+    test 'redeeming the loopback code registers the signing key as a device' do
+      redeem
+
+      assert_response :created
+      device = Device.find(response.parsed_body['device_id'])
+
+      assert_equal [@user, 'Joel’s MacBook Pro'], [device.user, device.name]
+      assert_equal Proof.thumbprint(broker_jwk(@key)), device.jwk_thumbprint
+      assert_predicate SignInAttempt.find(@attempt.id), :redeemed?
+    end
+
+    test 'a code works once' do
+      redeem
+      redeem(key: broker_key)
+
+      assert_response :unauthorized
+      assert_equal 'invalid_code', response.parsed_body['error']
+    end
+
+    test 'a code older than 60 seconds is refused' do
+      travel 61.seconds do
+        redeem
+      end
+
+      assert_response :unauthorized
+    end
+
+    test 'a wrong PKCE verifier is refused and fails the attempt' do
+      redeem(verifier: SecureRandom.urlsafe_base64(48))
+
+      assert_response :unauthorized
+      assert_equal 0, Device.count
+      assert_predicate SignInAttempt.find(@attempt.id), :failed?
+    end
+
+    test 'complete marks the attempt completed; a later failure cannot undo it' do
+      redeem
+      broker_request(:post, "/broker/sign-in-attempts/#{@attempt.id}/complete", key: @key)
+
+      assert_response :success
+      attempt = SignInAttempt.find(@attempt.id)
+
+      assert_predicate attempt, :completed?
+      assert_nil attempt.fail!(:expired)
+      assert_predicate SignInAttempt.find(@attempt.id), :completed?
+    end
+
+    test "complete refuses another user's attempt" do
+      other = SignInAttempt.create!(user: users(:two), login: 'x', nonce: 'n')
+      redeem
+      broker_request(:post, "/broker/sign-in-attempts/#{other.id}/complete", key: @key)
+
+      assert_response :not_found
+    end
+  end
+end

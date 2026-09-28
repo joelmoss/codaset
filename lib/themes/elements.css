@@ -458,6 +458,29 @@ a[data-variant-button]:hover {
   text-decoration: none;
 }
 
+/* Variants, by attribute rather than class. `danger` is for destructive actions; `quiet` is an
+   outlined secondary button, the reset button's look for a button that is not a reset. */
+button[data-variant="danger"] {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+button[data-variant="quiet"] {
+  background: transparent;
+  color: var(--text-1);
+  border: 1px solid var(--line-2);
+  box-shadow: none;
+}
+
+/* Finger-sized targets on touch screens. */
+@media (pointer: coarse) {
+  button,
+  input[type="submit"],
+  a[data-variant-button] {
+    min-height: 44px;
+  }
+}
+
 form[data-as="link"] {
   display: inline;
 }

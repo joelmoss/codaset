@@ -33,7 +33,10 @@ class WorkroomGrant < ApplicationRecord
 
   scope :open, -> { where(state: OPEN_STATES) }
 
-  STATES.each { |name| define_method(:"#{name}?") { state == name } }
+  STATES.each do |name|
+    scope name, -> { where(state: name) }
+    define_method(:"#{name}?") { state == name }
+  end
 
   def ended? = cancelled? || withdrawn?
 
