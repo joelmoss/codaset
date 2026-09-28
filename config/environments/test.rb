@@ -52,4 +52,17 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # Fixed Active Record Encryption keys, so the Workroom broker's encrypted tokens work in tests.
+  # Production reads its keys from the `active_record_encryption` credentials.
+  config.active_record.encryption.primary_key = 'test-primary-key-00000000000000000000'
+  config.active_record.encryption.deterministic_key = 'test-deterministic-key-0000000000000'
+  config.active_record.encryption.key_derivation_salt = 'test-key-derivation-salt-00000000000'
+
+  # A stand-in Workroom GitHub App. Its private key is generated per run: nothing in the suite
+  # talks to real GitHub (WebMock), and the opt-in live test brings its own App.
+  config.x.github_app = {
+    app_id: '1000001', client_id: 'Iv1.testclientid', client_secret: 'test-client-secret',
+    private_key: OpenSSL::PKey::RSA.new(2048).to_pem, slug: 'workroom-test'
+  }
 end
