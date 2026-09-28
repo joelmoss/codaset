@@ -85,4 +85,23 @@ class IssuedTokenTest < ActiveSupport::TestCase
     assert_not IssuedToken.exists?(expired.id)
     assert IssuedToken.exists?(live.id)
   end
+
+  test 'revoke_all! revokes live tokens, skips expired ones, and counts failures' do
+    live = issue_token(@grant)
+    already = issue_token(@grant, revoked_at: 1.minute.ago)
+    expired = issue_token(@grant, expires_at: 1.minute.ago)
+    stub_revoke
+
+    assert_equal [1, 0], IssuedToken.revoke_all!
+    assert_predicate live.reload, :revoked?
+    assert_equal already.revoked_at.to_i, already.reload.revoked_at.to_i
+    assert_nil expired.reload.revoked_at
+  end
+
+  test 'revoke_all! reports a GitHub failure' do
+    issue_token(@grant)
+    stub_revoke(status: 502)
+
+    assert_equal [0, 1], IssuedToken.revoke_all!
+  end
 end

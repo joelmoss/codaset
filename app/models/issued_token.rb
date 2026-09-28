@@ -67,6 +67,21 @@ class IssuedToken < ApplicationRecord
     where(workroom_grant: grant).expired(now).delete_all
   end
 
+  # Rollback (eng R28, R32): revokes every unexpired, unrevoked token directly, one GitHub call
+  # each. Returns [revoked, failed]. The runbook runs it after reverting the deploy, from the
+  # pre-revert commit, so no broker route is left to mint a new token meanwhile.
+  def self.revoke_all!(now = Time.current)
+    revoked = failed = 0
+    unrevoked.unexpired(now).find_each do |token|
+      token.revoke!(now:)
+      revoked += 1
+    rescue GithubApp::Error => e
+      failed += 1
+      Rails.logger.error("[broker] rollback revoke failed for issued_token=#{token.id}: #{e.class}")
+    end
+    [revoked, failed]
+  end
+
   def revoked? = revoked_at.present?
 
   # Revokes this token at GitHub. 204 (revoked now) and 401 (already revoked or expired) both
