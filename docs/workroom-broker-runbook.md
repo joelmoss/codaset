@@ -1,0 +1,81 @@
+# Workroom broker runbook
+
+The Workroom credential broker (joelmoss/workroom#250, codaset#40) lets remote Workroom workrooms
+fetch and push to GitHub while the user's laptop is closed. It holds each user's GitHub App user
+token and mints one-hour installation tokens, scoped to one repository, for the agent on the
+remote machine. This page covers setting it up and what to do when something goes wrong.
+
+## Moving parts
+
+- **Workroom GitHub App**: repository permissions `contents: write` and `workflows: write`, account
+  permission "email addresses: read", "Expire user authorization tokens" on. Named "Workroom"
+  with the Workroom square mark; callback URL `https://codaset.dev/workroom/sign-in/callback`.
+- **Secrets** (Rails credentials): `github_app` (`app_id`, `client_id`, `client_secret`,
+  `private_key`, `slug`) and `active_record_encryption` (`primary_key`, `deterministic_key`,
+  `key_derivation_salt`; generate with `bin/rails db:encryption:init`). `smtp` for the
+  account-link email. A missing broker secret makes every broker endpoint answer 503
+  `broker_unavailable` naming it; the rest of the site is unaffected.
+- **Solid Cache** (`solid_cache_entries`, primary database): proof replay ids (fail closed),
+  rate limits (fail open), sign-in attempts and loopback codes.
+- **Sidekiq**: `RevokeIssuedTokenJob`, `SuspendUserGrantsJob`, `ResumeSuspendedGrantsJob`.
+- **Tables**: `github_identities`, `devices`, `workroom_grants`, `issued_tokens`, `broker_events`.
+
+## Deploying
+
+Credentials first, then migrations, then code. There is no feature flag: broker routes answer as
+soon as the code is live. After deploying: `/up`, `/workroom`, `/install/<your org>`, then a
+sign-in from a Nightly Workroom build and a mint from a test workroom.
+
+## Rolling back
+
+1. Revert the deploy. The reverted app has no broker routes, so nothing can mint a new token.
+2. From a checkout of the **pre-revert** commit, with production credentials and database access,
+   run `bin/rails workroom_broker:revoke_all_tokens`. It revokes every unexpired issued token at
+   GitHub and exits non-zero if any revocation failed; re-run it until it succeeds.
+
+Tokens left unrevoked expire within an hour regardless. The tables stay; redeploy when fixed.
+
+## Rotating the App's private key
+
+Generate a new key in the App's settings (GitHub allows several at once), put it in the
+`github_app.private_key` credential, deploy, confirm a mint works, then delete the old key in
+GitHub. Issued tokens and user tokens are unaffected.
+
+## GitHub is down
+
+Mints fail with `github_unavailable` (503); the agent's git helper keeps the token it has until it
+expires, so pushes continue for up to an hour. Push re-checks that fail transiently keep the last
+answer, so no grant is withdrawn because GitHub was unreachable. Revocations retry in Sidekiq and
+are re-queued by later broker requests.
+
+## Sidekiq backlog or Redis down
+
+Revocations wait. Each broker request claims up to 20 due revocations and re-queues them, once
+per token every five minutes. A token nobody revokes still dies within the hour.
+
+## "My remote workroom can't push"
+
+1. Find the user and their grants: `User.find_by(email_address:).workroom_grants`.
+2. Read the grant's `state` and `state_reason`:
+   - `suspended` / `sign_in`: the user's GitHub access died (they revoked the App, or the refresh
+     token was rejected). They sign in again from Workroom; their grants resume if they can
+     still push.
+   - `suspended` / `app_not_installed`: the App was removed from the repository's owner, or the
+     repository was deselected (or deleted). An org admin reinstalls it via
+     `https://codaset.dev/install/<owner>`; the next mint recovers.
+   - `withdrawn` / `no_push_access`: the user can no longer push. Final; the workroom needs a new
+     grant once access is restored.
+   - `cancelled`: the workroom was destroyed, its Mac was cut off (`device_removed`), or the
+     enrolment code expired (`code_expired`).
+3. `BrokerEvent.where(workroom_grant_id:).order(:created_at)` shows who did what and when.
+4. Logs: every broker request logs one `[broker]` line with the action, status, outcome, device,
+   grant and request id.
+5. Orgs with an IP allow list answer `ip_allow_list`: not supported yet.
+
+## Live test
+
+`test/integration/github_app_live_test.rb` proves the GitHub assumptions against a real test App
+(token scope, read-only tokens, workflow files, revocation, the repository-access 422, the push
+check). Set the `GITHUB_APP_LIVE_*` variables listed at the top of that file and run it with
+`bin/dev test test/integration/github_app_live_test.rb`. It creates and deletes a branch and a
+workflow file in repository A, so point it at throwaway repositories.
