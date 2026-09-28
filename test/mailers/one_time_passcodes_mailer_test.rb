@@ -9,6 +9,7 @@ class OneTimePasscodesMailerTest < ActionMailer::TestCase
     mail = OneTimePasscodesMailer.sign_in(otp, encrypted_code)
 
     assert_equal ['person@example.com'], mail.to
+    assert_equal ['no-reply@codaset.dev'], mail.from
     assert_equal 'Your sign-in code', mail.subject
     assert_includes mail.html_part.body.to_s, '123456'
     assert_includes mail.html_part.body.to_s, '/session/verify/'

@@ -2,8 +2,6 @@
 
 # Mail for the Workroom credential broker.
 class WorkroomMailer < ApplicationMailer
-  default from: 'Codaset <no-reply@codaset.dev>'
-
   # The account-link code (eng D8): the GitHub account's verified email already has a Codaset
   # account, so linking the two needs this code. Code only: there is no magic link, because the
   # link step is one browser's session. The code arrives encrypted: a queued mail cannot carry the
