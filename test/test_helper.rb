@@ -12,6 +12,7 @@ WithModel.runner = :minitest
 
 require_relative 'test_helpers/session_test_helper'
 require_relative 'test_helpers/card_position_test_helper'
+require_relative 'test_helpers/broker_test_helper'
 
 module ActiveSupport
   class TestCase
@@ -29,6 +30,7 @@ module ActiveSupport
     teardown do
       Sync::Buffer.discard!
       Sync::Store.clear!
+      Broker.cache.clear
     end
 
     class << self
