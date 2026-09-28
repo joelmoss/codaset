@@ -63,6 +63,13 @@ en:
             base:
               system_pipeline_immutable: "the built-in pipelines cannot be changed"
 
+  workroom:
+    account:
+      remove_device:
+        already_removed: "That Mac is already removed."
+        signed_out: "%{name} is signed out."
+        cut_off: "%{name} is signed out, and its remote workrooms are being cut off from GitHub."
+
   authentication:
     code_sent: "We emailed you a sign-in code."
     invalid_code: "That sign-in code is invalid or expired. Try again."

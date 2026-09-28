@@ -101,6 +101,9 @@
   --st-paused: light-dark(#5b6b86, #98a6c0);
 
   --danger: light-dark(#b91c1c, #f06464);
+  /* Text on --danger: white in light mode (about 6.5:1), near-black in dark mode, where white on
+     #f06464 is only about 3.1:1. */
+  --on-danger: light-dark(#ffffff, #0b0b0e);
   --overlay: light-dark(rgba(20, 18, 12, 0.45), rgba(0, 0, 0, 0.6));
 
   --shadow-card-light:

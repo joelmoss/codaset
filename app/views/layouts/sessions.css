@@ -1,7 +1,9 @@
 main {
   max-width: 600px;
   margin: 0 auto;
-  height: 100vh;
+  /* At least one screen tall, not exactly: taller content scrolls instead of being clipped
+     top and bottom by the centring. */
+  min-height: 100vh;
   display: flex;
   align-items: center;
 
@@ -10,8 +12,11 @@ main {
     gap: 3em;
     width: 100%;
 
-    @media (max-width: 425px) {
-      gap: 1em;
+    /* On narrow screens the mark sits above the content, not beside it, so the content gets the
+       full width. */
+    @media (max-width: 599px) {
+      flex-direction: column;
+      gap: 1.5rem;
     }
 
     div:last-child {
@@ -26,4 +31,8 @@ h1 {
 
 .mark {
   height: 60px;
+
+  @media (max-width: 599px) {
+    height: 40px;
+  }
 }
