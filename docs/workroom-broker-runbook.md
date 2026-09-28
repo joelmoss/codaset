@@ -13,7 +13,8 @@ remote machine. This page covers setting it up and what to do when something goe
 - **Secrets** (Rails credentials): `github_app` (`app_id`, `client_id`, `client_secret`,
   `private_key`, `slug`) and `active_record_encryption` (`primary_key`, `deterministic_key`,
   `key_derivation_salt`; generate with `bin/rails db:encryption:init`). `smtp` for the
-  account-link email. A missing broker secret makes every broker endpoint answer 503
+  account-link email, sent through Resend: `address: smtp.resend.com`, `port: 587`,
+  `user_name: resend`, `password:` a Resend API key; codaset.dev must be verified in Resend. A missing broker secret makes every broker endpoint answer 503
   `broker_unavailable` naming it; the rest of the site is unaffected.
 - **Solid Cache** (`solid_cache_entries`, primary database): proof replay ids (fail closed),
   rate limits (fail open), sign-in attempts and loopback codes.
