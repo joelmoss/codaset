@@ -26,10 +26,21 @@ module Broker
   end
 
   class << self
-    # Replay ids and rate limits. Production's Rails.cache is Solid Cache, shared by every
-    # container. Tests get a real store of their own, because the test environment's Rails.cache
-    # is a null store, which would make every proof look fresh and every limit unreachable.
-    def cache = @cache ||= Rails.env.test? ? ActiveSupport::Cache::MemoryStore.new : Rails.cache
+    # Replay ids, rate limits, sign-in attempts and loopback codes. In production a Solid Cache
+    # store of its own (same table as Rails.cache, `broker` namespace) whose errors raise: Rails'
+    # cache stores swallow failures and answer "not written", which a replay check would read as
+    # a replay, and the broker must fail closed with a 503 instead (eng D24). Development shares
+    # the memory store; tests get a real store because the test Rails.cache is a null store.
+    def cache
+      @cache ||= if Rails.env.production?
+                   ActiveSupport::Cache::SolidCacheStore.new(
+                     namespace: 'broker', error_handler: ->(exception:, **) { raise exception }
+                   )
+                 elsif Rails.env.test? then ActiveSupport::Cache::MemoryStore.new
+                 else
+                   Rails.cache
+                 end
+    end
 
     def github_app
       config = Rails.configuration.x.github_app
