@@ -63,4 +63,5 @@ recognise what they were told about.
 
 - Codaset: `public/images/mark.svg` (favicons are generated from it by `rake favicons`).
 - Workroom: `Pages::Workroom::BrandMark` (SVG) and `public/images/workroom-logo.png` (wordmark,
-  348×100). The Workroom GitHub App's logo is a square export of the BrandMark.
+  348×100). The Workroom GitHub App's logo is `public/images/workroom-app-logo.png`, a 512×512
+  export of the BrandMark (yellow on black).

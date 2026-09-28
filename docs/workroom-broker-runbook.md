@@ -9,7 +9,7 @@ remote machine. This page covers setting it up and what to do when something goe
 
 - **Workroom GitHub App**: repository permissions `contents: write` and `workflows: write`, account
   permission "email addresses: read", "Expire user authorization tokens" on. Named "Workroom"
-  with the Workroom square mark; callback URL `https://codaset.dev/workroom/sign-in/callback`.
+  with `public/images/workroom-app-logo.png` as its logo; callback URL `https://codaset.dev/workroom/sign-in/callback`.
 - **Secrets** (Rails credentials): `github_app` (`app_id`, `client_id`, `client_secret`,
   `private_key`, `slug`) and `active_record_encryption` (`primary_key`, `deterministic_key`,
   `key_derivation_salt`; generate with `bin/rails db:encryption:init`). `smtp` for the
