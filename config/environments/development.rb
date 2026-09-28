@@ -33,6 +33,10 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
+  # Development never sends real mail: deliveries are off, and the method is :test rather than the
+  # default :smtp, so turning deliveries on still sends nothing. LetterThief (/letter_thief)
+  # captures every message through its observer either way. Only production.rb configures SMTP.
+  config.action_mailer.delivery_method = :test
   config.action_mailer.perform_deliveries = false
   config.action_mailer.raise_delivery_errors = true
 
