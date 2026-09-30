@@ -42,6 +42,22 @@ module Broker
                  end
     end
 
+    # Writes `key` unless it exists, and answers whether this call wrote it: the replay check for
+    # proof jtis and one-time codes. Solid Cache's own unless_exist is not atomic: it SELECTs the
+    # row FOR UPDATE, which locks nothing while the row does not exist, then upserts, so two first
+    # writers both win. A transaction-scoped advisory lock on the key serializes them; it is
+    # database-wide, so it holds whichever connection the store writes on.
+    def write_once(key, expires_in:, cache: self.cache)
+      ActiveRecord::Base.transaction do
+        ActiveRecord::Base.connection.select_value(
+          ActiveRecord::Base.sanitize_sql_array(
+            ['SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', key]
+          )
+        )
+        cache.write(key, true, expires_in:, unless_exist: true)
+      end
+    end
+
     # Rate-limit counters (eng D12). Production's Rails.cache is Solid Cache, shared by every
     # container, and it swallows its own errors, so a failing store lets requests through: limits
     # fail open, where the replay store fails closed.
@@ -54,6 +70,18 @@ module Broker
     def install_status_limited?(user)
       count = rate_limit_store.increment("broker:install_status:#{user.id}", 1, expires_in: 1.hour)
       count.present? && count > INSTALL_STATUS_LIMIT
+    end
+
+    ACCOUNT_LINK_CODES = 3
+
+    # Counts one account-link code for `email` and answers whether that is over three in 15
+    # minutes, across new links and resends. Each code takes five guesses, so this caps guesses at
+    # an address as the email sign-in does (OneTimePasscodesController). Fails open like the other
+    # limits.
+    def account_link_code_limited?(email)
+      key = "broker:account_link:#{OpenSSL::Digest.hexdigest('SHA256', email.to_s.downcase)}"
+      count = rate_limit_store.increment(key, 1, expires_in: 15.minutes)
+      count.present? && count > ACCOUNT_LINK_CODES
     end
 
     def github_app

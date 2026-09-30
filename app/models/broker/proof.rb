@@ -101,8 +101,8 @@ module Broker
       end
 
       def remember_jti!(cache)
-        stored = cache.write("broker:jti:#{@thumbprint}:#{@claims['jti']}", true,
-                             expires_in: REPLAY_TTL, unless_exist: true)
+        stored = Broker.write_once("broker:jti:#{@thumbprint}:#{@claims['jti']}",
+                                   expires_in: REPLAY_TTL, cache:)
         raise Replayed, 'proof jti was already used' if !stored
       rescue Replayed
         raise

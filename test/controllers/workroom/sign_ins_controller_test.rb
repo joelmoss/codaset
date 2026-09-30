@@ -104,6 +104,24 @@ module Workroom
       assert_nil users(:one).reload.github_identity
     end
 
+    # Each code allows five guesses, so codes per address are capped as the email sign-in caps them.
+    test 'a fourth account-link code for one address within 15 minutes is refused' do
+      stub_github_user(email: users(:one).email_address)
+      3.times do
+        get workroom_sign_in_callback_path(code: 'abc', state: start(flow: 'web'))
+
+        assert_redirected_to workroom_account_link_path
+      end
+
+      assert_no_emails do
+        perform_enqueued_jobs do
+          get workroom_sign_in_callback_path(code: 'abc', state: start(flow: 'web'))
+        end
+      end
+      assert_response :too_many_requests
+      assert_select 'h1', 'Too many attempts'
+    end
+
     test 'an account linked to another GitHub user is refused without naming it' do
       broker_identity(users(:one), github_user_id: 1, login: 'someone-else')
       state = start(flow: 'web')

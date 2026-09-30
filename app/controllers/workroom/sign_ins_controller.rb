@@ -96,6 +96,10 @@ module Workroom
       end
 
       def begin_account_link(result, pending)
+        if Broker.account_link_code_limited?(result.user.email_address)
+          return render_outcome(:rate_limited, flow: pending['flow'], status: :too_many_requests)
+        end
+
         otp = OneTimePasscode.generate_for(email_address: result.user.email_address, request:)
         WorkroomMailer.account_link_code(otp, OneTimePasscode.encrypt_code(otp.code),
                                          login: result.login).deliver_later

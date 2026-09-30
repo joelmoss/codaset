@@ -52,11 +52,13 @@ class IssuedToken < ApplicationRecord
     ids
   end
 
-  # Enqueue failures (Redis down) are logged, not raised: the token stays marked and the next
-  # sweep re-queues it.
+  # Each queued job stamps `revoke_enqueued_at`, so a sweep leaves it alone for five minutes rather
+  # than queueing a second job while the first is still waiting or retrying. Enqueue failures
+  # (Redis down) are logged, not raised: the token stays marked and the next sweep re-queues it.
   def self.enqueue_revocations(ids)
     ids.each do |id|
       RevokeIssuedTokenJob.perform_later(id)
+      find_by(id:)&.update!(revoke_enqueued_at: Time.current)
     rescue StandardError => e
       Rails.logger.warn("[broker] revocation enqueue failed for issued_token=#{id}: #{e.class}")
     end

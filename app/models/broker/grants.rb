@@ -18,10 +18,16 @@ module Broker
         repository = user_repository!(device.user, full_name, need: :push)
         ensure_covered!(installation_id, repository)
 
-        grant, code = WorkroomGrant.create_with_code!(
-          user: device.user, device:, workroom_id:, repository_id: repository[:id],
-          repository_full_name: repository[:full_name], installation_id:
-        )
+        # Under the device's lock, which `Device#remove!` holds while it cancels the Mac's grants:
+        # a Mac cut off while the GitHub checks above ran gets no grant.
+        grant, code = device.with_lock do
+          raise Refusal, :unknown_key if device.removed?
+
+          WorkroomGrant.create_with_code!(
+            user: device.user, device:, workroom_id:, repository_id: repository[:id],
+            repository_full_name: repository[:full_name], installation_id:
+          )
+        end
         BrokerEvent.record!('grant.created', user_id: grant.user_id, device_id: device.id,
                                              workroom_grant_id: grant.id)
         [grant, code]
@@ -39,6 +45,9 @@ module Broker
         raise refusal if refusal.is_a?(Refusal)
 
         grant
+      rescue ActiveRecord::RecordNotUnique
+        # The same key enrolling with two codes at once: the unique thumbprint index decides.
+        raise Refusal.new(:invalid_request, 'This key is already enrolled')
       end
 
       def cancel!(user:, grant_id:, now: Time.current)

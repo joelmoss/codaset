@@ -12,10 +12,12 @@ class ResumeSuspendedGrantsJob < ApplicationJob
 
     WorkroomGrant.where(user_id:, state: 'suspended', state_reason: 'sign_in').order(:id)
                  .find_each do |grant|
+      # Outside the grant's lock, as a mint does (`Broker::Access.user_token`).
+      credentials = Broker::Access.user_token(grant)
       grant.with_lock do
         next if !grant.suspended?
 
-        Broker::Access.apply(grant, Broker::Access.recheck(grant))
+        Broker::Access.apply(grant, Broker::Access.recheck(grant, credentials))
       end
     end
   end

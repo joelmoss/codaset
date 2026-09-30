@@ -190,6 +190,18 @@ module Broker
       assert_equal 100, grant.reload.installation_id
     end
 
+    test 'GitHub failing the installation re-lookup answers github_unavailable' do
+      enrolled_grant
+      stub_user_repository(push: true)
+      stub_mint(status: 404, body: { message: 'Not Found' })
+      stub_request(:get, "#{GITHUB_API}/repos/acme/api/installation").to_return(status: 503)
+
+      broker_request(:post, '/broker/tokens', key: @agent_key)
+
+      assert_response :service_unavailable
+      assert_equal 'github_unavailable', response.parsed_body['error']
+    end
+
     test 'cancelled and withdrawn grants never mint' do
       enrolled_grant(state: 'cancelled')
 

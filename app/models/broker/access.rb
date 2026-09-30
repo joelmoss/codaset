@@ -26,28 +26,49 @@ module Broker
       # or suspension is never rolled back by the refusal that reports it.
       def mint!(grant, now: Time.current)
         suspend_user = nil
+        credentials = user_token(grant)
         result = grant.with_lock do
           next refusal_for_state(grant) if refusal_for_state(grant)
 
-          outcome = recheck(grant)
+          outcome = recheck(grant, credentials)
           suspend_user = outcome[:suspend_user]
           apply(grant, outcome, now:) || issue(grant, now:)
         end
         raise result if result.is_a?(Refusal)
 
+        housekeeping!(now)
         result
       ensure
         enqueue_user_suspension(grant.user_id, suspend_user) if suspend_user
       end
 
-      # The re-check alone. Returns an outcome hash: { ok: }, { keep: }, { withdraw: reason },
-      # { suspend: reason } or { refuse: code }, plus `suspend_user: generation` when the user's
-      # GitHub access is dead. Callers hold the grant's lock.
-      def recheck(grant)
+      # The user's GitHub token for a re-check: `[identity, token]`, or the outcome hash to apply
+      # when there is none. Called before taking the grant's lock: a refresh holds the identity's
+      # row lock (single-flight, eng R6), and inside the grant's transaction that lock, with its
+      # 5 s lock_timeout, would last until the mint commits and stall the user's other mints.
+      def user_token(grant)
         identity = grant.user.github_identity
         return { refuse: :sign_in_required } if identity.nil?
 
-        push_check(grant, identity)
+        generation = identity.token_generation
+        [identity, GithubApp.user_token_for(identity)]
+      rescue GithubApp::RefreshRejected
+        { suspend_user: generation, refuse: :sign_in_required }
+      rescue GithubApp::Unauthorized
+        { suspend_user: identity.reload.token_generation, refuse: :sign_in_required }
+      rescue GithubApp::Error
+        { keep: true }
+      end
+
+      # The re-check alone, with `credentials` from `user_token`. Returns an outcome hash:
+      # { ok: }, { keep: }, { withdraw: reason }, { suspend: reason } or { refuse: code }, plus
+      # `suspend_user: generation` when the user's GitHub access is dead. Callers hold the grant's
+      # lock.
+      def recheck(grant, credentials)
+        return credentials if credentials.is_a?(Hash)
+
+        identity, token = credentials
+        push_check(grant, identity, token)
       end
 
       # Moves a grant per a re-check outcome. Returns the Refusal to report, or nil when the grant
@@ -86,17 +107,15 @@ module Broker
 
         def app_suspended?(grant) = grant.suspended? && grant.state_reason == 'app_not_installed'
 
-        def push_check(grant, identity, retried: false)
+        def push_check(grant, identity, token, retried: false)
           generation = identity.token_generation
-          token = GithubApp.user_token_for(identity)
           repository = GithubApp.user_repository(token, grant.repository_id)
           repository[:push] ? { ok: true } : { withdraw: 'no_push_access' }
-        rescue GithubApp::RefreshRejected
-          { suspend_user: generation, refuse: :sign_in_required }
         rescue GithubApp::Unauthorized
           identity.reload
+          # Another request refreshed the pair since this token was read, and stored the new one.
           if !retried && identity.token_generation != generation
-            return push_check(grant, identity, retried: true)
+            return push_check(grant, identity, identity.access_token, retried: true)
           end
 
           { suspend_user: identity.token_generation, refuse: :sign_in_required }
@@ -119,16 +138,14 @@ module Broker
           { keep: true }
         end
 
-        # Mints, stores the token before returning it (eng D21), and tidies up after itself: the
-        # grant's expired tokens, expired pending grants and old audit rows (no scheduler, eng D16).
-        # Returns Minted, or the Refusal to report.
+        # Mints, stores the token before returning it (eng D21), and deletes the grant's expired
+        # tokens. Returns Minted, or the Refusal to report.
         def issue(grant, now:)
           token = installation_token(grant, now:)
           return token if token.is_a?(Refusal)
 
           grant.issued_tokens.create!(token: token.token, expires_at: token.expires_at)
           IssuedToken.purge_expired_for!(grant, now)
-          housekeeping!(now)
           Minted.new(token: token.token, expires_at: token.expires_at)
         end
 
@@ -140,6 +157,7 @@ module Broker
           return suspend_app(grant, now) if retried
 
           installation_id = re_resolve_installation(grant)
+          return installation_id if installation_id.is_a?(Refusal)
           return suspend_app(grant, now) if [nil, grant.installation_id].include?(installation_id)
 
           grant.update!(installation_id:)
@@ -150,10 +168,16 @@ module Broker
           Refusal.new(:github_unavailable)
         end
 
+        # Called from inside `installation_token`'s rescue, where that method's other rescues do not
+        # apply, so it maps GitHub's failures to refusals itself.
         def re_resolve_installation(grant)
           GithubApp.installation_id_for(grant.repository_full_name)
         rescue GithubApp::NotFound
           nil
+        rescue GithubApp::IpAllowList
+          Refusal.new(:ip_allow_list)
+        rescue GithubApp::Error
+          Refusal.new(:github_unavailable)
         end
 
         def suspend_app(grant, now)
@@ -161,6 +185,9 @@ module Broker
           Refusal.app_not_installed(grant.repository_full_name)
         end
 
+        # Cancels expired pending grants and deletes old audit rows (no scheduler, eng D16). Runs
+        # after the mint releases its grant's lock, since it takes other grants' locks, and never
+        # fails a mint whose token is already stored.
         def housekeeping!(now)
           WorkroomGrant.pending.where(enrolment_code_expires_at: ...now).find_each do |pending|
             pending.with_lock do
@@ -168,6 +195,8 @@ module Broker
             end
           end
           BrokerEvent.purge_old!(now)
+        rescue StandardError => e
+          Rails.logger.warn("[broker] housekeeping failed: #{e.class}")
         end
 
         def enqueue_user_suspension(user_id, generation)
