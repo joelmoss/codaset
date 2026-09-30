@@ -48,6 +48,16 @@ class IssuedTokenTest < ActiveSupport::TestCase
     assert_predicate token.reload, :revoked?
   end
 
+  test 'a revocation queued when its grant ends is not queued again by the next sweep' do
+    token = issue_token(@grant)
+
+    assert_enqueued_jobs 1, only: RevokeIssuedTokenJob do
+      @grant.with_lock { @grant.transition!('cancelled', 'workroom_destroyed') }
+    end
+    assert_not_nil token.reload.revoke_enqueued_at
+    assert_empty IssuedToken.sweep!(2.minutes.from_now)
+  end
+
   test 'sweep! re-queues due revocations older than a minute, once per five minutes' do
     due = issue_token(@grant, revoke_requested_at: 2.minutes.ago)
     issue_token(@grant, revoke_requested_at: 10.seconds.ago)

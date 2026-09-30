@@ -18,13 +18,14 @@ module Broker
     end
 
     # Takes the code once. Returns its payload, or nil if it is unknown, expired or already used.
-    # The "used" marker is written with unless_exist, so two concurrent redemptions cannot both win.
+    # The "used" marker is written once (`Broker.write_once`), so two concurrent redemptions cannot
+    # both win.
     def self.take(code)
       return if code.blank?
 
       data = Broker.cache.read(key(code))
       return if data.nil?
-      return if !Broker.cache.write("#{key(code)}:used", true, expires_in: TTL, unless_exist: true)
+      return if !Broker.write_once("#{key(code)}:used", expires_in: TTL)
 
       Broker.cache.delete(key(code))
       Payload.new(**data.symbolize_keys)

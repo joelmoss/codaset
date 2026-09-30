@@ -30,6 +30,29 @@ class BrokerJobsTest < ActiveSupport::TestCase
     assert_predicate grant.reload, :live?
   end
 
+  test 'SuspendUserGrantsJob stops at a sign-in that lands while it runs' do
+    first = broker_grant(device: @device)
+    second = broker_grant(device: @device)
+    generation = @identity.token_generation
+    identity_id = @identity.id
+    # The first suspension's audit row stands in for a sign-in landing mid-run.
+    original = BrokerEvent.method(:record!)
+    BrokerEvent.define_singleton_method(:record!) do |*args, **kwargs|
+      original.call(*args, **kwargs).tap do
+        GithubIdentity.find(identity_id).update!(token_generation: generation + 1)
+      end
+    end
+    begin
+      SuspendUserGrantsJob.perform_now(@device.user_id, generation)
+    ensure
+      BrokerEvent.define_singleton_method(:record!, original)
+    end
+
+    states = [first, second].sort_by(&:id).map { it.reload.state }
+
+    assert_equal %w[suspended live], states
+  end
+
   test 'ResumeSuspendedGrantsJob resumes grants that still pass and withdraws the rest' do
     ok = broker_grant(device: @device, state: 'suspended', state_reason: 'sign_in',
                       repository_id: 1)
@@ -68,7 +91,8 @@ class BrokerJobsTest < ActiveSupport::TestCase
       end
     end
 
-    outcome = grant.with_lock { Broker::Access.recheck(grant) }
+    credentials = Broker::Access.user_token(grant)
+    outcome = grant.with_lock { Broker::Access.recheck(grant, credentials) }
 
     assert_equal({ ok: true }, outcome)
     assert_equal 2, calls
@@ -79,7 +103,8 @@ class BrokerJobsTest < ActiveSupport::TestCase
     stub_request(:get,
                  "#{GITHUB_API}/repositories/4242").to_return(github_error(401, 'Bad credentials'))
 
-    outcome = grant.with_lock { Broker::Access.recheck(grant) }
+    credentials = Broker::Access.user_token(grant)
+    outcome = grant.with_lock { Broker::Access.recheck(grant, credentials) }
 
     assert_equal({ suspend_user: @identity.token_generation, refuse: :sign_in_required }, outcome)
   end
