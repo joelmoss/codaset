@@ -14,6 +14,11 @@ Rails.application.configure do
   # Full error reports are disabled.
   config.consider_all_requests_local = false
 
+  # Refuse to boot without RAILS_MASTER_KEY. Without this, a missing key leaves every credential
+  # blank and the app boots anyway: Workroom sign-in, SMTP and the Sidekiq login all failed
+  # silently in production until the key was set in Hatchbox.
+  config.require_master_key = true
+
   # Turn on fragment caching in view templates.
   config.action_controller.perform_caching = true
 
