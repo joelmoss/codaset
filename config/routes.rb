@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'sidekiq/web'
+
 Rails.application.routes.draw do
   if Rails.env.development?
     mount LetterThief::Engine => '/letter_thief'
@@ -9,6 +11,16 @@ Rails.application.routes.draw do
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise
   # 500. Can be used by load balancers and uptime monitors to verify that the app is live.
   get 'up' => 'rails/health#show', as: :rails_health_check
+
+  # Sidekiq's dashboard, behind HTTP Basic auth and outside the WIP gate, because production runs
+  # without WIP. The login lives under `sidekiq_web` (username, password) in the credentials; with
+  # no password set, every request is refused.
+  mount(Rack::Auth::Basic.new(Sidekiq::Web, 'Sidekiq') do |username, password|
+    expected = Rails.application.credentials.sidekiq_web || {}
+    expected[:password].present? &&
+      (ActiveSupport::SecurityUtils.secure_compare(username, expected[:username].to_s) &
+       ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
+  end => '/sidekiq')
 
   get 'workroom' => 'pages#workroom'
 
