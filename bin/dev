@@ -54,11 +54,19 @@ if docker_services && !docker_services.empty? # rubocop:disable Rails/Present
   end
 end
 
-# Puma on 3000 unless `.env.local` says otherwise. `rails_caddy_dev` would pick a free port, and a
-# Debug Workroom build's remote agents reach this server by its Puma port, not through Caddy: their
-# broker proofs are signed for `127.0.0.1:<port>`, and Caddy routes on the Host header
-# (joelmoss/workroom#252). Read here because dotenv never overrides a variable already set.
-ENV['PORT'] ||= Dotenv.parse('.env.local').fetch('PORT', '3000')
+# Puma on 3000 unless `.env.local` says otherwise or 3000 is taken. A Debug Workroom build's remote
+# agents reach this server by its Puma port, not through Caddy: their broker proofs are signed for
+# `127.0.0.1:<port>`, and Caddy routes on the Host header (joelmoss/workroom#252). A second checkout
+# finds 3000 taken and leaves PORT unset, so `rails_caddy_dev` picks a free port as before; only
+# the checkout on 3000 serves Debug Workroom's agents. Read here because dotenv never overrides a
+# variable that is already set.
+ENV['PORT'] ||= Dotenv.parse('.env.local')['PORT'] || begin
+  require 'socket'
+  TCPServer.new('127.0.0.1', 3000).close
+  '3000'
+rescue Errno::EADDRINUSE
+  nil
+end
 
 # `bin/setup` and a bare `bin/dev` both mean "start the server".
 argv = ARGV.empty? ? ['server'] : ARGV
