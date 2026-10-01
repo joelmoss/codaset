@@ -249,6 +249,30 @@ module Broker
       assert_equal 'invalid_proof', response.parsed_body['error']
     end
 
+    test 'a pinned origin refuses a proof signed for the request host' do
+      enrolled_grant
+      Rails.configuration.x.broker_origin = 'https://codaset.dev'
+      broker_request(:post, '/broker/tokens', key: @agent_key)
+
+      assert_response :unauthorized
+      assert_equal 'invalid_proof', response.parsed_body['error']
+    ensure
+      Rails.configuration.x.broker_origin = nil
+    end
+
+    test 'a pinned origin accepts a proof signed for it' do
+      enrolled_grant
+      stub_user_repository(push: true)
+      stub_mint
+      Rails.configuration.x.broker_origin = 'https://codaset.dev'
+      proof = broker_proof(@agent_key, method: 'POST', url: 'https://codaset.dev/broker/tokens')
+      post '/broker/tokens', headers: { 'DPoP' => proof }, as: :json
+
+      assert_response :success
+    ensure
+      Rails.configuration.x.broker_origin = nil
+    end
+
     test 'a missing secret answers 503 naming it' do
       original = Rails.configuration.x.github_app
       Rails.configuration.x.github_app = original.merge(private_key: nil)

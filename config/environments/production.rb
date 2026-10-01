@@ -63,6 +63,9 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: 'codaset.dev' }
 
+  # The only origin Workroom broker proofs are signed for (Broker::BaseController#proof).
+  config.x.broker_origin = 'https://codaset.dev'
+
   # Outgoing SMTP through Resend, from the `smtp` credentials (user_name `resend`, password the API
   # key, address `smtp.resend.com`, port 587); codaset.dev is verified in Resend. Without them
   # mail is not configured, and the one mail codaset.dev can send today (the Workroom account-link
