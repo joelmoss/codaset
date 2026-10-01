@@ -21,6 +21,8 @@ module Broker
     WINDOW = 60.seconds
     REPLAY_TTL = 125.seconds
     JTI_LENGTH = (16..128)
+    # Printable ASCII: a NUL cannot reach the replay store's key, where it would read as an outage.
+    JTI_CHARS = /\A[\x21-\x7e]+\z/
 
     class Invalid < StandardError; end
     class Stale < Invalid; end
@@ -90,7 +92,7 @@ module Broker
         raise Invalid, 'htu does not match' if @claims['htu'] != url
 
         jti = @claims['jti']
-        valid_jti = jti.is_a?(String) && JTI_LENGTH.include?(jti.length)
+        valid_jti = jti.is_a?(String) && JTI_LENGTH.include?(jti.length) && jti.match?(JTI_CHARS)
         raise Invalid, 'jti is missing or malformed' if !valid_jti
       end
 

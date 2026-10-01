@@ -91,6 +91,12 @@ module Broker
       assert verify(broker_proof(broker_key, method: 'POST', url: URL, jti:))
     end
 
+    test 'refuses a jti outside printable ASCII, rather than blaming the replay store' do
+      token = broker_proof(@key, method: 'POST', url: URL, jti: "#{'a' * 16}\u0000")
+
+      assert_raises(Proof::Invalid) { verify(token) }
+    end
+
     test 'a failing replay store fails closed' do
       broken = Object.new
       def broken.write(*, **) = raise(IOError, 'down')

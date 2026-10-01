@@ -49,7 +49,7 @@ module Broker
     # database-wide, so it holds whichever connection the store writes on.
     def write_once(key, expires_in:, cache: self.cache)
       ActiveRecord::Base.transaction do
-        ActiveRecord::Base.connection.select_value(
+        ActiveRecord::Base.connection.execute(
           ActiveRecord::Base.sanitize_sql_array(
             ['SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', key]
           )
