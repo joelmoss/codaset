@@ -48,12 +48,12 @@ module BrokerTestHelper
   # -- Signed requests (integration tests) ------------------------------------------------------
 
   def broker_request(verb, path, key:, params: {}, jti: SecureRandom.hex(16),
-                     iat: Time.current.to_i)
+                     iat: Time.current.to_i, headers: {})
     url = "http://www.example.com#{path.split('?').first}"
     proof = broker_proof(key, method: verb.to_s.upcase, url:, iat:, jti:)
     # GET goes as a plain query: `as: :json` would turn it into a POST with a method override.
     options = verb == :get ? {} : { as: :json }
-    public_send(verb, path, params:, headers: { 'DPoP' => proof }, **options)
+    public_send(verb, path, params:, headers: { 'DPoP' => proof, **headers }, **options)
   end
 
   # -- GitHub stubs ------------------------------------------------------------------------------

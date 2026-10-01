@@ -67,7 +67,11 @@ module Broker
         @current_device ||= Device.active.find_by(jwk_thumbprint: proof.thumbprint).tap do |device|
           raise Refusal, :unknown_key if device.nil?
 
-          device.update!(last_used_at: Time.current) if stale_last_used?(device)
+          # The client changes when the Mac's app updates.
+          client = Device.client_for(request.user_agent)
+          if stale_last_used?(device) || device.client != client
+            device.update!(last_used_at: Time.current, client:)
+          end
         end
       end
 
@@ -83,7 +87,7 @@ module Broker
         Rails.logger.info(
           "[broker] #{controller_name}##{action_name} status=#{response.status} " \
           "outcome=#{@outcome || :ok} device=#{@current_device&.id} grant=#{@current_grant&.id} " \
-          "request_id=#{request.request_id}"
+          "client=#{Device.client_for(request.user_agent).inspect} request_id=#{request.request_id}"
         )
       end
   end

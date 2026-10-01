@@ -18,6 +18,10 @@ remote machine. This page covers setting it up and what to do when something goe
   `broker_unavailable` naming it; the rest of the site is unaffected.
 - **Solid Cache** (`solid_cache_entries`, primary database): proof replay ids (fail closed),
   rate limits (fail open), sign-in attempts and loopback codes.
+- **Client IPs**: per-IP rate limits key on `request.remote_ip`. Behind Cloudflare and Caddy that
+  is the Cloudflare edge unless `CloudflareClientIp` (`config/initializers/cloudflare_client_ip.rb`)
+  takes the visitor from `CF-Connecting-IP`. It holds Cloudflare's published ranges; refresh them
+  from `cloudflare.com/ips-v4` and `ips-v6` when Cloudflare announces a change.
 - **Sidekiq**: `RevokeIssuedTokenJob`, `SuspendUserGrantsJob`, `ResumeSuspendedGrantsJob`.
 - **Tables**: `github_identities`, `devices`, `workroom_grants`, `issued_tokens`, `broker_events`.
 
@@ -70,7 +74,9 @@ per token every five minutes. A token nobody revokes still dies within the hour.
      enrolment code expired (`code_expired`).
 3. `BrokerEvent.where(workroom_grant_id:).order(:created_at)` shows who did what and when.
 4. Logs: every broker request logs one `[broker]` line with the action, status, outcome, device,
-   grant and request id.
+   grant, client and request id. `client` is the User-Agent: a Mac sends
+   `Workroom/<version> (<dev|nightly|release>; build <n>)`, and the account page shows it per Mac
+   (`devices.client`, updated when the app updates).
 5. Orgs with an IP allow list answer `ip_allow_list`: not supported yet.
 
 ## Live test

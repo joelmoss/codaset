@@ -22,7 +22,7 @@ module Workroom
 
     test 'lists Macs with their workroom counts and one Remove button each' do
       sign_in_as(@user)
-      device = broker_device(@user)
+      device = broker_device(@user, client: 'Workroom/2.1.0 (nightly; build 4321)')
       broker_grant(device:)
       broker_grant(device:, state: 'suspended', state_reason: 'sign_in')
 
@@ -30,7 +30,7 @@ module Workroom
 
       assert_select 'h1', 'Workroom access'
       assert_select 'li strong', device.name
-      assert_select 'li span', /2 remote workrooms/
+      assert_select 'li span', /\AWorkroom Nightly 2\.1\.0 \(4321\) · .*2 remote workrooms/
       assert_select "button[data-dialog='remove-#{device.id}']", 'Remove…'
       assert_select "dialog#remove-#{device.id} button[autofocus]", 'Cancel'
       assert_select "dialog#remove-#{device.id} button[data-variant=danger]",

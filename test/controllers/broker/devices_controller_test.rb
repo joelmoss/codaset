@@ -4,6 +4,8 @@ require 'test_helper'
 
 module Broker
   class DevicesControllerTest < ActionDispatch::IntegrationTest
+    NIGHTLY = 'Workroom/2.1.0 (nightly; build 4321)'
+
     setup do
       @user = users(:one)
       @verifier = SecureRandom.urlsafe_base64(48)
@@ -64,6 +66,23 @@ module Broker
       assert_predicate attempt, :completed?
       assert_nil attempt.fail!(:expired)
       assert_predicate SignInAttempt.find(@attempt.id), :completed?
+    end
+
+    test 'the device records the build that registered it, and follows it through an update' do
+      broker_request(:post, '/broker/devices', key: @key,
+                                               params: { code: @code, code_verifier: @verifier },
+                                               headers: { 'User-Agent' => NIGHTLY })
+      device = Device.find(response.parsed_body['device_id'])
+
+      assert_equal NIGHTLY, device.client
+      assert_equal NIGHTLY, BrokerEvent.find_by(action: 'device.registered').metadata['client']
+
+      updated = 'Workroom/2.2.0 (nightly; build 4400)'
+      broker_request(:post, "/broker/sign-in-attempts/#{@attempt.id}/complete",
+                     key: @key, headers: { 'User-Agent' => updated })
+
+      assert_response :success
+      assert_equal updated, device.reload.client
     end
 
     test "complete refuses another user's attempt" do
