@@ -55,10 +55,12 @@ module Broker
       end
 
       # Verifies the request's proof: bound to the routed method and the request's URL without its
-      # query string.
+      # query string. Production pins the origin (`config.x.broker_origin`) rather than trusting
+      # the Host and X-Forwarded-* headers, so a proof signed for another host never verifies here.
       def proof
+        origin = Rails.configuration.x.broker_origin.presence || request.base_url
         @proof ||= Proof.verify!(request.headers['DPoP'], method: request.request_method,
-                                                          url: request.base_url + request.path)
+                                                          url: origin + request.path)
       end
 
       def current_device
