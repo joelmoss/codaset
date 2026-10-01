@@ -11,7 +11,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@rails/actioncable": "8.1.301",
+    "@rails/actioncable": "8.1.400",
     "@rubygems/proscenium-ui": "^0.2.1",
     "idiomorph": "0.8.0"
   }

@@ -20,16 +20,6 @@ gem 'tzinfo-data', platforms: %i[windows jruby]
 gem 'redis', '~> 5.4'
 gem 'sidekiq'
 
-# Pinned below 3 because Rails 8.1.3.1's signed cookie jar calls the JSON serializer with two
-# arguments, and json 3.0 dropped that arity: `cookies.signed[:session_id]` raises
-# `ArgumentError: wrong number of arguments (given 2, expected 1)`. Measured, not guessed — a
-# transitive bump to 3.0.2 turned 153 tests red, every one of them an authenticated request.
-#
-# json is not a direct dependency; it arrived as incidental churn from an unrelated `bundle
-# update`, which is exactly why the constraint lives here rather than in a lockfile nobody reads.
-# Lift it when Rails ships support.
-gem 'json', '< 3'
-
 gem 'dotenv'
 # The Workroom credential broker (joelmoss/workroom#250): octokit talks to GitHub as the App and as
 # each user, jwt signs the App's RS256 assertions and verifies the Macs' and agents' ES256 proofs,
