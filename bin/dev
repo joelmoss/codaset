@@ -65,6 +65,10 @@ ENV['PORT'] ||= Dotenv.parse('.env.local')['PORT'] || begin
   TCPServer.new('127.0.0.1', 3000).close
   '3000'
 rescue Errno::EADDRINUSE
+  # Said out loud: whatever holds 3000 (another checkout, or another app) is what a Debug Workroom
+  # build's agents will reach, not this server.
+  warn '=> Port 3000 is taken, so Puma gets a free port. Debug Workroom builds reach 3000 ' \
+       '(`brokerAgentTarget`), so their remote agents will not reach this server.'
   nil
 end
 
