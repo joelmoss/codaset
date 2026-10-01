@@ -54,8 +54,7 @@ module Workroom
       # gate (eng E2). Here they get the Workroom sign-in entry, and come back to this exact URL.
       def request_authentication
         session[:return_to_after_authenticating] = request.url if request.get? || request.head?
-        @layout = Views::Layouts::Sessions
-        render_outcome(:signed_out)
+        redirect_to_outcome(:signed_out)
       end
   end
 end

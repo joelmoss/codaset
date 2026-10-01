@@ -37,6 +37,7 @@ Rails.application.routes.draw do
 
     get 'sign-in' => 'sign_ins#new', as: :sign_in
     get 'sign-in/callback' => 'sign_ins#callback', as: :sign_in_callback
+    get 'sign-in/result' => 'sign_ins#result', as: :sign_in_result
     get 'sign-in/link' => 'account_links#show', as: :account_link
     post 'sign-in/link' => 'account_links#create'
     post 'sign-in/link/resend' => 'account_links#resend', as: :account_link_resend

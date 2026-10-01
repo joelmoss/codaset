@@ -58,11 +58,21 @@ module ControllerConcerns
         render Views::Workroom::Outcome.new(outcome:, flow:, attempt:), status:
       end
 
+      # An outcome decided in a before_action redirects to the result page instead of rendering:
+      # Proscenium swaps its asset placeholders in an after_action, which Rails skips once a
+      # before_action renders, so the page would arrive without its CSS or JS. The outcome rides in
+      # the flash, so no cause travels in a URL (eng R35).
+      def redirect_to_outcome(outcome, flow: 'web', status: :ok)
+        flash[:workroom_outcome] = { 'outcome' => outcome.to_s, 'flow' => flow,
+                                     'status' => Rack::Utils.status_code(status) }
+        redirect_to workroom_sign_in_result_path, status: :see_other
+      end
+
       def require_broker_secrets
         return if Broker.missing_secrets.empty?
 
         Rails.logger.error("[broker] missing secrets: #{Broker.missing_secrets.join(', ')}")
-        render_outcome(:service_unavailable, status: :service_unavailable)
+        redirect_to_outcome(:service_unavailable, status: :service_unavailable)
       end
   end
 end

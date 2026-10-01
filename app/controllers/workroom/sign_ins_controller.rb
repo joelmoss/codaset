@@ -14,7 +14,7 @@ module Workroom
     before_action { @layout = Views::Layouts::Sessions }
     before_action :require_broker_secrets, only: %i[new callback]
     rate_limit to: 10, within: 1.minute, only: %i[new callback], store: Broker.rate_limit_store,
-               with: -> { render_outcome(:rate_limited, status: :too_many_requests) }
+               with: -> { redirect_to_outcome(:rate_limited, status: :too_many_requests) }
 
     # The Mac's result page (eng R35, R37): says "signed in" only once the Mac has confirmed it
     # stored its key, and only to the browser that started the sign-in.
@@ -30,6 +30,14 @@ module Workroom
       when 'failed' then render_outcome(attempt.cause.to_sym, flow: 'mac')
       else still_finishing(attempt)
       end
+    end
+
+    # Where a before_action's outcome lands (see #redirect_to_outcome). With nothing in the flash —
+    # a signed-out visitor sent here, or a refresh — it is the Workroom sign-in entry.
+    def result
+      shown = flash[:workroom_outcome] || { 'outcome' => 'signed_out' }
+      render_outcome(shown['outcome'].to_sym, flow: shown.fetch('flow', 'web'),
+                                              status: shown.fetch('status', 200))
     end
 
     # Starts a sign-in. The Mac passes flow=mac, the port its loopback listener is on, a PKCE

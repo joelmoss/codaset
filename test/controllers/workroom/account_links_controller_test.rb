@@ -54,6 +54,9 @@ module Workroom
       assert_select 'h1', 'Too many attempts'
       get workroom_account_link_path
 
+      assert_redirected_to workroom_sign_in_result_path
+      follow_redirect!
+
       assert_select 'h1', 'This sign-in link has expired'
     end
 

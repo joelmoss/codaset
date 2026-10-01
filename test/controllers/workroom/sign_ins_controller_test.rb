@@ -35,6 +35,52 @@ module Workroom
       assert_predicate state, :present?
     end
 
+    test 'missing broker secrets send the browser to the unavailable page' do
+      original = Broker.method(:missing_secrets)
+      Broker.define_singleton_method(:missing_secrets) { ['github_app.client_id'] }
+      begin
+        get workroom_sign_in_path
+      ensure
+        Broker.define_singleton_method(:missing_secrets, original)
+      end
+
+      assert_redirected_to workroom_sign_in_result_path
+      follow_redirect!
+
+      assert_response :service_unavailable
+      assert_select 'h1', 'Sign-in is unavailable right now'
+    end
+
+    test 'too many starts send the browser to the rate-limited page' do
+      10.times { start }
+      get workroom_sign_in_path
+
+      assert_redirected_to workroom_sign_in_result_path
+      follow_redirect!
+
+      assert_response :too_many_requests
+      assert_select 'h1', 'Too many attempts'
+    end
+
+    test 'the result page keeps the outcome out of its URL, and is the sign-in entry once read' do
+      get workroom_account_link_path
+
+      assert_equal workroom_sign_in_result_url, response.location
+      follow_redirect!
+
+      assert_select 'h1', 'This sign-in link has expired'
+      get workroom_sign_in_result_path
+
+      assert_select 'h1', 'Sign in to manage Workroom access'
+    end
+
+    test 'the result page includes its sideloaded assets' do
+      get workroom_sign_in_result_path
+
+      assert_not_includes response.body, '<!-- [PROSCENIUM_STYLESHEETS] -->'
+      assert_select 'link[rel=stylesheet][href*="layouts/sessions"]'
+    end
+
     test 'refuses a Mac start without a valid port or challenge' do
       get "#{workroom_sign_in_path}?#{{ flow: 'mac', port: 80,
                                         code_challenge: CHALLENGE }.to_query}"

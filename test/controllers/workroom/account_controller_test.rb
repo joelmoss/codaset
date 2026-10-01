@@ -12,6 +12,9 @@ module Workroom
     test 'signed out: the Workroom sign-in entry, not a 500' do
       get workroom_account_path(repository: 'acme/api')
 
+      assert_redirected_to workroom_sign_in_result_path
+      follow_redirect!
+
       assert_response :success
       assert_select 'h1', 'Sign in to manage Workroom access'
       assert_select 'a[href=?]', workroom_sign_in_path, 'Sign in with GitHub'
@@ -114,6 +117,7 @@ module Workroom
       delete workroom_session_path
 
       assert_redirected_to workroom_account_path
+      follow_redirect!
       follow_redirect!
 
       assert_select 'h1', 'Sign in to manage Workroom access'

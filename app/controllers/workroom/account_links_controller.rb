@@ -49,7 +49,7 @@ module Workroom
       def load_link
         @link = Broker::PendingLink.find(session[PENDING])
         @otp = OneTimePasscode.find_by(id: @link[:otp_id]) if @link
-        render_outcome(:expired) if @link.nil? || @otp.nil?
+        redirect_to_outcome(:expired) if @link.nil? || @otp.nil?
       end
 
       def flow = @link[:pending].to_h.stringify_keys.fetch('flow', 'web')

@@ -13,7 +13,7 @@ class WipOffRoutesTest < ActiveSupport::TestCase
     'DELETE /workroom/session',
     'GET /workroom/sign-in', 'GET /workroom/sign-in/callback', 'GET /workroom/sign-in/link',
     'POST /workroom/sign-in/link', 'POST /workroom/sign-in/link/resend',
-    'GET /workroom/sign-in/:id',
+    'GET /workroom/sign-in/result', 'GET /workroom/sign-in/:id',
     'POST /broker/devices', 'POST /broker/sign-in-attempts/:id/complete', 'POST /broker/grants',
     'DELETE /broker/grants/:id', 'GET /broker/install-status', 'POST /broker/base-clone-tokens',
     'POST /broker/enrolments', 'POST /broker/tokens'
