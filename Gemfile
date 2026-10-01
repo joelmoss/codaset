@@ -28,7 +28,7 @@ gem 'sidekiq'
 # json is not a direct dependency; it arrived as incidental churn from an unrelated `bundle
 # update`, which is exactly why the constraint lives here rather than in a lockfile nobody reads.
 # Lift it when Rails ships support.
-gem 'json', '< 3'
+gem 'json', '< 4'
 
 gem 'dotenv'
 # The Workroom credential broker (joelmoss/workroom#250): octokit talks to GitHub as the App and as
