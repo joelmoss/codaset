@@ -67,8 +67,8 @@ module Broker
         @current_device ||= Device.active.find_by(jwk_thumbprint: proof.thumbprint).tap do |device|
           raise Refusal, :unknown_key if device.nil?
 
-          # The client changes when the Mac's app updates.
-          client = Device.client_for(request.user_agent)
+          # The client changes when the Mac's app updates; a request without one keeps the last.
+          client = Device.client_for(request.user_agent) || device.client
           if stale_last_used?(device) || device.client != client
             device.update!(last_used_at: Time.current, client:)
           end
