@@ -26,6 +26,11 @@ module Broker
       # or suspension is never rolled back by the refusal that reports it.
       def mint!(grant, now: Time.current)
         suspend_user = nil
+        # Unlocked first, so an ended or pending grant never touches the user's token; checked
+        # again under the lock below.
+        refusal = refusal_for_state(grant)
+        raise refusal if refusal
+
         credentials = user_token(grant)
         result = grant.with_lock do
           next refusal_for_state(grant) if refusal_for_state(grant)

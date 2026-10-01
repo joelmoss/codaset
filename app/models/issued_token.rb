@@ -58,7 +58,11 @@ class IssuedToken < ApplicationRecord
   def self.enqueue_revocations(ids)
     ids.each do |id|
       RevokeIssuedTokenJob.perform_later(id)
-      find_by(id:)&.update!(revoke_enqueued_at: Time.current)
+      # A plain UPDATE, as `sweep!` does: no validations, so the encrypted token is not decrypted.
+      connection.exec_update(sanitize_sql_array(
+                               ['UPDATE issued_tokens SET revoke_enqueued_at = ? WHERE id = ?',
+                                Time.current, id]
+                             ))
     rescue StandardError => e
       Rails.logger.warn("[broker] revocation enqueue failed for issued_token=#{id}: #{e.class}")
     end

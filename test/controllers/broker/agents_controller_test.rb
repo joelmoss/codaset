@@ -210,6 +210,17 @@ module Broker
       assert_response :gone
     end
 
+    test "an ended grant is refused before the user's token is refreshed" do
+      enrolled_grant(state: 'withdrawn')
+      @device.user.github_identity.update!(access_token_expires_at: 1.minute.ago)
+      refresh = stub_request(:post, 'https://github.com/login/oauth/access_token')
+
+      broker_request(:post, '/broker/tokens', key: @agent_key)
+
+      assert_response :gone
+      assert_not_requested refresh
+    end
+
     test 'an unknown agent key is refused' do
       broker_request(:post, '/broker/tokens', key: broker_key)
 
