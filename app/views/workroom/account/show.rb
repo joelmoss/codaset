@@ -64,7 +64,10 @@ module Views
       def active_mac(row)
         li do
           strong { row.device.name }
-          span { [last_used(row.device), workrooms(row.workrooms)].compact.join(' · ') }
+          span do
+            [row.device.client_label, last_used(row.device), workrooms(row.workrooms)]
+              .compact.join(' · ')
+          end
           button(type: 'button', data: { variant: 'quiet', dialog: dialog_id(row.device) }) do
             'Remove…'
           end

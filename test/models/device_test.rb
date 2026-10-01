@@ -38,4 +38,33 @@ class DeviceTest < ActiveSupport::TestCase
   test 'refuses an unknown scope' do
     assert_raises(ArgumentError) { @device.remove!(scope: 'stop') }
   end
+
+  test 'names the build from the User-Agent Workroom sends' do
+    {
+      'Workroom/2.1.0 (release; build 4321)' => 'Workroom 2.1.0 (4321)',
+      'Workroom/2.2.0-beta.1 (nightly; build 4400)' => 'Workroom Nightly 2.2.0-beta.1 (4400)',
+      'Workroom/unknown (dev; build 1)' => 'Workroom Dev unknown (1)'
+    }.each do |client, label|
+      @device.client = client
+
+      assert_equal label, @device.client_label, client
+    end
+  end
+
+  test 'shows any other User-Agent as it came, and nothing without one' do
+    @device.client = 'Workroom%20Nightly/4321 CFNetwork/3826.400.120 Darwin/25.0.0'
+
+    assert_nil @device.build
+    assert_equal @device.client, @device.client_label
+
+    @device.client = nil
+
+    assert_nil @device.client_label
+  end
+
+  test 'client_for keeps at most 255 characters and drops a blank header' do
+    assert_equal 255, Device.client_for('x' * 300).length
+    assert_nil Device.client_for('')
+    assert_nil Device.client_for(nil)
+  end
 end

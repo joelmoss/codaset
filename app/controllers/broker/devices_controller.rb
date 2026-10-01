@@ -43,8 +43,10 @@ module Broker
         user = User.find(payload.user_id)
         name = params[:name].to_s.strip.first(100).presence || payload.device_name.presence
         device = user.devices.create!(name: name || 'Mac', public_jwk: proof.jwk,
-                                      jwk_thumbprint: proof.thumbprint, last_used_at: Time.current)
-        BrokerEvent.record!('device.registered', user_id: user.id, device_id: device.id)
+                                      jwk_thumbprint: proof.thumbprint, last_used_at: Time.current,
+                                      client: Device.client_for(request.user_agent))
+        BrokerEvent.record!('device.registered', user_id: user.id, device_id: device.id,
+                                                 client: device.client)
         device
       rescue ActiveRecord::RecordNotUnique
         raise Refusal.new(:invalid_request, 'This key is already registered')
