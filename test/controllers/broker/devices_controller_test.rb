@@ -85,6 +85,23 @@ module Broker
       assert_equal updated, device.reload.client
     end
 
+    test 'a request without a User-Agent keeps the build already recorded' do
+      broker_request(:post, '/broker/devices', key: @key,
+                                               params: { code: @code, code_verifier: @verifier },
+                                               headers: { 'User-Agent' => NIGHTLY })
+      device = Device.find(response.parsed_body['device_id'])
+      device.update!(last_used_at: 1.hour.ago)
+
+      broker_request(:post, "/broker/sign-in-attempts/#{@attempt.id}/complete",
+                     key: @key, headers: { 'User-Agent' => '' })
+
+      assert_response :success
+      device.reload
+
+      assert_equal NIGHTLY, device.client
+      assert_operator device.last_used_at, :>, 1.minute.ago
+    end
+
     test "complete refuses another user's attempt" do
       other = SignInAttempt.create!(user: users(:two), login: 'x', nonce: 'n')
       redeem
