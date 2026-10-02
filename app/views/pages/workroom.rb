@@ -374,7 +374,6 @@ module Views
             div(class: 'codaset-credit') { span { 'Workroom by Codaset' } }
             a(href: WorkroomRelease::REPO_URL) { 'GitHub' }
             a(href: "#{WorkroomRelease::REPO_URL}/releases") { 'Changelog' }
-            a(href: workroom_account_path) { 'Workroom access' }
           end
           p { 'Developed with Style' }
         end
