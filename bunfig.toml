@@ -3,3 +3,6 @@
 
 [test]
 preload = ["./bun-setup.js", "./test/proscenium.preload.js"]
+
+[install]
+linker = "hoisted"

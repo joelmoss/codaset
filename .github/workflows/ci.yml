@@ -68,7 +68,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install JS dependencies
-        run: bun install --frozen-lockfile
+        run: bundle exec proscenium install --frozen
 
       - name: Run JS tests
         run: bun test
@@ -151,7 +151,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install JS dependencies
-        run: bun install --frozen-lockfile
+        run: bundle exec proscenium install --frozen
 
       # Keyed on the lockfile, so a Playwright bump invalidates it and a rerun does not
       # re-download 94MB every time.

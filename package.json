@@ -1,4 +1,5 @@
 {
+  "workspaces": [".proscenium/packages/*"],
   "name": "codaset",
   "type": "module",
   "private": true,
@@ -12,7 +13,6 @@
   },
   "dependencies": {
     "@rails/actioncable": "8.1.400",
-    "@rubygems/proscenium-ui": "^0.2.1",
     "idiomorph": "0.8.0"
   }
 }

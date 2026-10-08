@@ -43,3 +43,11 @@
 .gstack/
 .DS_Store
 .gbrain-source
+
+# Proscenium
+!.proscenium/
+.proscenium/*
+!.proscenium/packages/
+!.proscenium/packages/*/
+!.proscenium/packages/*/package.json
+.proscenium/packages/*/node_modules/
