@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Installs the JS dependencies before assets:precompile. Proscenium leaves bare imports such as
+# `from"idiomorph"` in the compiled chunks when node_modules is missing, and the build still passes.
+# The workspace contexts under .proscenium/packages are committed, so this needs nothing from Ruby.
+set -euo pipefail
+
+cd "${RELEASE_DIR:-$PWD}"
+bun install --frozen-lockfile
