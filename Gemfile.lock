@@ -7,12 +7,13 @@ GIT
 
 GIT
   remote: https://github.com/joelmoss/proscenium-ui.git
-  revision: f88f6b7113a065662bdff81f4e7058c322b2e5c3
+  revision: 64f6e691e4cc4bf512e0a9ea96243905eb63d02d
   specs:
     proscenium-ui (0.2.1)
       countries (~> 8.1.0)
       literal (~> 1.9.0)
       phonelib (~> 0.10.8)
+      proscenium (>= 0.26)
       proscenium-phlex (~> 0.6.0)
       rails (>= 7.2.0, < 9.0)
 
