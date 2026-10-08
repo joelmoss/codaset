@@ -97,10 +97,14 @@ class GithubAppLiveTest < ActiveSupport::TestCase
       )
     end
 
+    # When the token can't see the repository, its refusal is the answer: posting a nil sha would
+    # come back as a 422 from body validation, which says nothing about the token's scope.
     def create_branch(repo, token)
-      head = JSON.parse(api(:get, "repos/#{repo}/commits/HEAD", token).body)['sha']
+      head = api(:get, "repos/#{repo}/commits/HEAD", token)
+      return head if head.status != 200
+
       api(:post, "repos/#{repo}/git/refs", token,
-          { ref: "refs/heads/broker-live-#{Process.pid}", sha: head })
+          { ref: "refs/heads/broker-live-#{Process.pid}", sha: JSON.parse(head.body)['sha'] })
     end
 
     def delete_branch(repo, token)
