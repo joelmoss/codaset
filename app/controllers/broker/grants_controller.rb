@@ -5,10 +5,12 @@ module Broker
   # cancel one when the workroom is destroyed, check a repository's install status, and get a
   # read-only token to clone a base machine. All signed with a registered device's key.
   class GrantsController < BaseController
-    rate_limit to: 60, within: 1.hour, only: :create, by: -> { proof.thumbprint },
+    # Named, because Rails keys a limit by controller and `by` alone: unnamed, both would count
+    # into one shared counter per device.
+    rate_limit to: 60, within: 1.hour, only: :create, by: -> { proof.thumbprint }, name: 'create',
                store: Broker.rate_limit_store, with: RATE_LIMITED
     rate_limit to: 10, within: 1.hour, only: :base_clone_token, by: -> { proof.thumbprint },
-               store: Broker.rate_limit_store, with: RATE_LIMITED
+               name: 'base_clone_token', store: Broker.rate_limit_store, with: RATE_LIMITED
 
     def create
       grant, code = Grants.create!(device: current_device, full_name: params[:repository],

@@ -167,6 +167,29 @@ module Broker
       assert_in_delta 1.day.ago, Time.zone.parse(response.parsed_body['requested_at']), 5
     end
 
+    def request_base_clone_token
+      broker_request(:post, '/broker/base-clone-tokens', key: @key,
+                                                         params: { repository: 'acme/api' })
+    end
+
+    test 'creating grants does not use up the base-clone-token limit' do
+      stub_installation_lookup(status: 404)
+
+      10.times { create_grant }
+      request_base_clone_token
+
+      assert_response :conflict
+    end
+
+    test 'base-clone tokens are limited to 10 an hour per device' do
+      stub_installation_lookup(status: 404)
+
+      10.times { request_base_clone_token }
+      request_base_clone_token
+
+      assert_response :too_many_requests
+    end
+
     test 'install status: 30 checks an hour per user' do
       30.times { Broker.install_status_limited?(@device.user) }
 
