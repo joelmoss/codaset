@@ -106,6 +106,21 @@ module Workroom
       assert_not_includes response.location, 'octo'
     end
 
+    test 'signing in again with the same GitHub account reaches the same user' do
+      stub_github_user
+      get workroom_sign_in_callback_path(code: 'abc', state: start)
+      first = Broker::SignInAttempt.find(Rack::Utils.parse_query(URI(response.location).query)['attempt'])
+
+      assert_no_difference ['User.count', 'GithubIdentity.count'] do
+        get workroom_sign_in_callback_path(code: 'abc', state: start)
+      end
+      second = Broker::SignInAttempt.find(Rack::Utils.parse_query(URI(response.location).query)['attempt'])
+
+      assert_not_equal first.id, second.id
+      assert_equal first.user_id, second.user_id
+      assert_equal User.find_by!(email_address: 'new@codaset.test').id, second.user_id
+    end
+
     test 'a state mismatch is an expired link' do
       start
       get workroom_sign_in_callback_path(code: 'abc', state: 'forged')
