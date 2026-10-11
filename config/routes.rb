@@ -50,7 +50,6 @@ Rails.application.routes.draw do
     post 'grants' => 'grants#create'
     delete 'grants/:id' => 'grants#destroy', as: :grant
     get 'install-status' => 'grants#install_status'
-    post 'base-clone-tokens' => 'grants#base_clone_token'
     post 'enrolments' => 'agents#enrol'
     post 'tokens' => 'agents#token'
   end

@@ -22,12 +22,11 @@ remote machine. This page covers setting it up and what to do when something goe
   is the Cloudflare edge unless `CloudflareClientIp` (`config/initializers/cloudflare_client_ip.rb`)
   takes the visitor from `CF-Connecting-IP`. It holds Cloudflare's published ranges; refresh them
   from `cloudflare.com/ips-v4` and `ips-v6` when Cloudflare announces a change.
-- **Rate limits** (all answer 429 `rate_limited`): `POST /broker/grants` 60 an hour and
-  `POST /broker/base-clone-tokens` 10 an hour, each per device key; `agents#token` 120 an hour per
-  agent key; `agents#enrol` 10 per 10 minutes and `devices#create` 10 a minute, both per IP;
-  install checks 30 an hour per user. Rails keys a limit by controller and `by:` only, so two
-  limits in one controller that share a `by:` need distinct `name:`s, or they share a counter
-  (`GrantsController` did, until grant creates started using up the base-clone-token allowance).
+- **Rate limits** (all answer 429 `rate_limited`): `POST /broker/grants` 60 an hour per device
+  key; `agents#token` 120 an hour per agent key; `agents#enrol` 10 per 10 minutes and
+  `devices#create` 10 a minute, both per IP; install checks 30 an hour per user. Rails keys a limit
+  by controller and `by:` only, so two limits in one controller that share a `by:` need distinct
+  `name:`s, or they share a counter.
 - **Sidekiq**: `RevokeIssuedTokenJob`, `SuspendUserGrantsJob`, `ResumeSuspendedGrantsJob`.
 - **Tables**: `github_identities`, `devices`, `workroom_grants`, `issued_tokens`, `broker_events`.
 

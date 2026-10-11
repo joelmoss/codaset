@@ -114,22 +114,6 @@ module Broker
       assert_response :not_found
     end
 
-    test 'base-clone token is read-only, after a read check, and not stored' do
-      stub_installation_lookup
-      stub_user_repository_by_name(push: false)
-      stub_mint(token: 'ghs_read')
-
-      broker_request(:post, '/broker/base-clone-tokens', key: @key,
-                                                         params: { repository: 'acme/api' })
-
-      assert_response :success
-      assert_equal 'ghs_read', response.parsed_body['token']
-      assert_requested(:post, "#{GITHUB_API}/app/installations/99/access_tokens") do |request|
-        JSON.parse(request.body)['permissions'] == { 'contents' => 'read' }
-      end
-      assert_equal 0, IssuedToken.count
-    end
-
     test 'install status: ready when covered and the user can push' do
       stub_installation_lookup
       stub_user_repository_by_name
@@ -165,29 +149,6 @@ module Broker
 
       assert_equal 'requested', response.parsed_body['status']
       assert_in_delta 1.day.ago, Time.zone.parse(response.parsed_body['requested_at']), 5
-    end
-
-    def request_base_clone_token
-      broker_request(:post, '/broker/base-clone-tokens', key: @key,
-                                                         params: { repository: 'acme/api' })
-    end
-
-    test 'creating grants does not use up the base-clone-token limit' do
-      stub_installation_lookup(status: 404)
-
-      10.times { create_grant }
-      request_base_clone_token
-
-      assert_response :conflict
-    end
-
-    test 'base-clone tokens are limited to 10 an hour per device' do
-      stub_installation_lookup(status: 404)
-
-      10.times { request_base_clone_token }
-      request_base_clone_token
-
-      assert_response :too_many_requests
     end
 
     test 'install status: 30 checks an hour per user' do
