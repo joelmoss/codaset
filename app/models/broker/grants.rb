@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Broker
-  # Creating, enrolling and cancelling grants, and the Mac's read-only base-clone token.
+  # Creating, enrolling and cancelling grants.
   #
   # Grant creation checks the App first (eng R24): a user token cannot see a private repository
   # outside the App's installation, so asking GitHub as the user first would turn "the App is not
@@ -58,22 +58,6 @@ module Broker
           grant.transition!('cancelled', 'workroom_destroyed', now:) if !grant.ended?
         end
         grant
-      end
-
-      # A read-only token for cloning a base machine while the Mac is awake. Not stored: it cannot
-      # be revoked by a Mac removal and lives out its hour (a stated limit).
-      def base_clone_token!(device:, full_name:)
-        validate!(full_name)
-        installation_id = installation_for!(full_name)
-        repository = user_repository!(device.user, full_name, need: :pull)
-        GithubApp.installation_token(installation_id, repository[:id],
-                                     permissions: { contents: 'read' })
-      rescue GithubApp::NotFound, GithubApp::NotCovered
-        raise Refusal.app_not_installed(full_name)
-      rescue GithubApp::IpAllowList
-        raise Refusal, :ip_allow_list
-      rescue GithubApp::Error
-        raise Refusal, :github_unavailable
       end
 
       # The user's current GitHub token, or a sign_in_required refusal (which also suspends their
