@@ -15,7 +15,7 @@ Rails.application.configure do
   config.consider_all_requests_local = false
 
   # Refuse to boot without RAILS_MASTER_KEY. Without this, a missing key leaves every credential
-  # blank and the app boots anyway: Workroom sign-in, SMTP and the Sidekiq login all failed
+  # blank and the app boots anyway: SMTP and the Sidekiq login both failed
   # silently in production until the key was set in Hatchbox.
   config.require_master_key = true
 
@@ -59,8 +59,8 @@ Rails.application.configure do
   # Use Sidekiq for Active Job.
   config.active_job.queue_adapter = :sidekiq
 
-  # Solid Cache in the primary database (config/cache.yml), shared by every container. The Workroom
-  # broker's proof replay ids and rate limits need one store, not one per process.
+  # Solid Cache in the primary database (config/cache.yml), shared by every container, so rate
+  # limits and cached reads are one store, not one per process.
   config.cache_store = :solid_cache_store
 
   # Ignore bad email addresses and do not raise email delivery errors.
@@ -70,13 +70,9 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: 'codaset.dev' }
 
-  # The only origin Workroom broker proofs are signed for (Broker::BaseController#proof).
-  config.x.broker_origin = 'https://codaset.dev'
-
   # Outgoing SMTP through Resend, from the `smtp` credentials (user_name `resend`, password the API
   # key, address `smtp.resend.com`, port 587); codaset.dev is verified in Resend. Without them
-  # mail is not configured, and the one mail codaset.dev can send today (the Workroom account-link
-  # code) fails loudly rather than silently.
+  # mail is not configured, and a sent mail fails loudly rather than silently.
   if (smtp = Rails.application.credentials.smtp)
     config.action_mailer.delivery_method = :smtp
     config.action_mailer.raise_delivery_errors = true

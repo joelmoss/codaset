@@ -21,12 +21,7 @@ gem 'redis', '~> 5.4'
 gem 'sidekiq'
 
 gem 'dotenv'
-# The Workroom credential broker (joelmoss/workroom#250): octokit talks to GitHub as the App and as
-# each user, jwt signs the App's RS256 assertions and verifies the Macs' and agents' ES256 proofs,
-# and Solid Cache is the production cache that holds proof replay ids and rate limits across
-# containers.
-gem 'jwt', '~> 3.3'
-gem 'octokit', '~> 10.0'
+# Solid Cache is the production cache, so rate limits are shared across containers.
 gem 'solid_cache', '~> 1.0'
 
 gem 'literal'

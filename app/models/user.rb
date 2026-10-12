@@ -19,12 +19,6 @@ class User < ApplicationRecord
   has_many :organisation_memberships, dependent: :destroy
   has_many :organisations, through: :organisation_memberships
 
-  # The Workroom credential broker: this user's GitHub account, the Macs they signed in from, and
-  # the grants those Macs created for remote workrooms.
-  has_one :github_identity, dependent: :destroy
-  has_many :workroom_grants, dependent: :destroy
-  has_many :devices, dependent: :destroy
-
   # Every user owns exactly one, enforced by a partial unique index on `creator_id`. It is the
   # tenant a card belongs to when nobody chose one, which is why there is no such thing as a card
   # without an organisation — see Organisation for why it cannot be renamed or deleted.

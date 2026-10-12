@@ -10,20 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_01_111926) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
-
-  create_table "broker_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
-    t.uuid "user_id"
-    t.uuid "device_id"
-    t.uuid "workroom_grant_id"
-    t.string "action", null: false
-    t.jsonb "metadata", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.index ["created_at"], name: "index_broker_events_on_created_at"
-    t.index ["user_id"], name: "index_broker_events_on_user_id"
-  end
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
@@ -45,49 +34,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_01_111926) do
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
     t.index ["type"], name: "index_cards_on_type"
-  end
-
-  create_table "devices", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
-    t.uuid "user_id", null: false
-    t.string "name", null: false
-    t.jsonb "public_jwk", null: false
-    t.string "jwk_thumbprint", null: false
-    t.datetime "last_used_at"
-    t.datetime "removed_at"
-    t.string "removed_scope"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "client"
-    t.index ["jwk_thumbprint"], name: "index_devices_on_jwk_thumbprint", unique: true
-    t.index ["user_id"], name: "index_devices_on_user_id"
-  end
-
-  create_table "github_identities", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
-    t.uuid "user_id", null: false
-    t.bigint "github_user_id", null: false
-    t.string "login", null: false
-    t.text "access_token"
-    t.datetime "access_token_expires_at"
-    t.text "refresh_token"
-    t.datetime "refresh_token_expires_at"
-    t.integer "token_generation", default: 0, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["github_user_id"], name: "index_github_identities_on_github_user_id", unique: true
-    t.index ["user_id"], name: "index_github_identities_on_user_id", unique: true
-  end
-
-  create_table "issued_tokens", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
-    t.uuid "workroom_grant_id", null: false
-    t.text "token", null: false
-    t.datetime "expires_at", null: false
-    t.datetime "revoke_requested_at"
-    t.datetime "revoke_enqueued_at"
-    t.datetime "revoked_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["revoke_requested_at"], name: "index_issued_tokens_awaiting_revocation", where: "(revoked_at IS NULL)"
-    t.index ["workroom_grant_id", "expires_at"], name: "index_issued_tokens_on_workroom_grant_id_and_expires_at"
   end
 
   create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -203,41 +149,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_01_111926) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
-  create_table "workroom_grants", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
-    t.uuid "user_id", null: false
-    t.uuid "device_id", null: false
-    t.uuid "workroom_id", null: false
-    t.bigint "repository_id", null: false
-    t.string "repository_full_name", null: false
-    t.bigint "installation_id", null: false
-    t.string "enrolment_code_digest"
-    t.datetime "enrolment_code_expires_at"
-    t.jsonb "agent_jwk"
-    t.string "agent_jwk_thumbprint"
-    t.datetime "enrolled_at"
-    t.datetime "push_checked_at"
-    t.string "state", default: "pending", null: false
-    t.string "state_reason"
-    t.datetime "state_changed_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["agent_jwk_thumbprint"], name: "index_workroom_grants_on_agent_jwk_thumbprint", unique: true
-    t.index ["device_id", "state"], name: "index_workroom_grants_on_device_id_and_state"
-    t.index ["device_id"], name: "index_workroom_grants_on_device_id"
-    t.index ["enrolment_code_digest"], name: "index_workroom_grants_on_enrolment_code_digest", unique: true
-    t.index ["repository_id"], name: "index_workroom_grants_on_repository_id"
-    t.index ["user_id", "state"], name: "index_workroom_grants_on_user_id_and_state"
-    t.index ["user_id"], name: "index_workroom_grants_on_user_id"
-  end
-
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "projects"
   add_foreign_key "cards", "users", column: "assignee_id"
   add_foreign_key "cards", "users", column: "closed_by_id"
   add_foreign_key "cards", "users", column: "creator_id"
-  add_foreign_key "devices", "users"
-  add_foreign_key "github_identities", "users"
-  add_foreign_key "issued_tokens", "workroom_grants"
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
@@ -245,6 +161,4 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_01_111926) do
   add_foreign_key "projects", "organisations"
   add_foreign_key "sessions", "users"
   add_foreign_key "transitions", "pipelines", on_delete: :nullify
-  add_foreign_key "workroom_grants", "devices"
-  add_foreign_key "workroom_grants", "users"
 end
