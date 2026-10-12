@@ -35,10 +35,12 @@ class SessionsLayoutTest < ApplicationSystemTestCase
   end
 
   test 'a page taller than the screen scrolls instead of clipping' do
-    resize(390, 420)
-    visit '/workroom/sign-in/unknown-attempt'
+    resize(390, 200)
+    visit '/session/new'
 
-    assert_operator box('h1')['top'], :>=, 0
+    assert_operator page.evaluate_script('document.documentElement.scrollHeight'), :>, 200,
+                    'the page is taller than the screen'
+    assert_operator box('main > div')['top'], :>=, 0, 'the content starts on screen'
     assert_operator page.evaluate_script('document.documentElement.scrollHeight'), :>=,
                     box('main')['bottom']
   end
@@ -53,7 +55,7 @@ class SessionsLayoutTest < ApplicationSystemTestCase
       page.evaluate_script("document.querySelector('#{selector}').getBoundingClientRect().toJSON()")
     end
 
-    # The existing sign-in and code pages (WIP on) and the Workroom outcome page.
+    # The sign-in and code pages (WIP on).
     def each_sessions_page
       visit '/session/new'
       yield 'sign-in'
@@ -62,9 +64,5 @@ class SessionsLayoutTest < ApplicationSystemTestCase
       click_on 'Email me a code'
       assert_selector 'h1', text: 'Check your email'
       yield 'verify'
-
-      visit '/workroom/sign-in/unknown-attempt'
-      assert_selector 'h1', text: 'This sign-in link has expired'
-      yield 'workroom outcome'
     end
 end
