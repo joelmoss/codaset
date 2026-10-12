@@ -1,6 +1,6 @@
 # Solid Cache, used as production's Rails.cache. It lives in the primary database (no `database:`
-# key), because Codaset runs one Postgres per environment. The Workroom broker keeps proof replay
-# ids and rate-limit counters here, so they are shared across containers rather than per-process.
+# key), because Codaset runs one Postgres per environment. Rate-limit counters live here, so they
+# are shared across containers rather than per-process.
 default: &default
   store_options:
     max_age: <%= 7.days.to_i %>

@@ -5,7 +5,7 @@ require 'ipaddr'
 # Production runs Cloudflare -> Caddy (Hatchbox) -> Puma. Caddy does not trust Cloudflare's
 # X-Forwarded-For unless it is told to, so it replaces it with the address of the Cloudflare edge it
 # heard from (Caddy 2.5+, `addForwardedHeaders`). `request.remote_ip` then names that edge, and
-# every limit keyed on it (`rate_limit`, `Broker.rate_limit_store`) is shared by everyone behind
+# every limit keyed on it (`rate_limit`) is shared by everyone behind
 # the same edge.
 #
 # Cloudflare sends the visitor's address in CF-Connecting-IP, which Caddy passes through as it

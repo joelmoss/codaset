@@ -37,8 +37,6 @@ recognise what they were told about.
 - **Layouts** (`app/views/layouts/`):
   - `Layouts::Sessions`: one-step pages (sign-in, a code, a result). A centred column at least one
     screen tall, the Codaset mark beside the content; below 600px the mark (40px) sits above it.
-  - `Layouts::Account`: signed-in pages that hold lists. The mark, who is signed in and Sign out
-    across the top, then one left-aligned 720px column that scrolls normally.
   - `Layouts::Application`: the app, with the site header (behind the WIP gate).
 - **Component and view CSS** is a CSS module next to the Ruby file (`show.module.css`), used as
   `class: :@name` in Phlex; plain `.css` next to a layout or page is global to it.

@@ -161,30 +161,6 @@ asserts the current behaviour so a future change to it is a visible one.
 
 **Effort:** M · **Priority:** P3 · **Depends on:** a product answer for the orphaned work
 
-## Workroom broker
-
-### Optionally limit a remote workroom to pushing its own branch
-
-**What:** Route a remote workroom's pushes through the broker as a smart-HTTP proxy that reads the ref
-updates in `git-receive-pack` and refuses refs outside the workroom's branch.
-
-**Why:** A workroom's installation token can push to any branch of its repository. For a workroom left
-to an unattended agent, a fence would stop a misbehaving or prompt-injected agent pushing to `main`.
-
-**Pros:** Contains an agent to its own branch, the rule Anthropic's cloud sessions enforce.
-
-**Cons:** Pushes then depend on Codaset being up and on its request-size limits. Remote workrooms are for
-people as well as agents and should behave like local ones, so this can only ever be opt-in per workroom,
-never the default. Git forbids a branch `x` next to `x/y`, so any sub-branch naming must use siblings
-(for example `x--y`), and jj's default `push-<change id>` names need a push template.
-
-**Context:** Deferred in Workroom's design doc (OQ20) and joelmoss/workroom#250. The CEO review of #250
-approved and then reverted a mandatory proxy (CEO D1, D9, 2026-09-27) because it made remote workrooms
-too restrictive. The open-source `afq984/gitproxy` gates `POST /repo/git-receive-pack` on
-`ref == approved_ref`.
-
-**Effort:** L · **Priority:** P3 · **Depends on:** joelmoss/workroom#250 (codaset#40) shipped
-
 ## Completed
 
 ### Scope `CardsController#collection` to cards visible to the current user
