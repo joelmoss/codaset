@@ -4,7 +4,7 @@ source 'https://rubygems.org', cooldown: 5
 
 gem 'bcrypt', '~> 3.1.7'
 gem 'bootsnap', require: false
-gem 'pg', '~> 1.1'
+gem 'pg', '~> 1.7'
 gem 'puma'
 gem 'rails', '~> 8.1.3'
 
