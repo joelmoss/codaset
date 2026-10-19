@@ -3,11 +3,16 @@
 require 'test_helper'
 require 'open3'
 
-# With WIP unset (production today), only these routes answer: the public pages and the health
-# check. Everything else stays behind the WIP gate. Checked in a subprocess, because the suite
-# itself runs with WIP set (eng R18).
+# With WIP unset (production today), only these routes answer: the public pages, the Workroom docs
+# and the health check. Everything else stays behind the WIP gate. Checked in a subprocess,
+# because the suite itself runs with WIP set (eng R18).
 class WipOffRoutesTest < ActiveSupport::TestCase
-  EXPECTED = ['GET /', 'GET /up', 'GET /workroom'].sort.freeze
+  EXPECTED = [
+    'GET /', 'GET /up', 'GET /workroom', 'GET /workroom/download',
+    # The Workroom docs (WorkroomDocsController).
+    'GET /workroom/docs', 'GET /workroom/docs/*page', 'GET /workroom/docs/images/*path',
+    'GET /workroom/docs/llms.txt', 'GET /workroom/docs/search.json'
+  ].sort.freeze
 
   SCRIPT = <<~RUBY
     Rails.application.routes.routes.each do |route|

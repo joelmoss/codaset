@@ -38,6 +38,11 @@ recognise what they were told about.
   - `Layouts::Sessions`: one-step pages (sign-in, a code, a result). A centred column at least one
     screen tall, the Codaset mark beside the content; below 600px the mark (40px) sits above it.
   - `Layouts::Application`: the app, with the site header (behind the WIP gate).
+  - `Layouts::Docs`: the Workroom docs (`/workroom/docs`, `WorkroomDocs`). The app style, because
+    long reading needs it (and light and dark), branded with Workroom's square logo and
+    `--workroom-yellow`, which is only ever a fill (the Nightly badge, the current page's marker)
+    with `--on-workroom-yellow` on it. Its own light/dark choice sets `data-theme`. Page text is
+    about 15px (the app's is 13px) and links use `--link`, which reads as text on the light page.
 - **Component and view CSS** is a CSS module next to the Ruby file (`show.module.css`), used as
   `class: :@name` in Phlex; plain `.css` next to a layout or page is global to it.
 - **Copy** is utility language: say what happened and the one next step. Statuses never claim more
