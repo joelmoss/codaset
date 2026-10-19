@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [master]
+  # Sent by the workroom repo's CI after each green master push: test that commit's
+  # docs here, then deploy them (the `deploy` job). client_payload.sha is that workroom commit.
+  repository_dispatch:
+    types: [workroom-docs]
 
 jobs:
   scan_ruby:
@@ -104,11 +108,38 @@ jobs:
         with:
           bundler-cache: true
 
+      # The real Workroom docs, for the test that renders every page (WorkroomDocsTest): the commit a
+      # workroom-docs dispatch names, otherwise workroom's master. The payload is the dispatcher's
+      # to set, so it must be a commit id before it reaches checkout.
+      - name: Choose the Workroom docs commit
+        id: docs
+        env:
+          PAYLOAD_SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          if [ -z "$PAYLOAD_SHA" ]; then
+            echo "ref=master" >> "$GITHUB_OUTPUT"
+          elif [[ "$PAYLOAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ref=$PAYLOAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::client_payload.sha is not a commit id"
+            exit 1
+          fi
+
+      - name: Check out the Workroom docs
+        uses: actions/checkout@v7
+        with:
+          repository: joelmoss/workroom
+          ref: ${{ steps.docs.outputs.ref }}
+          path: vendor/workroom-docs
+          sparse-checkout: docs-site
+          persist-credentials: false
+
       - name: Run tests
         env:
           WIP: 1
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
+          WORKROOM_DOCS_PATH: ${{ github.workspace }}/vendor/workroom-docs/docs-site
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
         run: bin/rails db:test:prepare test
@@ -180,3 +211,42 @@ jobs:
           name: screenshots
           path: ${{ github.workspace }}/tmp/screenshots
           if-no-files-found: ignore
+
+  # The only way Codaset deploys: once every other job passes on master, ask Hatchbox to deploy this
+  # exact commit. A workroom-docs dispatch deploys too, after testing the new docs above; the deploy
+  # fetches workroom's master docs as it builds (bin/fetch-workroom-docs). Hatchbox's own deploy on
+  # push must be off, or a red master would still ship.
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'repository_dispatch')
+    needs: [scan_ruby, lint, js_test, test, system-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Deploy with Hatchbox
+        env:
+          TOKEN: ${{ secrets.HATCHBOX_DEPLOY_TOKEN }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::HATCHBOX_DEPLOY_TOKEN is not set, so nothing was deployed."
+            exit 0
+          fi
+          # Runs finish in any order, so an older commit's run can end after a newer one's. Deploy
+          # only master's head; a newer commit's own run deploys it.
+          head=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.sha" \
+            "https://api.github.com/repos/$REPO/commits/master")
+          if [ "$head" != "$SHA" ]; then
+            echo "master has moved on to $head, whose own run deploys it; not deploying $SHA."
+            exit 0
+          fi
+          curl -fsS -X POST "https://app.hatchbox.io/webhooks/deployments/$TOKEN?sha=$SHA"

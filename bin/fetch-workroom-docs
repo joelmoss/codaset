@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fetches the Workroom docs, the workroom repo's docs-site/ on master, into
+# vendor/workroom-docs/docs-site, where WorkroomDocs reads them outside development.
+#
+# Hatchbox runs this as the app's pre_build_script, so every deploy ships the docs as they are on
+# workroom's master. Hatchbox sets RELEASE_DIR to the release being built.
+#
+# --filter=blob:none, not --depth 1: the docs' "Last updated" dates come from each page's git
+# history, which a shallow clone doesn't have. Blobs outside docs-site/ are never downloaded.
+set -euo pipefail
+
+dest="${RELEASE_DIR:-$PWD}/vendor/workroom-docs"
+rm -rf "$dest"
+git clone --quiet --filter=blob:none --sparse https://github.com/joelmoss/workroom.git "$dest"
+git -C "$dest" sparse-checkout set docs-site
+echo "Workroom docs at $(git -C "$dest" rev-parse HEAD)"
