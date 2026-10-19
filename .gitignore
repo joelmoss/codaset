@@ -51,3 +51,6 @@
 !.proscenium/packages/*/
 !.proscenium/packages/*/package.json
 .proscenium/packages/*/node_modules/
+
+# The Workroom docs, fetched by bin/fetch-workroom-docs.
+/vendor/workroom-docs/
