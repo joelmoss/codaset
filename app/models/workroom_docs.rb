@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+# The Workroom documentation at /workroom/docs. The pages are Markdown kept in the workroom repo's
+# `docs-site/`, whose README.md is the format contract this implements, and which the workroom
+# repo's own check (`internal/docsite`) enforces before a page can merge. The plan and its
+# decisions are in that repo's `docs/designs/docs-site.md`.
+#
+# Where the pages come from:
+#
+# - `WORKROOM_DOCS_PATH`, when set (`make docs-preview` in the workroom repo, CI, tests).
+# - In development, a workroom checkout next to this one: `../workroom/docs-site`.
+# - Otherwise `vendor/workroom-docs/docs-site`, which the deploy fetches
+#   (`bin/fetch-workroom-docs`).
+#
+# Development reads the files on every request, so an edit shows on the next load. Elsewhere the
+# docs can't change without a deploy, so each root's `Site`, and every page it renders, is kept for
+# the life of the process.
+module WorkroomDocs
+  BASE_PATH = '/workroom/docs'
+  EDIT_URL = 'https://github.com/joelmoss/workroom/edit/master/docs-site/pages'
+
+  # A page, image or file the docs don't have.
+  class NotFound < StandardError; end
+
+  # The docs folder itself is missing: a deploy that didn't fetch them, or a development machine
+  # without a workroom checkout beside this one.
+  class Unavailable < StandardError; end
+
+  def self.root
+    default = if Rails.env.development?
+                Rails.root.join('../workroom/docs-site')
+              else
+                Rails.root.join('vendor/workroom-docs/docs-site')
+              end
+    Pathname(ENV.fetch('WORKROOM_DOCS_PATH', default)).expand_path
+  end
+
+  def self.site
+    return Site.new(root) if Rails.env.development?
+
+    @sites ||= {}
+    @sites[root] ||= Site.new(root)
+  end
+
+  # The URL of a page, from its name: its path under `pages/` without `.md`.
+  def self.url(name) = name == 'index' ? BASE_PATH : "#{BASE_PATH}/#{name}"
+end

@@ -17,6 +17,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     WorkroomRelease.define_singleton_method(:latest, original)
   end
 
+  test 'workroom/download redirects to the latest release' do
+    original = WorkroomRelease.method(:latest)
+    WorkroomRelease.define_singleton_method(:latest) { RELEASE }
+    get '/workroom/download'
+
+    assert_response :found
+    assert_redirected_to RELEASE[:download_url]
+  ensure
+    WorkroomRelease.define_singleton_method(:latest, original)
+  end
+
   test 'workroom includes social sharing metadata' do
     visit_workroom
 
