@@ -117,11 +117,12 @@ button {
 
   > div {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
   }
 }
 
 .brand,
+.header-docs,
 .header-download {
   display: flex;
   min-height: 68px;
@@ -146,6 +147,22 @@ button {
   flex: 0 0 auto;
   fill: currentColor;
   shape-rendering: crispEdges;
+}
+
+.header-docs {
+  padding-inline: clamp(16px, 2.5vw, 40px);
+  border-left: var(--line) solid var(--yellow);
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--cyan);
+  }
 }
 
 .header-download {
@@ -749,6 +766,7 @@ footer {
   }
 
   .brand,
+  .header-docs,
   .header-download {
     min-height: 58px;
   }

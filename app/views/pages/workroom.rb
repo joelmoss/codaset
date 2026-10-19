@@ -194,6 +194,8 @@ module Views
               span { 'Workroom' }
             end
 
+            a(class: 'header-docs', href: ::WorkroomDocs::BASE_PATH) { 'Docs' }
+
             a class: 'header-download',
               href: download_url do
               download_icon
@@ -372,6 +374,7 @@ module Views
           # the left one.
           div do
             div(class: 'codaset-credit') { span { 'Workroom by Codaset' } }
+            a(href: ::WorkroomDocs::BASE_PATH) { 'Docs' }
             a(href: WorkroomRelease::REPO_URL) { 'GitHub' }
             a(href: "#{WorkroomRelease::REPO_URL}/releases") { 'Changelog' }
           end
