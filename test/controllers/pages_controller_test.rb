@@ -56,6 +56,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
                   content: Views::Pages::Workroom::SOCIAL_IMAGE_ALT
   end
 
+  test 'workroom links to its docs from the header and the footer' do
+    visit_workroom
+
+    assert_select '.broadcast-header a.header-docs[href="/workroom/docs"]', 'Docs'
+    assert_select 'footer a[href="/workroom/docs"]', 'Docs'
+  end
+
   test 'workroom download links resolve from the latest release' do
     visit_workroom
 
