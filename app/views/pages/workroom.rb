@@ -5,7 +5,7 @@ module Views
     PAGE_TITLE = 'Workroom — Native macOS development environment'
     PAGE_DESCRIPTION =
       'Workroom is a native macOS IDE with the terminal at its heart. Run agents, servers, ' \
-      'tests and reviews across multiple projects and isolated Git or Jujutsu workrooms.'
+      'tests and reviews across multiple projects and isolated Git workrooms.'
     SOCIAL_IMAGE_PATH = '/images/workroom-social.png'
     SOCIAL_IMAGE_ALT =
       'The Workroom logo over the Workroom macOS app showing projects, split terminals, a ' \
@@ -47,7 +47,7 @@ module Views
     # downloaded as the hero video's poster, so the cues cost no extra request. (The geometry
     # can't ride along in a style attribute: the CSP has no 'unsafe-inline'.)
 
-    # Six highlighted features, one row each. `cue` is either a crop of the app shot
+    # Five highlighted features, one row each. `cue` is either a crop of the app shot
     # (`shot:` — the cue's name), its own image (`asset:`), or, for features the current
     # screenshot cannot show, a small typeset mock of the UI (`mock:`).
     HIGHLIGHTS = [
@@ -82,8 +82,8 @@ module Views
       },
       {
         title: 'Real parallel working copies',
-        body: 'Every workroom is a separate copy of your project on disk with its own branch ' \
-              'or bookmark. No stashing, no switching, nothing to tidy up first.',
+        body: 'Every workroom is a separate copy of your project on disk with its own branch. ' \
+              'No stashing, no switching, nothing to tidy up first.',
         cue: { shot: 'sidebar',
                label: 'The sidebar: two projects, each expanded into its workrooms.' }
       },
@@ -94,13 +94,6 @@ module Views
               'tabs and toolbar, and terminals split again inside any of them.',
         cue: { shot: 'workroom-tabs',
                label: 'Two workrooms open side by side in one window.' }
-      },
-      {
-        title: 'Git and Jujutsu, both first class',
-        body: 'A real interface for Jujutsu — bookmarks, changesets, divergence — not Git with ' \
-              'jj bolted on. What Workroom reports always matches your VCS.',
-        cue: { shot: 'changes',
-               label: 'The Changes panel listing a working copy, its change id and its files.' }
       }
     ].freeze
 
@@ -117,7 +110,7 @@ module Views
         body: 'Unread counts on the tab, project, Dock and menu bar.',
         cue: { shot: 'notifications', label: 'The notifications panel.' } },
       { title: 'Review the work in the app',
-        body: 'Changes, history, changeset detail, unified or side-by-side diffs.',
+        body: 'Changes, history, commit detail, unified or side-by-side diffs.',
         cue: { shot: 'diff', label: 'A syntax-highlighted diff.' } },
       { title: 'Commit and sync without leaving',
         body: 'Commit from the changes panel; ahead and behind at a glance.',
