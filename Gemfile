@@ -17,7 +17,7 @@ gem 'tzinfo-data', platforms: %i[windows jruby]
 # cable.yml's `adapter: redis` was already broken in production, latent only because nothing
 # used Action Cable yet. Sidekiq does not depend on this gem (it uses redis-client), so 5.x
 # costs nothing here.
-gem 'redis', '~> 5.4'
+gem 'redis', '~> 6.0'
 gem 'sidekiq'
 
 gem 'dotenv'
