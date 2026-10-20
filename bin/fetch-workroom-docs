@@ -2,7 +2,7 @@
 # Fetches the Workroom docs, the workroom repo's docs-site/ on master, into
 # vendor/workroom-docs/docs-site, where WorkroomDocs reads them outside development.
 #
-# Hatchbox runs this as the app's pre_build_script, so every deploy ships the docs as they are on
+# Hatchbox runs this from .hatchbox/pre-build, so every deploy ships the docs as they are on
 # workroom's master. Hatchbox sets RELEASE_DIR to the release being built.
 #
 # --filter=blob:none, not --depth 1: the docs' "Last updated" dates come from each page's git
