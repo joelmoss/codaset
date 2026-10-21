@@ -73,9 +73,9 @@ configure_database_prefix() {
 
 # Create the workroom's development and test databases from schema, and seed development.
 # configure_database_prefix has already pointed the app at the workroom's own names, so this
-# can never touch the parent's databases. bin/rails rather than bin/dev: nothing here needs
-# Redis, and bin/dev would refuse to run without Docker up to start it. Dotenv's Rails
-# integration still loads .env.local, and with it DB_LOCAL_PREFIX.
+# can never touch the parent's databases. Through bin/dev like every other command, which also
+# starts the workroom's own Redis; it stays running for the workroom's later commands, and
+# workroom_teardown stops it.
 #
 # Failure is soft: a workroom without databases is still a usable checkout, and `bin/setup`
 # inside it runs db:prepare, which creates whatever is missing.
@@ -98,7 +98,7 @@ setup_database() {
     return
   fi
 
-  if (cd "$WORKROOM_PATH" && PATH="$login_path" bin/rails db:setup); then
+  if (cd "$WORKROOM_PATH" && PATH="$login_path" bin/dev db:setup); then
     echo "Databases created and seeded."
   else
     echo "Database setup failed; skipping." >&2
