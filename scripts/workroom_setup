@@ -5,11 +5,11 @@ set -euo pipefail
 # and exposes WORKROOM_NAME, WORKROOM_PATH and WORKROOM_ROOT_PATH, so we take no arguments.
 # See https://github.com/joelmoss/workroom#environment-variables.
 #
-# Nothing here runs Ruby, deliberately. The shell workroom spawns us in does not get mise's
-# directory-based version switching, so `bin/rails` resolves to whatever ruby happens to be
-# on PATH rather than the one .ruby-version pins — a different GEM_HOME, where the bundle
-# (git-sourced gems included) was never installed. Run `bin/setup` inside the workroom for
-# anything that needs Rails; it installs the bundle first.
+# Ruby only ever runs through setup_database, which takes PATH from the user's login shell.
+# The shell workroom spawns us in does not get a version manager's directory-based switching,
+# so a bare `bin/rails` resolves to whatever ruby happens to be on PATH rather than the one
+# .ruby-version pins — a different GEM_HOME, where the bundle (git-sourced gems included) was
+# never installed.
 
 # Database naming is shared with workroom_teardown so the two can't disagree about which
 # databases belong to this workroom. Resolved relative to this script rather than the working
@@ -71,74 +71,38 @@ configure_database_prefix() {
   echo "Set DB_LOCAL_PREFIX=${prefix} (databases '${prefix}_development' and '${prefix}_test')."
 }
 
-# Clone the parent's development database so the workroom starts with its data. The test
-# database isn't cloned — Rails builds that one from schema on the first test run. Every
-# failure here is soft: configure_database_prefix has already pointed the app at the
-# workroom's own names, so a skipped clone means `bin/setup` creates them empty rather than
-# the workroom quietly sharing the parent's data.
-copy_database() {
-  if ! command -v psql >/dev/null 2>&1; then
-    echo "psql not found; skipping database copy." >&2
+# Create the workroom's development and test databases from schema, and seed development.
+# configure_database_prefix has already pointed the app at the workroom's own names, so this
+# can never touch the parent's databases. bin/rails rather than bin/dev: nothing here needs
+# Redis, and bin/dev would refuse to run without Docker up to start it. Dotenv's Rails
+# integration still loads .env.local, and with it DB_LOCAL_PREFIX.
+#
+# Failure is soft: a workroom without databases is still a usable checkout, and `bin/setup`
+# inside it runs db:prepare, which creates whatever is missing.
+setup_database() {
+  local login_path want have
+
+  # Borrow PATH from the user's login shell, which is where version managers (rbenv, asdf,
+  # mise, chruby...) put their shims. Running `env` keeps this independent of the shell's own
+  # syntax, so it works from fish as well as bash and zsh.
+  login_path=$("${SHELL:-/bin/bash}" -lc env 2>/dev/null | sed -n 's/^PATH=//p') || true
+  [[ -n "$login_path" ]] || login_path="$PATH"
+
+  want=$(<"${WORKROOM_PATH}/.ruby-version")
+  want="${want#ruby-}"
+  have=$(cd "$WORKROOM_PATH" && PATH="$login_path" ruby -e 'print RUBY_VERSION' 2>/dev/null) || true
+
+  if [[ "$have" != "$want" ]]; then
+    echo "Found ruby '${have:-none}', but .ruby-version wants '${want}'; skipping database setup." >&2
+    echo "Run 'bin/setup' in the workroom to create its databases." >&2
     return
   fi
 
-  local source target
-  source="$(root_db_prefix)_development"
-  target="$(workroom_db_prefix "$WORKROOM_NAME")_development"
-
-  if ! psql -d postgres -tAc "SELECT 1" >/dev/null 2>&1; then
-    echo "Cannot reach postgres; skipping database copy." >&2
-    return
-  fi
-
-  # Both probes are guarded rather than a bare `exists=$(psql ...)`: under `set -e` a failed
-  # command substitution in a simple assignment aborts the script, so postgres going away
-  # between the health check above and here would take the whole setup down with it — the one
-  # thing this function promises not to do.
-  local exists
-  if ! exists=$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${target}'"); then
-    echo "Could not ask postgres about '${target}'; skipping database copy." >&2
-    echo "Run 'bin/setup' in the workroom to create '${target}' from schema." >&2
-    return
-  fi
-
-  if [[ "$exists" == "1" ]]; then
-    echo "Database '${target}' already exists, skipping copy."
-    return
-  fi
-
-  if ! exists=$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${source}'"); then
-    echo "Could not ask postgres about '${source}'; skipping database copy." >&2
-    echo "Run 'bin/setup' in the workroom to create '${target}' from schema." >&2
-    return
-  fi
-
-  if [[ "$exists" != "1" ]]; then
-    echo "Source database '${source}' does not exist; skipping database copy." >&2
-    echo "Run 'bin/setup' in the workroom to create '${target}' from schema." >&2
-    return
-  fi
-
-  # CREATE DATABASE ... WITH TEMPLATE refuses to run while anything else is connected to the
-  # template, so we disconnect them first — briefly interrupting whatever is using the
-  # parent's development database. There is no FORCE equivalent for the template side, so
-  # unlike teardown's drop this can't be made atomic: a client can reconnect in the gap and
-  # the CREATE then fails.
-  echo "Cloning '${source}' -> '${target}' (template clone; briefly disconnects clients from '${source}')..."
-
-  # Which is why both statements are soft, as the comment on this function promises. Under
-  # `set -e` an unguarded failure here would abort the whole setup — over a database we are
-  # perfectly happy to let `bin/setup` build from schema instead.
-  if psql -d postgres -v ON_ERROR_STOP=1 -c \
-       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${source}' AND pid <> pg_backend_pid();" \
-       >/dev/null &&
-     psql -d postgres -v ON_ERROR_STOP=1 -c \
-       "CREATE DATABASE \"${target}\" WITH TEMPLATE \"${source}\";"
-  then
-    echo "Database cloned."
+  if (cd "$WORKROOM_PATH" && PATH="$login_path" bin/rails db:setup); then
+    echo "Databases created and seeded."
   else
-    echo "Could not clone '${source}' (did something reconnect to it?); skipping." >&2
-    echo "Run 'bin/setup' in the workroom to create '${target}' from schema." >&2
+    echo "Database setup failed; skipping." >&2
+    echo "Run 'bin/setup' in the workroom to create its databases." >&2
   fi
 }
 
@@ -166,8 +130,8 @@ main() {
   fi
 
   configure_database_prefix
-  copy_database
   bun install
+  setup_database
 }
 
 main "$@"
