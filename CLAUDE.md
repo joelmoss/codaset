@@ -7,8 +7,9 @@ instructions in this file so both agents use the same guidance.
 ## Commands
 
 **`bin/dev` is the development entrypoint — use it in place of `bin/rails` for everything.** It
-starts the Docker services, discovers the Redis container's ephemeral port and exports `REDIS_URL`,
-and loads `.env.local` before exec'ing `bin/rails` with whatever you passed. Skip it and Action
+starts the checkout's own native `redis-server` on `tmp/redis.sock` (needs `brew install redis`;
+no Docker), exports `REDIS_URL`, and loads `.env.local` before exec'ing `bin/rails` with whatever
+you passed. A `REDIS_URL` in the shell or an env file overrides it. Skip it and Action
 Cable, Sidekiq and `Sync::Store` fall back to `localhost:6379` — a *different* Redis than the
 server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass it.
 
@@ -38,7 +39,7 @@ server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass
 scale separately.
 
 `bin/ci` calls `env WIP=1 bin/rails test` rather than `bin/dev test`: CI has no `.env.local` and no
-Docker, and the suite needs neither of those (Action Cable uses the `test` adapter and `Sync::Store`
+Redis, and the suite needs neither of those (Action Cable uses the `test` adapter and `Sync::Store`
 the memory adapter) — but it **does** need `WIP`, because the whole authenticated app is behind
 `if ENV.key?('WIP')` in `routes.rb`. Without it every route helper is undefined and the run dies
 with ~100 NoMethodErrors that read like a broken app rather than a missing flag.

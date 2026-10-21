@@ -108,6 +108,12 @@ drop_databases() {
   done <<<"$names"
 }
 
+# Stop the workroom's Redis (started by bin/dev on tmp/redis.sock). Deleting the socket file
+# would leave the server running and unreachable.
+stop_redis() {
+  redis-cli -s "${WORKROOM_PATH}/tmp/redis.sock" shutdown nosave >/dev/null 2>&1 || true
+}
+
 main() {
   local var
   for var in WORKROOM_NAME WORKROOM_PATH WORKROOM_ROOT_PATH; do
@@ -121,6 +127,7 @@ main() {
   load_env_local
   delete_caddy_route
   drop_databases
+  stop_redis
 }
 
 main "$@"

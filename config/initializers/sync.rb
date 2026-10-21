@@ -3,8 +3,8 @@
 # Sync keeps everything ephemeral in Redis: stream head ids and field locks.
 # Nothing here is authoritative — Postgres is. Lose the lot and clients re-fetch.
 #
-# Redis in development as well as production, deliberately. `bin/dev` already starts the container
-# and exports REDIS_URL (see DOCKER_SERVICES in .env.local), and `bin/jobs` runs Sidekiq in a
+# Redis in development as well as production, deliberately. `bin/dev` already starts a per-checkout
+# redis-server and exports REDIS_URL, and `bin/jobs` runs Sidekiq in a
 # *separate process*, so an in-memory store would silently swallow any signal raised outside the
 # web process. Dev/prod parity matters more than zero-setup here, because the bugs this feature
 # exists to prevent are exactly the ones that only show up across processes.

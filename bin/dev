@@ -11,11 +11,11 @@
 #
 # Two things it guarantees that `bin/rails` alone cannot:
 #
-# 1. **One Redis.** The compose file publishes Redis on an ephemeral port (`${REDIS_PORT:-0}`), so
-#    the address is only knowable at runtime. This script discovers it and exports REDIS_URL, which
-#    Action Cable, Sidekiq and Sync::Store all read. Start a process any other way and it falls back
-#    to localhost:6379 — a *different* Redis — and then broadcasts silently go nowhere, which is the
-#    exact failure this app's sync layer exists to prevent.
+# 1. **One Redis.** Each checkout runs its own native redis-server on a Unix socket in tmp/, and
+#    this script starts it if needed and exports REDIS_URL, which Action Cable, Sidekiq and
+#    Sync::Store all read. Start a process any other way and it falls back to localhost:6379 — a
+#    *different* Redis — and then broadcasts silently go nowhere, which is the exact failure this
+#    app's sync layer exists to prevent.
 #
 # 2. **.env.local is loaded.** WIP gates every route in config/routes.rb, and RAILS_CADDY_DEV
 #    selects the HTTPS dev server. Dotenv deliberately skips `.env.local` in the test environment,
@@ -24,34 +24,34 @@
 #
 # Background jobs do NOT need a separate process in development: Sidekiq runs embedded inside Puma
 # (see config/puma.rb). `bin/jobs` is for production, or for running a worker standalone.
-#
-# Set DOCKER_SERVICES (comma-separated, e.g. "redis") in .env.local to have the containers managed
-# for you. Only `rails server` stops them on exit; other commands leave them running for reuse.
 require 'dotenv'
 
-docker_services = ENV.fetch('DOCKER_SERVICES', Dotenv.parse('.env.local')['DOCKER_SERVICES'])&.strip
+# Without a REDIS_URL from the shell or the env files, run a native redis-server per checkout on a
+# Unix socket in tmp/, so each checkout (and each workroom) is isolated without juggling ports or
+# database numbers. It outlives this process and is reused by the next; nothing is saved to disk.
+# scripts/workroom_teardown stops a workroom's before deleting it.
+if !ENV.key?('REDIS_URL') && !Dotenv.parse('.env.local', '.env').key?('REDIS_URL')
+  sock = File.expand_path('tmp/redis.sock')
+  # macOS caps Unix socket paths at 104 bytes.
+  raise "Redis socket path is over 103 bytes: #{sock}" if sock.bytesize > 103
 
-if docker_services && !docker_services.empty? # rubocop:disable Rails/Present
-  services = docker_services.split(',').map(&:strip)
+  if !system('redis-cli', '-s', sock, 'ping', out: File::NULL, err: File::NULL)
+    if !system('which', 'redis-server', out: File::NULL)
+      raise 'redis-server not found — brew install redis'
+    end
 
-  # `docker compose up -d --wait` is idempotent: no-op if containers already running.
-  # Uses the default project name (directory name), so all processes share containers,
-  # including those started by `make services`.
-  system('docker', 'compose', 'up', '-d', '--wait', *services, exception: true)
+    log = File.expand_path('tmp/redis.log')
+    system('redis-server', '--port', '0', '--unixsocket', sock, '--daemonize', 'yes',
+           '--save', '', '--appendonly', 'no', '--logfile', log, exception: true)
+    50.times do
+      break if File.socket?(sock)
 
-  services.each do |svc|
-    raise "Unsupported service #{svc} in DOCKER_SERVICES" if svc != 'redis'
-
-    output = `docker compose port redis 6379 2>/dev/null`.strip
-    port = output.split(':').last if $?.success? && output.include?(':') # rubocop:disable Style/SpecialGlobalVars
-    raise 'Failed to get Redis port — is the container running?' if !port
-
-    # Database index pinned so every consumer lands in the same place. Action Cable namespaces by
-    # channel_prefix and Sync::Store by key prefix, so sharing one database is fine and sharing
-    # one *address* is the point.
-    ENV['REDIS_URL'] = "redis://localhost:#{port}/0"
-    puts "=> Redis container running at #{ENV.fetch('REDIS_URL', nil)}"
+      sleep 0.1
+    end
+    raise "Redis did not start on #{sock} — see #{log}" if !File.socket?(sock)
   end
+
+  ENV['REDIS_URL'] = "unix://#{sock}"
 end
 
 # `bin/setup` and a bare `bin/dev` both mean "start the server".

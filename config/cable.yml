@@ -5,8 +5,9 @@
 # and "silently drops" is the failure mode this whole feature exists to remove. It also means dev
 # and production run different delivery paths, so the interesting bugs only appear in production.
 #
-# Every dev process must therefore agree on one REDIS_URL. `bin/dev` discovers the container's
-# published port and exports it; processes started any other way fall back to the default below.
+# Every dev process must therefore agree on one REDIS_URL. `bin/dev` starts the checkout's own
+# redis-server on tmp/redis.sock and exports it; processes started any other way fall back to the
+# default below.
 development:
   adapter: redis
   url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/0" } %>

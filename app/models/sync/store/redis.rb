@@ -23,7 +23,7 @@ module Sync
       # lands everything in the same place rather than splitting them across databases.
       # `namespace` prefixes every key. Empty in the app — one Rails environment owns its Redis
       # database. The suite passes a per-process value, because `clear!` deletes by wildcard and
-      # tests run in parallel forks against one shared container: without it, one worker's setup
+      # tests run in parallel forks against one shared Redis: without it, one worker's setup
       # wipes another worker's stream mid-assertion, and which test fails changes run to run.
       def initialize(url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/0'), pool_size: nil,
                      namespace: '')

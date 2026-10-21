@@ -8,8 +8,8 @@
 # config/puma.rb), so `bin/dev` is the only process required. Running this alongside bin/dev works,
 # but both workers will pull from the same queues.
 #
-# If you do run it in development, export the same REDIS_URL that bin/dev discovers, or it will
+# If you do run it in development, export the same REDIS_URL that bin/dev uses, or it will
 # connect to a different Redis than the server and quietly process nothing:
 #
-#   REDIS_URL="redis://localhost:$(docker compose port redis 6379 | cut -d: -f2)/0" bin/jobs
+#   REDIS_URL="unix://$PWD/tmp/redis.sock" bin/jobs
 exec 'bundle', 'exec', 'sidekiq', *ARGV
