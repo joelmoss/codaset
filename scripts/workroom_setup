@@ -48,26 +48,6 @@ set_env_var() {
   mv -f "$tmp" "$file"
 }
 
-# Copies the env file named $1 from the parent project into the workroom. These files are
-# gitignored, so the VCS doesn't carry them over.
-copy_env_file() {
-  local name="$1"
-  local src="${WORKROOM_ROOT_PATH}/${name}"
-  local dest="${WORKROOM_PATH}/${name}"
-
-  [[ -f "$src" ]] || return 0
-
-  # Refuse if $dest resolves to $src (e.g. via a symlink). A naive `> "$dest"` would truncate
-  # $src before `cat` could read it, destroying the source file.
-  if same_file "$src" "$dest"; then
-    echo "Refusing to copy ${name}: '$dest' resolves to the same file as '$src'." >&2
-    return 1
-  fi
-
-  cp "$src" "$dest"
-  echo "Copied ${name} to workspace."
-}
-
 # Point the workroom's Rails at its own databases. config/database.yml derives both
 # `<prefix>_development` and `<prefix>_test` from DB_LOCAL_PREFIX, so one value covers both
 # environments and can never cross them over. It goes in .env.local for development and
@@ -89,27 +69,6 @@ configure_database_prefix() {
   set_env_var "${WORKROOM_PATH}/.env.test.local" DB_LOCAL_PREFIX "$prefix"
 
   echo "Set DB_LOCAL_PREFIX=${prefix} (databases '${prefix}_development' and '${prefix}_test')."
-}
-
-copy_bundle() {
-  local src="${WORKROOM_ROOT_PATH}/.bundle"
-  local dest="${WORKROOM_PATH}/.bundle"
-
-  if [[ -d "$src" ]]; then
-    mkdir -p "$dest"
-    cp -R "$src/." "$dest/"
-    echo "Copied .bundle to workspace."
-  fi
-}
-
-copy_claude_local_settings() {
-  local src="${WORKROOM_ROOT_PATH}/.claude/settings.local.json"
-  local dest="${WORKROOM_PATH}/.claude/settings.local.json"
-
-  if [[ -f "$src" ]]; then
-    cp "$src" "$dest"
-    echo "Copied Claude local settings to workspace."
-  fi
 }
 
 # Clone the parent's development database so the workroom starts with its data. The test
@@ -206,11 +165,7 @@ main() {
     exit 1
   fi
 
-  copy_env_file .env.local
-  copy_env_file .env.test.local
   configure_database_prefix
-  copy_bundle
-  copy_claude_local_settings
   copy_database
   bun install
 }

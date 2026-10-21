@@ -1,0 +1,6 @@
+# Gitignored files copied into new worktrees. scripts/workroom_setup relies on this rather
+# than copying them itself, then rewrites DB_LOCAL_PREFIX in the copied .env files.
+.env.local
+.env.test.local
+.bundle/
+.claude/settings.local.json
