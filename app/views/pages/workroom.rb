@@ -43,9 +43,10 @@ module Views
     end
 
     # The full-app screenshot doubles as every feature cue: `shot:` names a `.feature-shot-*`
-    # class in the stylesheet, which windows onto one part of the image. The image is already
-    # downloaded as the hero video's poster, so the cues cost no extra request. (The geometry
-    # can't ride along in a style attribute: the CSP has no 'unsafe-inline'.)
+    # class in the stylesheet, which windows onto one part of the image
+    # (`workroom-features.png`, the pre-v3 screenshot the crops were measured on; the hero
+    # video's poster is a frame of the v3 cut). The geometry can't ride along in a style
+    # attribute: the CSP has no 'unsafe-inline'.
 
     # Five highlighted features, one row each. `cue` is either a crop of the app shot
     # (`shot:` — the cue's name), its own image (`asset:`), or, for features the current
@@ -241,9 +242,11 @@ module Views
               video class: 'proof-video', src: '/images/workroom-demo.mp4',
                     poster: '/images/workroom-app.png', width: '1720', height: '1080',
                     autoplay: true, muted: true, loop: true, playsinline: true,
-                    aria: { label: 'Workroom on macOS showing project and workroom ' \
-                                   'navigation, split terminal panes, a syntax-highlighted ' \
-                                   'diff, changes and pull-request status, and notifications.' }
+                    aria: { label: 'Workroom on macOS: workrooms side by side with Claude ' \
+                                   'Code and a dev server, a new workroom created on a cloud ' \
+                                   'machine, an alert when an agent needs you, a side-by-side ' \
+                                   'diff with pull-request checks and merge options, and the ' \
+                                   'dev server back with one key after a relaunch.' }
             end
           end
         end
