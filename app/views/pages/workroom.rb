@@ -239,14 +239,20 @@ module Views
             end
 
             figure do
-              video class: 'proof-video', src: '/images/workroom-demo.mp4',
+              # AV1 first (under half the H.264 size at the same quality); browsers that can't
+              # decode it, like Safari without an AV1 decoder, fall through to H.264.
+              video class: 'proof-video',
                     poster: '/images/workroom-app.png', width: '1720', height: '1080',
                     autoplay: true, muted: true, loop: true, playsinline: true,
                     aria: { label: 'Workroom on macOS: workrooms side by side with Claude ' \
                                    'Code and a dev server, a new workroom created on a cloud ' \
                                    'machine, an alert when an agent needs you, a side-by-side ' \
                                    'diff with pull-request checks and merge options, and the ' \
-                                   'dev server back with one key after a relaunch.' }
+                                   'dev server back with one key after a relaunch.' } do
+                source src: '/images/workroom-demo.av1.mp4',
+                       type: 'video/mp4; codecs="av01.0.08M.08"'
+                source src: '/images/workroom-demo.mp4', type: 'video/mp4'
+              end
             end
           end
         end
