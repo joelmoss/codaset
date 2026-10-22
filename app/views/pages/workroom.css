@@ -562,12 +562,12 @@ footer {
 }
 
 /* A crop of the app screenshot: the frame here, the window itself in the per-cue classes
-   below. The screenshot is already downloaded as the hero video's poster. */
+   below. The crops are measured on this screenshot, not on the hero video's poster. */
 .feature-shot {
   display: block;
   width: 100%;
   border: 1px solid rgb(255 255 255 / 0.16);
-  background-image: url("/images/workroom-app.png");
+  background-image: url("/images/workroom-features.png");
   background-repeat: no-repeat;
 }
 
