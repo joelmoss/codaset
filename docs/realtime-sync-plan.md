@@ -743,7 +743,7 @@ reads.
      `PLAYWRIGHT_BROWSERS_PATH` and `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` already set.~~ **That was
      the planning container.** On this machine neither is set and `/opt/pw-browsers` does not
      exist — but `~/Library/Caches/ms-playwright` already holds the builds. Both the gem and the npm
-     package are pinned to the same version (**1.63**, wanting `chromium-1243`); a skew between them
+     package are pinned to the same version (**1.64**, wanting `chromium-1248`); a skew between them
      fails at driver launch. **Bump them together and run
      `./node_modules/.bin/playwright install chromium` after** — the harness first landed on 1.62
      because that Chromium was already cached, and the upgrade to 1.63 was a 94MB download.
