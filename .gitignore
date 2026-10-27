@@ -54,3 +54,4 @@
 
 # The Workroom docs, fetched by bin/fetch-workroom-docs.
 /vendor/workroom-docs/
+.claude/settings.local.json
