@@ -61,6 +61,13 @@ a missing browser build fails on the first `visit`.
 Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
 `/demo` in development only.
 
+## Health Stack
+
+- lint: bin/rubocop
+- audit: bin/bundler-audit
+- rails: bin/dev test
+- js: bun test
+
 ## Secret scanning
 
 `.gstack-redact-allowlist` holds the fake Redis stream-id milliseconds used throughout the sync
