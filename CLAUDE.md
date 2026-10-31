@@ -65,8 +65,6 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
 
 - lint: bin/rubocop
 - audit: bin/bundler-audit
-- rails: bin/dev test
-- js: bun test
 
 `/verify` and `/ship` also run a test lane, set by `.gstack/pregate.json` as it stands on master.
 gstack cannot follow Rails autoloading, and under a policy any file with no lane fails, so each
