@@ -1,0 +1,3 @@
+{
+  "tests": ["test/**/*_test.rb", "app/**/*.test.js"]
+}

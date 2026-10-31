@@ -1,0 +1,33 @@
+{
+  "$schema": "https://github.com/garrytan/gstack/docs/pregate.md#pregate-v1",
+  "runner": "bin/pregate-test {files}",
+  "local": ["ci.yml/js_test"],
+  "dependencies": {
+    ".claude/**": [],
+    ".hatchbox/**": [],
+    ".mcp.json": [],
+    ".worktreeinclude": [],
+    "Dockerfile": [],
+    ".npmrc": ["test/models/card_test.rb"],
+    ".proscenium/**": ["test/models/card_test.rb"],
+    ".ruby-version": ["test/models/card_test.rb"],
+    "Gemfile": ["test/models/card_test.rb"],
+    "Gemfile.lock": ["test/models/card_test.rb"],
+    "Rakefile": ["test/models/card_test.rb"],
+    "bun-setup.js": ["test/models/card_test.rb"],
+    "bun.lock": ["test/models/card_test.rb"],
+    "bunfig.toml": ["test/models/card_test.rb"],
+    "config.ru": ["test/models/card_test.rb"],
+    "package.json": ["test/models/card_test.rb"],
+    "tsconfig.json": ["test/models/card_test.rb"],
+    "app/**": ["test/models/card_test.rb"],
+    "bin/**": ["test/models/card_test.rb"],
+    "config/**": ["test/models/card_test.rb"],
+    "db/**": ["test/models/card_test.rb"],
+    "lib/**": ["test/models/card_test.rb"],
+    "public/**": ["test/models/card_test.rb"],
+    "scripts/**": ["test/models/card_test.rb"],
+    "test/**": ["test/models/card_test.rb"],
+    "vendor/**": ["test/models/card_test.rb"]
+  }
+}
