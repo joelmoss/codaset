@@ -49,7 +49,7 @@ group :development do
   gem 'rubydex'
   gem 'web-console'
 
-  gem 'mcp', '~> 1.2', require: false
+  gem 'mcp', '~> 1.8', require: false
   gem 'rubocop-disable_syntax', require: false
   gem 'rubocop-minitest', require: false
   gem 'rubocop-performance', require: false
