@@ -183,7 +183,6 @@ module Views
         philosophy
         feature_detail
         also_in_the_box
-        about
         download_close
       end
 
@@ -289,31 +288,6 @@ module Views
             _
           end
           p { 'And so does Workroom.' }
-        end
-      end
-
-      def about
-        section(class: 'about', aria: { labelledby: 'about-title' }) do
-          h2(id: 'about-title') { 'But what is Workroom?' }
-          p do
-            <<~_
-              Workroom is a native macOS IDE with the terminal at its heart. We believe the
-              terminal is now the best interface for developers, and that it should be the center
-              of your development environment. The terminal is where the magic happens — it's
-              where your agents live, your servers and tests run, and where you review and commit
-              your code.
-            _
-          end
-          p do
-            <<~_
-              Workroom also embraces agentic development, where you can have multiple agents
-              working on different bugs, chores, or features at the same time, or even on
-              different projects. Give each agent its own workroom, with its own terminal and its
-              own context, so you can work on multiple projects and branches at the same time
-              without losing context. You can even work on multiple projects in a single split
-              view.
-            _
-          end
         end
       end
 

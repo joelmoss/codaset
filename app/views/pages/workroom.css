@@ -373,11 +373,13 @@ h1 {
   }
 }
 
-.about,
+/* Straight under the hero, so it sits on the page column the hero copy and the feature rows
+   share. No bottom padding: the feature section's own top padding is the gap. */
 .philosophy {
-  max-width: 860px;
-  margin-inline: auto;
-  padding: clamp(48px, 6vw, 96px) var(--gutter);
+  display: grid;
+  grid-template-columns: minmax(0, var(--page-max));
+  justify-content: center;
+  padding: clamp(48px, 6vw, 96px) var(--gutter) 0;
 
   h2 {
     margin-bottom: 24px;
@@ -392,30 +394,16 @@ h1 {
     margin-bottom: 20px;
     line-height: 1.55;
 
+    /* The line the section builds to, so it is set as a statement, not another paragraph. */
     &:last-child {
+      margin-top: 28px;
       margin-bottom: 0;
+      color: var(--yellow);
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+      font-weight: 700;
+      line-height: 1.1;
     }
-  }
-}
-
-/* Straight under the hero, so it sits on the page column the hero copy and the feature rows
-   share, not in the narrower centred column `.about` uses. No bottom padding: the feature section's
-   own top padding is the gap. */
-.philosophy {
-  display: grid;
-  max-width: none;
-  grid-template-columns: minmax(0, var(--page-max));
-  justify-content: center;
-  padding-bottom: 0;
-
-  /* The line the section builds to, so it is set as a statement, not another paragraph. */
-  p:last-child {
-    margin-top: 28px;
-    color: var(--yellow);
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
-    font-weight: 700;
-    line-height: 1.1;
   }
 }
 

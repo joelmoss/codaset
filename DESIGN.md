@@ -58,7 +58,7 @@ recognise what they were told about.
   `--muted` for secondary text, `--white` for body text; `--red`, `--green`, `--blue`,
   `--magenta` for the signal motifs.
 - **Pieces**: `.hero`, `.hero-copy`, `.button` (square, 3px border), `.button-primary` (yellow),
-  `.about` (a reading section), `.platform-note` (small uppercase note), `.codaset-credit`.
+  `.philosophy` (a reading section on the page column), `.platform-note` (small uppercase note), `.codaset-credit`.
 - A page that reuses the style imports it (`@import "./workroom.css";`) and adds only what it
   needs.
 
