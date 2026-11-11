@@ -398,6 +398,17 @@ h1 {
   }
 }
 
+/* Straight under the hero, so it sits on the page column the hero copy and the feature rows
+   share, not in the narrower centred column `.about` uses. No bottom padding: the feature section's
+   own top padding is the gap. */
+.philosophy {
+  display: grid;
+  max-width: none;
+  grid-template-columns: minmax(0, var(--page-max));
+  justify-content: center;
+  padding-bottom: 0;
+}
+
 .download-close {
   position: relative;
   display: grid;
