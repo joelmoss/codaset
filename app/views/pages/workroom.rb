@@ -5,7 +5,8 @@ module Views
     PAGE_TITLE = 'Workroom — Native macOS development environment'
     PAGE_DESCRIPTION =
       'Workroom is a native macOS IDE with the terminal at its heart. Run agents, servers, ' \
-      'tests and reviews across multiple projects and isolated Git workrooms.'
+      'tests and reviews across multiple projects and isolated Git workrooms, on your Mac or a ' \
+      'remote machine.'
     SOCIAL_IMAGE_PATH = '/images/workroom-social.png'
     SOCIAL_IMAGE_ALT =
       'The Workroom logo over the Workroom macOS app showing projects, split terminals, a ' \
@@ -48,10 +49,20 @@ module Views
     # video's poster is a frame of the v3 cut). The geometry can't ride along in a style
     # attribute: the CSP has no 'unsafe-inline'.
 
-    # Five highlighted features, one row each. `cue` is either a crop of the app shot
+    # Six highlighted features, one row each. `cue` is either a crop of the app shot
     # (`shot:` — the cue's name), its own image (`asset:`), or, for features the current
     # screenshot cannot show, a small typeset mock of the UI (`mock:`).
     HIGHLIGHTS = [
+      {
+        title: 'Workrooms on any machine',
+        body: 'Run a workroom on your Mac, in a Docker or Apple container, on a boxd or exe.dev ' \
+              'cloud machine, or on an SSH server you already have. Terminals, the Run command, ' \
+              'changes and history work as they do locally, and sessions survive a quit, a ' \
+              'sleep or a dropped network.',
+        cue: { mock: ['Where should it run?', '● This Mac   ○ Docker   ○ Container',
+                      '○ boxd   ○ exe.dev   ○ SSH server', '[ Create Workroom ]'],
+               label: 'The New Workroom sheet, choosing where the workroom runs.' }
+      },
       {
         title: 'Terminals that outlive the app',
         body: 'Quit, reopen, and your shells are still running: same directory, same ' \
@@ -104,8 +115,8 @@ module Views
       { title: 'Switch by what you were just doing',
         body: '⌥Tab for workrooms, ⌃Tab for panes, in recency order.',
         cue: { mock: ['session-login ‹ …', 'docs-site · tok…'], label: 'The workroom switcher.' } },
-      { title: "See what's busy",
-        body: 'Tabs and sidebar rows animate while a command runs.',
+      { title: 'Know when an agent needs you',
+        body: 'Claude Code and Codex show their state on every tab, and alert you when one waits.',
         cue: { shot: 'terminal-tabs', label: 'A terminal tab strip.' } },
       { title: 'Notifications you can act on',
         body: 'Unread counts on the tab, project, Dock and menu bar.',
@@ -126,14 +137,14 @@ module Views
         body: 'Launch it into its own tab, see how it exited.',
         cue: { shot: 'run', label: 'A dev server running in a terminal.' } },
       { title: 'Setup and teardown that run themselves',
-        body: 'New workrooms prepare themselves behind a progress view.',
+        body: 'New workrooms prepare themselves, step by step, each with its own log.',
         cue: { mock: ['✓ bundle install', '▸ yarn install …'],
                label: 'The setup progress view.' } },
       { title: 'Themes worth switching for',
         body: '58 families, ~120 variants, light and dark each.',
         cue: { mock: ['■ Tokyo Night', '□ Solarized Lig…'], label: 'The theme picker.' } },
       { title: 'A quick terminal, anywhere',
-        body: '⌥§ drops a shell over whatever you were doing; again to hide it, still running.',
+        body: '⌥§ slides in a shell, with tabs and splits; move it into a workroom.',
         cue: { mock: ['⌥§ · quick terminal', '~ %'], label: 'The quick terminal.' } },
       { title: 'Keyboard-first, and it teaches you',
         body: '⌘1–⌘9, ⌘T, ⌘B, and a global ⌘§ to show Workroom from anywhere.',
@@ -169,6 +180,7 @@ module Views
 
       main(id: 'main') do
         hero
+        philosophy
         feature_detail
         also_in_the_box
         about
@@ -224,12 +236,12 @@ module Views
               p do
                 <<~_
                   A native macOS IDE with the terminal at its heart. Run agents, servers, and tests
-                  across multiple projects and isolated workrooms, then review the work without leaving the app.
+                  across multiple projects and isolated workrooms, on your Mac or a remote machine, then review the work without leaving the app.
                 _
               end
             end
             div do
-              p(class: 'platform-note') { 'macOS 15+ · Apple silicon + Intel' }
+              p(class: 'platform-note') { 'macOS 15+ · Apple silicon' }
             end
           end
 
@@ -255,6 +267,28 @@ module Views
               end
             end
           end
+        end
+      end
+
+      def philosophy
+        section(class: 'philosophy', aria: { labelledby: 'philosophy-title' }) do
+          h2(id: 'philosophy-title') { 'Workroom Philosophy' }
+          p do
+            <<~_
+              We believe that the terminal is the current and future home of software development.
+              Build your app, deploy to production, execute a command, run tests — these are all
+              tasks that have always been in the terminal.
+            _
+          end
+          p do
+            <<~_
+              We now do even more than ever before in the terminal — none more so than running AI
+              agents. In fact, we often have several agent sessions side-by-side. And we even do
+              that across several projects at the same time. Building software now revolves around
+              the terminal.
+            _
+          end
+          p { 'And so does Workroom.' }
         end
       end
 
@@ -360,7 +394,7 @@ module Views
             h2(id: 'download-title') { 'Make room for the next task.' }
             p do
               plain "Download #{latest_version}, the latest #{release_kind}, for macOS 15 " \
-                    'or later on Apple silicon + Intel.'
+                    'or later on Apple silicon.'
             end
           end
           a(class: 'button button-primary button-large', href: download_url) do

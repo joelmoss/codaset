@@ -37,8 +37,8 @@ module WorkroomRelease
   OFFERED_CHANNELS = [nil, 'pre'].freeze
 
   FALLBACK = {
-    version: 'v2.0.0',
-    download_url: "#{DOWNLOAD_PREFIX}v2.0.0/workroom-macos-app_2.0.0.dmg",
+    version: 'v3.0.0',
+    download_url: "#{DOWNLOAD_PREFIX}v3.0.0/workroom-macos-app_3.0.0.dmg",
     channel: nil
   }.freeze
 
