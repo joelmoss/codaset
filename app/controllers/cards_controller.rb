@@ -71,7 +71,38 @@ class CardsController < ApplicationController
     def resource_for_update
       return resource_for_edit if sync_write? && board_move?
 
-      super
+      card = resource_for_edit
+      @before_update = { position: card.position_label, closed: card.closed? }
+      card.tap { it.assign_attributes updatable_params }
+    end
+
+    # A move, a close or a reopen says what happened, where the generic "Card was successfully
+    # updated." told the viewer nothing they could not already guess. Responders keeps a notice
+    # that is already set, so every other edit still falls through to the generic one.
+    #
+    # Not on a sync write: that answers 204 with no page to show it on, so the notice would sit
+    # in the session and surface on whatever the viewer opens next.
+    def save_resource_on_update(...)
+      saved = super
+      notice = saved && !sync_write? && update_notice
+      flash[:notice] = notice if notice
+      saved
+    end
+
+    def update_notice
+      return if @before_update.nil?
+
+      if @resource.closed? != @before_update[:closed]
+        return t('flash.cards.reopened') if !@resource.closed?
+
+        return t('flash.cards.closed', reason: @resource.closed_reason.humanize(capitalize: false))
+      end
+
+      position = @resource.position_label
+      return if position == @before_update[:position]
+
+      key = @resource.current_state == 'paused' ? 'paused' : 'moved'
+      t("flash.cards.#{key}", position:)
     end
 
     def resource_for_new = collection.new(new_card_defaults)

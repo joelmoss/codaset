@@ -473,11 +473,13 @@ a[data-variant-button][data-variant="quiet"] {
   box-shadow: none;
 }
 
-/* Finger-sized targets on touch screens. */
+/* Finger-sized targets on touch screens. A select is as much a control as a button, and a small
+   one is the harder of the two to hit, since missing it opens nothing at all. */
 @media (pointer: coarse) {
   button,
   input[type="submit"],
-  a[data-variant-button] {
+  a[data-variant-button],
+  select {
     min-height: 44px;
   }
 }

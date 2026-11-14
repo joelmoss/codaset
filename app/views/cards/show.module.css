@@ -24,6 +24,13 @@
   &:hover {
     color: var(--accent);
   }
+
+  /* It sits in a row of 44px buttons on touch screens; the same height makes it as easy to hit. */
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 .advance_form {
@@ -242,6 +249,13 @@
 .timeline_state {
   display: flex;
   align-items: center;
+  gap: 0.4rem;
+}
+
+.timeline_verb {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  white-space: nowrap;
 }
 
 .timeline_meta {

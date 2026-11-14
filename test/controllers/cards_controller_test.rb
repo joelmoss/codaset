@@ -900,6 +900,62 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                  response.body)
   end
 
+  # The notice after a move, close or reopen says what happened, not "successfully updated".
+  test 'moving a card says where it went' do
+    move_card(@card, 'dev', 'todo')
+
+    patch card_path(@card), params: { card: position_params(@card, 'dev', 'doing') }
+
+    assert_redirected_to card_path(@card)
+    assert_equal I18n.t('flash.cards.moved', position: 'dev · doing'), flash[:notice]
+  end
+
+  test 'pausing a card says so' do
+    move_card(@card, 'dev', 'doing')
+
+    patch card_path(@card), params: { card: position_params(@card, 'dev', 'paused') }
+
+    assert_equal I18n.t('flash.cards.paused', position: 'dev · paused'), flash[:notice]
+  end
+
+  test 'closing and reopening a card say so' do
+    patch card_path(@card), params: { card: { closed_reason: 'complete' } }
+
+    assert_equal I18n.t('flash.cards.closed', reason: 'complete'), flash[:notice]
+
+    patch card_path(@card), params: { card: { closed_reason: '' } }
+
+    assert_equal I18n.t('flash.cards.reopened'), flash[:notice]
+  end
+
+  test 'an ordinary edit keeps the generic notice' do
+    patch card_path(@card), params: { card: { title: 'Renamed' } }
+
+    assert_equal I18n.t('flash.actions.update.notice', resource_name: 'Card'), flash[:notice]
+  end
+
+  test 'a sync write leaves no notice behind for the next page' do
+    move_card(@card, 'dev', 'todo')
+
+    patch card_path(@card), params: { card: position_params(@card, 'dev', 'doing') },
+                            headers: { 'X-Sync-Request' => '1' }
+
+    assert_response :no_content
+    assert_nil flash[:notice]
+  end
+
+  test 'activity rows say what each move was' do
+    move_card(@card, 'dev', 'doing')
+    move_card(@card, 'dev', 'paused')
+    move_card(@card, 'dev', 'doing')
+
+    get card_path(@card)
+
+    assert_match(/Paused in/, response.body)
+    assert_match(/Resumed in/, response.body)
+    assert_match(/Moved to/, response.body)
+  end
+
   test 'show renders the Advance control targeting the recommended next state' do
     move_card(@card, 'dev', 'todo')
 

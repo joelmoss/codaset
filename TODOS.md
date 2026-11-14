@@ -78,26 +78,6 @@ correctness hole rather than a performance issue.
 
 **Effort:** S · **Priority:** P3 · **Depends on:** nothing
 
-### Card page polish from the 2026-11-14 design review
-
-**What:**
-- Give the back link and the close-reason `select` 44px targets on coarse pointers. Today they
-  fall outside `elements.css`'s touch rule (FINDING-009, medium).
-- Make the toast after a move name where the card went, not "Card was successfully updated.",
-  and give activity rows a verb (FINDING-011, polish).
-- Stop the site header wrapping "Create card" and clipping the avatar at 375px. This one is
-  site-wide (FINDING-012, medium).
-
-**Why:** These were deferred from /design-review. The report is under
-`~/.gstack/projects/joelmoss-codaset/designs/design-audit-20261114/`.
-
-**Pros:** Each is small and CSS-led.
-
-**Cons:** The touch and toast items change shared rules (`elements.css`, responder flash copy),
-so they reach beyond this page.
-
-**Effort:** S · **Priority:** P3 · **Depends on:** nothing
-
 ## Sync
 
 ### Server-authored DOM ops as a fast path

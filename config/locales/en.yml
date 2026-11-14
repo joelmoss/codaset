@@ -80,6 +80,11 @@ en:
       subject: "Your sign-in code"
 
   flash:
+    cards:
+      moved: "Moved to %{position}."
+      paused: "Paused in %{position}."
+      closed: "Closed as %{reason}."
+      reopened: "Reopened."
     organisations:
       create:
         notice: "Organisation created."

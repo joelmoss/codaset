@@ -179,14 +179,18 @@ module Views
               render_state_badge(::Card.initial_state, inline: true)
             end
           else
-            ol(class: :@timeline) { history.each { |t| render_timeline_item(t) } }
+            ol(class: :@timeline) do
+              # Newest first, so the move before each row is the row after it.
+              history.each_with_index { |t, i| render_timeline_item(t, history[i + 1]) }
+            end
           end
         end
       end
 
-      def render_timeline_item(transition)
+      def render_timeline_item(transition, previous)
         li(class: :@timeline_item) do
           div(class: :@timeline_state) do
+            span(class: :@timeline_verb) { timeline_verb(transition, previous) }
             render_state_badge(transition.to_state, label: timeline_label(transition))
           end
           div(class: :@timeline_meta) do
@@ -219,6 +223,15 @@ module Views
             timestamp(@card.closed_at)
           end
         end
+      end
+
+      # What the move was, so a row reads as a sentence rather than a badge and a name. Pausing
+      # and resuming are moves to and from the paused lane, but nobody thinks of them that way.
+      def timeline_verb(transition, previous)
+        return 'Paused in' if transition.to_state == 'paused'
+        return 'Resumed in' if previous&.to_state == 'paused'
+
+        'Moved to'
       end
 
       # History rows name the pipeline they were in. A pipeline deleted since reads as "(removed)"
