@@ -188,18 +188,17 @@ a:hover {
   color: var(--text-1);
 }
 
+/* One focus ring for every control: 2px of accent, set off from the control's own border. At 1px
+   and flush, it vanished into an outlined button's border, and a select's ring was a 16% grey
+   line nobody could find. */
 a:focus-visible,
 button:focus-visible,
-summary:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 0;
-}
-
+summary:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 1px solid var(--line-3);
-  outline-offset: 0;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 ul,
