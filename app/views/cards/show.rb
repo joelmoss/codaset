@@ -159,7 +159,7 @@ module Views
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             meta_item('Created', timestamp(@card.created_at))
             meta_item('Updated', timestamp(@card.updated_at))
-            meta_item('In current state', time_in_state_label)
+            meta_item('Moved here', time_in_state_label)
           end
         end
       end
@@ -170,9 +170,10 @@ module Views
           history = transitions_newest_first
           if history.empty?
             p(class: :@history_empty) do
-              plain 'Created in '
+              # The badge goes last: the paragraph is a flex row with a gap, so any punctuation
+              # after it would sit a gap's width away.
+              plain 'Not moved since it was created in'
               render_state_badge(::Card.initial_state, inline: true)
-              plain ' — no transitions yet.'
             end
           else
             ol(class: :@timeline) { history.each { |t| render_timeline_item(t) } }
