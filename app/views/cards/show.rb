@@ -167,7 +167,11 @@ module Views
           if @card.description.present?
             p(class: :@description) { @card.description }
           else
-            p(class: %i[@description @description_empty]) { 'No description.' }
+            # An empty state names the next step rather than only the absence.
+            p(class: %i[@description @description_empty]) do
+              plain 'No description yet. '
+              a(href: edit_card_path(@card)) { 'Add one' }
+            end
           end
         end
       end

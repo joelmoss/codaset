@@ -973,6 +973,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Close as complete/, response.body)
   end
 
+  test 'a card with no description links to adding one' do
+    @card.update!(description: '')
+
+    get card_path(@card)
+
+    link = %(<a href="#{edit_card_path(@card)}">Add one</a>)
+    assert_includes response.body, "No description yet. #{link}"
+  end
+
   test 'show renders the Advance control targeting the recommended next state' do
     move_card(@card, 'dev', 'todo')
 

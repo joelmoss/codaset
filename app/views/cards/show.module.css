@@ -158,6 +158,15 @@
 .description_empty {
   font-style: italic;
   color: var(--text-2);
+
+  /* --link, not the global --accent: the accent's light value is about 2.3:1 on the panel, too
+     faint for text, which is what --link exists for. */
+  a {
+    color: var(--link);
+    font-style: normal;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 .meta_card {
