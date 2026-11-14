@@ -469,7 +469,7 @@ button[data-variant="quiet"],
 a[data-variant-button][data-variant="quiet"] {
   background: transparent;
   color: var(--text-1);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line-3);
   box-shadow: none;
 }
 
@@ -520,7 +520,7 @@ input[type="reset"],
 button[type="reset"] {
   background: transparent;
   color: var(--text-1);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line-3);
   box-shadow: none;
 }
 
@@ -544,6 +544,25 @@ input[type="button"]:active:not(:disabled),
 input[type="reset"]:active:not(:disabled),
 a[data-variant-button]:active {
   filter: brightness(0.95);
+}
+
+/* Outlined buttons have no fill for the brightness filter to act on, so a hover would change
+   nothing. They take a faint wash of the text colour instead, which reads on either theme. */
+button[data-variant="quiet"]:hover:not(:disabled),
+a[data-variant-button][data-variant="quiet"]:hover,
+input[type="reset"]:hover:not(:disabled),
+button[type="reset"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-1) 7%, transparent);
+  border-color: var(--text-4);
+  filter: none;
+}
+
+button[data-variant="quiet"]:active:not(:disabled),
+a[data-variant-button][data-variant="quiet"]:active,
+input[type="reset"]:active:not(:disabled),
+button[type="reset"]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text-1) 12%, transparent);
+  filter: none;
 }
 
 details {
