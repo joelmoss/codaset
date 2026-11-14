@@ -387,13 +387,18 @@
   margin: 0;
 }
 
+/* Sized like the buttons beside it (elements.css): their font size, line height, vertical
+   padding, border and corner radius, so the toolbar reads as one row of controls. */
 .close_reason {
-  font: inherit;
+  width: auto;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
   color: var(--text-2);
   background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line-3);
+  border-radius: 7px;
+  padding: 4px 8px;
 }
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than

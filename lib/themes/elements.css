@@ -438,10 +438,14 @@ a[data-variant-button] {
   padding: 4px 12px;
   background: var(--accent-button);
   color: var(--on-accent-button);
-  border: 0;
+  /* Transparent rather than none, so a filled button is the same height as an outlined one
+     beside it, and the line-height is set, so a link styled as a button does not take its
+     parent's. Side by side, all three used to come out at different heights. */
+  border: 1px solid transparent;
   border-radius: 7px;
   font-family: inherit;
   font-size: 0.9rem;
+  line-height: 1.4;
   font-weight: 500;
   letter-spacing: -0.005em;
   cursor: pointer;
