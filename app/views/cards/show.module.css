@@ -332,39 +332,43 @@
   white-space: nowrap;
   align-self: start;
 
+  /* Tone text is the tone pulled toward the body text colour. The raw tone on its own 14% tint
+     came out as low as 2.9:1 in light mode (amber), far short of 4.5:1 for 0.75rem text. In
+     dark mode the same mix lightens it, which is the direction it needs to go there too. */
+
   &[data-tone="amber"] {
     background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
-    color: var(--st-doing);
+    color: color-mix(in oklab, var(--st-doing) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
   }
 
   &[data-tone="blue"] {
     background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
-    color: var(--st-review);
+    color: color-mix(in oklab, var(--st-review) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
   }
 
   &[data-tone="violet"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: color-mix(in oklab, var(--accent) 62%, var(--text-1));
     border-color: var(--accent-line);
   }
 
   &[data-tone="teal"] {
     background: color-mix(in oklab, var(--st-deploy) 14%, var(--bg-2));
-    color: var(--st-deploy);
+    color: color-mix(in oklab, var(--st-deploy) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-deploy) 30%, transparent);
   }
 
   &[data-tone="slate"] {
     background: color-mix(in oklab, var(--st-paused) 14%, var(--bg-2));
-    color: var(--st-paused);
+    color: color-mix(in oklab, var(--st-paused) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-paused) 30%, transparent);
   }
 
   &[data-tone="green"] {
     background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
-    color: var(--st-done);
+    color: color-mix(in oklab, var(--st-done) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
   }
 }
@@ -399,7 +403,8 @@
   letter-spacing: 0.04em;
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--on-accent);
+  /* The page colour, not white: white on --text-2's light dark-mode value was 2.4:1. */
+  color: var(--bg-0);
   background: var(--text-2);
   border-radius: var(--radius);
   padding: 0.15rem 0.45rem;
