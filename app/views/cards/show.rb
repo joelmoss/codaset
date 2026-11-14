@@ -129,7 +129,7 @@ module Views
           h1(class: :@title) { @card.title }
           div(class: :@badge_group) do
             if @card.type.present?
-              span(class: :@type_icon, data: { type: @card.type },
+              span(class: :@type_icon, data: { type: @card.type }, role: 'img',
                    aria: { label: "Type: #{@card.type}" }, title: @card.type)
             end
             render_state_badge(@card.current_state, label: @card.position_label)
