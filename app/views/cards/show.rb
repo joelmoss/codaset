@@ -100,8 +100,13 @@ module Views
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          select(name: 'card[closed_reason]', class: :@close_reason) do
-            ::Card.closed_reasons.each_key { |reason| option(value: reason) { reason } }
+          # Preselects `complete`, the usual reason. The enum's first key is `duplicate`, so a
+          # bare Close used to file finished work as a duplicate.
+          select(name: 'card[closed_reason]', class: :@close_reason,
+                 aria: { label: 'Close reason' }) do
+            ::Card.closed_reasons.each_key do |reason|
+              option(value: reason, selected: reason == 'complete') { reason.humanize }
+            end
           end
           button(type: 'submit', class: :@close_button) { 'Close' }
         end
