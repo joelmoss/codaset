@@ -301,6 +301,19 @@ class Card < ApplicationRecord
     end
   end
 
+  # Done in the project's last active pipeline: nowhere left to advance, so the card page offers to
+  # close it as complete. An offer, never an automatic close — the reason is the closer's to give,
+  # and a closed card cannot be moved, so a premature Advance would otherwise lock it.
+  #
+  # Compared against the last available pipeline rather than inferred from `next_pipeline` being
+  # nil, which is also nil for a card left in an archived pipeline that is not the end of anything.
+  def finished_workflow?
+    return false if closed? || current_state != 'done'
+
+    last = available_pipelines.last
+    !last.nil? && last.id == pipeline&.id
+  end
+
   # The pipeline after this card's current one, by position. nil at the end of the sequence.
   def next_pipeline
     return if pipeline.nil?

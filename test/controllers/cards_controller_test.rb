@@ -956,6 +956,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Moved to/, response.body)
   end
 
+  test 'a card done in the last pipeline offers to close it as complete' do
+    move_card(@card, Pipeline.system.in_order.last.name, 'done')
+
+    get card_path(@card)
+
+    assert_match(/Close as complete/, response.body)
+    assert_match(/name="card\[closed_reason\]" value="complete"/, response.body)
+  end
+
+  test 'the close-as-complete offer is absent anywhere short of the end' do
+    move_card(@card, 'dev', 'done')
+
+    get card_path(@card)
+
+    assert_no_match(/Close as complete/, response.body)
+  end
+
   test 'show renders the Advance control targeting the recommended next state' do
     move_card(@card, 'dev', 'todo')
 

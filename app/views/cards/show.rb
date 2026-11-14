@@ -29,6 +29,7 @@ module Views
           div(class: :@base) do
             render_toolbar
             render_header
+            render_finish_prompt
             div(class: :@layout) do
               div(class: :@body) do
                 render_description
@@ -111,6 +112,25 @@ module Views
             end
           end
           button(type: 'submit', data: { variant: 'quiet' }) { 'Close' }
+        end
+      end
+
+      # At the end of the workflow Advance has nothing left to offer, and closing as complete is
+      # almost always the next step. So the page asks, rather than closing on its own — see
+      # Card#finished_workflow? for why that stays a choice.
+      def render_finish_prompt
+        return if !@card.finished_workflow?
+
+        form(action: card_path(@card), method: 'post', class: :@finish_prompt) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          input(type: 'hidden', name: 'card[closed_reason]', value: 'complete')
+          p(class: :@finish_text) do
+            strong { 'Done in the last pipeline.' }
+            plain ' Close it as complete?'
+          end
+          button(type: 'submit') { 'Close as complete' }
         end
       end
 

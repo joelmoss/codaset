@@ -77,6 +77,27 @@
   color: var(--text-1);
 }
 
+/* The end-of-workflow offer. Tinted with the done tone, so it reads as the card's own news
+   rather than as a warning. */
+.finish_prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--space) / 2) var(--space);
+  margin: 0;
+  padding: calc(var(--space) / 1.5) var(--space);
+  background: color-mix(in oklab, var(--st-done) 10%, var(--bg-2));
+  border: 1px solid color-mix(in oklab, var(--st-done) 30%, transparent);
+  border-radius: var(--radius);
+}
+
+.finish_text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-1);
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 18rem;

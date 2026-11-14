@@ -347,6 +347,36 @@ class CardTest < ActiveSupport::TestCase
     assert_equal 'todo', card.current_state
   end
 
+  test 'only done in the last pipeline counts as a finished workflow' do
+    card = personal_card
+    first, *, last = Pipeline.system.in_order.to_a
+
+    card.update!(pipeline_id: first.id, state: 'done')
+    assert_not_predicate card, :finished_workflow?
+
+    card.update!(pipeline_id: last.id, state: 'doing')
+    assert_not_predicate card, :finished_workflow?
+
+    card.update!(state: 'done')
+    assert_predicate card, :finished_workflow?
+
+    card.close!(reason: :complete, by: users(:one))
+    assert_not_predicate card, :finished_workflow?
+  end
+
+  test 'done in an archived pipeline is not a finished workflow' do
+    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
+    first = project.pipelines.in_order.first
+    card = personal_card(organisation: organisations(:acme), project:)
+    card.update!(pipeline_id: first.id, state: 'done')
+    first.update!(archived_at: Time.current)
+    card = Card.find(card.id)
+
+    assert_equal [first, 'done'], [card.pipeline, card.current_state]
+    assert_nil card.next_pipeline
+    assert_not_predicate card, :finished_workflow?
+  end
+
   test 'recommended_next_position is nil when the project has no active pipelines' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     project.pipelines.each { it.update!(archived_at: Time.current) }
