@@ -7,7 +7,6 @@
 
 .toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: var(--space);
   font-size: 0.85rem;
@@ -18,14 +17,17 @@
   text-decoration: none;
   transition: color 120ms ease;
 
+  /* Pushes every control after it to the right. On the link rather than the first control,
+     because which control comes first depends on the card: a closed card has no Advance. */
+  margin-inline-end: auto;
+
   &:hover {
     color: var(--accent);
   }
 }
 
-/* Push the Advance control + Edit link to the right, leaving Back on the left. */
 .advance_form {
-  margin: 0 0 0 auto;
+  margin: 0;
 }
 
 .pause_form {
