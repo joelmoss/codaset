@@ -151,9 +151,12 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Empty states, unset values and timestamps are information, not decoration, so they take
+   --text-2: --text-3 measured 3.6:1 on the panels at these sizes. Italics still mark them as
+   absent rather than real values. */
 .description_empty {
   font-style: italic;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .meta_card {
@@ -199,7 +202,7 @@
 }
 
 .meta_value_muted {
-  color: var(--text-3);
+  color: var(--text-2);
   font-style: italic;
 }
 
@@ -309,12 +312,12 @@
 }
 
 .timeline_time {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .history_empty {
   font-size: 0.875rem;
-  color: var(--text-3);
+  color: var(--text-2);
   margin: 0;
   padding: var(--space);
   background: var(--bg-2);
