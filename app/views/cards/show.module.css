@@ -23,63 +23,13 @@
   }
 }
 
-.edit_link {
-  font-weight: 500;
-  color: var(--accent);
-  text-decoration: none;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius);
-  transition: background 120ms ease, border-color 120ms ease;
-
-  &:hover {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-  }
-}
-
 /* Push the Advance control + Edit link to the right, leaving Back on the left. */
 .advance_form {
   margin: 0 0 0 auto;
 }
 
-.advance_button {
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  color: var(--on-accent);
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.85rem;
-  transition: background 120ms ease, border-color 120ms ease;
-
-  &:hover {
-    background: var(--accent-2);
-    border-color: var(--accent-2);
-  }
-}
-
-/* Secondary action; sits right after Advance (no auto-margin of its own). */
 .pause_form {
   margin: 0;
-}
-
-.pause_button {
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.85rem;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-
-  &:hover {
-    color: var(--st-paused);
-    border-color: var(--st-paused);
-  }
 }
 
 .header {
@@ -367,22 +317,6 @@
   border: 1px solid var(--line-2);
   border-radius: var(--radius);
   padding: 0.35rem 0.5rem;
-}
-
-.close_button {
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.85rem;
-
-  &:hover {
-    color: var(--text);
-    border-color: var(--line);
-  }
 }
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than

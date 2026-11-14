@@ -465,7 +465,8 @@ button[data-variant="danger"] {
   color: var(--on-danger);
 }
 
-button[data-variant="quiet"] {
+button[data-variant="quiet"],
+a[data-variant-button][data-variant="quiet"] {
   background: transparent;
   color: var(--text-1);
   border: 1px solid var(--line-2);

@@ -46,7 +46,9 @@ module Views
           render_advance_control
           render_pause_control
           render_closure_control
-          a(href: edit_card_path(@card), class: :@edit_link) { 'Edit card' }
+          a(href: edit_card_path(@card), data: { variant_button: true, variant: 'quiet' }) do
+            'Edit card'
+          end
         end
       end
 
@@ -61,8 +63,7 @@ module Views
         return if target.nil?
 
         verb = @card.current_state == 'paused' ? 'Resume' : 'Advance'
-        render_state_action(target, "#{verb} → #{target}",
-                            form_class: :@advance_form, button_class: :@advance_button)
+        render_state_action(target, "#{verb} → #{target}", form_class: :@advance_form)
       end
 
       # A one-click "Pause" for a card actively in a pipeline's doing lane. Sits beside Advance;
@@ -71,22 +72,23 @@ module Views
         return if !@card.pausable?
 
         render_state_action(Card::Position.new(pipeline: @card.pipeline, lane: 'paused'), 'Pause',
-                            form_class: :@pause_form, button_class: :@pause_button)
+                            form_class: :@pause_form, variant: 'quiet')
       end
 
       # Renders a method-override PATCH form that moves the card to a Position. Shared by
-      # Advance/Resume and Pause; both reuse CardsController#update.
+      # Advance/Resume and Pause; both reuse CardsController#update. The buttons take the shared
+      # element styles (DESIGN.md: variants are attributes), so Advance is the one filled button.
       #
       # Both halves go on the wire because both halves are the position — a Position cannot be half
       # submitted, which is the rule it exists to hold.
-      def render_state_action(position, label, form_class:, button_class:)
+      def render_state_action(position, label, form_class:, variant: nil)
         form(action: card_path(@card), method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'card[pipeline_id]', value: position.pipeline_id)
           input(type: 'hidden', name: 'card[state]', value: position.lane)
-          button(type: 'submit', class: button_class) { label }
+          button(type: 'submit', data: { variant: }) { label }
         end
       end
 
@@ -108,7 +110,7 @@ module Views
               option(value: reason, selected: reason == 'complete') { reason.humanize }
             end
           end
-          button(type: 'submit', class: :@close_button) { 'Close' }
+          button(type: 'submit', data: { variant: 'quiet' }) { 'Close' }
         end
       end
 
@@ -118,7 +120,7 @@ module Views
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'card[closed_reason]', value: '')
-          button(type: 'submit', class: :@close_button) { 'Reopen' }
+          button(type: 'submit', data: { variant: 'quiet' }) { 'Reopen' }
         end
       end
 
