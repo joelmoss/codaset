@@ -234,10 +234,12 @@
   border-radius: var(--radius);
 }
 
+/* Flex, so the who-and-when drops under the move once "Moved to" and a long pipeline name fill
+   the row on a phone, rather than pushing the page wider than the screen. */
 .timeline_item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--space);
   align-items: center;
   padding: calc(var(--space) / 1.5) var(--space);
 
@@ -250,6 +252,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .timeline_verb {
