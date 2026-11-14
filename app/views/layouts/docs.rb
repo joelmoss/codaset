@@ -136,7 +136,8 @@ module Views
         dialog(class: 'search-dialog', aria_label: 'Search the docs',
                data: { docs_search: true }) do
           form(method: 'dialog', role: 'search') do
-            input(type: 'search', placeholder: 'Search the docs', autocomplete: 'off',
+            input(type: 'search', id: 'docs-search-input', name: 'q',
+                  placeholder: 'Search the docs', autocomplete: 'off',
                   spellcheck: 'false', aria_label: 'Search the docs',
                   aria_controls: 'docs-search-results', data: { docs_search_input: true })
           end

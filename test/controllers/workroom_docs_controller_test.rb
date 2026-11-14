@@ -25,6 +25,12 @@ class WorkroomDocsControllerTest < ActionDispatch::IntegrationTest
                   '/workroom/docs/guides/first.md'
   end
 
+  test 'the search field has a name and an id, like every form field' do
+    get '/workroom/docs/guides/first'
+
+    assert_select '.search-dialog input[type="search"][name="q"][id="docs-search-input"]'
+  end
+
   test 'the docs need no sign-in' do
     get '/workroom/docs'
 
