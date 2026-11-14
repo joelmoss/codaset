@@ -25,6 +25,13 @@
     color: var(--accent);
   }
 
+  /* On a phone the controls never fit beside it, and wrapping them right-aligned under a
+     right-aligned first row left the two rows lined up differently. Its own row instead, with the
+     controls flowing from the left beneath it. */
+  @media (max-width: 600px) {
+    flex-basis: 100%;
+  }
+
   /* It sits in a row of 44px buttons on touch screens; the same height makes it as easy to hit. */
   @media (pointer: coarse) {
     display: inline-flex;
