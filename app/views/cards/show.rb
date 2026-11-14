@@ -17,7 +17,7 @@ module Views
 
     private
 
-      # Everything inside is viewer-dependent in at least two ways — `creator_label` renders "you",
+      # Everything inside is viewer-dependent in at least two ways — `person_label` renders "you",
       # and `render_state_action` embeds a per-session CSRF token — which is exactly why the server
       # broadcasts a signal and each client fetches its own render. Broadcasting HTML would ship
       # one viewer's page, and one viewer's token, to everybody.
@@ -126,14 +126,17 @@ module Views
 
       def render_header
         header(class: :@header) do
-          h1(class: :@title) { @card.title }
+          div(class: :@heading) do
+            h1(class: :@title) { @card.title }
+            render_closure_note if @card.closed?
+          end
           div(class: :@badge_group) do
             if @card.type.present?
               span(class: :@type_icon, data: { type: @card.type }, role: 'img',
                    aria: { label: "Type: #{@card.type}" }, title: @card.type)
             end
             render_state_badge(@card.current_state, label: @card.position_label)
-            span(class: :@closed_badge, title: closed_title) { 'closed' } if @card.closed?
+            span(class: :@closed_badge) { 'closed' } if @card.closed?
           end
         end
       end
@@ -154,7 +157,7 @@ module Views
           h2(class: :@section_title) { 'Details' }
           dl(class: :@meta_list) do
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
-            meta_item('Created by', creator_label(@card.creator))
+            meta_item('Created by', person_label(@card.creator))
             meta_item('Organisation', @card.organisation.name)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             meta_item('Created', timestamp(@card.created_at))
@@ -205,8 +208,17 @@ module Views
         span(class: classes, data: { tone: tone_for(state) }) { label || state }
       end
 
-      def closed_title
-        "Closed as #{@card.closed_reason} by #{user_label(@card.closed_by)}"
+      # Why and by whom, in the page itself: a tooltip on the badge reached neither touch nor
+      # keyboard. A card closed with no session (a job, the console) has no closer to name.
+      def render_closure_note
+        p(class: :@closure_note) do
+          plain "Closed as #{@card.closed_reason.humanize(capitalize: false)}"
+          plain " by #{person_label(@card.closed_by)}" if @card.closed_by
+          plain ', '
+          time(datetime: @card.closed_at.iso8601, title: @card.closed_at.to_fs(:long)) do
+            timestamp(@card.closed_at)
+          end
+        end
       end
 
       # History rows name the pipeline they were in. A pipeline deleted since reads as "(removed)"
@@ -219,7 +231,7 @@ module Views
 
       def user_label(user) = user&.email_address || 'Unassigned'
 
-      def creator_label(user) = user == Current.user ? 'you' : user.email_address
+      def person_label(user) = user == Current.user ? 'you' : user.email_address
 
       def timestamp(time)
         return nil if time.nil?

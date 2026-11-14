@@ -34,17 +34,35 @@
   margin: 0;
 }
 
+/* Flex rather than a two-column grid, so the badges drop under the title when the two no longer
+   fit side by side, instead of squeezing the title to make room for a long pipeline name. */
 .header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--space) / 2) var(--space);
   align-items: start;
   padding-bottom: var(--space);
   border-bottom: 1px solid var(--line-2);
 }
 
+.heading {
+  flex: 1 1 28rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.closure_note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
 .title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 1.75rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -152,8 +170,18 @@
 
 .badge_group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+
+  /* Only the header's position badge can carry an arbitrarily long pipeline name. Past the full
+     width it wraps onto a second line rather than running off the page. */
+  & .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .type_icon {

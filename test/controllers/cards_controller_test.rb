@@ -889,6 +889,17 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/>Close</, response.body)
   end
 
+  # The reason and the closer used to live only in a tooltip, out of reach of touch and keyboard.
+  test 'a closed card says on the page why and by whom it was closed' do
+    @card.close!(reason: :unplanned, by: users(:one))
+
+    get card_path(@card)
+
+    assert_response :success
+    assert_match(/Closed as unplanned by (you|#{Regexp.escape(users(:one).email_address)})/,
+                 response.body)
+  end
+
   test 'show renders the Advance control targeting the recommended next state' do
     move_card(@card, 'dev', 'todo')
 

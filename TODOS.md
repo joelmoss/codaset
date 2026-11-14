@@ -78,29 +78,11 @@ correctness hole rather than a performance issue.
 
 **Effort:** S · **Priority:** P3 · **Depends on:** nothing
 
-### Show why and by whom a card was closed, on the card page
-
-**What:** Put the close reason, who closed it and when into the card page's Details, not only in
-the `title` tooltip on the CLOSED badge.
-
-**Why:** A tooltip on a non-focusable badge never shows on touch or to keyboard users, so they
-cannot tell a card closed as `complete` from one closed as `duplicate`. Found by /design-review on
-master, 2026-11-14 (FINDING-008, medium, content).
-
-**Pros:** Three more `meta_item` rows; no model work.
-
-**Cons:** The activity list still will not show the close, which is the audit-trail item above.
-
-**Effort:** S · **Priority:** P2 · **Depends on:** nothing; cheapest alongside the close/reopen
-audit trail
-
 ### Card page polish from the 2026-11-14 design review
 
 **What:**
 - Give the back link and the close-reason `select` 44px targets on coarse pointers. Today they
   fall outside `elements.css`'s touch rule (FINDING-009, medium).
-- Let the header's badge group wrap, so a long pipeline name cannot crowd the title on a phone
-  (FINDING-010, medium).
 - Make the toast after a move name where the card went, not "Card was successfully updated.",
   and give activity rows a verb (FINDING-011, polish).
 - Stop the site header wrapping "Create card" and clipping the avatar at 375px. This one is
