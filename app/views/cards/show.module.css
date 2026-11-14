@@ -143,6 +143,7 @@
   line-height: 1.65;
   color: var(--text-1);
   white-space: pre-wrap;
+  overflow-wrap: anywhere; /* a pasted URL has no spaces to wrap at */
   margin: 0;
   background: var(--bg-2);
   border: 1px solid var(--line-2);
@@ -284,6 +285,13 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+
+  /* The row wraps, but a child wider than the screen cannot be split by its parent: a long
+     pipeline name has to be allowed to break inside the badge itself, as the header's can. */
+  & .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .timeline_verb {
@@ -305,6 +313,7 @@
 .timeline_actor {
   color: var(--text-1);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .timeline_dot {
