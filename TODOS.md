@@ -78,6 +78,53 @@ correctness hole rather than a performance issue.
 
 **Effort:** S · **Priority:** P3 · **Depends on:** nothing
 
+### Badge contrast in card lists
+
+**What:** Apply the card page's badge-text fix (FINDING-014, `524632c`) to
+`app/components/card/list/ns.module.css`, which carries its own copy of the tone colours.
+
+**Why:** On the card page the raw tones measured 2.9:1 (amber), 4.2:1 (blue) and 4.4:1 (slate)
+in light mode at 0.75rem. The list almost certainly matches. Found by /design-review on master,
+2026-11-14 (run 2, medium, color).
+
+**Pros:** One rule per tone; the mix (62% tone, 38% `--text-1`) is already proven on the card page.
+
+**Cons:** Two copies of the tones stay in two files; a shared badge stylesheet would be the
+lasting fix.
+
+**Effort:** S · **Priority:** P2 · **Depends on:** nothing
+
+### Card page: drop the boxes around Description and Details
+
+**What:** Lay out the description and the details list directly on the page, with spacing and
+dividers, rather than as shadowed panels (FINDING-020). Keep the Activity list and the
+close-as-complete prompt boxed, since those group repeated rows or carry an action.
+
+**Why:** Both outside reviewers answered "are cards necessary?" with NO. On a phone the page is a
+vertical stack of boxes (hard rejection #7, "app UI made of stacked cards"). Found by
+/design-review on master, 2026-11-14 (run 2, medium, AI slop).
+
+**Pros:** A calmer page that reads as one document; less chrome at phone width.
+
+**Cons:** A visible layout change, and a taste call; the sticky Details aside needs another way to
+read as secondary.
+
+**Effort:** S · **Priority:** P3 · **Depends on:** nothing
+
+### Card page polish (run 2 leftovers)
+
+**What:**
+- "Moved here" in Details repeats the newest Activity row's time; drop it or make it say
+  something the list does not (FINDING-021).
+- Replace the ad-hoc rem spacing values in `app/views/cards/show.module.css` (0.15, 0.35, 0.4,
+  0.45rem) with multiples of `--space`.
+- Move the two `rgba()` literals in the shared button shadow (`lib/themes/elements.css`) into a
+  token, as DESIGN.md asks.
+
+**Why:** Deferred from /design-review run 2. Report: `~/.gstack/projects/joelmoss-codaset/designs/design-audit-20261114/`.
+
+**Effort:** S · **Priority:** P3 · **Depends on:** nothing
+
 ## Sync
 
 ### Server-authored DOM ops as a fast path
