@@ -24,7 +24,10 @@ module Components
           end
 
           div class: :@actions do
-            a(:button, href: new_card_href, class: :@create_card) { 'Create card' }
+            a(:button, href: new_card_href, class: :@create_card) do
+              span(class: :@create_icon, aria_hidden: true) { '+' }
+              span(class: :@create_label) { 'Create card' }
+            end
             render SiteHeader::UserMenu.new(user: Current.user)
           end
         end
