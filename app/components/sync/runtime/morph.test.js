@@ -70,6 +70,64 @@ describe('morph', () => {
     expect(document.getElementById('c').dataset.landed).toBe('true')
   })
 
+  // A dropdown's JS opens it by setting attributes the server always renders closed, or never
+  // renders at all. The element names those attributes, and the morph leaves them alone.
+  describe('[data-sync-client-attrs]', () => {
+    test('keeps a listed attribute the server renders with another value', async () => {
+      host().innerHTML =
+        '<button id="b" aria-expanded="true" data-sync-client-attrs="aria-expanded">x</button>'
+
+      await morph(
+        host(),
+        '<button id="b" aria-expanded="false" data-sync-client-attrs="aria-expanded">x</button>'
+      )
+
+      expect(document.getElementById('b').getAttribute('aria-expanded')).toBe('true')
+    })
+
+    test('keeps a listed attribute the server does not render', async () => {
+      host().innerHTML = '<menu id="m" style="top: 10px" data-sync-client-attrs="style"></menu>'
+
+      await morph(host(), '<menu id="m" data-sync-client-attrs="style"></menu>')
+
+      expect(document.getElementById('m').getAttribute('style')).toBe('top: 10px')
+    })
+
+    test('keeps every attribute in a space-separated list', async () => {
+      host().innerHTML =
+        '<div id="d" aria-hidden="false" style="left: 4px" ' +
+        'data-sync-client-attrs="aria-hidden style">x</div>'
+
+      await morph(host(), '<div id="d" aria-hidden="true" data-sync-client-attrs="aria-hidden style">x</div>')
+
+      const div = document.getElementById('d')
+      expect(div.getAttribute('aria-hidden')).toBe('false')
+      expect(div.getAttribute('style')).toBe('left: 4px')
+    })
+
+    test('still morphs attributes it does not list, and the content', async () => {
+      host().innerHTML =
+        '<button id="b" aria-expanded="true" title="old" data-sync-client-attrs="aria-expanded">old</button>'
+
+      await morph(
+        host(),
+        '<button id="b" aria-expanded="false" title="new" data-sync-client-attrs="aria-expanded">new</button>'
+      )
+
+      const button = document.getElementById('b')
+      expect(button.getAttribute('title')).toBe('new')
+      expect(button.textContent).toBe('new')
+    })
+
+    test('does not protect an attribute on an element without the list', async () => {
+      host().innerHTML = '<button id="b" aria-expanded="true">x</button>'
+
+      await morph(host(), '<button id="b" aria-expanded="false">x</button>')
+
+      expect(document.getElementById('b').getAttribute('aria-expanded')).toBe('false')
+    })
+  })
+
   test('leaves a dirty field untouched', async () => {
     host().innerHTML = '<form id="f"><input id="t" value="typed" data-sync-dirty></form>'
 

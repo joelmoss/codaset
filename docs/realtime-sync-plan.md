@@ -401,7 +401,12 @@ app/components/sync/
     `submit`/`reset` — a field stays dirty until then, because a stale field beats an eaten keystroke.
   - `beforeNodeRemoved`: never remove `dialog[open]`.
   - `beforeAttributeUpdated`: never touch `open` on `<details>`/`<dialog>`, never `value` on the
-    active element. Plus Idiomorph's own `ignoreActiveValue` and `restoreFocus`.
+    active element, and never an attribute the element lists in `data-sync-client-attrs` — the
+    attributes its own JavaScript owns, such as a dropdown's `aria-expanded` or the inline `style`
+    that positions its menu, which the server renders closed or not at all. Found by the component
+    library prototype (branch `prototype/basecoat-card-page`), where both Basecoat's and Oat's
+    open dropdowns broke on every morph without it. Plus Idiomorph's own `ignoreActiveValue` and
+    `restoreFocus`.
   - Scroll preserved for `[data-sync-scroll]`, restored inside `requestAnimationFrame` — restoring
     synchronously clamps to 0 while removals have transiently collapsed the container.
   - `document.startViewTransition()` when available and `prefers-reduced-motion` is unset. Name only

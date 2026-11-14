@@ -96,6 +96,15 @@ function keepAttribute(name, element) {
   // like the two above it: the server never renders it and has no opinion about it.
   if (name === 'data-landed') return false
 
+  // Attributes an element's own JavaScript owns, named on the element:
+  // `data-sync-client-attrs="aria-expanded style"`. A dropdown that opens by setting
+  // `aria-expanded`, or positions its menu with an inline `style`, would otherwise be shut or
+  // thrown to the corner by every morph, because the server renders it closed and unpositioned.
+  // One generic rule rather than a line here per component (`pui-dropdown` positions its menu
+  // with Floating UI the same way). Components whose state is native — popover, dialog, form
+  // values — need none of this.
+  if (element.dataset?.syncClientAttrs?.split(' ').includes(name)) return false
+
   return true
 }
 
