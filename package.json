@@ -5,11 +5,7 @@
   "private": true,
   "devDependencies": {
     "@happy-dom/global-registrator": "latest",
-    "@types/bun": "latest",
     "playwright": "1.64.0"
-  },
-  "peerDependencies": {
-    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@rails/actioncable": "8.1.401",
