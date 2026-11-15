@@ -19,7 +19,7 @@ import { morphInner } from 'morphlex'
 
 const OPTIONS = {
   preserveChanges: true,
-  beforeNodeVisited: (fromNode) => keepNode(fromNode),
+  beforeNodeVisited: keepNode,
   beforeNodeRemoved: keepNode,
   beforeAttributeUpdated: keepAttribute
 }
@@ -96,12 +96,8 @@ function keepAttribute(element, name) {
   if (name === 'data-landed') return false
 
   // Attributes an element's own JavaScript owns, named on the element:
-  // `data-sync-client-attrs="aria-expanded style"`. A dropdown that opens by setting
-  // `aria-expanded`, or positions its menu with an inline `style`, would otherwise be shut or
-  // thrown to the corner by every morph, because the server renders it closed and unpositioned.
-  // One generic rule rather than a line here per component (`pui-dropdown` positions its menu
-  // with Floating UI the same way). Components whose state is native — popover, dialog, form
-  // values — need none of this.
+  // `data-sync-client-attrs="aria-expanded style"`. The server renders a dropdown closed and
+  // unpositioned, so without this every morph would shut it or throw its menu to the corner.
   if (element.dataset?.syncClientAttrs?.split(' ').includes(name)) return false
 
   return true

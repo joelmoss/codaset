@@ -3,12 +3,7 @@
 require 'test_helper'
 
 class WorkroomDocsControllerTest < ActionDispatch::IntegrationTest
-  setup do
-    @docs_path = ENV.fetch('WORKROOM_DOCS_PATH', nil)
-    ENV['WORKROOM_DOCS_PATH'] = Rails.root.join('test/support/workroom_docs').to_s
-  end
-
-  teardown { ENV['WORKROOM_DOCS_PATH'] = @docs_path }
+  include WorkroomDocsTestHelper
 
   test 'a page renders with its sidebar, table of contents and page actions' do
     get '/workroom/docs/guides/first'

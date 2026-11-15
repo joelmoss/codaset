@@ -12,6 +12,7 @@ WithModel.runner = :minitest
 
 require_relative 'test_helpers/session_test_helper'
 require_relative 'test_helpers/card_position_test_helper'
+require_relative 'test_helpers/workroom_docs_test_helper'
 
 module ActiveSupport
   class TestCase

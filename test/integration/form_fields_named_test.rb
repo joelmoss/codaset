@@ -12,6 +12,8 @@ require 'test_helper'
 # Driven by the route table, so a new page is checked without anyone remembering to add it: every
 # GET route must be either visited below or skipped with a reason, or the coverage test fails.
 class FormFieldsNamedTest < ActionDispatch::IntegrationTest
+  include WorkroomDocsTestHelper
+
   # Inputs that are buttons hold nothing the user typed, so a morph has nothing to lose.
   BUTTON_TYPES = %w[submit reset button image].freeze
 
@@ -25,50 +27,48 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
     '/workroom/download' => 'redirects to a release download'
   }.freeze
 
-  # Route spec => the pages that cover it, built from records made in setup.
+  # Visited signed out, by their own test below.
+  SIGNED_OUT = %w[/session/new /session/verify].freeze
+
+  # Route spec => the pages that cover it, built from records made in setup. Route helpers rather
+  # than spelled-out paths, so a renamed route fails here by name instead of as a 404.
   def visited
-    org = "/organisations/#{organisations(:acme).id}"
-    project = "#{org}/projects/#{@project.id}"
+    org = organisations(:acme)
+    pipeline = @project.pipelines.first
     {
-      '/' => ['/'],
-      '/cards' => ['/cards', "/cards?project_id=#{@project.id}"],
-      '/cards/new' => ['/cards/new'],
-      '/cards/:id' => ["/cards/#{@card.id}"],
-      '/cards/:id/edit' => ["/cards/#{@card.id}/edit"],
-      '/organisations' => ['/organisations'],
-      '/organisations/new' => ['/organisations/new'],
-      '/organisations/:id' => [org],
-      '/organisations/:id/edit' => ["#{org}/edit"],
-      '/organisations/:organisation_id/projects/new' => ["#{org}/projects/new"],
-      '/organisations/:organisation_id/projects/:id' => [project],
-      '/organisations/:organisation_id/projects/:id/edit' => ["#{project}/edit"],
-      '/organisations/:organisation_id/projects/:project_id/pipelines' => ["#{project}/pipelines"],
+      '/' => [root_path],
+      '/cards' => [cards_path, cards_path(project_id: @project.id)],
+      '/cards/new' => [new_card_path],
+      '/cards/:id' => [card_path(@card)],
+      '/cards/:id/edit' => [edit_card_path(@card)],
+      '/organisations' => [organisations_path],
+      '/organisations/new' => [new_organisation_path],
+      '/organisations/:id' => [organisation_path(org)],
+      '/organisations/:id/edit' => [edit_organisation_path(org)],
+      '/organisations/:organisation_id/projects/new' => [new_organisation_project_path(org)],
+      '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
+      '/organisations/:organisation_id/projects/:id/edit' =>
+        [edit_organisation_project_path(org, @project)],
+      '/organisations/:organisation_id/projects/:project_id/pipelines' =>
+        [organisation_project_pipelines_path(org, @project)],
       '/organisations/:organisation_id/projects/:project_id/pipelines/new' =>
-        ["#{project}/pipelines/new"],
+        [new_organisation_project_pipeline_path(org, @project)],
       '/organisations/:organisation_id/projects/:project_id/pipelines/:id/edit' =>
-        ["#{project}/pipelines/#{@project.pipelines.first.id}/edit"],
-      '/workroom' => ['/workroom'],
-      '/workroom/docs' => ['/workroom/docs'],
-      '/workroom/docs/*page' => ['/workroom/docs/guides/first'],
-      # Signed out: visited by their own test below.
-      '/session/new' => [],
-      '/session/verify' => []
+        [edit_organisation_project_pipeline_path(org, @project, pipeline)],
+      '/workroom' => [workroom_path],
+      '/workroom/docs' => [workroom_docs_path],
+      '/workroom/docs/*page' => [workroom_doc_path('guides/first')]
     }
   end
 
   setup do
-    @docs_path = ENV.fetch('WORKROOM_DOCS_PATH', nil)
-    ENV['WORKROOM_DOCS_PATH'] = Rails.root.join('test/support/workroom_docs').to_s
-
     @project = Project.create!(name: 'Named fields', organisation: organisations(:acme))
     @card = Card.create!(title: 'Check the fields', type: :feature, creator: users(:one),
                          organisation: organisations(:acme), project: @project)
   end
 
-  teardown { ENV['WORKROOM_DOCS_PATH'] = @docs_path }
-
   test 'every GET route is either visited or skipped with a reason' do
-    unaccounted = page_routes - visited.keys - SKIPPED.keys
+    unaccounted = page_routes - visited.keys - SIGNED_OUT - SKIPPED.keys
 
     assert_empty unaccounted, <<~MSG
       These GET routes are not checked for unnamed form fields. Add each to `visited` with a
@@ -88,16 +88,17 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   end
 
   test 'every field on the sign-in pages has a name or an id' do
-    get '/session/new'
+    get new_session_path
 
     assert_response :success
-    assert_fields_named('/session/new')
+    assert_fields_named(new_session_path)
 
-    post '/one_time_passcodes', params: { email_address: users(:one).email_address }
-    get '/session/verify'
+    # The code form only renders once a code has been asked for.
+    post one_time_passcodes_path, params: { email_address: users(:one).email_address }
+    get verify_session_path
 
     assert_response :success
-    assert_fields_named('/session/verify')
+    assert_fields_named(verify_session_path)
   end
 
   private
