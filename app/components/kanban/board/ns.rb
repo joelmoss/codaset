@@ -15,10 +15,10 @@
 #
 # ## Why every node carries an `id`
 #
-# Idiomorph matches old nodes to new ones by id. Without one it falls back to positional matching,
-# which on a reordered board means every card is destroyed and recreated: focus lost, drag state
-# lost, running transitions killed, and a view transition that animates nothing because the "same"
-# card is a different element on both sides. The ids are what make a morph a move.
+# The morph (Morphlex) matches old nodes to new ones by id. Without one it falls back to matching
+# by tag in order, which on a reordered board means cards are destroyed and recreated: focus lost,
+# drag state lost, running transitions killed, and a view transition that animates nothing because
+# the "same" card is a different element on both sides. The ids are what make a morph a move.
 #
 # Lane names are plain words, so they need no slugging. Ids are additive — `ns.js` selects on the
 # `data-*` attributes.

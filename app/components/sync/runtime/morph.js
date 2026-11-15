@@ -1,38 +1,37 @@
-// The Idiomorph wrapper. Everything in here is "don't clobber the user" policy — the morphing
+// The Morphlex wrapper. Everything in here is "don't clobber the user" policy — the morphing
 // itself is one library call.
 //
-// Idiomorph has no built-in permanent-node concept (`data-turbo-permanent` is Turbo's, implemented
-// on these same callbacks), so `data-sync-preserve` is ours.
+// Morphlex (https://github.com/yippee-fun/morphlex) matches nodes by id, then by `name`, `href` or
+// `src`, then by tag, and moves the fewest it can with `Element.moveBefore()` where the browser has
+// it, so a card moving between columns keeps focus and running transitions — provided the nodes
+// carry stable ids. That is what the ids on Components::Kanban::Board are for. It keeps focus,
+// caret and selection on the focused element always, with no option to set.
 //
-// Idiomorph 0.8.0 already uses `Element.moveBefore()` where the browser has it, with the
-// HierarchyRequestError try/catch and `insertBefore` fallback — see `moveBefore()` in
-// node_modules/idiomorph/dist/idiomorph.esm.js. So a card moving between columns keeps focus and
-// running transitions with nothing extra from us, provided the nodes carry stable ids. That is
-// what the ids on Components::Kanban::Board are for.
-import { Idiomorph } from 'idiomorph'
+// `preserveChanges` is what it adds over Idiomorph: a form control the user has changed keeps its
+// value whether or not it still has focus, and the `open` state of a <details> or <dialog> is left
+// alone. It only recognises a control by its `id` or `name`; one with neither is replaced when its
+// markup changes, losing what was typed. Every form field here has a name or an id, as it should.
+//
+// Morphlex has no permanent-node concept and no notion of attributes that only client JS sets, so
+// `data-sync-preserve`, `data-sync-dirty`, `data-landed` and `data-sync-client-attrs` stay ours,
+// on its hooks. Note its attribute hook takes the element first: `(element, name, newValue)`.
+import { morphInner } from 'morphlex'
 
-// `innerHTML` rather than `outerHTML`: a morph must never replace the <sync-stream> host itself.
-// Replacing it would run disconnectedCallback mid-flight and tear down the socket and sequencer
-// driving the very morph in progress. innerHTML makes that structural rather than a rule someone
-// has to remember.
-const MORPH_STYLE = 'innerHTML'
-
-const CONFIG = {
-  morphStyle: MORPH_STYLE,
-  // Idiomorph's own protections, on top of the callbacks: never overwrite the value of the focused
-  // control, and put focus back where it was when a morph replaces the focused node.
-  ignoreActiveValue: true,
-  restoreFocus: true,
-  callbacks: {
-    beforeNodeMorphed: keepNode,
-    beforeNodeRemoved: keepNode,
-    beforeAttributeUpdated: keepAttribute
-  }
+const OPTIONS = {
+  preserveChanges: true,
+  beforeNodeVisited: (fromNode) => keepNode(fromNode),
+  beforeNodeRemoved: keepNode,
+  beforeAttributeUpdated: keepAttribute
 }
 
 export async function morph(host, html, { viewTransition = true } = {}) {
   const scrollers = captureScroll(host)
-  const run = () => Idiomorph.morph(host, html, CONFIG)
+  // Only the host's children are morphed: a morph must never replace the <sync-stream> itself.
+  // Replacing it would run disconnectedCallback mid-flight and tear down the socket and sequencer
+  // driving the very morph in progress. `morphInner` wants one element of the host's own tag, so
+  // the fragment's inner HTML goes back inside one.
+  const tag = host.localName
+  const run = () => morphInner(host, `<${tag}>${html}</${tag}>`, OPTIONS)
 
   if (viewTransition && canViewTransition()) {
     const transition = document.startViewTransition(run)
@@ -65,7 +64,7 @@ function canViewTransition() {
   )
 }
 
-// Returns false to tell Idiomorph to leave this node alone. Used for both morph and removal: a
+// Returns false to tell Morphlex to leave this node alone. Used for both morph and removal: a
 // node worth preserving is worth not deleting either.
 function keepNode(node) {
   if (node.nodeType !== Node.ELEMENT_NODE) return true
@@ -83,7 +82,7 @@ function keepNode(node) {
   return true
 }
 
-function keepAttribute(name, element) {
+function keepAttribute(element, name) {
   // `open` is user state, not server state. Morphing it shut collapses the <details> someone just
   // expanded, or closes a dialog out from under them.
   if (name === 'open' && element.matches?.('details, dialog')) return false

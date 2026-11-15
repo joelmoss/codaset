@@ -393,29 +393,38 @@ app/components/sync/
 
   The consumer is latched on `globalThis` under `Symbol.for`, not a module-level `let` — that
   resolves the "does Proscenium bundle per entrypoint" unknown by making the answer not matter.
-- **`morph.js`** — the Idiomorph wrapper holding all "don't clobber the user" policy. Idiomorph has
-  **no** built-in permanent-node concept (that is Turbo's `data-turbo-permanent`, implemented on
-  these same callbacks), so `data-sync-preserve` is ours:
-  - `beforeNodeMorphed`: skip `[data-sync-preserve]`, skip `[data-sync-dirty]`, skip a focused
-    control. Dirty tracking is one delegated `input` listener, cleared on the form's
-    `submit`/`reset` — a field stays dirty until then, because a stale field beats an eaten keystroke.
-  - `beforeNodeRemoved`: never remove `dialog[open]`.
-  - `beforeAttributeUpdated`: never touch `open` on `<details>`/`<dialog>`, never `value` on the
-    active element, and never an attribute the element lists in `data-sync-client-attrs` — the
+- **`morph.js`** — the morph wrapper holding all "don't clobber the user" policy. **Since
+  2026-11-15 it wraps Morphlex 2.0.0, not Idiomorph 0.8.0** (research and the reasons:
+  `docs/research/realtime-anycable-morphlex.md`). Morphlex runs with `preserveChanges`, which keeps
+  a changed form control's value with or without focus and leaves `<details>`/`<dialog>` `open`
+  alone — for controls with a `name` or `id`; one with neither is replaced when its markup changes,
+  so every form field must have one. It always keeps focus, caret and selection. Neither library
+  has a permanent-node concept (that is Turbo's `data-turbo-permanent`), so the policy stays ours,
+  on Morphlex's hooks:
+  - `beforeNodeVisited` / `beforeNodeRemoved`: skip `[data-sync-preserve]` and `[data-sync-dirty]`,
+    never remove `dialog[open]`. Dirty tracking is one delegated `input` listener, cleared on the
+    form's `submit`/`reset` — a field stays dirty until then, because a stale field beats an eaten
+    keystroke. `preserveChanges` overlaps with this; both are kept.
+  - `beforeAttributeUpdated(element, name, newValue)` — **element first**, the reverse of
+    Idiomorph's: never touch `open` on `<details>`/`<dialog>`, never `value` on the active element,
+    never `data-landed`, and never an attribute the element lists in `data-sync-client-attrs` — the
     attributes its own JavaScript owns, such as a dropdown's `aria-expanded` or the inline `style`
     that positions its menu, which the server renders closed or not at all. Found by the component
     library prototype (branch `prototype/basecoat-card-page`), where both Basecoat's and Oat's
-    open dropdowns broke on every morph without it. Plus Idiomorph's own `ignoreActiveValue` and
-    `restoreFocus`.
+    open dropdowns broke on every morph without it. Morphlex does not cover these either.
+  - Only the host's children are morphed (`morphInner`, with the fragment wrapped in the host's own
+    tag), so the `<sync-stream>` element is never replaced mid-morph.
   - Scroll preserved for `[data-sync-scroll]`, restored inside `requestAnimationFrame` — restoring
     synchronously clamps to 0 while removals have transiently collapsed the container.
   - `document.startViewTransition()` when available and `prefers-reduced-motion` is unset. Name only
     the nodes actually moving (two identical `view-transition-name`s abort the whole transition) and
     clear them in `finished.finally`.
   - ~~`Element.moveBefore()` … the `try`/`catch` + `insertBefore` fallback is not optional.~~
-    **NOT OURS TO WRITE — Idiomorph 0.8.0 already does it**, fallback included (`moveBefore()` in
-    `idiomorph.esm.js`). Verified by reading the dist, not assumed. All we owe it is stable ids,
-    which is Phase 0 blocker 3.
+    **NOT OURS TO WRITE** — the morph library does it, fallback included (Idiomorph 0.8.0 did, and
+    Morphlex 2.0.0 does). All we owe it is stable ids, which is Phase 0 blocker 3.
+  - **Tests under happy-dom:** Morphlex reads DOM properties through the getters on the standard
+    prototypes, and happy-dom defines five `Document` ones further down the chain; `bun-setup.js`
+    copies them up. Real browsers need nothing.
 ```
                      signal / heads transmit
                               │
@@ -775,7 +784,7 @@ reads.
 
 Each step is shippable; the early ones need no server work.
 
-1. ~~Phase 0 blockers + `bun add idiomorph`.~~ **DONE** (idiomorph 0.8.0).
+1. ~~Phase 0 blockers + `bun add idiomorph`.~~ **DONE** (idiomorph 0.8.0). (Replaced by Morphlex 2.0.0 on 2026-11-15.)
 2. ~~**The `_baseline` clobber fix, on its own.**~~ **DONE.** 16-test matrix; 9 of them fail with
    the filter removed.
 3. ~~`protocol.js`, `socket.js`, `morph.js`, `sequencer.js` + tests — pure client, no server.~~

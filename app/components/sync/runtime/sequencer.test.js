@@ -111,7 +111,7 @@ describe('Sequencer', () => {
     // every later signal names those ids, compares equal, and is dropped forever.
     const { sequencer, statuses } = build({
       onFragment: async () => {
-        throw new Error('idiomorph blew up')
+        throw new Error('morph blew up')
       }
     })
 

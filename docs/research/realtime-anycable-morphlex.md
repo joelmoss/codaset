@@ -2,6 +2,13 @@
 
 Checked on **2026-11-14** against primary sources only: the projects' own docs and source on GitHub, the npm registry and rubygems. Facts about Codaset come from the repo. I mark each claim as **read** (a source says it), **experiment** (I ran it), or **inferred** (my reasoning, not stated by a source).
 
+## 0. Decision (2026-11-15)
+
+**Morphlex adopted** in place of Idiomorph, after an audit found every form field has a `name` or
+`id` (the docs search field was the one exception, fixed in `052a083`). Kept every existing morph
+policy on Morphlex's hooks; added `preserveChanges`. JS tests, the two-browser system tests and a
+real-browser check (a changed, unfocused select survived a live update) pass. AnyCable: no action.
+
 ## 1. Verdicts and recommendation
 
 | Question | Verdict | One-line reason |

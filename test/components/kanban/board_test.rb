@@ -44,7 +44,7 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
                  html.css('article h3 a').pluck('href'))
   end
 
-  # Idiomorph matches nodes by id; without one a reordered board destroys and recreates every
+  # The morph matches nodes by id; without one a reordered board destroys and recreates every
   # card. See the module's own docs for what that costs.
   # The lane comes off the CARD, not off the column it is rendered in: ns.js updates this
   # optimistically on drop, and a column-derived value would describe where the card was about to
@@ -143,7 +143,7 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
     assert_equal %w[todo paused], html.css('kanban-column h2').map(&:text)
   end
 
-  # Idiomorph matches nodes by id; without these a morph destroys and recreates every card instead
+  # The morph matches nodes by id; without these it destroys and recreates every card instead
   # of moving it, which loses focus, drag state and any running transition.
   test 'the column, its dropzone and its count all carry ids the morph can match on' do
     html = render_module(board(column('todo')))

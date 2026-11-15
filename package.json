@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@rails/actioncable": "8.1.401",
-    "idiomorph": "0.8.0",
-    "minisearch": "7.2.0"
+    "minisearch": "7.2.0",
+    "morphlex": "2.0.0"
   }
 }

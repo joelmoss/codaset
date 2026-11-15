@@ -29,7 +29,7 @@ describe('morph', () => {
 
     await morph(host(), '<div id="col1"></div><div id="col2"><article id="card-1">A</article></div>')
 
-    // Same element instance in the new column. Without ids Idiomorph destroys and recreates it,
+    // Same element instance in the new column. Without ids the morph destroys and recreates it,
     // which is what loses focus, drag state and running transitions.
     expect(document.getElementById('card-1')).toBe(card)
     expect(card.parentElement.id).toBe('col2')
@@ -126,6 +126,25 @@ describe('morph', () => {
 
       expect(document.getElementById('b').getAttribute('aria-expanded')).toBe('false')
     })
+  })
+
+  // Morphlex's `preserveChanges`: a control whose value differs from what was rendered keeps it,
+  // with or without focus and without the `data-sync-dirty` marker, as long as it has a name or id.
+  test('keeps a value typed into a named field that no longer has focus', async () => {
+    host().innerHTML = '<form id="f"><input id="t" name="title" value="server"></form>'
+    document.getElementById('t').value = 'typed'
+
+    await morph(host(), '<form id="f"><input id="t" name="title" value="server, updated"></form>')
+
+    expect(document.getElementById('t').value).toBe('typed')
+  })
+
+  test('still updates a named field nobody has changed', async () => {
+    host().innerHTML = '<form id="f"><input id="t" name="title" value="server"></form>'
+
+    await morph(host(), '<form id="f"><input id="t" name="title" value="server, updated"></form>')
+
+    expect(document.getElementById('t').value).toBe('server, updated')
   })
 
   test('leaves a dirty field untouched', async () => {
