@@ -1,16 +1,14 @@
 # frozen_string_literal: true
 
-source 'https://rubygems.org', cooldown: 5
+source 'https://rubygems.org', cooldown: 2
 
 gem 'bcrypt', '~> 3.1.7'
 gem 'bootsnap', require: false
 gem 'pg', '~> 1.1'
 gem 'rails', '~> 8.1.3'
 
-# `~> 8.0.3` fixes seven advisories published 2026-11-13 (GHSA-m5xw-3hrw-qcmf and others). It was
-# locked with `bundle update puma --cooldown 0`, ahead of the 5-day cooldown above, which it clears
-# on 2026-11-18.
-gem 'puma', '~> 8.0.3'
+# 8.0.3 fixes seven advisories published 2026-11-13 (GHSA-m5xw-3hrw-qcmf and others).
+gem 'puma', '>= 8.0.3'
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', platforms: %i[windows jruby]
@@ -31,6 +29,9 @@ gem 'solid_cache', '~> 1.0'
 gem 'literal'
 gem 'phlex'
 gem 'phlexible'
+# Phlex's `refract` (1.1.0, the latest) references Prism::MissingNode, which Prism 2 removed, so
+# the Proscenium runtime server fails to boot on Prism 2. Lift this once refract supports it.
+gem 'prism', '< 2'
 gem 'proscenium-phlex'
 gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'

@@ -6,3 +6,6 @@ preload = ["./bun-setup.js", "./test/proscenium.preload.js"]
 
 [install]
 linker = "hoisted"
+# Only install packages published at least 2 days ago, matching the gem cooldown in the Gemfile.
+# In seconds.
+minimumReleaseAge = 172800
