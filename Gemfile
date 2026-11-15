@@ -5,8 +5,12 @@ source 'https://rubygems.org', cooldown: 5
 gem 'bcrypt', '~> 3.1.7'
 gem 'bootsnap', require: false
 gem 'pg', '~> 1.1'
-gem 'puma'
 gem 'rails', '~> 8.1.3'
+
+# `~> 8.0.3` fixes seven advisories published 2026-11-13 (GHSA-m5xw-3hrw-qcmf and others). It was
+# locked with `bundle update puma --cooldown 0`, ahead of the 5-day cooldown above, which it clears
+# on 2026-11-18.
+gem 'puma', '~> 8.0.3'
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', platforms: %i[windows jruby]
