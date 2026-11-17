@@ -19,6 +19,11 @@ module WorkroomDocs
   BASE_PATH = '/workroom/docs'
   EDIT_URL = 'https://github.com/joelmoss/workroom/edit/master/docs-site/pages'
 
+  # Where a Nightly badge leads, and what its tooltip says. The `nightly` tag is a rolling
+  # release that each Nightly build replaces, so the link is always to the newest one.
+  NIGHTLY_URL = "#{WorkroomRelease::REPO_URL}/releases/tag/nightly".freeze
+  NIGHTLY_TIP = 'Only in Nightly builds so far: the newest features, before they reach a release.'
+
   # A page, image or file the docs don't have.
   class NotFound < StandardError; end
 

@@ -163,12 +163,16 @@ module WorkroomDocs
         sections.reject { it[:heading].nil? && it[:text].empty? }
       end
 
+      # Added after the table of contents and sections are read, so neither picks up its text.
       def badge(heading)
-        span = Nokogiri::XML::Node.new('span', heading.document)
-        span['class'] = 'nightly-badge'
-        span.content = 'Nightly'
+        link = Nokogiri::XML::Node.new('a', heading.document)
+        link['class'] = 'nightly-badge'
+        link['href'] = NIGHTLY_URL
+        link.add_child(heading.document.create_element('span', 'Nightly'))
+        link.add_child(heading.document.create_element('span', NIGHTLY_TIP, class: 'nightly-tip',
+                                                                            role: 'tooltip'))
         anchor = heading.at_css('a.anchor')
-        anchor ? anchor.add_previous_sibling(span) : heading.add_child(span)
+        anchor ? anchor.add_previous_sibling(link) : heading.add_child(link)
       end
 
       def highlight(pre)
