@@ -35,7 +35,7 @@ class Views::Layouts::Base < Phlex::HTML
   end
 
   # A view (or its controller) can force `data-theme` on `<html>` to override the OS-preferred
-  # color scheme — e.g. the landing page and workroom force dark mode.
+  # color scheme — e.g. the landing page forces dark mode.
   def html_attributes
     attrs = { lang: I18n.locale.to_s }
     attrs[:data] = { theme: } if theme
@@ -60,6 +60,12 @@ class Views::Layouts::Base < Phlex::HTML
       # include_sentry
 
       yield if block_given?
+
+      # A view's own script that must run before the first paint (e.g. applying a remembered
+      # light/dark choice). Inline, so it carries the CSP nonce.
+      if (js = @view.try(:head_script))
+        script(nonce: csp_nonce) { safe(js) }
+      end
 
       csp_meta_tag
       csrf_meta_tags
