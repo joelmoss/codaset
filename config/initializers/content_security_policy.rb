@@ -23,8 +23,13 @@ Rails.application.configure do
     # policy.report_uri "/csp-violation-report-endpoint"
   end
 
-  # Generate session nonces for permitted importmap, inline scripts, and inline styles.
-  config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
+  # Generate session nonces for permitted importmap, inline scripts, and inline styles. A visitor
+  # with no session yet (the first request to a public page: /workroom, the docs) has no session
+  # id, and an empty one renders as `'nonce-'`, which browsers ignore, so every inline script was
+  # blocked. Those requests get a random nonce of their own instead.
+  config.content_security_policy_nonce_generator = lambda do |request|
+    request.session.id.to_s.presence || SecureRandom.base64(16)
+  end
   config.content_security_policy_nonce_directives = %w[script-src style-src]
 
   # Automatically add `nonce` to `javascript_tag`, `javascript_include_tag`, and

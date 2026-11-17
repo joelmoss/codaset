@@ -90,6 +90,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'head script', text: /docs-theme/
   end
 
+  # A first visit has no session, so the session-id nonce was empty and the CSP header carried
+  # `'nonce-'`, which browsers ignore: every inline script on the public pages was blocked.
+  test 'workroom inline scripts carry the nonce the CSP header allows' do
+    visit_workroom
+
+    nonce = response.headers['Content-Security-Policy'][/'nonce-([^']*)'/, 1]
+
+    assert_predicate nonce, :present?
+    assert_select 'head script[nonce=?]', nonce, text: /docs-theme/
+  end
+
   test 'workroom says it is free and open source, linking the source' do
     visit_workroom
 
