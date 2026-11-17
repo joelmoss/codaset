@@ -125,6 +125,41 @@ read as secondary.
 
 **Effort:** S · **Priority:** P3 · **Depends on:** nothing
 
+## Workroom landing page
+
+Deferred by /design-review of `/workroom` on 2026-11-16 (branch `workroom-codaset-style`).
+
+### Proof and objections on the landing page
+
+**What:** Answer the visitor's likely objections where they arise (what leaves the Mac, what an
+agent can touch), and put a real quote or figure beside the strongest claims.
+
+**Why:** A Persuade page without them reads as a feature list. The audit's craft gate files each
+missing one as High, but the content has to come from us: nothing may be invented. The risk
+reversal it also asked for is done: the hero and the closing download say Workroom is free and
+open source.
+
+**Pros:** The biggest conversion gain on the page.
+
+**Cons:** Needs real quotes.
+
+**Effort:** M · **Priority:** P2 · **Depends on:** the copy and proof to use
+
+### Landing page copy and assets
+
+**What:**
+- A phone-sized cut of the hero video. At 375px the full window is unreadable, and a CSS crop
+  does not rescue it (tried 2026-11-16: a square crop at about twice the scale is still
+  illegible, and the action moves around the frame, so half the crops show an empty terminal).
+  It needs its own footage, framed on one pane.
+- Cut the copy toward the craft lint's budget (the hero paragraph is 36 words against about 12)
+  and lean less on em dashes.
+- Re-export the hero video's poster frame in the new look (the share image is done).
+
+**Why:** These came across from the old page unchanged.
+
+**Effort:** S · **Priority:** P3 · **Depends on:** new footage for the phone cut
+
 ## Sync
 
 ### Server-authored DOM ops as a fast path
@@ -209,6 +244,11 @@ asserts the current behaviour so a future change to it is a visible one.
 **Effort:** M · **Priority:** P3 · **Depends on:** a product answer for the orphaned work
 
 ## Completed
+
+### A pause control for the /workroom hero video and headline
+
+Done in 94fc14d: the video has an always-visible pause/play button, and the headline runs once
+and settles (WCAG 2.2.2).
 
 ### Scope `CardsController#collection` to cards visible to the current user
 

@@ -92,6 +92,11 @@
   --workroom-yellow: #ffea00;
   --on-workroom-yellow: #050505;
 
+  /* Develop with Style's pink, behind "style" in its wordmark (the /workroom footer). Only ever a
+     fill, with --on-dws-pink on it. */
+  --dws-pink: #ff5fa2;
+  --on-dws-pink: #10111c;
+
   /* Neutral default button: mid-gray background, darker/lighter than the page rather
      than near-black/near-white — dark-on-light in light mode, light-on-dark in dark
      mode. Dark side is lighter than `--text-2`'s dark value so the button reads

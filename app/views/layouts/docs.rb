@@ -9,7 +9,7 @@ module Views
     controller_variable :site, :page
 
     # The header's icons. An HTML view can't call SVG elements inside `svg { }` (see
-    # Views::Pages::Workroom::BrandMark), so each is a Phlex::SVG of its own.
+    # Views::Pages::Workroom::DownloadIcon), so each is a Phlex::SVG of its own.
     #
     # Auto, Light and Dark, from Lucide (ISC). Circles are written as paths.
     class ThemeIcon < Phlex::SVG

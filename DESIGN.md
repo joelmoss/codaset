@@ -1,19 +1,11 @@
 # Design
 
-Codaset has two visual styles, and every page uses one of them. New pages start from what is here;
-they do not invent a third look.
+Codaset has one visual style, and every page uses it: the app, the sign-in pages, and the public
+Workroom pages (`/workroom` and its docs). New pages start from what is here; they do not invent a
+second look. Its sources are `lib/themes/tokens.css`, `lib/themes/elements.css` and
+`app/views/layouts/`.
 
-| Style | Where | Source |
-|---|---|---|
-| **Codaset app** | The app, sign-in pages, account pages (Workroom access) | `lib/themes/tokens.css`, `lib/themes/elements.css`, `app/views/layouts/` |
-| **Workroom** | `/workroom` and pages for people who arrive from Workroom and expect it (`/install/{owner}`) | `app/views/pages/workroom.css` |
-
-**Choosing between them: who reads the page.** A page that belongs to someone's Codaset account uses
-the app style, even when it is about Workroom. A public page read by someone who was sent from
-Workroom (an org admin installing the Workroom GitHub App) uses the Workroom style, so they
-recognise what they were told about.
-
-## Codaset app
+## The style
 
 - **Colour** comes only from tokens in `lib/themes/tokens.css`, defined with `light-dark()` so the
   OS preference wins unless a page forces `data-theme`. Hex and rgb literals live in that file and
@@ -38,33 +30,44 @@ recognise what they were told about.
   - `Layouts::Sessions`: one-step pages (sign-in, a code, a result). A centred column at least one
     screen tall, the Codaset mark beside the content; below 600px the mark (40px) sits above it.
   - `Layouts::Application`: the app, with the site header (behind the WIP gate).
-  - `Layouts::Docs`: the Workroom docs (`/workroom/docs`, `WorkroomDocs`). The app style, because
-    long reading needs it (and light and dark), branded with Workroom's square logo and
-    `--workroom-yellow`, which is only ever a fill (the Nightly badge, the current page's marker)
-    with `--on-workroom-yellow` on it. Its own light/dark choice sets `data-theme`. Page text is
-    about 15px (the app's is 13px) and links use `--link`, which reads as text on the light page.
+  - `Layouts::Docs`: the Workroom docs (`/workroom/docs`, `WorkroomDocs`), branded as a Workroom
+    page (below). Its own light/dark choice sets `data-theme` and is stored as `docs-theme`. Page
+    text is about 15px (the app's is 13px) and links use `--link`, which reads as text on the
+    light page.
+- **Workroom pages** are the same style, branded with Workroom's square logo
+  (`workroom-app-logo.png`) and `--workroom-yellow`, which is only ever a fill (the download button,
+  the headline's acronym, the Nightly badge, the current page's marker) with `--on-workroom-yellow`
+  on it, or a wash of it behind text. Never yellow text: it does not read on the light page.
+  - `/workroom` (`Views::Pages::Workroom`, on `Layouts::Base`): the landing page. Its CSS is
+    `app/views/pages/workroom.css`. It forces no theme: it follows the OS, or the light/dark choice
+    the reader made in the docs (`docs-theme`), and has no toggle of its own. Page text is about
+    15px, like the docs. The one primary action is `a[data-variant-button][data-variant="download"]`
+    (the yellow fill), scoped to that page. Footer credit "Workroom by Codaset", and Develop with
+    Style's wordmark (`developed { with: style; }`, bold mono) with "style" on `--dws-pink`, which
+    is also only ever a fill, with `--on-dws-pink` on it.
+  - The **terminal band** (`.terminal-band`): a full-width dark run of feature rows for what
+    only Workroom does (working side by side). It sets `color-scheme: dark`, so the same tokens
+    resolve to their dark values inside it in either page theme; no new colours. One band per
+    page, holding real captures of the app or diagrams of how it works (the helper map, the
+    scroll-driven splits), never decoration. On `/workroom` it follows the hero, its heading the
+    philosophy statement, led by persistent terminals: copy, what survives, and a map of a small
+    helper on each machine a workroom runs on (the helper is the map's one yellow fill). The same
+    terminal surface (`color-scheme: dark`, the same tokens) carries the typeset mock-ups of the app's
+    output and the closing download card.
+  - **Copy** on the Workroom pages is plain and friendly: what you get, in a reader's words.
+    Technical names (workroomd, tmux, worktrees, cloud providers) belong in the docs.
+  - **Lit rooms** behind the `/workroom` hero: a faint field of squares in the proportions of
+    the 3x3 mark, a few lit in a wash of `--workroom-yellow` (paler on the light page). It is
+    masked off the centred text column and fades out down the hero, and it is off below 48rem,
+    where the margins are too narrow to keep it clear of the copy. The hero's only texture.
 - **Component and view CSS** is a CSS module next to the Ruby file (`show.module.css`), used as
   `class: :@name` in Phlex; plain `.css` next to a layout or page is global to it.
 - **Copy** is utility language: say what happened and the one next step. Statuses never claim more
   than is true (say "cutting off", not "cut off", until it is done).
 
-## Workroom
-
-- Black page with a faint grid, a 2px frame, and a broadcast header with the Workroom square mark
-  (`Pages::Workroom::BrandMark`); footer credit "Workroom by Codaset".
-- **Type**: Barlow Condensed Bold (`--font-display`) for headings and buttons, uppercase on
-  buttons; Share Tech Mono for body text.
-- **Colour**: `--yellow` for headings and the primary button, `--cyan` for selection and accents,
-  `--muted` for secondary text, `--white` for body text; `--red`, `--green`, `--blue`,
-  `--magenta` for the signal motifs.
-- **Pieces**: `.hero`, `.hero-copy`, `.button` (square, 3px border), `.button-primary` (yellow),
-  `.philosophy` (a reading section on the page column), `.platform-note` (small uppercase note), `.codaset-credit`.
-- A page that reuses the style imports it (`@import "./workroom.css";`) and adds only what it
-  needs.
-
 ## Logos
 
 - Codaset: `public/images/mark.svg` (favicons are generated from it by `rake favicons`).
-- Workroom: `Pages::Workroom::BrandMark` (SVG) and `public/images/workroom-logo.png` (wordmark,
-  348×100). The Workroom GitHub App's logo is `public/images/workroom-app-logo.png`, a 512×512
-  export of the BrandMark (yellow on black).
+- Workroom: `public/images/workroom-app-logo.png`, the square mark (yellow on black, 512×512), used
+  in the `/workroom` and docs headers. `public/images/workroom-logo.png` is the wordmark (348×100).
+  `public/images/workroom-social.png` is the share image for `/workroom`.
