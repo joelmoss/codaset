@@ -13,7 +13,7 @@ module Views
         breadcrumbs
         h1 do
           plain @page.title
-          span(class: 'nightly-badge') { 'Nightly' } if @page.nightly?
+          nightly_badge if @page.nightly?
         end
         p(class: 'lede') { @page.description }
         if @page.nightly?
@@ -30,6 +30,14 @@ module Views
     end
 
     private
+
+      # The same badge the page's own Nightly headings get (WorkroomDocs::Page#badge).
+      def nightly_badge
+        a(class: 'nightly-badge', href: ::WorkroomDocs::NIGHTLY_URL) do
+          span { 'Nightly' }
+          span(class: 'nightly-tip', role: 'tooltip') { ::WorkroomDocs::NIGHTLY_TIP }
+        end
+      end
 
       def breadcrumbs
         group = @site.entry(@page.name)&.fetch(:group)

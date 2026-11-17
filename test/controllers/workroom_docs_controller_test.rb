@@ -37,7 +37,10 @@ class WorkroomDocsControllerTest < ActionDispatch::IntegrationTest
   test 'a Nightly page says so' do
     get '/workroom/docs/guides/second'
 
-    assert_select 'h1 .nightly-badge', 'Nightly'
+    assert_select 'h1 a.nightly-badge[href=?]', WorkroomDocs::NIGHTLY_URL do
+      assert_select 'span:first-child', 'Nightly'
+      assert_select '.nightly-tip[role="tooltip"]', WorkroomDocs::NIGHTLY_TIP
+    end
   end
 
   # The CSP has no 'unsafe-inline' for styles, so nothing on the page may carry a style attribute.

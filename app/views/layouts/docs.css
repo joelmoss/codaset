@@ -632,6 +632,7 @@ a {
 }
 
 .nightly-badge {
+  position: relative;
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.05rem 0.45rem;
@@ -641,8 +642,66 @@ a {
   text-transform: uppercase;
   vertical-align: middle;
   color: var(--on-workroom-yellow);
+  text-decoration: none;
   background: var(--workroom-yellow);
   border-radius: calc(var(--radius) / 1.5);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--on-workroom-yellow);
+    text-decoration: none;
+  }
+
+  /* What Nightly means, on hover and on keyboard focus. It sits inside the link, so the pointer
+     can move onto it without it closing, and it is part of the link's name for a screen reader. */
+  .nightly-tip {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    width: max-content;
+    max-width: 18rem;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    white-space: normal;
+    color: var(--text-1);
+    background: var(--bg-2);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-dropdown);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.12s,
+      visibility 0.12s;
+  }
+
+  &:hover .nightly-tip,
+  &:focus-visible .nightly-tip {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* On a narrow screen the badge can sit near the right edge, so the tip hangs from the heading's
+   own left edge and never runs off the page. */
+@media (max-width: 40rem) {
+  :is(h1, h2, h3, h4):has(> .nightly-badge) {
+    position: relative;
+  }
+
+  .nightly-badge {
+    position: static;
+
+    .nightly-tip {
+      max-width: 100%;
+    }
+  }
 }
 
 .nightly-note {

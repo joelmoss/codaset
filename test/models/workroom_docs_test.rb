@@ -54,7 +54,11 @@ class WorkroomDocsTest < ActiveSupport::TestCase
   test 'a heading marked nightly gets a badge, and the marker never reaches the page' do
     html = Nokogiri::HTML5.fragment(first.html)
 
-    assert_equal 'Nightly', html.at_css('h3#approve-scripts .nightly-badge')&.text
+    badge = html.at_css('h3#approve-scripts a.nightly-badge')
+
+    assert_equal 'Nightly', badge&.at_css('span:first-child')&.text
+    assert_equal WorkroomDocs::NIGHTLY_URL, badge['href']
+    assert_equal WorkroomDocs::NIGHTLY_TIP, badge.at_css('.nightly-tip[role="tooltip"]')&.text
     assert_no_match(/\{nightly\}(?!<)/, html.css('h1, h2, h3, h4').map(&:text).join)
     assert_includes html.css('pre').last.text, '## Not a heading {nightly}'
   end
