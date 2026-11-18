@@ -40,9 +40,7 @@
 
 /.codex/hooks.json
 
-.gstack/
 .DS_Store
-.gbrain-source
 
 # Proscenium
 !.proscenium/

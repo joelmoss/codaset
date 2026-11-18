@@ -121,7 +121,7 @@ read as secondary.
 - Move the two `rgba()` literals in the shared button shadow (`lib/themes/elements.css`) into a
   token, as DESIGN.md asks.
 
-**Why:** Deferred from /design-review run 2. Report: `~/.gstack/projects/joelmoss-codaset/designs/design-audit-20261114/`.
+**Why:** Deferred from design review run 2 (2026-11-14).
 
 **Effort:** S · **Priority:** P3 · **Depends on:** nothing
 
