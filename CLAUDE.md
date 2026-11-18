@@ -66,30 +66,6 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
 - lint: bin/rubocop
 - audit: bin/bundler-audit
 
-`/verify` and `/ship` also run a test lane, set by `.gstack/pregate.json` as it stands on master.
-gstack cannot follow Rails autoloading, and under a policy any file with no lane fails, so each
-path there maps to `test/models/card_test.rb` just to give it a lane. `.gstack/always-run.json`
-then widens any selection to every test, system tests included; `bin/pregate-test` runs them. Map
-new top-level paths there. `.gstack/.gitignore` ignores everything, so new files need `git add -f`.
-
-## Secret scanning
-
-`.gstack-redact-allowlist` holds the fake Redis stream-id milliseconds used throughout the sync
-tests and docs (`1757000000000`, `1757000000001`). A thirteen-digit run is E.164 phone-shaped and
-credit-card-shaped, so `gstack-redact` reports every one of them as MEDIUM PII — eleven false
-positives across five files, and more with every sync change. The file is newline-delimited exact
-strings with **no comment support**: every non-empty line is a literal span to suppress.
-
-```
-grep -rhE "1757[0-9]{9,}" app test docs | gstack-redact --allowlist .gstack-redact-allowlist
-```
-
-**The pre-push hook does not read it.** `gstack-redact-prepush` calls the engine with
-`{ repoVisibility: "private" }` and nothing else, and the only config key is `redact_prepush_hook`
-(on/off), so its MEDIUM count still includes these. That is non-blocking — the hook only blocks on
-HIGH — but it means "2 MEDIUM findings" on a sync push is expected noise, not something to chase.
-Add new fake ids to the allowlist file so the manual scan stays honest.
-
 ## Stack
 
 * **Ruby 4.0.3 / Rails 8.1.3 / PostgreSQL.** Schema defaults all primary keys to UUID v7
