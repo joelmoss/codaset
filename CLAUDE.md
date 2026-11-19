@@ -53,7 +53,7 @@ reason). They drive two real Chromium browsers over a real WebSocket, so they se
 `assert_broadcasts` and does not deliver them — run unparallelised, and use
 `use_transactional_tests = false`, because the Puma thread serving the browser cannot see the
 test's transaction. The `playwright` npm devDependency and the `playwright-ruby-client` gem are
-pinned to matching versions, currently 1.64: the gem drives the CLI and the CLI decides which
+pinned to matching versions, currently 1.65: the gem drives the CLI and the CLI decides which
 Chromium build it wants. Bump both together, then run
 `./node_modules/.bin/playwright install chromium` — a skew between them fails at driver launch, and
 a missing browser build fails on the first `visit`.
