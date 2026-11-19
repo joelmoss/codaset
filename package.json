@@ -5,7 +5,7 @@
   "private": true,
   "devDependencies": {
     "@happy-dom/global-registrator": "latest",
-    "playwright": "1.64.0"
+    "playwright": "1.65.1"
   },
   "dependencies": {
     "@rails/actioncable": "8.1.401",
