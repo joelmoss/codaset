@@ -31,7 +31,7 @@ gem 'phlex'
 gem 'phlexible'
 # Phlex's `refract` (1.1.0, the latest) references Prism::MissingNode, which Prism 2 removed, so
 # the Proscenium runtime server fails to boot on Prism 2. Lift this once refract supports it.
-gem 'prism', '< 2'
+gem 'prism', '< 3'
 gem 'proscenium-phlex'
 gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'
