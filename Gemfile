@@ -79,6 +79,6 @@ group :test do
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
   gem 'playwright-ruby-client', '~> 1.65.0'
-  gem 'webmock', '~> 3.26'
+  gem 'webmock', '~> 3.36'
   gem 'with_model'
 end
