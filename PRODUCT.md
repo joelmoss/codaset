@@ -37,7 +37,7 @@ web
   everyone looking at the same page.
 - **Workroom:** a native macOS IDE with the terminal at its heart. Every workroom is a separate
   working copy of a project with its own branch, and runs on the Mac, in a container, on a cloud
-  machine or over SSH. A small daemon, `workroomd`, runs on every one of those hosts and holds
+  machine or over SSH. A small daemon, `workroom serve`, runs on every one of those hosts and holds
   the terminal sessions, as a tmux server does: terminals outlive the app, and on a remote host
   they keep running while the Mac sleeps or is offline, reattaching on their own. Free and open
   source.

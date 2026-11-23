@@ -65,7 +65,7 @@ second look. Its sources are `lib/themes/tokens.css`, `lib/themes/elements.css` 
     themes, not the page's palette. Its blue rings and pill are Catppuccin Mocha's accent, as the
     app shows it.
   - **Copy** on the Workroom pages is plain and friendly: what you get, in a reader's words.
-    Technical names (workroomd, tmux, worktrees, cloud providers) belong in the docs.
+    Technical names (`workroom serve`, tmux, worktrees, cloud providers) belong in the docs.
   - **Lit rooms** behind the `/workroom` hero: a faint field of squares in the proportions of
     the 3x3 mark, a few lit in a wash of `--workroom-yellow` (paler on the light page). It is
     masked off the centred text column and fades out down the hero, and it is off below 48rem,
