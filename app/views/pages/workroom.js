@@ -148,9 +148,8 @@ if (proofVideo) {
 // The splits illustration (Views::Pages::Workroom#splits). The page renders it finished; here,
 // unless the reader has asked for less motion, it goes live: the stage holds under the header
 // while the reader scrolls, the window grows a little as it arrives, and the workrooms and
-// their splits build up one step at a time (and unbuild on the way back), the step list beside
-// it marking where it is. Steps come from the page (SPLIT_STEPS), so the copy stays with the
-// view.
+// their splits build up one step at a time (and unbuild on the way back). Steps come from the
+// page (SPLIT_STEPS).
 const splits = document.querySelector('[data-splits]')
 
 if (splits && !reducedMotion.matches) {
@@ -158,14 +157,12 @@ if (splits && !reducedMotion.matches) {
   const stage = splits.querySelector('.splits-stage')
   const win = splits.querySelector('.splits-window')
   const layout = splits.querySelector('.splits-layout')
-  const copy = splits.querySelector('.splits-copy')
-  const progressLine = splits.querySelector('.splits-progress')
-  const stepItems = [...splits.querySelectorAll('.splits-step')]
+  const head = splits.querySelector('.splits-head')
   const slots = [...splits.querySelectorAll('[data-slot]')]
   const panes = [...splits.querySelectorAll('[data-pane]')]
   const header = document.querySelector('.site-header')
+  const narrow = window.matchMedia('(max-width: 48rem)')
   const easeOut = (t) => 1 - (1 - t) ** 3
-  const isStacked = () => getComputedStyle(layout).gridTemplateColumns.split(' ').length === 1
   let shown = -1
   // The window's full size, measured with the tuck on load and resize; scrolling never changes it.
   let size
@@ -176,39 +173,27 @@ if (splits && !reducedMotion.matches) {
     const on = new Set(steps.slice(0, step + 1).flatMap((s) => s.on))
     slots.forEach((slot) => slot.classList.toggle('is-on', on.has(slot.dataset.slot)))
     panes.forEach((pane) => pane.classList.toggle('is-focus', pane.dataset.pane === steps[step].focus))
-    stepItems.forEach((item, index) => {
-      item.classList.toggle('is-current', index === step)
-      item.classList.toggle('is-done', index < step)
-    })
-    progressLine.textContent = `Step ${step + 1} of ${steps.length}`
   }
 
-  // The size the window grows to: the room beside the copy (below it on a phone), at most
-  // 85% of the height under the header, so it keeps some space around it; taller than wide on
-  // a phone, where a 16:10 window would be a thin strip.
+  // The size the window grows to: the full width of its column (as wide as the themes window),
+  // and as tall as fits under the heading with a little room to spare, at most 16:10; taller
+  // than wide on a phone, where a 16:10 window would be a thin strip.
   const targetSize = () => {
-    const stacked = isStacked()
-    const gap = parseFloat(getComputedStyle(layout).columnGap) || 0
-    const across = stacked ? layout.clientWidth : layout.clientWidth - copy.offsetWidth - gap
-    const tall = stacked ? stage.clientHeight - copy.offsetHeight - gap : stage.clientHeight
-    const room = tall * 0.85
-    const width = Math.min(across, stacked ? across : room * 1.6)
-    const height = stacked ? Math.min(room, width * 1.15) : width / 1.6
-    return { width, height }
+    const gap = parseFloat(getComputedStyle(layout).rowGap) || 0
+    const room = (stage.clientHeight - head.offsetHeight - gap) * 0.94
+    const across = layout.clientWidth
+    if (narrow.matches) return { width: across, height: Math.min(room * 0.9, across * 1.15) }
+    return { width: across, height: Math.min(room, across / 1.6) }
   }
 
-  // Pull the track in by the empty space above and below the splits at their full size, so they
-  // arrive right under the row before instead of half a screen below it, and what follows (the
-  // end of the band) comes straight after them. Measured on load and resize only: changing it
-  // while scrolling would move the page under the reader.
-  // Stacked on a phone, the copy sits above the window, so their heights add up.
+  // Pull the track in by the empty space above and below the heading and window at their full
+  // size, so they arrive right under the row before instead of half a screen below it, and what
+  // follows (the end of the band) comes straight after them. Measured on load and resize only:
+  // changing it while scrolling would move the page under the reader.
   const tuck = () => {
-    const stacked = isStacked()
     const gap = parseFloat(getComputedStyle(layout).rowGap) || 0
     size = targetSize()
-    const full = stacked
-      ? copy.offsetHeight + gap + size.height
-      : Math.max(copy.offsetHeight, size.height)
+    const full = head.offsetHeight + gap + size.height
     const keep = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5
     const space = Math.max(0, (stage.clientHeight - full) / 2 - keep)
     splits.style.marginTop = `${-space}px`
@@ -345,4 +330,215 @@ if (usageMock && !reducedMotion.matches) {
   }
 
   onScrollFrame(update)
+}
+
+// "Hundreds of themes, a keystroke away": the first beat of the themes video, scrubbed by the
+// scroll. Real themes' swatches burst out of the middle while a count runs up to the number
+// the app bundles; a dozen fly to their places as the tiles of the Settings ▸ Themes window,
+// which resolves around them, and the rest settle into the field scattered behind it. Every
+// frame is a function of one progress value, so it plays forwards as the reader scrolls down
+// and back as they scroll up. The timings, easings and the swatches' spiral are the video's own
+// (WorkroomThemes.swift, sceneHook), on its clock: TIMELINE seconds of it span the scroll. The
+// page renders the end, the window and the field at rest; under reduced motion (or without
+// JavaScript) that is all there is.
+const themesTrack = document.querySelector('.themes')
+
+if (themesTrack && !reducedMotion.matches) {
+  const TIMELINE = 2.4
+  // How much of the clock plays as the scene scrolls up to the header, from its top entering
+  // the foot of the screen, so the burst is under way as it arrives; the rest plays while the
+  // stage holds there.
+  const APPROACH = 0.55
+  const stage = themesTrack.querySelector('.themes-stage')
+  const mock = themesTrack.querySelector('.themes-mock')
+  const field = themesTrack.querySelector('.tm-field')
+  const count = mock.querySelector('.tm-count')
+  const number = count.querySelector('.tm-count-number')
+  const letters = [...count.querySelectorAll('.tm-count-label span')]
+  const total = Number(number.textContent)
+  const flakes = [...field.querySelectorAll('.tm-fs')].map((el) => ({
+    el,
+    spot: el.closest('svg'),
+    index: Number(el.dataset.i),
+    depth: Number(el.dataset.d),
+  }))
+
+  const progressOf = (t, start, length) => clamp((t - start) / length)
+  const lerp = (from, to, t) => from + (to - from) * t
+  const expoOut = (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x))
+  const expoInOut = (x) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    return x < 0.5 ? 2 ** (20 * x - 10) / 2 : (2 - 2 ** (-20 * x + 10)) / 2
+  }
+  const expoIn = (x) => (x <= 0 ? 0 : 2 ** (10 * (x - 1)))
+  // A damped spring from 0 to 1 that overshoots a little; x is normalised time (1 is settled).
+  const spring = (x, bounce = 1) => {
+    if (x <= 0) return 0
+    if (x >= 1.4) return 1
+    return 1 - Math.exp(-7.5 * x) * Math.cos((10 + 6 * bounce) * x)
+  }
+
+  // The same scatter on every load: a small seeded generator gives each swatch its delay, its
+  // tilt and the way it drifts during the burst.
+  const random = (seed) => {
+    let s = seed + 0x6d2b79f5
+    return () => {
+      s = Math.imul(s ^ (s >>> 15), s | 1) + 0x6d2b79f5
+      let r = Math.imul(s ^ (s >>> 7), s | 61) ^ s
+      r = (r + Math.imul(r ^ (r >>> 13), r | 1)) ^ r
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  const motion = (index) => {
+    const next = random(index + 1)
+    return { delay: next() * 0.25, tilt: (next() - 0.5) * 0.9, drift: next() - 0.5 }
+  }
+  flakes.forEach((flake) => Object.assign(flake, motion(flake.index)))
+
+  // Where a swatch is in the burst at time t, from the middle, in the video's frame (1920 by
+  // 1080) scaled to the stage, and how it turns.
+  const burstAt = (t, index, depth, drift, tilt) => {
+    const spread = expoOut(progressOf(t, 0, 1.1))
+    const angle = index * 2.39996 + t * 0.25 * (depth - 0.4)
+    const distance = (180 + Math.sqrt(index) * 105) * spread * depth
+    return {
+      x: Math.cos(angle) * distance * 1.25 * geometry.sx,
+      y: Math.sin(angle) * distance * 0.8 * geometry.sy,
+      rotate: tilt + t * 0.3 * drift,
+    }
+  }
+
+  themesTrack.classList.add('is-live')
+
+  let geometry
+  let settings
+  let last
+
+  // Layout, measured on load and resize only.
+  const measure = () => {
+    // The pane on screen: the wide one, or the narrow one on a phone.
+    settings = [...mock.querySelectorAll('.tm-settings')].find((svg) => svg.getClientRects().length)
+    const view = settings.viewBox.baseVal
+    const scale = settings.getBoundingClientRect().width / view.width
+    const fieldRect = field.getBoundingClientRect()
+    const stageRect = stage.getBoundingClientRect()
+    const padTop = parseFloat(getComputedStyle(themesTrack).paddingTop) || 0
+    const padBottom = parseFloat(getComputedStyle(themesTrack).paddingBottom) || 0
+    const stickyTop = parseFloat(getComputedStyle(stage).top) || 0
+    const travel = themesTrack.clientHeight - padTop - padBottom - stage.offsetHeight
+    const pinned = stickyTop - padTop
+    // A burst swatch is this big against the window, as in the video (150 wide by a 1400-wide
+    // window); a field swatch's own size comes from its CSS scale.
+    const swatch = (150 / 1400) * view.width * scale * 1.15
+    const restScale = parseFloat(getComputedStyle(field.querySelector('.tm-fs-size')).scale) || 1
+    geometry = {
+      // The video's frame is the screen: the burst spreads across the field's whole width.
+      sx: fieldRect.width / 1920,
+      sy: stageRect.height / 1080,
+      // The field's middle is the stage's.
+      cx: fieldRect.width / 2,
+      cy: fieldRect.height / 2,
+      scale,
+      view,
+      flakeScale: swatch / (150 * restScale),
+      // From the stage's top 92% of the way down the screen to it pinning, then most of the
+      // way through the hold, so the finished window rests a moment before moving on.
+      start: window.innerHeight * 0.92 - padTop,
+      pinned,
+      end: pinned - travel * 0.85,
+    }
+    flakes.forEach((flake) => {
+      flake.restX = flake.spot.x.baseVal.value
+      flake.restY = flake.spot.y.baseVal.value
+    })
+    geometry.tiles = [...settings.querySelectorAll('.tm-tile')].map((el, n) => ({
+      el,
+      x: Number(el.dataset.x),
+      y: Number(el.dataset.y),
+      width: Number(el.dataset.w),
+      index: 3 + n * 6,
+      ...motion(1000 + n),
+    }))
+    geometry.frame = settings.querySelector('.tm-frame')
+    geometry.washes = [...settings.querySelectorAll('.tm-neutral')]
+    geometry.pops = [...settings.querySelectorAll('.tm-pop')]
+    last = undefined
+  }
+
+  const render = (t, beyond) => {
+    const { cx, cy, scale, view, flakeScale } = geometry
+
+    // The field: out of the middle with the burst, then easing to rest. Past the end, a gentle
+    // parallax, nearer swatches moving more.
+    const settle = expoInOut(progressOf(t, 1.0, 0.9))
+    flakes.forEach(({ el, index, depth, delay, tilt, drift, restX, restY }) => {
+      const appear = spring(progressOf(t, delay, 0.7), 0.6)
+      const burst = burstAt(t, index, depth, drift, tilt)
+      const x = lerp(cx + burst.x, restX, settle) - restX
+      const y = lerp(cy + burst.y, restY, settle) - restY + beyond * (depth - 0.9) * 90
+      const grow = Math.max(0, appear * lerp(flakeScale, 1, settle))
+      el.style.opacity = clamp(appear * 4)
+      el.style.transform = `translate(${x}px, ${y}px) rotate(${burst.rotate * (1 - settle)}rad) scale(${grow})`
+    })
+
+    // The tiles: in the burst like any swatch, then to their places in the grid.
+    const land = expoInOut(progressOf(t, 1.05, 0.7))
+    geometry.tiles.forEach(({ el, x, y, width, index, delay, tilt, drift }) => {
+      const appear = spring(progressOf(t, delay, 0.7), 0.6)
+      const burst = burstAt(t, index, 1, drift, tilt)
+      const dx = (view.width / 2 + burst.x / scale - x) * (1 - land)
+      const dy = (view.height / 2 + burst.y / scale - y) * (1 - land)
+      const size = lerp((150 * 1.15 * (view.width / 1400)) / width, 1, land)
+      el.style.opacity = clamp(appear * 4)
+      el.style.transform = land >= 1
+        ? ''
+        : `translate(${dx}px, ${dy}px) rotate(${burst.rotate * (1 - land)}rad) scale(${Math.max(0, appear * size)})`
+    })
+
+    // The window resolves around the tiles; then the stage's previews take the theme's colours
+    // and a star pops on.
+    const frameIn = progressOf(t, 1.3, 0.75)
+    geometry.frame.style.opacity = expoOut(frameIn)
+    geometry.frame.style.transform = frameIn >= 1 ? '' : `scale(${0.94 + 0.06 * spring(frameIn, 0.5)})`
+    const wash = 1 - expoInOut(progressOf(t, 1.85, 0.4))
+    geometry.washes.forEach((el) => { el.style.opacity = wash })
+    const pop = progressOf(t, 2.05, 0.35)
+    geometry.pops.forEach((el) => {
+      el.style.opacity = clamp(pop * 4)
+      el.style.transform = pop >= 1 ? '' : `scale(${spring(pop, 1.2)})`
+    })
+
+    // The count: it pops in and runs up, then blows past the reader as the tiles land.
+    const out = expoIn(progressOf(t, 1.1, 0.4))
+    const popIn = spring(progressOf(t, 0, 0.6), 0.7)
+    number.textContent = Math.round(total * expoOut(progressOf(t, 0.05, 1)))
+    number.style.transform = `scale(${0.6 + 0.4 * popIn})`
+    count.style.opacity = (1 - out) * clamp((t - 0.04) / 0.12)
+    count.style.transform = `scale(${1 + out * 2.2})`
+    count.style.visibility = out >= 1 ? 'hidden' : ''
+    letters.forEach((letter, index) => {
+      const p = progressOf(t - 0.3, index * 0.04, 0.55)
+      letter.style.opacity = clamp(p * 4)
+      letter.style.transform = `translateY(${(1 - spring(p, 0.35)) * 1.05}em)`
+    })
+  }
+
+  const update = () => {
+    const { start, pinned, end } = geometry
+    const top = themesTrack.getBoundingClientRect().top
+    // Two pieces: the approach plays the first APPROACH seconds, the hold the rest. Past the
+    // end, `beyond` runs on a little for the field's parallax.
+    const t = top > pinned
+      ? APPROACH * clamp((start - top) / (start - pinned))
+      : APPROACH + (TIMELINE - APPROACH) * clamp((pinned - top) / (pinned - end))
+    const beyond = Math.min(0.6, Math.max(0, (end - top) / window.innerHeight))
+    const key = `${t}:${beyond}`
+    if (key === last) return
+    last = key
+    render(t, beyond)
+  }
+
+  measure()
+  onScrollFrame(update, measure)
 }
