@@ -5,16 +5,16 @@ module Views
   # elements, light and dark, branded with Workroom's square logo and `--workroom-yellow`, which is
   # only ever a fill. It follows the OS colour scheme, or the choice a reader made in the docs.
   class Pages::Workroom < Application
-    PAGE_TITLE = 'Workroom — Native macOS development environment'
+    PAGE_TITLE = 'Workroom — open source development environment and terminal multiplexer'
     PAGE_DESCRIPTION =
-      'Workroom is a Mac app for working on many coding tasks at once. Each task gets its own ' \
-      'workroom, with terminals that keep running, on your Mac or another machine. Free and ' \
-      'open source.'
+      'Workroom is an open source development environment and terminal multiplexer for the ' \
+      "modern software builder. Fast, native, feature-rich, and persistent - it's designed " \
+      'to be the beating heart of all the software you create.'
     SOCIAL_IMAGE_PATH = '/images/workroom-social.png'
     SOCIAL_IMAGE_ALT =
-      'Workroom: many coding tasks, side by side. A Mac app with terminals that keep running, ' \
-      'beside a capture of two projects open side by side, a dev server running in one and ' \
-      'Claude Code in the other.'
+      'Workroom: an open source development environment and terminal multiplexer, beside a ' \
+      'capture of two projects open side by side, a dev server running in one and Claude Code ' \
+      'in the other.'
 
     def page_title = PAGE_TITLE
 
@@ -260,9 +260,9 @@ module Views
 
           p(class: 'lead') do
             <<~TEXT.squish
-              Workroom is a Mac app for working on many coding tasks at once. Run an agent, a dev
-              server and your tests side by side, on your Mac or another machine, then review the
-              work without leaving the app.
+              Workroom is an open source development environment and terminal multiplexer for the
+              modern software builder. Fast, native, feature-rich, and persistent - it's designed
+              to be the beating heart of all the software you create.
             TEXT
           end
 
