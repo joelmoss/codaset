@@ -473,6 +473,9 @@ a[data-variant-button][data-variant="download"] {
    to the viewport's edges while its content stays on the page column (body clips overflow-x). */
 .terminal-band {
   color-scheme: dark;
+  /* The themes field and its burst reach past the screen's sides: clip them here, as the body's
+     clip does not hold for them, while they still bleed up and down the band. */
+  overflow-x: clip;
   margin: var(--space) calc(50% - 50vw) 0;
   padding: clamp(2.5rem, 6vw, 4.5rem) calc(50vw - 50%);
   color: var(--text-1);
@@ -496,10 +499,24 @@ a[data-variant-button][data-variant="download"] {
 
   /* The helper map's block runs long, so the row after it gets more room on both sides of
      its rule, to read as a section of its own. */
-  > .daemon + .feature-row {
+  > .daemon + :is(.feature-row, .themes) {
     margin-top: clamp(1rem, 3vw, 2rem);
     padding-block: clamp(2.75rem, 6vw, 4.5rem);
   }
+
+  /* The fresh-copy row, between the two full-width scenes: room on both sides of it, and a rule
+     under it like the one over it, in the rhythm of the gap under the themes scene. */
+  > .themes + .feature-row {
+    margin-bottom: clamp(2.5rem, 7vw, 6rem);
+    padding-block: clamp(2.5rem, 7vw, 6rem);
+    border-bottom: 1px solid var(--line-2);
+  }
+}
+
+/* When the band ends on the splits, room under them before it does, in the rhythm of the
+   other gaps between its rows; the pinned track releases into it. */
+.terminal-band:has(> .splits:last-child) {
+  padding-bottom: calc(clamp(2.5rem, 6vw, 4.5rem) + clamp(2.5rem, 7vw, 6rem));
 }
 
 /* On the dark page the band's own surface is nearly the page's (#111116 on #0b0b0e), so the
@@ -697,8 +714,8 @@ a[data-variant-button][data-variant="download"] {
   }
 }
 
-/* The splits illustration (feature "Side by side, any way you like"): workrooms as labelled frames,
-   each holding its own terminal splits, as skeleton panes on the terminal surface. The page
+/* The splits illustration (feature "Split anything"): workrooms as labelled frames, each
+   holding its own terminal splits, as skeleton panes on the terminal surface. The page
    renders it finished, at the column's width. With JavaScript (and motion allowed) it goes
    live: a tall, full-width scroll track whose stage sticks under the header, the window grows
    to fill the viewport as it arrives, and the splits build up as the reader scrolls. */
@@ -707,83 +724,46 @@ a[data-variant-button][data-variant="download"] {
   border-top: 1px solid var(--line-2);
 }
 
-/* Title, copy and the steps beside the window, so what the window shows is always in words. */
+/* After the fresh-copy row, whose own bottom rule separates them (it stays put while the live
+   track tucks up under it). */
+.feature-row + .splits {
+  border-top: 0;
+}
+
+/* The title and a playful line, centred over the window, which takes the full width under
+   them, as the themes scene does. */
 .splits-layout {
   display: grid;
-  grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(2rem, 4vw, 3.5rem);
+  /* minmax(0, …): the panes' nowrap lines would otherwise widen the track past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(1.25rem, 3vw, 2rem);
   width: 100%;
 }
 
-.splits-copy {
+.splits-head {
+  text-align: center;
+
   h3 {
-    margin: 0 0 0.6rem;
-    font-size: clamp(1.25em, 2.4vw, 1.6em);
-    letter-spacing: -0.015em;
-    line-height: 1.2;
-  }
-
-  > p {
     margin: 0;
+    font-size: clamp(2em, 5vw, 3.6em);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  p {
+    margin: 0.5em 0 0;
     color: var(--text-2);
+    font-size: clamp(1.1em, 2.1vw, 1.55em);
+    font-weight: 500;
+    letter-spacing: -0.005em;
   }
 }
 
-.splits-progress {
-  display: none;
-}
-
-.splits-steps {
-  display: grid;
-  gap: 0.15rem;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A step: its number in a ring, then what happens. The step on screen fills its ring with the
-   yellow and takes the full text colour; the ones before it keep the text colour. */
-.splits-step {
-  display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0;
-  color: var(--text-2);
-  transition: color 0.3s;
-
-  &.is-done {
-    color: var(--text-1);
-  }
-
-  &.is-current {
-    color: var(--text-1);
-    font-weight: 600;
-
-    .splits-step-number {
-      color: var(--on-workroom-yellow);
-      background: var(--workroom-yellow);
-      border-color: transparent;
-    }
-  }
-}
-
-.splits-step-number {
-  display: inline-grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  font-size: 0.8em;
-  font-weight: 600;
-  border: 1px solid var(--line-3);
-  border-radius: 50%;
-  transition: background 0.3s, color 0.3s;
-}
-
-/* Live: a tall full-width scroll track, its stage held under the header. The copy starts on
-   the page column, like every other section; the window runs on past the column to the right
-   gutter, so it has room to grow. */
+/* Live: a tall full-width scroll track, its stage held under the header, the heading and the
+   window centred on the page column. */
 .splits.is-live {
   width: 100vw;
   height: 220vh;
@@ -801,17 +781,27 @@ a[data-variant-button][data-variant="download"] {
     display: flex;
     align-items: center;
     height: calc(100svh - var(--header));
-    padding-inline: max(var(--gutter), (100vw - var(--page-max)) / 2) var(--gutter);
+    padding-inline: var(--gutter);
     pointer-events: none;
   }
 
+  /* As wide as the themes window: up to 85% of the screen, at most 1460px. The window's type
+     grows with it, so it gains detail rather than empty space. */
   .splits-layout {
+    width: min(100%, 85vw, 1460px);
+    margin-inline: auto;
+    container-type: inline-size;
     pointer-events: auto;
+  }
+
+  /* Its chrome and panes are sized in em, so all of it grows with the window, not only the
+     frame. */
+  .splits-window {
+    font-size: clamp(1em, 100cqi / 60, 1.5em);
   }
 
   .splits-window {
     aspect-ratio: auto;
-    justify-self: center;
   }
 }
 
@@ -821,7 +811,7 @@ a[data-variant-button][data-variant="download"] {
   width: 100%;
   aspect-ratio: 16 / 10;
   margin: 0;
-  padding: 0 8px 8px;
+  padding: 0 0.55em 0.55em;
   background: var(--bg-0);
   border: 1px solid var(--line-2);
   border-radius: calc(var(--radius) * 2);
@@ -831,14 +821,14 @@ a[data-variant-button][data-variant="download"] {
 .splits-chrome {
   display: flex;
   flex: none;
-  gap: 6px;
+  gap: 0.4em;
   align-items: center;
-  height: 28px;
-  padding-left: 4px;
+  height: 1.85em;
+  padding-left: 0.27em;
 
   i {
-    width: 10px;
-    height: 10px;
+    width: 0.67em;
+    height: 0.67em;
     background: var(--bg-4);
     border-radius: 50%;
   }
@@ -868,15 +858,22 @@ a[data-variant-button][data-variant="download"] {
   min-height: 0;
   padding: 0;
   opacity: 0;
+  /* Only its share grows; the gutter is there at once. Growing the padding too would leave a
+     newly added frame or pane a gutter taller than its neighbours until it settled. */
   transition:
     flex-grow 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    padding 0.7s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.4s;
 
   &.is-on {
     flex-grow: 1;
-    padding: 3px;
     opacity: 1;
+  }
+
+  /* Only a slot that holds a pane or a workroom gets the gutter round it, never one that holds
+     a further split: nested padding would push a nested pane's edges in past its neighbours'.
+     So every pane in a row shares its top and bottom edges, by construction. */
+  &.is-on:has(> :is(.splits-pane, .splits-workroom)) {
+    padding: 0.2em;
   }
 }
 
@@ -887,7 +884,7 @@ a[data-variant-button][data-variant="download"] {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 0 5px 5px;
+  padding: 0 0.33em 0.33em;
   background: var(--bg-1);
   border: 1px solid var(--line-3);
   border-radius: calc(var(--radius) * 1.5);
@@ -896,7 +893,7 @@ a[data-variant-button][data-variant="download"] {
 .splits-workroom-name {
   flex: none;
   margin: 0;
-  padding: 7px 4px 5px;
+  padding: 0.58em 0.33em 0.42em;
   overflow: hidden;
   color: var(--text-1);
   font-size: 0.8em;
@@ -937,15 +934,15 @@ a[data-variant-button][data-variant="download"] {
 .splits-tabs {
   display: flex;
   flex: none;
-  gap: 4px;
-  padding: 7px 8px;
+  gap: 0.27em;
+  padding: 0.47em 0.53em;
   border-bottom: 1px solid var(--line-1);
 
   i {
-    width: 26px;
-    height: 7px;
+    width: 1.73em;
+    height: 0.47em;
     background: var(--bg-4);
-    border-radius: 4px;
+    border-radius: 0.27em;
     transition: background 0.3s;
   }
 }
@@ -954,7 +951,7 @@ a[data-variant-button][data-variant="download"] {
    as layout first; the focused pane's line brightens (its tab carries the yellow). */
 .splits-command {
   overflow: hidden;
-  margin: 8px 10px 2px;
+  margin: 0.74em 0.93em 0.19em;
   color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 0.72em;
@@ -975,10 +972,10 @@ a[data-variant-button][data-variant="download"] {
 .splits-lines i {
   display: block;
   width: 62%;
-  height: 5px;
-  margin: 8px 10px;
+  height: 0.33em;
+  margin: 0.53em 0.67em;
   background: var(--bg-4);
-  border-radius: 3px;
+  border-radius: 0.2em;
 
   &:nth-child(2) { width: 44%; }
   &:nth-child(3) { width: 74%; }
@@ -990,6 +987,176 @@ a[data-variant-button][data-variant="download"] {
   .splits-pane,
   .splits-tabs i {
     transition: none;
+  }
+}
+
+/* The themes row (feature "Hundreds of themes, a keystroke away"): the first beat of the
+   themes video, rebuilt. Real themes' swatches burst out while a count runs up; a dozen land as
+   the tiles of the Settings ▸ Themes window, which resolves around them, and the rest settle
+   into a field scattered behind it, reaching under the rows above and below. The scene stands
+   alone, centred on the band; its title and copy are visually hidden. The page renders it
+   finished; with JavaScript (and motion allowed) the row becomes a short scroll track whose
+   stage holds under the header while the scroll scrubs the burst, forwards and back. */
+.themes {
+  /* Extra room below, so the field fades out in the gap before the next row starts. */
+  margin-bottom: clamp(2.5rem, 7vw, 6rem);
+  padding-block: clamp(1.75rem, 4vw, 3rem);
+  border-top: 1px solid var(--line-2);
+}
+
+/* The field and the window are drawn from the stage, a size container the full width of the
+   screen, so the window can grow well past the page's column. */
+.themes-stage {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  container-type: inline-size;
+}
+
+/* The rows either side sit over the field, so it passes under their text, never over it. */
+.terminal-band > :is(.daemon, .themes + .feature-row) {
+  position: relative;
+  z-index: 1;
+}
+
+/* The field: the full width of the screen, and 18rem past the stage above and below, faded
+   out at every edge so it dissolves rather than ending on a line. The band clips nothing, so
+   the body's overflow-x: clip keeps it from widening the page. */
+.tm-field {
+  position: absolute;
+  inset: -18rem calc((100% - 100vw) / 2);
+  z-index: 0;
+  width: 100vw;
+  /* elements.css caps every svg at its container's width. */
+  max-width: none;
+  height: calc(100% + 36rem);
+  overflow: visible;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(to right, transparent, black 6%, black 94%, transparent),
+    linear-gradient(transparent, black 30%, black 70%, transparent);
+  mask-composite: intersect;
+}
+
+/* The swatches' size, in one place: a scale on each, which workroom.js leaves alone. */
+.tm-fs-size {
+  scale: 0.42;
+
+  @media (min-width: 110rem) {
+    scale: 0.52;
+  }
+}
+
+.themes-mock {
+  /* Up to 78% of the screen, at most 1320px; type and tiles scale with it (one viewBox). */
+  --tm-width: min(100cqi - 2 * var(--gutter), 78cqi, 1320px);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--tm-width);
+  margin: 0 auto;
+}
+
+/* Two layouts of the same pane: twelve tiles in four columns, or six in two on a phone. */
+.tm-settings {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+
+  text {
+    font-family: var(--font-sans);
+  }
+
+  .tm-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tm-narrow {
+  display: none;
+}
+
+/* The tiles and the stars that pop on scale about their own middle. */
+.tm-tile,
+.tm-pop,
+.tm-frame {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The wash over the stage's previews: lifted until workroom.js plays the window landing. */
+.tm-neutral {
+  opacity: 0;
+}
+
+/* The count: only while workroom.js plays the burst. */
+.tm-count {
+  display: none;
+}
+
+/* Live: a short scroll track, its stage held under the header, centred in the space below it.
+   The stage takes most of the screen, so the burst has room around the window. */
+.themes.is-live {
+  --tm-stage: min(calc(100svh - var(--header) - 3rem), 1120px);
+  height: calc(var(--tm-stage) + 80svh);
+
+  .themes-stage {
+    position: sticky;
+    top: calc(var(--header) + (100svh - var(--header) - var(--tm-stage)) / 2);
+    height: var(--tm-stage);
+  }
+
+  .themes-mock {
+    --tm-width: min(
+      100cqi - 2 * var(--gutter), 78cqi, 1320px, (var(--tm-stage) - 2rem) * 4 / 3 * 0.91
+    );
+    height: 100%;
+  }
+
+  :is(.tm-fs, .tm-tile, .tm-frame, .tm-pop, .tm-count) {
+    will-change: transform, opacity;
+  }
+
+  .tm-count {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-content: center;
+    margin: 0;
+    text-align: center;
+    pointer-events: none;
+  }
+}
+
+.tm-count-number {
+  display: block;
+  color: var(--text-1);
+  font-size: 18cqi;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* Each letter rises into place through the label's clip, one after another. */
+.tm-count-label {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.35em;
+  padding-left: 0.42em;
+  overflow: clip;
+  color: var(--text-2);
+  font-size: 3.9cqi;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  line-height: 1.2;
+  text-transform: uppercase;
+
+  span {
+    display: inline-block;
   }
 }
 
@@ -1482,38 +1649,32 @@ a[data-variant-button][data-variant="download"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* One column; live, the copy keeps only the step on screen, with how far along it is. */
-  .splits-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space);
-  }
-
-  .splits.is-live {
-    .splits-copy > p:not(.splits-progress) {
-      display: none;
-    }
-
-    .splits-progress {
-      display: block;
-      margin: 0.75rem 0 0;
-      color: var(--text-2);
-      font-size: 0.85em;
-    }
-
-    .splits-steps {
-      margin-top: 0.25rem;
-    }
-
-    .splits-step:not(.is-current) {
-      display: none;
-    }
-  }
-
   /* Wrap rather than clip: a cut line can hide the very thing the mock-up is there to show. */
   .feature-mock > span:not(.mock-fix) {
     overflow: visible;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  /* The narrow pane, a little under the screen's width, and a smaller field. */
+  .tm-wide {
+    display: none;
+  }
+
+  .tm-narrow {
+    display: block;
+  }
+
+  .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 28rem);
+  }
+
+  .themes.is-live .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 28rem, (var(--tm-stage) - 2rem) * 360 / 568);
+  }
+
+  .tm-fs-size {
+    scale: 0.3;
   }
 
   .daemon-hosts > li {

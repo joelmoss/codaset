@@ -149,7 +149,30 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # The band opens the section; the lighter features follow it.
     assert_select '.feature-detail > .terminal-band + .feature-rows > .feature-row', 2
     assert_select '.terminal-band h3', 'A fresh copy for every task'
-    assert_select '.terminal-band .splits h3', 'Side by side, any way you like'
+    assert_select '.terminal-band .splits .splits-head h3', 'Split anything'
+    assert_select '.terminal-band .splits .splits-head p', 'Splitsville! Splittastic! Splitoon!'
+  end
+
+  # The themes scene sits on the band between the helper map and the workrooms row, rendered
+  # finished for no JavaScript or reduced motion: the Settings ▸ Themes window, wide and narrow,
+  # over the field of swatches at rest. It has no visible copy: its title names the row for
+  # screen readers, and the picture is described.
+  test 'workroom shows the themes scene on the band, finished' do
+    visit_workroom
+
+    assert_select '.terminal-band > .daemon + .themes + .feature-row h3',
+                  'A fresh copy for every task'
+    assert_select '.themes[role="group"][aria-labelledby="themes-title"]'
+    assert_select '.themes .visually-hidden h3#themes-title', 'Hundreds of themes, a keystroke away'
+    assert_select '.themes-mock[role="img"][aria-label*=?]', 'Settings, on its Themes pane'
+    assert_select '.tm-count-number', Views::Pages::Workroom::THEME_COUNT.to_s
+    assert_select '.tm-field .tm-fs', Views::Pages::Workroom::THEME_FIELD.size
+    assert_select '.tm-settings.tm-wide .tm-tile', 12
+    assert_select '.tm-settings.tm-narrow .tm-tile', 6
+    assert_select '.tm-settings.tm-wide text', 'Catppuccin Mocha'
+    assert_select '.tm-settings.tm-wide text', '☾ Catppuccin Mocha'
+    assert_select '.tm-settings.tm-wide text', 'On screen'
+    assert_select '.tm-settings.tm-wide text', 'Search themes'
   end
 
   # The splits illustration renders finished (for no JavaScript, or reduced motion): two
@@ -160,7 +183,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select '.terminal-band .splits[data-splits]' do |splits|
       steps = JSON.parse(splits.first['data-splits'])
 
-      assert_equal 'And on, and on…', steps.last['caption']
+      assert_equal 7, steps.size
+      assert_equal 't7', steps.last['focus']
     end
     assert_select '.splits-window[role="img"][aria-label*=?]', 'Two workrooms side by side'
     assert_select '.splits-workroom', 2 do |workrooms|
@@ -169,11 +193,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select '.splits-workroom .splits-pane', 7
     assert_select '.splits-slot:not(.is-on)', 0
     assert_select '.splits-pane.is-focus', 1
-    # The steps, in words, beside the window: all seven listed, in order.
-    assert_select '.splits-copy ol.splits-steps > li.splits-step', 7 do |steps|
-      assert_equal 'One workroom, one terminal.', steps.first.css('span').last.text
-      assert_equal 'And on, and on…', steps.last.css('span').last.text
-    end
+    # The steps are in the window only: no list of them beside it.
+    assert_select '.splits-steps', 0
   end
 
   # Persistent terminals and the daemon lead the band: the copy, what survives, and the map of
