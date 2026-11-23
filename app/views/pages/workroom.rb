@@ -50,8 +50,8 @@ module Views
       }
     end
 
-    # The terminal daemon, workroomd, and the machines it runs on: the band's lead, drawn as a
-    # map rather than told. Every fact is from the docs (remote/overview, remote/reconnecting,
+    # The terminal daemon, `workroom serve`, and the machines it runs on: the band's lead, drawn
+    # as a map rather than told. Every fact is from the docs (remote/overview, remote/reconnecting,
     # app/terminals-and-tabs); the session names are examples of what runs in them.
     DAEMON_HOSTS = [
       { name: 'This Mac', note: 'Right here', sessions: %w[claude bin/dev] },
@@ -820,7 +820,7 @@ module Views
       end
 
       # The band's lead: terminals that outlive the app, on every machine a workroom uses, held by
-      # the workroomd daemon on each host. Copy and a "what survives" list beside a map of it.
+      # the Workroom daemon on each host. Copy and a "what survives" list beside a map of it.
       def daemon
         div(class: 'daemon') do
           div do
@@ -1189,7 +1189,7 @@ module Views
                   'without any security warnings and keeps itself up to date. On a different ' \
                   'computer? The '
             a(href: ::WorkroomDocs.url('get-started/install')) { 'workroom command-line tool' }
-            plain ' works on Mac, Linux and Windows.'
+            plain ' works on Mac and Linux.'
           end
           div(class: 'close-actions') do
             download_button
