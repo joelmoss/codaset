@@ -1,6 +1,7 @@
 // Shared by every block below.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const clamp = (n) => Math.min(1, Math.max(0, n))
+const lerp = (from, to, t) => from + (to - from) * t
 
 // Runs `update` now, then at most once a frame while the page scrolls or resizes. `onResize`
 // runs first on a resize, for measurements that only change with the layout.
@@ -175,12 +176,14 @@ if (splits && !reducedMotion.matches) {
     panes.forEach((pane) => pane.classList.toggle('is-focus', pane.dataset.pane === steps[step].focus))
   }
 
+  // The heading and the gap under it: the room above the window.
+  const headRoom = () => head.offsetHeight + (parseFloat(getComputedStyle(layout).rowGap) || 0)
+
   // The size the window grows to: the full width of its column (as wide as the themes window),
   // and as tall as fits under the heading with a little room to spare, at most 16:10; taller
   // than wide on a phone, where a 16:10 window would be a thin strip.
   const targetSize = () => {
-    const gap = parseFloat(getComputedStyle(layout).rowGap) || 0
-    const room = (stage.clientHeight - head.offsetHeight - gap) * 0.94
+    const room = (stage.clientHeight - headRoom()) * 0.94
     const across = layout.clientWidth
     if (narrow.matches) return { width: across, height: Math.min(room * 0.9, across * 1.15) }
     return { width: across, height: Math.min(room, across / 1.6) }
@@ -191,9 +194,8 @@ if (splits && !reducedMotion.matches) {
   // follows (the end of the band) comes straight after them. Measured on load and resize only:
   // changing it while scrolling would move the page under the reader.
   const tuck = () => {
-    const gap = parseFloat(getComputedStyle(layout).rowGap) || 0
     size = targetSize()
-    const full = head.offsetHeight + gap + size.height
+    const full = headRoom() + size.height
     const keep = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5
     const space = Math.max(0, (stage.clientHeight - full) / 2 - keep)
     splits.style.marginTop = `${-space}px`
@@ -278,7 +280,6 @@ const usageMock = document.querySelector('[data-usage-mock]')
 
 if (usageMock && !reducedMotion.matches) {
   const meters = JSON.parse(usageMock.dataset.usageMock)
-  const lerp = ([from, to], t) => from + (to - from) * t
   let last
 
   // Mirrors Views::Pages::Workroom#usage_duration.
@@ -311,8 +312,8 @@ if (usageMock && !reducedMotion.matches) {
 
     parts.forEach((part) => {
       const { meter } = part
-      const used = Math.round(lerp(meter.used, t))
-      const reset = Math.round(lerp(meter.reset, t))
+      const used = Math.round(lerp(...meter.used, t))
+      const reset = Math.round(lerp(...meter.reset, t))
       const pace = Math.round(((meter.window - reset) * 100) / meter.window)
       const deficit = used > pace
       const delta = Math.abs(used - pace)
@@ -364,7 +365,6 @@ if (themesTrack && !reducedMotion.matches) {
   }))
 
   const progressOf = (t, start, length) => clamp((t - start) / length)
-  const lerp = (from, to, t) => from + (to - from) * t
   const expoOut = (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x))
   const expoInOut = (x) => {
     if (x <= 0) return 0
@@ -423,8 +423,9 @@ if (themesTrack && !reducedMotion.matches) {
     const scale = settings.getBoundingClientRect().width / view.width
     const fieldRect = field.getBoundingClientRect()
     const stageRect = stage.getBoundingClientRect()
-    const padTop = parseFloat(getComputedStyle(themesTrack).paddingTop) || 0
-    const padBottom = parseFloat(getComputedStyle(themesTrack).paddingBottom) || 0
+    const trackStyle = getComputedStyle(themesTrack)
+    const padTop = parseFloat(trackStyle.paddingTop) || 0
+    const padBottom = parseFloat(trackStyle.paddingBottom) || 0
     const stickyTop = parseFloat(getComputedStyle(stage).top) || 0
     const travel = themesTrack.clientHeight - padTop - padBottom - stage.offsetHeight
     const pinned = stickyTop - padTop
@@ -511,12 +512,14 @@ if (themesTrack && !reducedMotion.matches) {
 
     // The count: it pops in and runs up, then blows past the reader as the tiles land.
     const out = expoIn(progressOf(t, 1.1, 0.4))
+    count.style.visibility = out >= 1 ? 'hidden' : ''
+    // Gone past the reader: nothing in it shows until the scroll comes back.
+    if (out >= 1) return
     const popIn = spring(progressOf(t, 0, 0.6), 0.7)
     number.textContent = Math.round(total * expoOut(progressOf(t, 0.05, 1)))
     number.style.transform = `scale(${0.6 + 0.4 * popIn})`
     count.style.opacity = (1 - out) * clamp((t - 0.04) / 0.12)
     count.style.transform = `scale(${1 + out * 2.2})`
-    count.style.visibility = out >= 1 ? 'hidden' : ''
     letters.forEach((letter, index) => {
       const p = progressOf(t - 0.3, index * 0.04, 0.55)
       letter.style.opacity = clamp(p * 4)

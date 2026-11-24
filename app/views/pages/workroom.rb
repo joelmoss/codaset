@@ -434,12 +434,11 @@ module Views
             control: mix(bg, fg, 0.14) }
         end
 
-        def label(content, left, baseline, size, color, opacity: 1, weight: nil, anchor: nil,
-                  css: nil)
-          x = left
-          y = baseline
-          text(x:, y:, 'font-size': size, 'font-weight': weight, 'text-anchor': anchor,
-               fill: color, 'fill-opacity': (opacity if opacity < 1), class: css) { content }
+        def label(content, left, baseline, size, color, opacity: 1, weight: nil, anchor: nil)
+          text(x: left, y: baseline, 'font-size': size, 'font-weight': weight,
+               'text-anchor': anchor, fill: color, 'fill-opacity': (opacity if opacity < 1)) do
+            content
+          end
         end
 
         def stage
@@ -608,10 +607,10 @@ module Views
         # The tiles: three lines of terminal in each theme's colours. workroom.js flies each one
         # in from the burst to its place in the grid.
         def tiles
-          tile_slots.each_with_index do |tile, n|
+          tile_slots.each do |tile|
             x, y, w, h = tile.values_at(:x, :y, :w, :h)
             t = tokens(tile[:colors])
-            g(class: 'tm-tile', data: { n:, x: x + (w / 2.0), y: y + (h / 2.0), w: }) do
+            g(class: 'tm-tile', data: { x: x + (w / 2.0), y: y + (h / 2.0), w: }) do
               rect(x:, y:, width: w, height: h, rx: 6, fill: t[:bg], stroke: t[:fg],
                    'stroke-opacity': 0.16)
               terminal_lines(t, [x + 10, y + 16], 14, 9.5)
