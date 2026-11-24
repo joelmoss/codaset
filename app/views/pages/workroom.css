@@ -473,11 +473,14 @@ a[data-variant-button][data-variant="download"] {
    to the viewport's edges while its content stays on the page column (body clips overflow-x). */
 .terminal-band {
   color-scheme: dark;
+  /* The band's padding, and the gap that sets its full-width scenes apart from the rows. */
+  --band-pad: clamp(2.5rem, 6vw, 4.5rem);
+  --band-gap: clamp(2.5rem, 7vw, 6rem);
   /* The themes field and its burst reach past the screen's sides: clip them here, as the body's
      clip does not hold for them, while they still bleed up and down the band. */
   overflow-x: clip;
   margin: var(--space) calc(50% - 50vw) 0;
-  padding: clamp(2.5rem, 6vw, 4.5rem) calc(50vw - 50%);
+  padding: var(--band-pad) calc(50vw - 50%);
   color: var(--text-1);
   background: var(--bg-1);
   border-block: 1px solid var(--line-2);
@@ -507,8 +510,8 @@ a[data-variant-button][data-variant="download"] {
   /* The fresh-copy row, between the two full-width scenes: room on both sides of it, and a rule
      under it like the one over it, in the rhythm of the gap under the themes scene. */
   > .themes + .feature-row {
-    margin-bottom: clamp(2.5rem, 7vw, 6rem);
-    padding-block: clamp(2.5rem, 7vw, 6rem);
+    margin-bottom: var(--band-gap);
+    padding-block: var(--band-gap);
     border-bottom: 1px solid var(--line-2);
   }
 }
@@ -516,7 +519,7 @@ a[data-variant-button][data-variant="download"] {
 /* When the band ends on the splits, room under them before it does, in the rhythm of the
    other gaps between its rows; the pinned track releases into it. */
 .terminal-band:has(> .splits:last-child) {
-  padding-bottom: calc(clamp(2.5rem, 6vw, 4.5rem) + clamp(2.5rem, 7vw, 6rem));
+  padding-bottom: calc(var(--band-pad) + var(--band-gap));
 }
 
 /* On the dark page the band's own surface is nearly the page's (#111116 on #0b0b0e), so the
@@ -798,9 +801,6 @@ a[data-variant-button][data-variant="download"] {
      frame. */
   .splits-window {
     font-size: clamp(1em, 100cqi / 60, 1.5em);
-  }
-
-  .splits-window {
     aspect-ratio: auto;
   }
 }
@@ -999,7 +999,7 @@ a[data-variant-button][data-variant="download"] {
    stage holds under the header while the scroll scrubs the burst, forwards and back. */
 .themes {
   /* Extra room below, so the field fades out in the gap before the next row starts. */
-  margin-bottom: clamp(2.5rem, 7vw, 6rem);
+  margin-bottom: var(--band-gap);
   padding-block: clamp(1.75rem, 4vw, 3rem);
   border-top: 1px solid var(--line-2);
 }
@@ -1020,8 +1020,8 @@ a[data-variant-button][data-variant="download"] {
 }
 
 /* The field: the full width of the screen, and 18rem past the stage above and below, faded
-   out at every edge so it dissolves rather than ending on a line. The band clips nothing, so
-   the body's overflow-x: clip keeps it from widening the page. */
+   out at every edge so it dissolves rather than ending on a line. The band's overflow-x: clip
+   keeps it from widening the page. */
 .tm-field {
   position: absolute;
   inset: -18rem calc((100% - 100vw) / 2);
