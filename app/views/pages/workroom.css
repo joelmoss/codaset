@@ -1133,6 +1133,17 @@ a[data-variant-button][data-variant="download"] {
   margin: 0 auto;
 }
 
+/* The window's shadow, behind it: the splits window's, and the window's corners (14 of the
+   viewBox's 800, or 360 on a phone). Its own layer, so the burst never redraws it. */
+.tm-shadow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(var(--tm-width) * 14 / var(--tm-view, 800));
+  box-shadow: var(--shadow-dropdown);
+  pointer-events: none;
+}
+
 /* Two layouts of the same pane: twelve tiles in four columns, or six in two on a phone. */
 .tm-settings {
   display: block;
@@ -1212,7 +1223,7 @@ a[data-variant-button][data-variant="download"] {
     }
   }
 
-  :is(.tm-fs, .tm-tile, .tm-frame, .tm-pop, .tm-count) {
+  :is(.tm-fs, .tm-tile, .tm-frame, .tm-shadow, .tm-pop, .tm-count) {
     will-change: transform, opacity;
   }
 
@@ -1228,10 +1239,12 @@ a[data-variant-button][data-variant="download"] {
   }
 }
 
+/* The count is sized by the window it turns into (--tm-width), never the screen: a wide window
+   whose height caps the window would otherwise give it a number far bigger than the window. */
 .tm-count-number {
   display: block;
   color: var(--text-1);
-  font-size: 18cqi;
+  font-size: min(18cqi, var(--tm-width) * 0.33);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
@@ -1246,7 +1259,7 @@ a[data-variant-button][data-variant="download"] {
   padding-left: 0.42em;
   overflow: clip;
   color: var(--text-2);
-  font-size: 3.9cqi;
+  font-size: min(3.9cqi, var(--tm-width) * 0.0715);
   font-weight: 700;
   letter-spacing: 0.42em;
   line-height: 1.2;
@@ -1283,6 +1296,7 @@ a[data-variant-button][data-variant="download"] {
 
   .themes-mock {
     --tm-width: min(100cqi - 2 * var(--gutter), 28rem);
+    --tm-view: 360;
   }
 
   .themes.is-live .themes-mock {
