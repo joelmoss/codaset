@@ -149,21 +149,34 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # The band opens the section; the lighter features follow it.
     assert_select '.feature-detail > .terminal-band + .feature-rows > .feature-row', 2
     assert_select '.terminal-band h3', 'A fresh copy for every task'
-    assert_select '.terminal-band .splits .splits-head h3', 'Split anything'
-    assert_select '.terminal-band .splits .splits-head p', 'Splitsville! Splittastic! Splitoon!'
+    assert_select '.terminal-band .splits .scene-head h3', 'Split anything'
+    assert_select '.terminal-band .splits .scene-head .scene-quip',
+                  'Splitsville! Splittastic! Splitoon!'
+    assert_select '.terminal-band .splits .scene-head .scene-claim', /even from different projects/
+  end
+
+  # The band's two full-width scenes say what they show where a sighted reader sees it, under
+  # the same head: the claim is never hidden.
+  test 'workroom heads both full-width scenes with a visible claim' do
+    visit_workroom
+
+    assert_select '.terminal-band .themes .scene-head', 1
+    assert_select '.terminal-band .splits .scene-head', 1
+    assert_select '.scene-head .scene-claim:not(.visually-hidden)', 2
   end
 
   # The themes scene sits on the band between the helper map and the workrooms row, rendered
   # finished for no JavaScript or reduced motion: the Settings ▸ Themes window, wide and narrow,
-  # over the field of swatches at rest. It has no visible copy: its title names the row for
-  # screen readers, and the picture is described.
+  # over the field of swatches at rest, under its head. The head's title names the row, and the
+  # picture is described.
   test 'workroom shows the themes scene on the band, finished' do
     visit_workroom
 
     assert_select '.terminal-band > .daemon + .themes + .feature-row h3',
                   'A fresh copy for every task'
     assert_select '.themes[role="group"][aria-labelledby="themes-title"]'
-    assert_select '.themes .visually-hidden h3#themes-title', 'Hundreds of themes, a keystroke away'
+    assert_select '.themes .scene-head h3#themes-title', 'Hundreds of themes, a keystroke away'
+    assert_select '.themes .scene-head .scene-claim', /⌘⇧K/
     assert_select '.themes-mock[role="img"][aria-label*=?]', 'Settings, on its Themes pane'
     assert_select '.tm-count-number', Views::Pages::Workroom::THEME_COUNT.to_s
     assert_select '.tm-field .tm-fs', Views::Pages::Workroom::THEME_FIELD.size

@@ -733,8 +733,8 @@ a[data-variant-button][data-variant="download"] {
   border-top: 0;
 }
 
-/* The title and a playful line, centred over the window, which takes the full width under
-   them, as the themes scene does. */
+/* The head, centred over the window, which takes the full width under it, as the themes
+   scene does. */
 .splits-layout {
   display: grid;
   /* minmax(0, …): the panes' nowrap lines would otherwise widen the track past the screen. */
@@ -744,7 +744,10 @@ a[data-variant-button][data-variant="download"] {
   width: 100%;
 }
 
-.splits-head {
+.scene-head {
+  /* Wide enough for a title on one line at desktop sizes; the claim keeps its own measure. */
+  max-width: 80rem;
+  margin-inline: auto;
   text-align: center;
 
   h3 {
@@ -756,12 +759,50 @@ a[data-variant-button][data-variant="download"] {
     text-wrap: balance;
   }
 
-  p {
+  .scene-quip {
     margin: 0.5em 0 0;
     color: var(--text-2);
     font-size: clamp(1.1em, 2.1vw, 1.55em);
     font-weight: 500;
     letter-spacing: -0.005em;
+  }
+
+  /* What the scene shows, in a sentence: reading size, under the display lines. */
+  .scene-claim {
+    max-width: 34em;
+    margin: 0.9em auto 0;
+    color: var(--text-2);
+    font-size: clamp(1em, 1.4vw, 1.1em);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  h3 + .scene-claim {
+    margin-top: 0.75em;
+  }
+}
+
+/* On a short screen (a laptop's), a compact head over either live scene, so the window under it
+   keeps its size. */
+@media (max-height: 50rem) {
+  :is(.themes, .splits).is-live .scene-head {
+    h3 {
+      font-size: clamp(1.6em, 3.2vw, 2.4em);
+    }
+
+    .scene-quip {
+      font-size: clamp(1em, 1.6vw, 1.2em);
+    }
+
+    .scene-claim {
+      max-width: 60em;
+      margin-top: 0.5em;
+      font-size: 0.95em;
+    }
+  }
+
+  .themes.is-live .themes-stage > .scene-head {
+    margin-bottom: 0.75rem;
   }
 }
 
@@ -994,7 +1035,7 @@ a[data-variant-button][data-variant="download"] {
    themes video, rebuilt. Real themes' swatches burst out while a count runs up; a dozen land as
    the tiles of the Settings ▸ Themes window, which resolves around them, and the rest settle
    into a field scattered behind it, reaching under the rows above and below. The scene stands
-   alone, centred on the band; its title and copy are visually hidden. The page renders it
+   alone, centred on the band, under a head like the splits'. The page renders it
    finished; with JavaScript (and motion allowed) the row becomes a short scroll track whose
    stage holds under the header while the scroll scrubs the burst, forwards and back. */
 .themes {
@@ -1010,7 +1051,15 @@ a[data-variant-button][data-variant="download"] {
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  container-type: inline-size;
+  container: tm-stage / inline-size;
+
+  /* Over the field, like the window. */
+  > .scene-head {
+    position: relative;
+    z-index: 1;
+    margin-bottom: clamp(1.25rem, 3vw, 2rem);
+    padding-inline: var(--gutter);
+  }
 }
 
 /* The rows either side sit over the field, so it passes under their text, never over it. */
@@ -1097,7 +1146,8 @@ a[data-variant-button][data-variant="download"] {
 }
 
 /* Live: a short scroll track, its stage held under the header, centred in the space below it.
-   The stage takes most of the screen, so the burst has room around the window. */
+   The stage takes most of the screen, so the burst has room around the window. The head takes
+   what it needs at the top; the scene, a size container, is the rest, and the window fits it. */
 .themes.is-live {
   --tm-stage: min(calc(100svh - var(--header) - 3rem), 1120px);
   height: calc(var(--tm-stage) + 80svh);
@@ -1105,14 +1155,35 @@ a[data-variant-button][data-variant="download"] {
   .themes-stage {
     position: sticky;
     top: calc(var(--header) + (100svh - var(--header) - var(--tm-stage)) / 2);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     height: var(--tm-stage);
   }
 
+  /* Always the second row, so it keeps the room when a short screen takes the head out of the
+     grid. */
+  .themes-scene {
+    grid-row: 2;
+    container: tm-scene / size;
+  }
+
+  /* At the top of the scene, right under the head: where the width limits the window first (a
+     tablet), the spare height falls below it rather than between the two. */
   .themes-mock {
-    --tm-width: min(
-      100cqi - 2 * var(--gutter), 78cqi, 1320px, (var(--tm-stage) - 2rem) * 4 / 3 * 0.91
-    );
-    height: 100%;
+    --tm-width: min(100cqi - 2 * var(--gutter), 78cqi, 1320px, (100cqh - 1rem) * 4 / 3 * 0.91);
+  }
+
+  /* Too short a screen (a phone on its side, a small laptop window) for a head and a readable
+     window: the window keeps the room, and the head stays for screen readers. */
+  @media (max-height: 40rem) {
+    .themes-stage > .scene-head {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   :is(.tm-fs, .tm-tile, .tm-frame, .tm-pop, .tm-count) {
@@ -1157,6 +1228,39 @@ a[data-variant-button][data-variant="download"] {
 
   span {
     display: inline-block;
+  }
+}
+
+/* On a tablet's stage the wide pane takes more of the width, so its type stays readable. In px:
+   a container query's rem is the page's 13px root, not the 16px a media query uses. */
+@container tm-stage (660px < width <= 1024px) {
+  .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 90cqi);
+  }
+
+  .themes.is-live .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 90cqi, (100cqh - 1rem) * 4 / 3 * 0.91);
+  }
+}
+
+/* On a phone's stage, the narrow pane, a little under the screen's width. Keyed to the stage,
+   not the page's breakpoint, so a tablet keeps the wide one; below 660px the wide pane's
+   labels would fall under 9px. */
+@container tm-stage (width <= 660px) {
+  .tm-wide {
+    display: none;
+  }
+
+  .tm-narrow {
+    display: block;
+  }
+
+  .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 28rem);
+  }
+
+  .themes.is-live .themes-mock {
+    --tm-width: min(100cqi - 2 * var(--gutter), 28rem, (100cqh - 1rem) * 360 / 568);
   }
 }
 
@@ -1656,23 +1760,7 @@ a[data-variant-button][data-variant="download"] {
     overflow-wrap: anywhere;
   }
 
-  /* The narrow pane, a little under the screen's width, and a smaller field. */
-  .tm-wide {
-    display: none;
-  }
-
-  .tm-narrow {
-    display: block;
-  }
-
-  .themes-mock {
-    --tm-width: min(100cqi - 2 * var(--gutter), 28rem);
-  }
-
-  .themes.is-live .themes-mock {
-    --tm-width: min(100cqi - 2 * var(--gutter), 28rem, (var(--tm-stage) - 2rem) * 360 / 568);
-  }
-
+  /* A smaller field. */
   .tm-fs-size {
     scale: 0.3;
   }
