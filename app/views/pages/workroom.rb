@@ -9,7 +9,7 @@ module Views
     PAGE_DESCRIPTION =
       'Workroom is an open source development environment and terminal multiplexer for the ' \
       "modern software builder. Fast, native, feature-rich, and persistent - it's designed " \
-      'to be the beating heart of all the software you create.'
+      'to be the beating heart of all the software you create. Free and open source.'
     SOCIAL_IMAGE_PATH = '/images/workroom-social.png'
     SOCIAL_IMAGE_ALT =
       'Workroom: an open source development environment and terminal multiplexer, beside a ' \
