@@ -393,16 +393,8 @@ module Views
         c = @chrome
         svg(class: "tm-settings tm-#{@layout}", viewbox: "0 0 #{l[:w]} #{l[:h]}",
             aria: { hidden: 'true' }) do
-          defs do
-            filter(id: "tm-shadow-#{@layout}", x: '-10%', y: '-10%', width: '120%',
-                   height: '130%') do
-              feDropShadow(dx: 0, dy: 12, stdDeviation: 16, 'flood-color': 'black',
-                           'flood-opacity': 0.4)
-            end
-          end
           g(class: 'tm-frame') do
-            rect(width: l[:w], height: l[:h], rx: 14, fill: c[:bg],
-                 filter: "url(#tm-shadow-#{@layout})")
+            rect(width: l[:w], height: l[:h], rx: 14, fill: c[:bg])
             rect(x: 0.5, y: 0.5, width: l[:w] - 1, height: l[:h] - 1, rx: 13.5, fill: 'none',
                  stroke: c[:fg], 'stroke-opacity': 0.14)
             3.times do |n|
@@ -1063,6 +1055,9 @@ module Views
       def themes_mock(spec)
         t = spec[:themes]
         figure(class: 'themes-mock', role: 'img', aria: { label: spec[:label] }) do
+          # The window's shadow, on its own layer rather than an SVG filter: WebKit would redraw
+          # a filter over the whole window on every frame the tiles move.
+          div(class: 'tm-shadow')
           render ThemesSettings.new(t[:settings], :wide)
           render ThemesSettings.new(t[:settings], :narrow)
           p(class: 'tm-count') do

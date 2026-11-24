@@ -353,6 +353,7 @@ if (themesTrack && !reducedMotion.matches) {
   const stage = themesTrack.querySelector('.themes-stage')
   const mock = themesTrack.querySelector('.themes-mock')
   const field = themesTrack.querySelector('.tm-field')
+  const shadow = mock.querySelector('.tm-shadow')
   const head = stage.querySelector('.scene-head')
   const count = mock.querySelector('.tm-count')
   const number = count.querySelector('.tm-count-number')
@@ -503,8 +504,9 @@ if (themesTrack && !reducedMotion.matches) {
     // The window resolves around the tiles, starting as the count clears so the two never
     // overprint; then the stage's previews take the theme's colours and a star pops on.
     const frameIn = progressOf(t, 1.35, 0.7)
-    geometry.frame.style.opacity = expoOut(frameIn)
-    geometry.frame.style.transform = frameIn >= 1 ? '' : `scale(${0.94 + 0.06 * spring(frameIn, 0.5)})`
+    const frameScale = frameIn >= 1 ? '' : `scale(${0.94 + 0.06 * spring(frameIn, 0.5)})`
+    geometry.frame.style.opacity = shadow.style.opacity = expoOut(frameIn)
+    geometry.frame.style.transform = shadow.style.transform = frameScale
     const wash = 1 - expoInOut(progressOf(t, 1.85, 0.4))
     geometry.washes.forEach((el) => { el.style.opacity = wash })
     const pop = progressOf(t, 2.05, 0.35)
