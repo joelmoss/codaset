@@ -829,10 +829,11 @@ a[data-variant-button][data-variant="download"] {
     pointer-events: none;
   }
 
-  /* Up to 85% of the screen, at most 1460px: a little wider than the themes window (78%, at most
-     1320px). The window's type grows with it, so it gains detail rather than empty space. */
+  /* Up to 85% of the screen, at most 1120px: a little narrower than the themes window (78%, at
+     most 1320px), since its panes hold a line each, not a settings screen. Its type grows with
+     it, so it gains detail rather than empty space. */
   .splits-layout {
-    width: min(100%, 85vw, 1460px);
+    width: min(100%, 85vw, 1120px);
     margin-inline: auto;
     container-type: inline-size;
     pointer-events: auto;
@@ -841,7 +842,7 @@ a[data-variant-button][data-variant="download"] {
   /* Its chrome and panes are sized in em, so all of it grows with the window, not only the
      frame. */
   .splits-window {
-    font-size: clamp(1em, 100cqi / 60, 1.5em);
+    font-size: clamp(1em, 100cqi / 54, 1.4em);
     aspect-ratio: auto;
   }
 }
@@ -991,6 +992,7 @@ a[data-variant-button][data-variant="download"] {
 /* The pane's one real line: what it is running. Small and quiet, so the window still reads
    as layout first; the focused pane's line brightens (its tab carries the yellow). */
 .splits-command {
+  flex: none;
   overflow: hidden;
   margin: 0.74em 0.93em 0.19em;
   color: var(--text-2);
@@ -1010,6 +1012,13 @@ a[data-variant-button][data-variant="download"] {
   }
 }
 
+/* The output under it: whatever does not fit the pane is clipped, never the command. */
+.splits-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .splits-lines i {
   display: block;
   width: 62%;
@@ -1018,9 +1027,26 @@ a[data-variant-button][data-variant="download"] {
   background: var(--bg-4);
   border-radius: 0.2em;
 
-  &:nth-child(2) { width: 44%; }
-  &:nth-child(3) { width: 74%; }
-  &:nth-child(4) { width: 30%; }
+  /* Enough lines to fill the one big pane of the first step; smaller panes clip them. */
+  &:nth-child(7n + 2) { width: 44%; }
+  &:nth-child(7n + 3) { width: 74%; }
+  &:nth-child(7n + 4) { width: 30%; }
+  &:nth-child(7n + 5) { width: 56%; }
+  &:nth-child(7n + 6) { width: 68%; }
+  &:nth-child(7n) { width: 38%; }
+}
+
+/* On a phone the finished window's panes are about 60px wide: the command drops its prompt and
+   most of its margin, so it still fits. */
+@media (max-width: 48rem) {
+  .splits-command {
+    margin-inline: 0.3em;
+    font-size: 0.68em;
+  }
+
+  .splits-prompt {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

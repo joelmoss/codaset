@@ -289,10 +289,11 @@ module Views
     # label describes where they end. The page renders the last step, so without JavaScript, or
     # with reduced motion, the reader sees the finished layout, still.
     # What each splits pane is running: one line, so the finished window reads as real work (an
-    # agent, a server, tests) rather than empty boxes. The rest of the pane stays skeletal.
+    # agent, a server, tests) rather than empty boxes. The rest of the pane stays skeletal. At
+    # most seven characters, so each still fits a pane of the finished window on a phone.
     SPLIT_COMMANDS = {
-      't1' => 'claude', 't2' => 'bin/dev', 't3' => 'codex', 't4' => 'npm run dev',
-      't5' => 'bin/test', 't6' => 'git log', 't7' => 'npm test'
+      't1' => 'claude', 't2' => 'bin/dev', 't3' => 'codex', 't4' => 'vite',
+      't5' => 'rspec', 't6' => 'git log', 't7' => 'vitest'
     }.freeze
 
     SPLIT_STEPS = [
@@ -993,8 +994,8 @@ module Views
         end
       end
 
-      # A terminal pane: a strip of tabs over a few faint lines, no text. The last step's pane
-      # starts focused, matching the finished layout the page renders.
+      # A terminal pane: a strip of tabs, the command it is running, and faint lines of output. The
+      # last step's pane starts focused, matching the finished layout the page renders.
       def split_pane(key, tabs)
         div(class: ['splits-pane', ('is-focus' if key == SPLIT_STEPS.last[:focus])],
             data: { pane: key }) do
@@ -1003,7 +1004,7 @@ module Views
             span(class: 'splits-prompt') { '%' }
             plain " #{SPLIT_COMMANDS[key]}"
           end
-          div(class: 'splits-lines') { 3.times { i } }
+          div(class: 'splits-lines') { 14.times { i } }
         end
       end
 
