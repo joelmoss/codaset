@@ -158,7 +158,7 @@ if (splits && !reducedMotion.matches) {
   const stage = splits.querySelector('.splits-stage')
   const win = splits.querySelector('.splits-window')
   const layout = splits.querySelector('.splits-layout')
-  const head = splits.querySelector('.splits-head')
+  const head = splits.querySelector('.scene-head')
   const slots = [...splits.querySelectorAll('[data-slot]')]
   const panes = [...splits.querySelectorAll('[data-pane]')]
   const header = document.querySelector('.site-header')
@@ -353,6 +353,7 @@ if (themesTrack && !reducedMotion.matches) {
   const stage = themesTrack.querySelector('.themes-stage')
   const mock = themesTrack.querySelector('.themes-mock')
   const field = themesTrack.querySelector('.tm-field')
+  const head = stage.querySelector('.scene-head')
   const count = mock.querySelector('.tm-count')
   const number = count.querySelector('.tm-count-number')
   const letters = [...count.querySelectorAll('.tm-count-label span')]
@@ -420,7 +421,8 @@ if (themesTrack && !reducedMotion.matches) {
     // The pane on screen: the wide one, or the narrow one on a phone.
     settings = [...mock.querySelectorAll('.tm-settings')].find((svg) => svg.getClientRects().length)
     const view = settings.viewBox.baseVal
-    const scale = settings.getBoundingClientRect().width / view.width
+    const settingsRect = settings.getBoundingClientRect()
+    const scale = settingsRect.width / view.width
     const fieldRect = field.getBoundingClientRect()
     const stageRect = stage.getBoundingClientRect()
     const trackStyle = getComputedStyle(themesTrack)
@@ -437,9 +439,10 @@ if (themesTrack && !reducedMotion.matches) {
       // The video's frame is the screen: the burst spreads across the field's whole width.
       sx: fieldRect.width / 1920,
       sy: stageRect.height / 1080,
-      // The field's middle is the stage's.
-      cx: fieldRect.width / 2,
-      cy: fieldRect.height / 2,
+      // The burst comes out of the window's middle, in the field's coordinates (the head above
+      // the window puts it below the stage's middle).
+      cx: settingsRect.left + settingsRect.width / 2 - fieldRect.left,
+      cy: settingsRect.top + settingsRect.height / 2 - fieldRect.top,
       scale,
       view,
       flakeScale: swatch / (150 * restScale),
@@ -497,9 +500,9 @@ if (themesTrack && !reducedMotion.matches) {
         : `translate(${dx}px, ${dy}px) rotate(${burst.rotate * (1 - land)}rad) scale(${Math.max(0, appear * size)})`
     })
 
-    // The window resolves around the tiles; then the stage's previews take the theme's colours
-    // and a star pops on.
-    const frameIn = progressOf(t, 1.3, 0.75)
+    // The window resolves around the tiles, starting as the count clears so the two never
+    // overprint; then the stage's previews take the theme's colours and a star pops on.
+    const frameIn = progressOf(t, 1.35, 0.7)
     geometry.frame.style.opacity = expoOut(frameIn)
     geometry.frame.style.transform = frameIn >= 1 ? '' : `scale(${0.94 + 0.06 * spring(frameIn, 0.5)})`
     const wash = 1 - expoInOut(progressOf(t, 1.85, 0.4))
@@ -510,15 +513,22 @@ if (themesTrack && !reducedMotion.matches) {
       el.style.transform = pop >= 1 ? '' : `scale(${spring(pop, 1.2)})`
     })
 
-    // The count: it pops in and runs up, then blows past the reader as the tiles land.
-    const out = expoIn(progressOf(t, 1.1, 0.4))
-    count.style.visibility = out >= 1 ? 'hidden' : ''
+    // The head: once the window has formed, never over the burst or the count.
+    const headIn = progressOf(t, 1.75, 0.45)
+    head.style.opacity = expoOut(headIn)
+    head.style.transform = headIn >= 1 ? '' : `translateY(${(1 - expoOut(headIn)) * 12}px)`
+
+    // The count: it pops in and runs up, then blows past the reader as the tiles start to land,
+    // fading as it grows, gone before the window's frame shows.
+    const leave = progressOf(t, 0.95, 0.4)
+    const out = expoIn(leave)
+    count.style.visibility = leave >= 1 ? 'hidden' : ''
     // Gone past the reader: nothing in it shows until the scroll comes back.
-    if (out >= 1) return
+    if (leave >= 1) return
     const popIn = spring(progressOf(t, 0, 0.6), 0.7)
-    number.textContent = Math.round(total * expoOut(progressOf(t, 0.05, 1)))
+    number.textContent = Math.round(total * expoOut(progressOf(t, 0.05, 0.85)))
     number.style.transform = `scale(${0.6 + 0.4 * popIn})`
-    count.style.opacity = (1 - out) * clamp((t - 0.04) / 0.12)
+    count.style.opacity = (1 - leave) ** 2 * clamp((t - 0.04) / 0.12)
     count.style.transform = `scale(${1 + out * 2.2})`
     letters.forEach((letter, index) => {
       const p = progressOf(t - 0.3, index * 0.04, 0.55)

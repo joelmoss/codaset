@@ -54,6 +54,16 @@ second look. Its sources are `lib/themes/tokens.css`, `lib/themes/elements.css` 
     helper on each machine a workroom runs on (the helper is the map's one yellow fill). The same
     terminal surface (`color-scheme: dark`, the same tokens) carries the typeset mock-ups of the app's
     output and the closing download card.
+  - The band's two **full-width scenes** (the themes burst and the splits) share one head
+    (`.scene-head`), centred over the picture: the title, a playful line if the scene has one, then
+    the claim, a plain sentence of what only Workroom does. The claim is visible wherever there
+    is room for it and a readable window: a picture never stands in for it. Only on a screen
+    under 640px tall does the themes head stay for screen readers alone. It fades in once the
+    window has formed, never over the burst.
+  - The themes scene draws each theme in its own colours, parsed from the app's bundled theme
+    files: the one place hex values appear outside `tokens.css`, because they are the captured
+    themes, not the page's palette. Its blue rings and pill are Catppuccin Mocha's accent, as the
+    app shows it.
   - **Copy** on the Workroom pages is plain and friendly: what you get, in a reader's words.
     Technical names (workroomd, tmux, worktrees, cloud providers) belong in the docs.
   - **Lit rooms** behind the `/workroom` hero: a faint field of squares in the proportions of

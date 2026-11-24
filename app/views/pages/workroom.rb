@@ -201,7 +201,7 @@ module Views
     # The scattered field behind the window: every other burst swatch comes to rest here, at a
     # place (percent of the field), tilt (degrees) and depth (its scale; the farthest are blurred
     # and faintest). Seeded, so every render is the same, and kept off the middle, where the
-    # window sits, so nothing busy shows right behind it.
+    # window and the head over it sit, so nothing busy shows right behind either.
     THEME_FIELD = begin
       random = Random.new(854)
       spots = []
@@ -210,14 +210,14 @@ module Views
         200.times do
           x = random.rand(2.0..98.0)
           y = random.rand(3.0..97.0)
-          next if x.between?(16, 84) && y.between?(22, 78)
+          next if x.between?(16, 84) && y.between?(14, 78)
           next if spots.any? { |sx, sy| (((sx - x) / 1.6)**2) + ((sy - y)**2) < 70 }
 
           spot = [x, y]
           break
         end
         spot ||= [random.rand(2.0..98.0),
-                  [random.rand(3.0..18.0), random.rand(82.0..97.0)].sample(random:)]
+                  [random.rand(3.0..12.0), random.rand(82.0..97.0)].sample(random:)]
         spots << spot
         { x: spot[0].round(1), y: spot[1].round(1), colors:, index: index * 2,
           tilt: random.rand(-24.0..24.0).round(1), depth: random.rand(0.55..1.3).round(2) }
@@ -250,8 +250,9 @@ module Views
       {
         title: 'Hundreds of themes, a keystroke away',
         body: 'Choose from hundreds of themes, or bring your own, and pair a light one with a ' \
-              "dark one to follow your Mac's appearance. Press ⌘⇧K from anywhere to try them " \
-              'live with ↑ and ↓, and star your favourites to see just those.',
+              "dark one to follow your Mac's appearance.",
+        claim: "Press ⌘⇧K from anywhere to try them live with ↑\u00a0and\u00a0↓, and star " \
+               'your favourites to see just those.',
         cue: { themes: { count: THEME_COUNT, field: THEME_FIELD, settings: THEME_SETTINGS },
                label: "Workroom's Settings, on its Themes pane: the Catppuccin family's " \
                       'light and dark themes side by side, the dark one on screen, over a grid ' \
@@ -275,7 +276,9 @@ module Views
         band: true
       },
       {
-        title: 'Split anything', subtitle: 'Splitsville! Splittastic! Splitoon!',
+        title: 'Split anything', quip: 'Splitsville! Splittastic! Splitoon!',
+        claim: 'Put workrooms side by side, even from different projects, and split their ' \
+               'terminals right or down. Each one keeps its own splits.',
         band: true, splits: true
       }
     ].freeze
@@ -899,12 +902,7 @@ module Views
         div(class: 'splits', data: { splits: SPLIT_STEPS.to_json }) do
           div(class: 'splits-stage') do
             div(class: 'splits-layout') do
-              # The title and a playful line, centred over the window, as the band's other
-              # full-width scene has none and the two read as a pair.
-              div(class: 'splits-head') do
-                h3 { feature[:title] }
-                p { feature[:subtitle] }
-              end
+              scene_head(feature)
               splits_window
             end
           end
@@ -957,19 +955,28 @@ module Views
       end
 
       # The themes row: the cue alone, at the band's width, in a track of its own, so workroom.js
-      # can hold it under the header and scrub its burst with the scroll, as the splits do. The
-      # picture carries the row, so its title and copy are there for screen readers and the page
-      # outline only.
+      # can hold it under the header and scrub its burst with the scroll, as the splits do. Its
+      # head sits over the window as the splits' does over theirs; the scene below it is the
+      # room the window sizes itself to.
       def themes(feature)
         div(class: 'themes', aria: { labelledby: 'themes-title' }, role: 'group') do
           div(class: 'themes-stage') do
             render ThemesField.new(feature.dig(:cue, :themes, :field))
-            div(class: 'visually-hidden') do
-              h3(id: 'themes-title') { feature[:title] }
-              p { feature[:body] }
-            end
-            cue(feature[:cue])
+            scene_head(feature, id: 'themes-title')
+            div(class: 'themes-scene') { cue(feature[:cue]) }
           end
+        end
+      end
+
+      # The head of a full-width scene (themes, splits), centred over it: the title, a playful
+      # line if it has one, and the claim, the one thing the scene is there to say. A body, if
+      # any, is for screen readers: the picture shows it.
+      def scene_head(feature, id: nil)
+        div(class: 'scene-head') do
+          h3(id:) { feature[:title] }
+          p(class: 'scene-quip') { feature[:quip] } if feature[:quip]
+          p(class: 'visually-hidden') { feature[:body] } if feature[:body]
+          p(class: 'scene-claim') { feature[:claim] }
         end
       end
 
