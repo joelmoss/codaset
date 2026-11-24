@@ -354,6 +354,13 @@ module Views
       end
     end
 
+    # The order of a theme's colours in THEME_SWATCHES and THEME_SETTINGS: background, foreground,
+    # then palette 1, 2, 4, 5 and 6.
+    PALETTE = %i[bg fg red green blue magenta cyan].freeze
+
+    # A theme's colour string as a hash of PALETTE names to CSS hex colours.
+    def self.palette(colors) = PALETTE.zip(colors.split.map { "##{it}" }).to_h
+
     # Workroom's Settings window on its Themes pane, drawn as SVG so every colour is a fill
     # attribute (the CSP drops inline styles, and it must render without JavaScript). The window is
     # painted from the chosen theme's tokens, derived as the app's ThemeTokens derives them; each
@@ -423,15 +430,16 @@ module Views
         # palette 4, a selected row is the panel blended 22% toward the accent, and text on the
         # accent is black or white, whichever reads.
         def tokens(colors)
-          bg, fg, red, green, blue, magenta, cyan = colors.split.map { "##{it}" }
+          palette = Pages::Workroom.palette(colors)
+          bg, fg, blue = palette.values_at(:bg, :fg, :blue)
           panel = mix(bg, fg, 0.055)
           luminance = hex(blue).zip([0.2126, 0.7152, 0.0722]).sum do |v, w|
             c = v / 255.0
             (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055)**2.4) * w
           end
-          { bg:, fg:, red:, green:, blue:, magenta:, cyan:, panel:, accent: blue,
-            row: mix(panel, blue, 0.22), on_accent: luminance > 0.3 ? '#000000' : '#ffffff',
-            control: mix(bg, fg, 0.14) }
+          palette.merge(panel:, accent: blue, row: mix(panel, blue, 0.22),
+                        on_accent: luminance > 0.3 ? '#000000' : '#ffffff',
+                        control: mix(bg, fg, 0.14))
         end
 
         def label(content, left, baseline, size, color, opacity: 1, weight: nil, anchor: nil)
@@ -639,7 +647,8 @@ module Views
       private
 
         def flake(swatch)
-          bg, fg, red, green, blue, magenta, cyan = swatch[:colors].split.map { "##{it}" }
+          bg, fg, red, green, blue, magenta, cyan =
+            Pages::Workroom.palette(swatch[:colors]).values_at(*PALETTE)
           depth = swatch[:depth]
           svg(x: "#{swatch[:x]}%", y: "#{swatch[:y]}%", overflow: 'visible') do
             g(class: 'tm-fs', data: { i: swatch[:index], d: depth }) do

@@ -788,8 +788,8 @@ a[data-variant-button][data-variant="download"] {
     pointer-events: none;
   }
 
-  /* As wide as the themes window: up to 85% of the screen, at most 1460px. The window's type
-     grows with it, so it gains detail rather than empty space. */
+  /* Up to 85% of the screen, at most 1460px: a little wider than the themes window (78%, at most
+     1320px). The window's type grows with it, so it gains detail rather than empty space. */
   .splits-layout {
     width: min(100%, 85vw, 1460px);
     margin-inline: auto;
