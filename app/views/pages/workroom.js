@@ -179,8 +179,8 @@ if (splits && !reducedMotion.matches) {
   // The heading and the gap under it: the room above the window.
   const headRoom = () => head.offsetHeight + (parseFloat(getComputedStyle(layout).rowGap) || 0)
 
-  // The size the window grows to: the full width of its column (as wide as the themes window),
-  // and as tall as fits under the heading with a little room to spare, at most 16:10; taller
+  // The size the window grows to: the full width of its column (.splits-layout's width), and
+  // as tall as fits under the heading with a little room to spare, at most 16:10; taller
   // than wide on a phone, where a 16:10 window would be a thin strip.
   const targetSize = () => {
     const room = (stage.clientHeight - headRoom()) * 0.94
