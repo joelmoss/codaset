@@ -24,6 +24,8 @@ class Workflow < ApplicationRecord
   has_many :stages, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :workflow
   has_many :statuses, dependent: :destroy, inverse_of: :workflow
   has_many :outcomes, dependent: :destroy, inverse_of: :workflow
+  has_many :project_workflows, dependent: :destroy
+  has_many :projects, through: :project_workflows
   has_many :events, -> { newest_first }, class_name: 'WorkflowEvent', dependent: :destroy,
                                          inverse_of: :workflow
 

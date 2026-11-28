@@ -1,0 +1,220 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# The pages and endpoints of #87: a project's boards and switcher, the organisation-wide board, the
+# Overview, picking a workflow for a new card, relocating a card, and changing which workflows a
+# project uses or archiving one — each with its preview. What the commands decide is tested with
+# the commands; this tests the wiring.
+class ManyWorkflowsTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in_as(users(:one))
+    @triage = bug_triage
+    @delivery = delivery
+    @platform = two_workflow_project(triage: @triage, delivery_workflow: @delivery)
+    @org = organisations(:acme)
+  end
+
+  def card(title, status, project: @platform)
+    Card.create!(title:, type: :bug, creator: users(:one), project:, organisation: @org,
+                 state: status.id, starting_workflow_id: status.workflow_id)
+  end
+
+  def column_titles = css_select('kanban-column h3').map { it.text.strip }
+
+  # --- Boards -----------------------------------------------------------------------------------
+
+  test 'a project board shows its default workflow, and the switcher offers its others' do
+    get cards_path(project_id: @platform.id)
+
+    assert_response :success
+    assert_equal ['New', 'Confirmed', 'Fixing', 'Waiting on reporter', 'Fixed'], column_titles
+    assert_select 'nav[aria-label="Board"] a[aria-current="page"]', text: /Bug triage/
+    assert_select 'nav[aria-label="Board"] a[href=?]',
+                  cards_path(project_id: @platform.id, workflow_id: @delivery.id), text: 'Delivery'
+    assert_select 'nav[aria-label="Board"] a[href=?]',
+                  overview_organisation_project_path(@org, @platform)
+  end
+
+  test 'a project board shows another of its workflows when asked' do
+    card('Ship the API', status_named(@delivery, 'Building'))
+
+    get cards_path(project_id: @platform.id, workflow_id: @delivery.id)
+
+    assert_equal %w[Backlog Building Shipped], column_titles
+    assert_select 'article', text: /Ship the API/
+  end
+
+  test 'a workflow the project does not use falls back to its default rather than failing' do
+    get cards_path(project_id: @platform.id, workflow_id: workflows(:acme_editorial).id,
+                   sync_fragment: 1)
+
+    assert_response :success
+    assert_equal ['New', 'Confirmed', 'Fixing', 'Waiting on reporter', 'Fixed'], column_titles
+  end
+
+  test 'the organisation-wide board shows every project on the workflow, counts and no limits' do
+    other = Project.create!(name: 'Mobile', organisation: @org, default_workflow: @delivery)
+    status_named(@delivery, 'Building').update!(card_limit: 1, card_limit_blocks: true)
+    card('Ours', status_named(@delivery, 'Building'))
+    card('Theirs', status_named(@delivery, 'Building'), project: other)
+
+    get cards_path(workflow_id: @delivery.id, across: 'organisation')
+
+    assert_response :success
+    assert_select 'h1', text: /Delivery/
+    assert_select 'article', text: /Ours/
+    assert_select 'article', text: /Theirs/
+    assert_select "#count-#{status_named(@delivery, 'Building').id}", text: '2'
+    assert_select 'kanban-column[data-card-limit]', count: 0
+    assert_select 'nav[aria-label="Board"] a[href=?]',
+                  cards_path(project_id: other.id, workflow_id: @delivery.id), text: 'Mobile'
+  end
+
+  test 'the organisation-wide board listens to the project streams whose names it renders' do
+    get cards_path(workflow_id: @delivery.id, across: 'organisation')
+
+    assert_match "project:#{@platform.id}", response.body
+  end
+
+  test 'the project board counts one project cards against a limit' do
+    other = Project.create!(name: 'Mobile', organisation: @org, default_workflow: @delivery)
+    building = status_named(@delivery, 'Building')
+    building.update!(card_limit: 2)
+    card('Ours', building)
+    card('Theirs', building, project: other)
+
+    get cards_path(project_id: @platform.id, workflow_id: @delivery.id)
+
+    assert_select "#count-#{building.id}", text: '1 / 2'
+  end
+
+  # --- Overview ---------------------------------------------------------------------------------
+
+  test 'the Overview shows every card of the project in five category columns' do
+    card('Triage me', status_named(@triage, 'New'))
+    card('Build me', status_named(@delivery, 'Building'))
+    card('Fix me', status_named(@triage, 'Fixing'))
+
+    get overview_organisation_project_path(@org, @platform)
+
+    assert_response :success
+    titles = css_select('section[data-category] h2').map { it.text.strip.sub(/\d+\z/, '').strip }
+    assert_equal ['Triage', 'Not started', 'In progress', 'Waiting', 'Done'], titles
+    assert_select 'section[data-category="in_progress"] article', count: 2
+    assert_select 'section[data-category="triage"] article', text: /Triage me/
+  end
+
+  # --- New card ---------------------------------------------------------------------------------
+
+  test 'a new card form offers the workflows of each project' do
+    get new_card_path(organisation_id: @org.id, project_id: @platform.id)
+
+    assert_select 'select#card_starting_workflow_id option[value=?][data-project-ids*=?]',
+                  @delivery.id, @platform.id
+  end
+
+  test 'a new card starts on the workflow picked' do
+    post cards_path, params: { card: { title: 'Ship', type: 'feature', organisation_id: @org.id,
+                                       project_id: @platform.id,
+                                       starting_workflow_id: @delivery.id } }
+
+    assert_equal 'Backlog', Card.find_by!(title: 'Ship').status.name
+  end
+
+  # --- Relocating a card ------------------------------------------------------------------------
+
+  test 'the move page preselects a status by category and previews the move' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+
+    get relocation_card_path(fixing, project_id: @platform.id, workflow_id: @delivery.id)
+
+    assert_response :success
+    assert_select 'select[name=status_id] option[selected][value=?]',
+                  status_named(@delivery, 'Building').id
+  end
+
+  test 'moving a card to another workflow goes through the command' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+
+    patch relocate_card_path(fixing), params: { project_id: @platform.id,
+                                                status_id: status_named(@delivery, 'Shipped').id }
+
+    assert_redirected_to card_path(fixing)
+    assert_equal 'Shipped', fixing.reload.status.name
+  end
+
+  test 'a refused relocation says why' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: @org)
+
+    patch relocate_card_path(fixing), params: { project_id: elsewhere.id }
+
+    assert_redirected_to relocation_card_path(fixing, project_id: elsewhere.id)
+    assert_equal I18n.t('commands.refused.workflow_needed'), flash[:alert]
+  end
+
+  test 'the card form no longer changes a card project; the move page does' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: @org)
+
+    get edit_card_path(fixing)
+    assert_select 'select#card_project_id', count: 0
+    assert_select 'a[href=?]', relocation_card_path(fixing)
+
+    patch card_path(fixing), params: { card: { title: 'Renamed', project_id: elsewhere.id } }
+    assert_equal @platform, fixing.reload.project
+    assert_equal 'Renamed', fixing.title
+  end
+
+  # --- A project's workflows --------------------------------------------------------------------
+
+  test 'project settings list its workflows and add another' do
+    get edit_organisation_project_path(@org, @platform)
+    assert_select 'li', text: /Bug triage.*Default/m
+
+    post organisation_project_workflows_path(@org, @platform),
+         params: { workflow_id: workflows(:acme_editorial).id }
+
+    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert @platform.reload.uses?(workflows(:acme_editorial))
+  end
+
+  test 'makes another workflow the default' do
+    patch default_organisation_project_workflow_path(@org, @platform, @delivery)
+
+    assert_equal @delivery, @platform.reload.default_workflow
+  end
+
+  test 'removing a workflow previews where its cards land, then moves them' do
+    building = card('Build', status_named(@delivery, 'Building'))
+
+    get removal_organisation_project_workflow_path(@org, @platform, @delivery,
+                                                   replacement_id: @triage.id)
+    assert_response :success
+    assert_select 'table tr', text: /Building.*Fixing.*1/m
+
+    delete organisation_project_workflow_path(@org, @platform, @delivery),
+           params: { replacement_id: @triage.id }
+
+    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert_equal 'Fixing', building.reload.status.name
+    assert_not @platform.reload.uses?(@delivery)
+  end
+
+  # --- Archiving a workflow ---------------------------------------------------------------------
+
+  test 'archiving a workflow previews where its cards land, then moves them' do
+    building = card('Build', status_named(@delivery, 'Building'))
+
+    get new_workflow_archive_path(@delivery, replacement_id: @triage.id)
+    assert_response :success
+    assert_select 'table tr', text: /Building.*Fixing.*1/m
+
+    post workflow_archive_path(@delivery), params: { replacement_id: @triage.id }
+
+    assert_redirected_to workflows_path
+    assert_predicate @delivery.reload.archived_at, :present?
+    assert_equal 'Fixing', building.reload.status.name
+  end
+end

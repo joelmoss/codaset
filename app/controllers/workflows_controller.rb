@@ -24,7 +24,7 @@ class WorkflowsController < ApplicationController
     @card_counts = counts_by_status
     @open_counts = counts_by_status(closed_at: nil)
     @outcome_counts = Card.where(outcome: @outcomes).group(:outcome_id).count
-    @projects = Project.where(default_workflow: @workflow).order(:name).to_a
+    @projects = @workflow.projects.order(:name).to_a
     @events = @workflow.events.includes(:actor).limit(HISTORY_LIMIT).to_a
     @allowed = allowed_moves
     @roles = @workflow.roles.active.in_order.to_a

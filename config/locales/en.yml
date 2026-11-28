@@ -92,6 +92,9 @@ en:
       reopened: "Reopened."
       moved_and_closed: "Moved to %{status}, which closed it as %{outcome}."
       undone: "Undone."
+      relocated: "Moved. It's in %{status}."
+    workflows:
+      archived: "%{workflow} archived."
     organisations:
       create:
         notice: "Organisation created."
@@ -106,6 +109,9 @@ en:
         notice: "Project renamed."
       destroy:
         notice: "Project deleted."
+      workflow_added: "%{workflow} added."
+      workflow_default: "New cards now start on %{workflow}."
+      workflow_removed: "%{workflow} removed."
 
   cards:
     panel:

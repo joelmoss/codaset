@@ -5,3 +5,64 @@
   border-radius: var(--radius);
   background: var(--accent-soft);
 }
+
+.workflows {
+  margin-top: calc(var(--space) * 2);
+}
+
+.hint {
+  color: var(--text-2);
+}
+
+.workflow_list {
+  margin: 0 0 var(--space);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius);
+}
+
+.workflow_row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
+
+  & + & {
+    border-top: 1px solid var(--line-1);
+  }
+}
+
+.workflow_name {
+  font-weight: 600;
+}
+
+.default_tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+
+.remove {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.inline_form {
+  display: inline;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+
+  & label {
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+}

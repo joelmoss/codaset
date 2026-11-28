@@ -44,7 +44,19 @@ Rails.application.routes.draw do
     resources :one_time_passcodes, only: :create
 
     resources :organisations, only: %i[index new create show edit update destroy] do
-      resources :projects, only: %i[new create show edit update destroy]
+      resources :projects, only: %i[new create show edit update destroy] do
+        # All of a project's cards in five columns, one per category (ADR 0004).
+        get :overview, on: :member
+
+        # Which workflows the project uses, each change a command (Projects::*). Removing one
+        # previews where its cards land first.
+        resources :workflows, only: %i[create destroy], controller: 'project_workflows' do
+          member do
+            get :removal
+            patch :default
+          end
+        end
+      end
     end
 
     # Status and closure change only through commands (ADR 0003), each its own endpoint.
@@ -54,12 +66,17 @@ Rails.application.routes.draw do
         patch :close
         patch :reopen
         patch :undo
+        # Another project or workflow (Card::Relocate), with a preview of where it lands.
+        get :relocation
+        patch :relocate
       end
     end
 
     # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
     resources :workflows, only: %i[index show] do
       resources :edits, only: :create, controller: 'workflow_edits'
+      # Archiving moves its cards to another workflow first, with a preview.
+      resource :archive, only: %i[new create], controller: 'workflow_archives'
     end
 
     # Defines the root path route ("/")

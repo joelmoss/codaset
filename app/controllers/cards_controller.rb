@@ -7,27 +7,71 @@ class CardsController < ApplicationController
 
   syncs :index, :show
 
-  before_action :set_command_resource, only: %i[move close reopen undo]
+  before_action :set_command_resource, only: %i[move close reopen undo relocation relocate]
 
   PER_COLUMN_LIMIT = 50
 
   KanbanColumn = Data.define(:status, :cards, :total)
 
-  # The board shows one workflow's statuses, for one project: the project's default workflow, the
-  # only one a project uses for now. Boards across every project using a workflow come later.
+  # A board shows one workflow's statuses (ADR 0004): for one project — `?project_id=` and
+  # `?workflow_id=`, one of the workflows the project uses, its default when none is named — or
+  # across every project in the organisation that uses it, `?workflow_id=…&across=organisation`.
   #
   # Landing with no project picks up where the viewer left off, and only asks when it genuinely
-  # cannot know — see `resolve_board_project`.
+  # cannot know — see `resolve_board_project`. A workflow the project no longer uses (a refetch
+  # after somebody removed it) falls back to the default rather than failing.
   def index
+    return load_organisation_board if organisation_board?
+
     @projects = selectable_projects
     @project = resolve_board_project
     return head(:not_found) if sync_fragment? && !refetched_board_resolved?
     return render_project_picker if @project.nil?
 
     session[:board_project_id] = @project.id
-    @workflow = @project.default_workflow
+    @workflows = @project.workflows.active.order(:name).to_a
+    @workflow = @workflows.find { it.id == params[:workflow_id] } || @project.default_workflow
     @kanban_columns = kanban_columns_for(@workflow)
     @rules = Workflow::Rules.new(@workflow, actor: Current.user)
+  end
+
+  # Where the card could go: a project of its organisation (or none), one of the workflows that
+  # project uses, and a status there, preselected — its own when the workflow is the card's, else
+  # the one Workflow#status_matching picks by category. Changing the project or workflow
+  # resubmits this page, so the preview is always the server's answer.
+  def relocation
+    @destination_projects = Project.where(organisation_id: @resource.organisation_id).order(:name)
+    @destination = if params.key?(:project_id)
+                     @destination_projects.find { it.id == params[:project_id] }
+                   else
+                     @resource.project
+                   end
+    @workflows = (@destination ? @destination.workflows : @resource.organisation.workflows)
+                 .active.order(:name).to_a
+    @workflow = @workflows.find { it.id == params[:workflow_id] } ||
+                @workflows.find { it == @resource.workflow } ||
+                @destination&.default_workflow || @workflows.first
+    @statuses = @workflow.statuses.active.in_board_order.includes(:stage).to_a
+    @preselected = @statuses.find { it.id == @resource.current_state } ||
+                   @workflow.status_matching(@resource.status, live: @statuses)
+  end
+
+  # Moves the card to another project or workflow (Card::Relocate), after the relocation page
+  # showed where it lands.
+  def relocate
+    project = params[:project_id].presence &&
+              Project.find_by(id: params[:project_id], organisation_id: @resource.organisation_id)
+    status = params[:status_id].presence && Status.active.find_by(id: params[:status_id])
+    result = Card::Relocate.call(card: @resource, actor: Current.user, project:, status:)
+    if result.ok?
+      flash[:notice] = [t('flash.cards.relocated', status: @resource.reload.status_label),
+                        *result.warning_messages].join(' ')
+      redirect_to card_path(@resource), status: :see_other
+    else
+      flash[:alert] = result.message
+      redirect_to relocation_card_path(@resource, project_id: params[:project_id].presence),
+                  status: :see_other
+    end
   end
 
   # Moves the card to a status (Card::Move), from the board's drop or the card panel's Advance,
@@ -217,7 +261,8 @@ class CardsController < ApplicationController
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
-        cards = scope.selecting_current_state.in_board_order.limit(PER_COLUMN_LIMIT).to_a
+        cards = scope.selecting_current_state.in_board_order.includes(:project)
+                     .limit(PER_COLUMN_LIMIT).to_a
 
         total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
@@ -230,7 +275,43 @@ class CardsController < ApplicationController
     # The board's scope: what the viewer can see, narrowed to the one project whose workflow is on
     # screen. Separate from `collection` because Crud uses that for every other action, and a
     # filter belonging to one view has no business narrowing `show` or `update`.
-    def board_scope = collection.where(project_id: @project.id, closed_at: nil)
+    #
+    # The organisation-wide board narrows to the workflow's organisation instead: every card on
+    # the workflow is in it, whatever its project, or none.
+    def board_scope
+      return collection.where(project_id: @project.id, closed_at: nil) if @project
+
+      collection.where(organisation_id: @workflow.organisation_id, closed_at: nil)
+    end
+
+    def organisation_board? = params[:across] == 'organisation' && organisation_board_workflow
+
+    # Memoised, and callable before the action body, like `resolve_board_project`.
+    def organisation_board_workflow
+      return @organisation_board_workflow if defined?(@organisation_board_workflow)
+
+      @organisation_board_workflow =
+        params[:workflow_id].presence &&
+        Workflow.active.find_by(id: params[:workflow_id],
+                                organisation_id: Current.user.organisation_ids)
+    end
+
+    # The projects using the organisation-wide board's workflow, which its switcher lists and its
+    # cards name.
+    def organisation_board_projects
+      @organisation_board_projects ||=
+        Project.joins(:project_workflows)
+               .where(project_workflows: { workflow_id: organisation_board_workflow.id })
+               .order(:name).to_a
+    end
+
+    def load_organisation_board
+      @organisation_wide = true
+      @workflow = organisation_board_workflow
+      @board_projects = organisation_board_projects
+      @kanban_columns = kanban_columns_for(@workflow)
+      @rules = Workflow::Rules.new(@workflow, actor: Current.user)
+    end
 
     # `?project_id=`, else the last board this session looked at, else the only project there is.
     # nil means "cannot tell" and the picker is rendered — never a silent pick, because landing on
@@ -288,8 +369,16 @@ class CardsController < ApplicationController
 
     # The board's own streams, plus the scoped project's, whose name the board renders. Workflow
     # edits get a stream of their own when the editor arrives.
+    #
+    # The organisation-wide board names a project on every card, so it listens to each project
+    # using its workflow; a change to which projects those are signals the organisation's board
+    # stream, which it already listens to (Projects::Command).
     def board_stream_names
       names = Sync::Streams.for_user(Current.user)
+      if organisation_board?
+        return names + organisation_board_projects.map { Sync::Streams.for_project(it.id) }
+      end
+
       project = resolve_board_project
       project ? names + [Sync::Streams.for_project(project.id)] : names
     end
@@ -311,16 +400,21 @@ class CardsController < ApplicationController
       Sync::Streams.for_card_page_ids(*ids)
     end
 
-    def creatable_params = params.expect card: writable_attrs
+    # A new card may also name the workflow it starts on (ADR 0004); the model checks it is one its
+    # project uses.
+    def creatable_params = params.expect card: [*writable_attrs, :starting_workflow_id]
 
     # Filtered against the values the form was rendered with, so submitting an untouched field is
     # not an instruction to write it. Without this, two people with the same card open overwrite
     # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
     #
-    # Without the assignee, which Card::Assign writes (see `assigned_from_form?`). Status and
-    # closure are not permitted at all: Card::Move, Card::Close and Card::Reopen own them.
+    # Without the assignee, which Card::Assign writes (see `assigned_from_form?`), and without the
+    # project, which Card::Relocate writes from the relocation page, because a project that does
+    # not use the card's workflow means picking one of its workflows and a status (ADR 0004).
+    # Status and closure are not permitted at all: Card::Move, Card::Close and Card::Reopen own
+    # them.
     def updatable_params
-      baseline_filtered(params.expect(card: writable_attrs)).except(:assignee_id)
+      baseline_filtered(params.expect(card: writable_attrs)).except(:assignee_id, :project_id)
     end
 
     def writable_attrs = ::Card::EDITABLE_ATTRIBUTES

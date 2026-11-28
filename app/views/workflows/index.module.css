@@ -29,6 +29,15 @@
 }
 
 .owner {
+  margin-right: auto;
   font-size: 0.8rem;
   color: var(--text-3);
+}
+
+.action {
+  font-size: 0.85rem;
+
+  .list & {
+    font-weight: 400;
+  }
 }

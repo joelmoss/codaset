@@ -80,10 +80,10 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test 'edit form lists projects with organisation tags so the JS can filter them' do
+  test 'new form lists projects with organisation tags so the JS can filter them' do
     project = Project.create!(name: 'Acme Roadmap', organisation: organisations(:acme))
 
-    get edit_card_path(@card)
+    get new_card_path
 
     assert_response :success
     assert_select 'select#card_project_id option[value=?][data-organisation-id=?]',
@@ -93,8 +93,11 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # One control, always enabled, always submitting — the blank option is what "no project" posts.
   # A second hidden field used to sit in front of it for the disabled case; there is no disabled
   # case any more, and a duplicate param is how a clear silently becomes a no-op.
-  test 'edit form posts project_id from one enabled select with a blank option' do
-    get edit_card_path(@card)
+  #
+  # A saved card changes project on the relocation page (Card::Relocate), so only the new form has
+  # the select.
+  test 'new form posts project_id from one enabled select with a blank option' do
+    get new_card_path
 
     assert_response :success
     assert_select 'input[type=hidden][name="card[project_id]"]', count: 0

@@ -111,15 +111,14 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
 
   # --- Direction 2: a changed field must still be written ---------------------------------------
 
+  # Every field but the project, which Card::Relocate writes (ADR 0004) — see
+  # ManyWorkflowsTest.
   test 'every field is still writable when it actually changed' do
-    other_project = Project.create!(name: 'Roadmap', organisation: organisations(:acme))
-
     changes = {
       title: 'Changed title',
       description: 'Changed body',
       type: 'chore',
-      assignee_id: users(:two).id,
-      project_id: other_project.id
+      assignee_id: users(:two).id
     }
 
     stale_submit(changes)
@@ -130,15 +129,13 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_equal 'Changed body', @card.description
     assert_predicate @card, :chore?
     assert_equal users(:two), @card.assignee
-    assert_equal other_project.id, @card.project_id
   end
 
   test 'clearing a field to blank is a change, not an untouched field' do
-    stale_submit(assignee_id: '', project_id: '', description: '')
+    stale_submit(assignee_id: '', description: '')
 
     @card.reload
     assert_nil @card.assignee_id
-    assert_nil @card.project_id
     # nil rather than "": Card runs strip_attributes, which nils a blank. The filter's job is to
     # let the write through; what the model then does with it is the model's business.
     assert_nil @card.description

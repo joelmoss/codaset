@@ -50,6 +50,10 @@ module Components
     prop :columns, _Array(::CardsController::KanbanColumn)
     # The viewer's rules. Without them (a board rendered for nobody), nothing is refused.
     prop :rules, _Nilable(::Workflow::Rules)
+    # A card limit counts one project's cards (ADR 0004), so the organisation-wide board, which
+    # shows every project's, renders counts without limits — the server still judges each drop
+    # against the card's own project. It names each card's project instead.
+    prop :organisation_wide, _Boolean, default: false
 
     def view_template
       staged = @columns.any? { it.status.stage_id }
@@ -132,6 +136,7 @@ module Components
               a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
             end
           end
+          p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide
         end
       end
 
@@ -148,7 +153,7 @@ module Components
 
       def limit_data(column)
         status = column.status
-        return { total: column.total } if status.card_limit.nil?
+        return { total: column.total } if status.card_limit.nil? || @organisation_wide
 
         args = { status: status.name, limit: status.card_limit }
         { total: column.total, card_limit: status.card_limit,
@@ -157,11 +162,15 @@ module Components
       end
 
       def over_limit?(column)
+        return false if @organisation_wide
+
         column.status.card_limit && column.total > column.status.card_limit
       end
 
       def count_label_for(column)
-        return "#{column.total} / #{column.status.card_limit}" if column.status.card_limit
+        if column.status.card_limit && !@organisation_wide
+          return "#{column.total} / #{column.status.card_limit}"
+        end
 
         if column.total > column.cards.size
           "#{column.cards.size} of #{column.total}"
