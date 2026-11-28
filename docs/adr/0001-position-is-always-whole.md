@@ -4,7 +4,7 @@ Date: 2026-09-18
 
 ## Status
 
-Accepted
+Superseded by ADR 0004: a position is now a single status, so it is whole by construction.
 
 ## Context
 
