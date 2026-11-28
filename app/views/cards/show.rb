@@ -157,14 +157,16 @@ module Views
 
       # [entry, the move before it] pairs, newest first. A close made by a move commits in the same
       # transaction, stamped a moment after it; at an equal time a move still comes first, so the
-      # close always reads as what the move did.
+      # close always reads as what the move did, and moves keep their own order.
       def timeline_entries
         moves = transitions_newest_first.each_with_index.map do |t, i|
           [t, transitions_newest_first[i + 1]]
         end
         events = card_events.map { [it, nil] }
-        (moves + events).sort_by { |entry, _| [entry.created_at, entry.is_a?(CardEvent) ? 1 : 0] }
-                        .reverse
+        (moves + events).sort_by do |entry, _|
+          event = entry.is_a?(CardEvent)
+          [entry.created_at, event ? 1 : 0, event ? 0 : entry.sort_key]
+        end.reverse
       end
 
       def render_timeline_item(transition, previous)

@@ -245,8 +245,8 @@ WebComponent.register(
 
       // Form-encoded body; syncFetch supplies Accept: text/html (application/json is a 406 here,
       // and */* leaves respond_with unable to pick a format) plus X-Sync-Request, which is what
-      // makes the controller answer 204 instead of a 303 this would then follow — downloading a
-      // whole card page per drag only to discard it.
+      // makes the controller answer the undo bar, or 204, instead of a 303 this would then
+      // follow — downloading a whole card page per drag only to discard it.
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
       try {

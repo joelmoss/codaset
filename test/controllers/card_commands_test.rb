@@ -87,12 +87,17 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
                  response.body
   end
 
-  test 'the board page loads the undo bar its drops will answer with' do
+  test 'every board page loads the undo bar its drops will answer with' do
     get cards_path(project_id: @project.id)
 
     assert_response :success
     assert_select 'card-undo', count: 0
-    assert_match %r{card/undo_bar/ns\.(js|module\.css)}, response.body
+    assert_match %r{card/undo_bar/ns\.module\.css}, response.body
+
+    get cards_path(workflow_id: workflows(:acme_editorial).id, across: 'organisation')
+
+    assert_response :success
+    assert_match %r{card/undo_bar/ns\.module\.css}, response.body
   end
 
   test 'a board move naming no status is refused, not an error' do

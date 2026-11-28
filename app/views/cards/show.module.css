@@ -285,6 +285,8 @@
 /* Flex, so the who-and-when drops under the move once "Moved to" and a long status label fill
    the row on a phone, rather than pushing the page wider than the screen. */
 .timeline_item {
+  /* One height whether or not the row carries a status badge. */
+  min-height: 2.75rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem var(--space);

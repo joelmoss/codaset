@@ -91,8 +91,8 @@ describe('kanban-board', () => {
     expect(opts.headers['Content-Type']).toBe('application/x-www-form-urlencoded')
     expect(opts.headers['Accept']).toBe('text/html')
     expect(opts.headers['X-Requested-With']).toBe('XMLHttpRequest')
-    // What makes the controller answer 204. Without it the 303 is followed and every drag
-    // downloads the whole cards#show page.
+    // What makes the controller answer the undo bar, or 204. Without it the 303 is followed and
+    // every drag downloads the whole cards#show page.
     expect(opts.headers['X-Sync-Request']).toBe('1')
     // Nothing to follow any more, and following was what paid for that download.
     expect(opts.redirect).toBeUndefined()

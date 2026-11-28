@@ -109,7 +109,7 @@ class CardsController < ApplicationController
 
     respond_to_command(result) do
       @resource.reload
-      next if from == @resource.current_state
+      next t('flash.cards.moved', status: @resource.status_label) if from == @resource.current_state
 
       closed_on_arrival = !was_closed && @resource.closed?
       message = if closed_on_arrival
