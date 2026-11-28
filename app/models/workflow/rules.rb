@@ -1,0 +1,110 @@
+# frozen_string_literal: true
+
+# May this person move this card to that status? The one place Codaset answers that (ADR 0003):
+# the move command asks it before writing, and the board asks it for every card it renders, so
+# the browser can refuse a drag without a request and the server still has the final say.
+#
+# Built once per workflow and viewer, with everything it needs loaded up front — statuses, allowed
+# moves, the roles each status admits and the roles the viewer holds — so a board of two hundred
+# cards costs the same few queries as one card. See `refusals`.
+#
+# The checks run in the prototype's order (`Workflow.check` on `prototype/customisable-workflows`),
+# and the first one a move breaks is the reason given:
+#
+#   1. the status exists and is live; the card is not already in it; the card is not closed
+#   2. restricted movement: the move is one the workflow allows
+#   3. entry rules: the viewer holds one of the status's roles, if it names any; the card has an
+#      assignee, if the status requires one
+#   4. card limit: past it warns, or refuses when the limit blocks
+#
+# The limit needs the destination's occupancy, which only the caller knows how to count (one
+# project's open cards). Without it the limit is not checked: the board leaves limits to the
+# client, which counts its own columns.
+class Workflow::Rules
+  def initialize(workflow, actor:)
+    @workflow = workflow
+    @statuses = workflow.statuses.includes(:stage).index_by(&:id)
+    @live = @statuses.values.reject(&:archived?)
+    @allowed = workflow.restricted? ? allowed_moves : nil
+    @admitting_roles = admitting_roles
+    @held_role_ids = held_role_ids(actor)
+  end
+
+  # A Command::Result: ok, with any warnings, or refused with the first rule the move breaks.
+  def check(card, status, occupancy: nil)
+    to = @statuses[status.is_a?(Status) ? status.id : status]
+    reason = refusal(card, to)
+    return reason if reason
+
+    limit_result(to, occupancy)
+  end
+
+  # Every live status this card may not move to, as `{ status_id => Command::Message }`, leaving
+  # out limits and its own status — which is a reorder, never a move. Refusals rather than
+  # permissions because they are the minority on most boards, and they are what the page carries.
+  def refusals(card)
+    @live.each_with_object({}) do |status, refused|
+      next if status.id == card.current_state
+
+      result = refusal(card, status)
+      refused[status.id] = result.reason if result
+    end
+  end
+
+  private
+
+    def refusal(card, to)
+      return refused(:status_unavailable) if to.nil? || to.archived?
+      return refused(:already_there, status: to.name) if to.id == card.current_state
+      return refused(:closed) if card.closed?
+
+      if @allowed&.exclude?([card.current_state, to.id])
+        return refused(:not_allowed, from: label_of(card.current_state), to: to.label)
+      end
+
+      roles = @admitting_roles.fetch(to.id, {})
+      if roles.any? && !roles.keys.intersect?(@held_role_ids)
+        return refused(:role_required, roles: or_list(roles.values), status: to.name)
+      end
+
+      refused(:assignee_required, status: to.name) if to.requires_assignee && !card.assignee_id
+    end
+
+    def limit_result(to, occupancy)
+      return Command::Result.ok if occupancy.nil? || to.card_limit.nil?
+      return Command::Result.ok if occupancy < to.card_limit
+
+      return refused(:limit_reached, status: to.name, limit: to.card_limit) if to.card_limit_blocks
+
+      Command::Result.ok(warnings: [Command::Message.new(key: :over_limit,
+                                                         args: { status: to.name,
+                                                                 limit: to.card_limit })])
+    end
+
+    def refused(...) = Command::Result.refused(...)
+
+    def label_of(status_id) = @statuses[status_id]&.label || I18n.t('commands.removed_status')
+
+    def or_list(names) = names.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')
+
+    def allowed_moves = @workflow.allowed_moves.pluck(:from_status_id, :to_status_id).to_set
+
+    # `{ status_id => { role_id => name } }`, live roles only: an archived role admits nobody, so
+    # a status left naming only archived roles admits anybody again.
+    def admitting_roles
+      rows = StatusRole.joins(:role).merge(Role.active).where(status_id: @statuses.keys)
+                       .pluck(:status_id, :role_id, 'roles.name')
+      rows.group_by(&:first).transform_values { |list| list.to_h { |(_, id, name)| [id, name] } }
+    end
+
+    # Roles are held in an organisation: the one that owns the workflow, which is where its cards
+    # live.
+    def held_role_ids(actor)
+      return [] if actor.nil?
+
+      RoleHolder.joins(:organisation_membership)
+                .where(organisation_memberships: { user_id: actor.id,
+                                                   organisation_id: @workflow.organisation_id })
+                .pluck(:role_id)
+    end
+end

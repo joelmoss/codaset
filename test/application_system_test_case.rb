@@ -48,7 +48,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # Workflows hang off organisations, and projects and cards point into them, so they go after
     # both and before the organisations. A status can name the outcome it closes cards with, so
     # statuses go before outcomes.
+    # Their rules point into statuses and memberships, so they go first of all.
     WorkflowEvent.delete_all
+    RoleHolder.delete_all
+    StatusRole.delete_all
+    Role.delete_all
+    AllowedMove.delete_all
     Status.delete_all
     Outcome.delete_all
     Stage.delete_all

@@ -64,6 +64,26 @@ en:
             default_workflow:
               organisation_mismatch: "must belong to the project's organisation"
 
+  # What a command answers with: a refusal's reason, or a warning on a move that went through.
+  # See Command and Workflow::Rules.
+  commands:
+    removed_status: "a removed status"
+    messages:
+      not_visible: "That card isn't one you can see."
+      status_unavailable: "That status no longer exists."
+      already_there: "It's already in %{status}."
+      closed: "This card is closed. Reopen it before moving it."
+      not_allowed: "%{from} can't go straight to %{to} in this workflow."
+      role_required: "Only people with the %{roles} role can move cards into %{status}."
+      assignee_required: "Assign someone before moving it to %{status}."
+      limit_reached: "%{status} is at its limit of %{limit}."
+      over_limit: "%{status} is over its limit of %{limit}."
+      anchor_moved: "The card it was dropped next to has moved. Try again."
+      already_closed: "It's already closed."
+      not_closed: "It isn't closed."
+      outcome_unavailable: "That outcome isn't one of this card's workflow."
+      not_a_member: "%{person} isn't a member of this card's organisation."
+
   workroom:
     account:
       remove_device:

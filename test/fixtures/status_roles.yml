@@ -1,0 +1,4 @@
+# Scheduled admits cards only from the Legal role.
+editorial_scheduled_legal:
+  status: editorial_scheduled
+  role: editorial_legal

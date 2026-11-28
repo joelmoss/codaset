@@ -20,3 +20,10 @@ personal_two_todo:
   organisation: personal_two
   name: Simple to-do
   organisation_default: true
+
+# The prototype's Editorial workflow, minus its stages: restricted movement, and Scheduled admits
+# cards only from the Legal role, which user one holds in Acme. See allowed_moves.yml, roles.yml.
+acme_editorial:
+  organisation: acme
+  name: Editorial
+  movement: restricted

@@ -33,6 +33,12 @@ class Status < ApplicationRecord
   # Card#transition_to!). One of the workflow's own live outcomes.
   belongs_to :closes_with_outcome, class_name: 'Outcome', optional: true, inverse_of: false
 
+  # Entry rules: the roles a card may be moved in by (none means anybody), and whether it needs an
+  # assignee first. A card limit counts one project's open cards, and warns or, with
+  # `card_limit_blocks`, refuses a move past it. Judged by Workflow::Rules.
+  has_many :status_roles, dependent: :destroy
+  has_many :roles, through: :status_roles
+
   scope :active, -> { where(archived_at: nil) }
 
   # Left to right on the board. Status order is free (ADR 0004): the workflow sets it, and neither
@@ -42,6 +48,7 @@ class Status < ApplicationRecord
   validates :name, presence: true
   validates :colour, inclusion: { in: COLOURS }
   validates :position, presence: true, numericality: { only_integer: true }
+  validates :card_limit, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :stage_belongs_to_workflow
   validate :final_only_when_done
   validate :closes_with_outcome_belongs_to_workflow

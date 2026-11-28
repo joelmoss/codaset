@@ -45,3 +45,15 @@ personal_two_dropped:
   name: Dropped
   success: false
   position: 2
+
+editorial_published:
+  workflow: acme_editorial
+  name: Published
+  success: true
+  position: 1
+
+editorial_spiked:
+  workflow: acme_editorial
+  name: Spiked
+  success: false
+  position: 2

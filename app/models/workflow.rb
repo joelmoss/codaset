@@ -5,9 +5,9 @@
 # ADR 0004 and the Workflows section of CONTEXT.md.
 #
 # A card's position is one of these statuses, recorded as the status id in `transitions.to_state`
-# (see Card). Movement is free for now: every live status reaches every other, itself included.
-# Restricted movement and entry rules arrive in later slices and belong here, on the server — see
-# ADR 0003.
+# (see Card). Movement is free by default; a restricted workflow allows only its `allowed_moves`.
+# Statuses add entry rules (roles, an assignee) and card limits. All of it is judged in one place,
+# on the server — Workflow::Rules, per ADR 0003.
 #
 # Statuses, outcomes and workflows are archived, never destroyed, so history can still name them.
 class Workflow < ApplicationRecord
@@ -17,11 +17,18 @@ class Workflow < ApplicationRecord
 
   belongs_to :organisation
 
+  # Allowed moves and roles before statuses: both point into them, and `dependent:` runs in
+  # declaration order.
+  has_many :allowed_moves, dependent: :destroy, inverse_of: :workflow
+  has_many :roles, dependent: :destroy, inverse_of: :workflow
   has_many :stages, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :workflow
   has_many :statuses, dependent: :destroy, inverse_of: :workflow
   has_many :outcomes, dependent: :destroy, inverse_of: :workflow
   has_many :events, -> { newest_first }, class_name: 'WorkflowEvent', dependent: :destroy,
                                          inverse_of: :workflow
+
+  # Free: any status reaches any other. Restricted: only the moves in `allowed_moves`.
+  enum :movement, { free: 0, restricted: 1 }, validate: true
 
   scope :active, -> { where(archived_at: nil) }
 

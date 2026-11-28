@@ -1,0 +1,4 @@
+editorial_legal:
+  workflow: acme_editorial
+  name: Legal
+  position: 1

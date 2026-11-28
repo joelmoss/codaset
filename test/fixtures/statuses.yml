@@ -55,6 +55,7 @@ acme_build_done:
   colour: green
   position: 7
   final: true
+  final: true
 
 acme_on_hold:
   workflow: acme_delivery
@@ -113,4 +114,54 @@ personal_two_done:
   category: done
   colour: green
   position: 2
+  final: true
+
+editorial_pitches:
+  workflow: acme_editorial
+  name: Pitches
+  category: triage
+  colour: grey
+  position: 1
+
+editorial_commissioned:
+  workflow: acme_editorial
+  name: Commissioned
+  category: not_started
+  colour: blue
+  position: 2
+
+editorial_drafting:
+  workflow: acme_editorial
+  name: Drafting
+  category: in_progress
+  colour: amber
+  position: 3
+
+editorial_editing:
+  workflow: acme_editorial
+  name: Editing
+  category: in_progress
+  colour: teal
+  position: 4
+
+editorial_legal_review:
+  workflow: acme_editorial
+  name: Legal review
+  category: in_progress
+  colour: orange
+  position: 5
+
+editorial_scheduled:
+  workflow: acme_editorial
+  name: Scheduled
+  category: in_progress
+  colour: blue
+  position: 6
+
+editorial_published:
+  workflow: acme_editorial
+  name: Published
+  category: done
+  colour: green
+  position: 7
   final: true

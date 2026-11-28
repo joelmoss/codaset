@@ -10,9 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_205241) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "allowed_moves", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "from_status_id", null: false
+    t.uuid "to_status_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["from_status_id", "to_status_id"], name: "index_allowed_moves_on_from_status_id_and_to_status_id", unique: true
+    t.index ["to_status_id"], name: "index_allowed_moves_on_to_status_id"
+    t.index ["workflow_id"], name: "index_allowed_moves_on_workflow_id"
+  end
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
@@ -109,6 +120,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
     t.index ["organisation_id", "name"], name: "index_projects_on_organisation_id_and_name", unique: true
   end
 
+  create_table "role_holders", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "role_id", null: false
+    t.uuid "organisation_membership_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_membership_id"], name: "index_role_holders_on_organisation_membership_id"
+    t.index ["role_id", "organisation_membership_id"], name: "index_role_holders_on_role_id_and_organisation_membership_id", unique: true
+  end
+
+  create_table "roles", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workflow_id"], name: "index_roles_on_workflow_id"
+  end
+
   create_table "sessions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -138,6 +168,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
     t.index ["workflow_id"], name: "index_stages_on_workflow_id"
   end
 
+  create_table "status_roles", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "status_id", null: false
+    t.uuid "role_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["role_id"], name: "index_status_roles_on_role_id"
+    t.index ["status_id", "role_id"], name: "index_status_roles_on_status_id_and_role_id", unique: true
+  end
+
   create_table "statuses", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "workflow_id", null: false
     t.uuid "stage_id"
@@ -150,6 +189,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
     t.datetime "updated_at", null: false
     t.boolean "final", default: false, null: false
     t.uuid "closes_with_outcome_id"
+    t.boolean "requires_assignee", default: false, null: false
+    t.integer "card_limit"
+    t.boolean "card_limit_blocks", default: false, null: false
     t.index ["closes_with_outcome_id"], name: "index_statuses_on_closes_with_outcome_id"
     t.index ["stage_id"], name: "index_statuses_on_stage_id"
     t.index ["workflow_id"], name: "index_statuses_on_workflow_id"
@@ -193,10 +235,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "movement", default: 0, null: false
     t.index ["organisation_id"], name: "index_workflows_on_one_default_per_organisation", unique: true, where: "organisation_default"
     t.index ["organisation_id"], name: "index_workflows_on_organisation_id"
   end
 
+  add_foreign_key "allowed_moves", "statuses", column: "from_status_id"
+  add_foreign_key "allowed_moves", "statuses", column: "to_status_id"
+  add_foreign_key "allowed_moves", "workflows"
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "outcomes"
   add_foreign_key "cards", "projects"
@@ -209,8 +255,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
   add_foreign_key "outcomes", "workflows"
   add_foreign_key "projects", "organisations"
   add_foreign_key "projects", "workflows", column: "default_workflow_id"
+  add_foreign_key "role_holders", "organisation_memberships", on_delete: :cascade
+  add_foreign_key "role_holders", "roles"
+  add_foreign_key "roles", "workflows"
   add_foreign_key "sessions", "users"
   add_foreign_key "stages", "workflows"
+  add_foreign_key "status_roles", "roles"
+  add_foreign_key "status_roles", "statuses"
   add_foreign_key "statuses", "outcomes", column: "closes_with_outcome_id"
   add_foreign_key "statuses", "stages"
   add_foreign_key "statuses", "workflows"
