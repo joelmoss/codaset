@@ -22,8 +22,10 @@ module Workflows
                                                             source: 'status_deleted' })
       end
 
+      # The ids too, so a linked copy's update can send its cards where this person sent theirs.
       record(status: status.label, destination: destination&.label, count: cards.size,
-             variant: destination ? 'on' : 'off')
+             variant: destination ? 'on' : 'off', status_id: status.id,
+             destination_id: destination&.id)
       status.update!(archived_at: Time.current, final: false, closes_with_outcome: nil)
       status
     end

@@ -61,11 +61,30 @@ class Workflow::Update
 
     def live = @live ||= @source.statuses.active.in_board_order.includes(:stage).to_a
 
-    # The source's status a copy status's cards will be in.
+    # The source's status a copy status's cards will be in: the same one while the source has it;
+    # where the source sent its own cards when it deleted it, following each later deletion; else
+    # the source's own fallback for the status's category.
     def destination(status)
       @destinations ||= {}
-      @destinations[status.id] ||= live.find { it.id == status.source_id } ||
-                                   @source.status_matching(counterpart(status), live:)
+      @destinations[status.id] ||= begin
+        id = status.source_id
+        seen = []
+        while id && seen.exclude?(id)
+          found = live.find { it.id == id }
+          break found if found
+
+          seen << id
+          id = deleted_to[id]
+        end || @source.status_matching(counterpart(status), live:)
+      end
+    end
+
+    # `{ deleted status id => the status its cards were sent to }`, from the source's history.
+    def deleted_to
+      @deleted_to ||= @source.events.where(action: 'delete_status')
+                             .pluck(Arel.sql("details->>'status_id'"),
+                                    Arel.sql("details->>'destination_id'"))
+                             .to_h { |from, to| [from, to] }
     end
 
     # What the source's status was, archived, for its category; the copy's own when it is gone.

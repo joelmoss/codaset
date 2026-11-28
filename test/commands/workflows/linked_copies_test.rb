@@ -127,6 +127,23 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     assert_equal copy, card.status.workflow
   end
 
+  test "an update sends a deleted status's cards where the source sent its own" do
+    share
+    copy = link.value
+    Workflows::AddStatus.call(workflow: @personal, actor: @joel, name: 'Doing',
+                              category: 'in_progress', stage_id: nil)
+    Workflows::AcceptUpdate.call(workflow: copy, actor: @joel, version: @personal.reload.version)
+    card_on(status_named(@personal, 'Doing'), organisation: @personal.organisation)
+    card = card_on(copy.statuses.find_by!(name: 'Doing'))
+    Workflows::DeleteStatus.call(workflow: @personal, actor: @joel,
+                                 status_id: status_named(@personal, 'Doing').id,
+                                 destination_id: status_named(@personal, 'Done').id)
+
+    Workflows::AcceptUpdate.call(workflow: copy, actor: @joel, version: @personal.reload.version)
+
+    assert_equal 'Done', card.reload.status.name
+  end
+
   test 'an update previewed at one version is refused once the source moves on' do
     share
     copy = link.value
