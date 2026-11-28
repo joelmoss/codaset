@@ -18,11 +18,10 @@ class Workflow::Update
     @source = copy.source
   end
 
-  # The source's history since the copy's version, oldest first, for "what changed".
-  def changes
-    @source.events.where('version > ?', @copy.source_version).reorder(:created_at, :id)
-           .includes(:actor)
-  end
+  # The changes to the source's definition since the copy's version, oldest first, for "what
+  # changed". Only an entry that counted a version: what is per organisation there, such as who
+  # holds a role, is none of the copy's business.
+  def changes = @source.events.where('version > ?', @copy.source_version).reorder(:created_at, :id)
 
   # One row per status of the copy that holds cards, in board order: the status it is now, and
   # the source's status it will be after the update (the same one, renamed or not, unless the

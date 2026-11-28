@@ -74,7 +74,8 @@ class LinkedCopiesControllerTest < ActionDispatch::IntegrationTest
 
     get workflow_update_path(copy)
     page = response.parsed_body
-    assert_match 'renamed To do to Next', page.at_css('[data-changes]').text
+    assert_match 'Renamed To do to Next', page.at_css('[data-changes]').text
+    assert_no_match users(:one).email_address, page.at_css('[data-changes]').text
     form = page.at_css('form[data-accept]')
     assert_equal @personal.reload.version.to_s, form.at_css('input[name=version]')['value']
 

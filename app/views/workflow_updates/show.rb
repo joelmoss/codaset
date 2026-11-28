@@ -35,7 +35,8 @@ module Views
           ol(class: :@list) do
             @changes.each do |event|
               li do
-                span { "#{event.actor&.email_address || 'Codaset'} #{event.description}" }
+                # What changed, not who changed it: they are another organisation's people.
+                span { event.description.upcase_first }
                 time(datetime: event.created_at.iso8601, title: event.created_at.to_fs(:long)) do
                   "#{view_context.time_ago_in_words(event.created_at)} ago"
                 end

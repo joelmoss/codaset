@@ -34,7 +34,7 @@ class LinkedCopiesTest < ApplicationSystemTestCase
                                  name: 'Up next')
     click_on "Review version #{@source.reload.version}"
 
-    within('[data-changes]') { assert_text 'renamed Ready to Up next' }
+    within('[data-changes]') { assert_text 'Renamed Ready to Up next' }
     assert_selector 'tr', text: /Ready\s*→\s*Up next\s*1/
     click_on "Accept version #{@source.version}"
 

@@ -127,6 +127,24 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     assert_equal copy, card.status.workflow
   end
 
+  test "what changed leaves out the source organisation's own business, such as role holders" do
+    editorial = workflows(:acme_editorial)
+    share(editorial)
+    copy = link(editorial, into: organisations(:personal_one)).value
+    Workflows::SetRoleHolder.call(workflow: editorial, actor: @joel,
+                                  role_id: roles(:editorial_legal).id, user_id: users(:two).id,
+                                  held: true)
+    assert_not copy.reload.update_offered?
+
+    Workflows::RenameWorkflow.call(workflow: editorial, actor: @joel, name: 'Magazine')
+    Workflows::SetRoleHolder.call(workflow: editorial, actor: @joel,
+                                  role_id: roles(:editorial_legal).id, user_id: users(:two).id,
+                                  held: false)
+
+    assert_equal ['renamed the workflow from Editorial to Magazine'],
+                 Workflow::Update.new(copy.reload).changes.map(&:description)
+  end
+
   test "an update sends a deleted status's cards where the source sent its own" do
     share
     copy = link.value

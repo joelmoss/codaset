@@ -44,19 +44,14 @@ module Workflows
           refuse!(:linked_copy, source: @workflow.source&.name || @workflow.name)
         end
         value = perform
-        @workflow.update!(version: @workflow.version + 1) if self.class.changes_definition?
+        # Only a change to the definition is a version, and only a version is what a linked copy
+        # is shown as "what changed": never who holds a role, or anything else per organisation.
+        version = (@workflow.version + 1 if self.class.changes_definition?)
+        @workflow.update!(version:) if version
         @workflow.events.create!(actor: @actor, action: self.class.action, details: @details,
-                                 version: @workflow.version)
-        signal
-        value
-      end
-
-      # Every view of the workflow, and of each linked copy that may now be offered an update.
-      def signal
+                                 version:)
         Sync::Buffer.add(@workflow, operation: :update)
-        return if !self.class.changes_definition?
-
-        @workflow.linked_copies.active.find_each { Sync::Buffer.add(it, operation: :update) }
+        value
       end
 
       def manageable? = @actor.nil? || @workflow.organisation.manages_workflows?(@actor)
