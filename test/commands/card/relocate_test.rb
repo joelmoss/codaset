@@ -108,4 +108,41 @@ class Card::RelocateTest < ActiveSupport::TestCase
 
     assert_equal :assignee_required, result.reason
   end
+
+  test 'arriving in another workflow status that closes its cards closes the card, as the actor' do
+    shipped = status_named(@delivery, 'Shipped')
+    outcome = @delivery.outcomes.active.first
+    shipped.update!(closes_with_outcome: outcome)
+    card = card()
+
+    assert_predicate Card::Relocate.call(card:, actor: users(:two), project: @platform,
+                                         status: shipped), :ok?
+    card.reload
+    assert_equal outcome, card.outcome
+    assert_equal users(:two), card.closed_by
+  end
+
+  test 'changing project and keeping the status still answers to its blocking card limit' do
+    other = Project.create!(name: 'Other', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    fixing = status_named(@triage, 'Fixing')
+    fixing.update!(card_limit: 1, card_limit_blocks: true)
+    card(project: other)
+    moving = card
+
+    assert_equal :limit_reached, relocate(moving, project: other).reason
+    assert_equal @platform, moving.reload.project
+  end
+
+  test 'changing project and keeping the status warns over a card limit there' do
+    other = Project.create!(name: 'Other', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    status_named(@triage, 'Fixing').update!(card_limit: 1)
+    card(project: other)
+
+    result = relocate(card, project: other)
+
+    assert_predicate result, :ok?
+    assert_equal [:over_limit], result.warnings.map(&:first)
+  end
 end

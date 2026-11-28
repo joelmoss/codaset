@@ -264,6 +264,17 @@ class Card < ApplicationRecord
     end
   end
 
+  # A person's move into another workflow's status (Card::Relocate): written without the graph,
+  # which only knows the card's current workflow — the command has already judged it on the
+  # status's entry rules — but closing on arrival exactly as `transition_to!` does, because it is
+  # still somebody's choice to put the card there.
+  def arrive!(to_state, metadata: {})
+    transaction do
+      record_transition!(to_state, metadata:)
+        .tap { close_on_arrival(by_id: metadata[:actor_id] || Current.user&.id) }
+    end
+  end
+
   private
 
     def starting_workflow_is_available

@@ -13,8 +13,13 @@
 # A closed card may change project when it keeps its status, but not workflow: a closed card holds
 # its status (Card#closed_card_cannot_move), and reopening it first is the honest way round.
 #
-# An arrival from another workflow is written with `record_transition!`, because Stateful's graph
-# only knows the card's current workflow; the rules above are what a person's move answers to.
+# Keeping its status while changing project is still an arrival in the destination project: an
+# open card answers to the status's entry rules and to its card limit there, which counts one
+# project's cards. A closed card is on no board, so neither has anything to say about it.
+#
+# An arrival from another workflow is written with Card#arrive!, because Stateful's graph only
+# knows the card's current workflow; the rules above are what a person's move answers to. It is
+# still a person's move, so a status that closes the cards arriving in it closes this one.
 class Card::Relocate < Card::Command
   prop :project, _Nilable(::Project)
   prop :status, _Nilable(::Status), default: nil
@@ -28,20 +33,34 @@ class Card::Relocate < Card::Command
     workflows = @project ? @project.workflows.active : @card.organisation.workflows.active
     if @status.nil?
       refuse!(:workflow_needed) if !workflows.exists?(id: @card.workflow.id)
-    else
-      refuse!(:workflow_not_used) if !workflows.exists?(id: @status.workflow_id)
-      move_to_status
+    elsif !workflows.exists?(id: @status.workflow_id)
+      refuse!(:workflow_not_used)
     end
 
-    @card.update!(project: @project) if @card.project_id != @project&.id
+    if @status.nil? || @status.id == @card.current_state
+      keep_status
+    else
+      move_to_status
+    end
     @card
   end
 
   private
 
-    def move_to_status
-      return if @status.id == @card.current_state
+    # Only the project changes, if it does — an arrival in the destination project at the card's
+    # own status.
+    def keep_status
+      return if @card.project_id == @project&.id
 
+      if !@card.closed?
+        @status = @card.status
+        adopt(Workflow::Rules.new(@card.workflow, actor: @actor)
+                .check_entry(@card, @status, occupancy:))
+      end
+      @card.update!(project: @project)
+    end
+
+    def move_to_status
       rules = Workflow::Rules.new(@status.workflow, actor: @actor)
       metadata = { **@metadata, actor_id: @actor.id }
       if @status.workflow_id == @card.workflow.id
@@ -51,8 +70,9 @@ class Card::Relocate < Card::Command
       else
         adopt(rules.check_entry(@card, @status, occupancy: occupancy))
         @card.update!(board_position: last_position)
-        @card.record_transition!(@status.id, metadata: metadata.merge(source: 'relocate'))
+        @card.arrive!(@status.id, metadata: metadata.merge(source: 'relocate'))
       end
+      @card.update!(project: @project) if @card.project_id != @project&.id
     end
 
     def adopt(result)
