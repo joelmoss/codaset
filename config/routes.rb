@@ -77,8 +77,11 @@ Rails.application.routes.draw do
     end
 
     # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
-    resources :workflows, only: %i[index show] do
+    # `create` is New workflow: a blank one, in the organisation picked.
+    resources :workflows, only: %i[index show create] do
       resources :edits, only: :create, controller: 'workflow_edits'
+      # An independent copy, in the same organisation.
+      resource :duplicate, only: :create, controller: 'workflow_duplicates'
       # Archiving moves its cards to another workflow first, with a preview.
       resource :archive, only: %i[new create], controller: 'workflow_archives'
       # An update offered to a linked copy, previewed; accepting it is an edit like any other.

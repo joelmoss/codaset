@@ -107,7 +107,7 @@ class Workflow::Update
       live.to_h do |source|
         status = existing[source.id] || @copy.statuses.build(source_id: source.id)
         status.assign_attributes(
-          **source.slice(*Workflows::LinkCopy::STATUS_ATTRIBUTES).symbolize_keys,
+          **source.slice(*Workflows::CopiesParts::STATUS_ATTRIBUTES).symbolize_keys,
           stage: stages[source.stage_id],
           closes_with_outcome: outcomes[source.closes_with_outcome_id]
         )

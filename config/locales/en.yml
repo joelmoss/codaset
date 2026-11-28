@@ -96,6 +96,8 @@ en:
     workflows:
       archived: "%{workflow} archived."
       linked: "%{workflow} linked into %{organisation}."
+      created: "%{workflow} created. Shape it here."
+      duplicated: "%{workflow} duplicated."
       up_to_date: "There's no update waiting for this workflow."
     organisations:
       create:
@@ -167,6 +169,9 @@ en:
     new_status: "New status"
     new_stage: "New stage"
     new_outcome: "New outcome"
+    new_name: "New workflow"
+    blank_outcome: "Done"
+    duplicate_name: "%{name} copy"
     update_read_only: "Only an admin of this organisation can accept an update or detach the workflow."
     read_only: "Only an admin of this organisation can change this workflow and who holds its roles."
 
@@ -245,6 +250,8 @@ en:
     rename_workflow: "renamed the workflow from %{from} to %{to}"
     link_copy: "linked a copy of %{source} from %{organisation}"
     sync_template: "updated the template from Codaset's definition of %{template}"
+    create_workflow: "created the workflow"
+    duplicate_workflow: "duplicated %{source}"
     detach: "detached it from %{source}"
     accept_update:
       zero: "accepted version %{version} of %{source}"

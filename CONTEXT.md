@@ -91,6 +91,10 @@ Returning a Waiting card to the In progress status it was paused from.
 Ending a linked copy's link to its source, after which it is an ordinary workflow its organisation
 can edit freely.
 
+**Duplicate**:
+An independent copy of a workflow, in the same organisation. Unlike a linked copy it records no
+source, so nothing is offered to it, and it can be edited freely.
+
 **Sharing**:
 Who may make a linked copy of a workflow: nobody outside its organisation (private), the
 organisations its members belong to, or anyone (public).

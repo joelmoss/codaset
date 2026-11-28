@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # The workflow editor (ADR 0004): a workflow's flow diagram, statuses, stages and outcomes, and its
-# history. Edits go to WorkflowEditsController as commands; this only reads. Every member of the
-# organisation can see it; only those who manage its workflows get working controls.
+# history. Edits go to WorkflowEditsController as commands; this only reads, but for New workflow.
+# Every member of the organisation can see it; only those who manage its workflows get working
+# controls.
 #
 # Synced like the board: the page listens to its organisation's board stream, which every workflow
 # edit signals, so two people editing one workflow see each other's changes, and the editor's own
@@ -16,8 +17,9 @@ class WorkflowsController < ApplicationController
 
   def index
     @workflows = workflows.active.includes(:organisation, source: :organisation).order(:name)
-    @managed = @workflows.map(&:organisation).uniq
-                         .select { it.manages_workflows?(Current.user) }.to_set(&:id)
+    @creatable = Current.user.organisations.order(:personal, :name)
+                        .select { it.manages_workflows?(Current.user) }
+    @managed = @creatable.to_set(&:id)
   end
 
   def show
@@ -36,6 +38,20 @@ class WorkflowsController < ApplicationController
     @manageable = @workflow.organisation.manages_workflows?(Current.user)
     @members = @workflow.organisation.members.order(:email_address).to_a
     @holders = role_holders
+  end
+
+  # New workflow: a blank one in the organisation picked (Workflows::CreateWorkflow), opened in the
+  # editor to shape.
+  def create
+    organisation = Current.user.organisations.find(params[:organisation_id])
+    result = Workflows::CreateWorkflow.call(organisation:, actor: Current.user)
+    if result.refused?
+      redirect_to workflows_path, alert: result.message, status: :see_other
+    else
+      redirect_to workflow_path(result.value), status: :see_other,
+                                               notice: t('flash.workflows.created',
+                                                         workflow: result.value.name)
+    end
   end
 
   private

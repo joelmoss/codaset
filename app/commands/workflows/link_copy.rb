@@ -15,14 +15,12 @@ module Workflows
   # finds it again whatever it has been renamed to. Who holds the roles is not copied: that is
   # each organisation's own business.
   class LinkCopy < ApplicationCommand
+    include CopiesParts
+
     prop :workflow, ::Workflow
     prop :organisation, ::Organisation
     prop :actor, _Nilable(::User)
     prop :organisation_default, _Boolean, default: false
-
-    # What a status carries into a copy, and what an update brings level (Workflow::Update).
-    STATUS_ATTRIBUTES = %i[name category colour position final requires_assignee card_limit
-                           card_limit_blocks].freeze
 
     private
 
@@ -49,39 +47,12 @@ module Workflows
           source_id: @linked ? @workflow.source_id : @workflow.id,
           source_version: @linked ? @workflow.source_version : @workflow.version
         )
-        copy_parts(copy)
+        copy_parts(@workflow, copy, source_id_of: method(:source_id_of))
         copy
       end
 
       # The part of the source a copied part stands for: the original source's, through a linked
       # copy.
       def source_id_of(part) = @linked ? part.source_id : part.id
-
-      def copy_parts(copy)
-        stages = copy_each(@workflow.stages, copy.stages, :name, :position)
-        outcomes = copy_each(@workflow.outcomes.active, copy.outcomes, :name, :success, :position)
-        roles = copy_each(@workflow.roles.active, copy.roles, :name, :position)
-        statuses = @workflow.statuses.active.includes(:roles).to_h do |status|
-          [status.id, copy.statuses.create!(
-            **status.slice(*STATUS_ATTRIBUTES).symbolize_keys,
-            source_id: source_id_of(status), stage: stages[status.stage_id],
-            closes_with_outcome: outcomes[status.closes_with_outcome_id],
-            roles: status.roles.filter_map { roles[it.id] }
-          )]
-        end
-        @workflow.allowed_moves.each do |move|
-          from = statuses[move.from_status_id]
-          to = statuses[move.to_status_id]
-          copy.allowed_moves.create!(from_status: from, to_status: to) if from && to
-        end
-      end
-
-      # `{ original id => copied part }`
-      def copy_each(parts, into, *attributes)
-        parts.to_h do |part|
-          [part.id, into.create!(**part.slice(*attributes).symbolize_keys,
-                                 source_id: source_id_of(part))]
-        end
-      end
   end
 end
