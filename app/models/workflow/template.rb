@@ -17,11 +17,11 @@
 # those moves, naming a status by "Stage/Name" or its name.
 #
 # Changing a definition here changes no workflow by itself: `sync!` (`bin/rails
-# workflows:sync_templates`, run on every deploy and by the seeds) applies each definition to its
-# template workflow as a new version, which every linked copy is then offered. The template's parts
-# are matched to the definition by name ("Stage/Name" for a status) and updated in place, so they
-# keep the ids their copies' parts point at; renaming one here reads as removing it and adding
-# another.
+# workflows:sync_templates`, which every deploy must run, as the seeds do — see CLAUDE.md) applies
+# each definition to its template workflow as a new version, which every linked copy is then
+# offered. The template's parts are matched to the definition by name ("Stage/Name" for a status)
+# and updated in place, so they keep the ids their copies' parts point at; renaming one here reads
+# as removing it and adding another.
 Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outcomes, :edges) do
   def self.fetch(key) = Workflow::Template::ALL.fetch(key.to_sym)
 

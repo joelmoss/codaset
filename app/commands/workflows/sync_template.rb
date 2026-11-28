@@ -3,7 +3,7 @@
 module Workflows
   # Brings one of Codaset's template workflows level with its definition in Workflow::Template, as
   # one new version that every linked copy of it is then offered (ADR 0004). Run by Codaset itself
-  # (a nil actor) through `Workflow::Template.sync!`, on every deploy.
+  # (a nil actor) through `Workflow::Template.sync!`, which every deploy must run (see CLAUDE.md).
   #
   # Refuses with `:unchanged` when the workflow already is what the definition builds, so a deploy
   # that changed no definition records nothing and offers nothing.

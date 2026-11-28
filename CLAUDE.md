@@ -66,9 +66,9 @@ definition in `Workflow::Template` changes no workflow by itself: the task appli
 to Codaset's template workflow as a new version, which every organisation's linked copy is then
 offered, and does nothing when they already match, so it is safe to run on every deploy.
 `bin/docker-entrypoint` runs it after `db:prepare`, and the seeds run it. Production deploys
-through Hatchbox (CI's `deploy` job), whose release commands live in the Hatchbox app settings, not
-in this repo — the task must be added there after `db:migrate`; `.hatchbox/pre-build` runs before
-migrations, so it cannot go there.
+through Hatchbox (CI's `deploy` job calls its webhook), and this repo holds no release step for it
+— only `.hatchbox/pre-build`, which installs JS dependencies before the build — so the task has
+to be added on the Hatchbox side, to run after migrations.
 
 ## Health Stack
 

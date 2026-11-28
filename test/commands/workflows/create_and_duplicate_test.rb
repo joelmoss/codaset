@@ -26,7 +26,7 @@ class Workflows::CreateAndDuplicateTest < ActiveSupport::TestCase
                  workflow.outcomes.map { [it.name, it.success] })
     assert_predicate workflow, :free?
     assert_predicate workflow, :sharing_private?
-    assert_equal ['created the workflow'], workflow.events.map(&:description)
+    assert_equal [I18n.t('workflow_events.create_workflow')], workflow.events.map(&:description)
     assert_equal @joel, workflow.events.first.actor
   end
 
@@ -56,7 +56,8 @@ class Workflows::CreateAndDuplicateTest < ActiveSupport::TestCase
     assert_equal ['Legal'], copy.statuses.find_by!(name: 'Scheduled').roles.map(&:name)
     assert_empty RoleHolder.where(role: copy.roles)
     assert(copy.statuses.all? { it.source_id.nil? })
-    assert_equal ["duplicated #{editorial.name}"], copy.events.map(&:description)
+    assert_equal [I18n.t('workflow_events.duplicate_workflow', source: editorial.name)],
+                 copy.events.map(&:description)
   end
 
   test 'a duplicate is editable, and editing it leaves the original alone' do

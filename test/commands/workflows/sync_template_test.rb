@@ -27,7 +27,7 @@ class Workflows::SyncTemplateTest < ActiveSupport::TestCase
 
     assert_equal 5, ready.reload.card_limit
     assert_predicate @copy.reload, :update_offered?
-    assert_equal ["updated the template from Codaset's definition of #{@definition.name}"],
+    assert_equal [I18n.t('workflow_events.sync_template', template: @definition.name)],
                  Workflow::Update.new(@copy).changes.map(&:description)
 
     Workflows::AcceptUpdate.call(workflow: @copy, actor: nil, version: @template.reload.version)
@@ -58,6 +58,28 @@ class Workflows::SyncTemplateTest < ActiveSupport::TestCase
 
     Workflow::Template.sync!
     assert_equal Workflow::Template.keys.index_with(:unchanged), Workflow::Template.sync!
+  end
+
+  test 'stages, roles and allowed moves sync too, once' do
+    editorial = Workflow::Template.fetch(:editorial)
+    statuses = editorial.statuses.map do |status|
+      status[:name] == 'Editing' ? status.merge(stage: 'Write', roles: ['Editor']) : status
+    end
+    moved = ->(ref) { ref == 'Edit/Editing' ? 'Write/Editing' : ref }
+    edges = editorial.edges.to_h { |from, tos| [moved.call(from), tos.map(&moved)] }
+    edges['Pitches'] += ['Write/Editing']
+    changed = editorial.with(stages: %w[Write Edit Publish Archive], statuses:, edges:)
+    editorial.workflow
+
+    assert_equal({ editorial: :updated }, Workflow::Template.sync!([changed]))
+    assert_equal({ editorial: :unchanged }, Workflow::Template.sync!([changed]))
+    workflow = editorial.workflow
+    assert_equal %w[Write Edit Publish Archive], workflow.stages.map(&:name)
+    assert_equal %w[Editor Legal], workflow.roles.active.in_order.map(&:name)
+    assert_equal 'Write', workflow.statuses.active.find_by!(name: 'Editing').stage.name
+
+    assert_equal({ editorial: :updated }, Workflow::Template.sync!([editorial]))
+    assert_equal %w[Legal], workflow.roles.active.map(&:name)
   end
 
   test 'a template not built yet is created' do

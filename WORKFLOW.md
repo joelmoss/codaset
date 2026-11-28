@@ -133,7 +133,13 @@ detaching ends the link, after which the copy edits freely.
 A copy of a linked copy links to the original source. A linked copy keeps working if its source is
 archived, made private or deleted, and stops being offered updates. **Templates** are public
 workflows Codaset owns, used the same way. A personal organisation starts with Simple to-do, and a
-new organisation picks a template from the gallery.
+new organisation picks a template from the gallery. A template's definition lives in code; each
+deploy runs `bin/rails workflows:sync_templates`, which applies a changed definition as a new
+version that every linked copy is offered.
+
+**New workflow** makes a blank one — a status per category and one success outcome — and
+**Duplicate** makes an independent copy of a workflow in its own organisation, with no source and
+no role holders.
 
 ## Undo and history
 
