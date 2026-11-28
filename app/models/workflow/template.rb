@@ -1,39 +1,68 @@
 # frozen_string_literal: true
 
 # The built-in workflow definitions, taken from the nine the prototype on the
-# `prototype/customisable-workflows` branch tested the model against. Until the gallery exists
-# (slice 7), Codaset seeds new organisations: Simple to-do for a personal organisation and Team
-# kanban for any other. The development seeds and the editor's flow diagram use the rest.
+# `prototype/customisable-workflows` branch tested the model against (its TEMPLATES).
 #
-# Plain data rather than rows. The prototype's card limits, entry rules and restricted movement are
-# left out on purpose: they arrive with their own schema, and a definition that named them would
-# promise behaviour nothing delivers yet.
+# A template is a public workflow Codaset owns (ADR 0004): `workflow` finds or builds it in
+# Codaset's organisation, and every organisation uses it through a linked copy, so an improvement
+# made to it is offered to everyone using it. A personal organisation starts on Simple to-do; a new
+# organisation picks one from the gallery, Team kanban preselected. `create_for!` builds a plain,
+# unlinked workflow from a definition, which the development seeds and tests use.
 #
 # A status is a hash: `name` and `category`, and optionally `colour` (the category's default when
-# absent), `stage` (by name) and `closes` (the name of the outcome that closes arriving cards).
-# Board order is the order listed. The last Done status is final, as in the prototype. Outcomes are
-# `[name, success]`.
-Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outcomes) do
-  def self.fetch(key) = Workflow::Template::ALL.fetch(key)
+# absent), `stage` (by name), `closes` (the name of the outcome that closes arriving cards),
+# `limit` (a card limit that warns), `assignee` (needs an assignee first) and `roles` (the only
+# roles that may move cards in). Board order is the order listed. The last Done status is final, as
+# in the prototype. Outcomes are `[name, success]`. `edges`, when present, restricts movement to
+# those moves, naming a status by "Stage/Name" or its name.
+Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outcomes, :edges) do
+  def self.fetch(key) = Workflow::Template::ALL.fetch(key.to_sym)
 
-  def create_for!(organisation:, organisation_default: false)
+  # The template keys, in gallery order.
+  def self.keys = Workflow::Template::ALL.keys
+
+  def initialize(edges: nil, **) = super
+
+  # The public workflow in Codaset's organisation that organisations link to for this template.
+  def workflow
+    Workflow.find_by(template_key: key) ||
+      create_for!(organisation: Organisation.codaset, template_key: key, sharing: :public)
+  rescue ActiveRecord::RecordNotUnique
+    Workflow.find_by!(template_key: key)
+  end
+
+  def create_for!(organisation:, organisation_default: false, **attributes)
     Workflow.transaction do
-      workflow = Workflow.create!(organisation:, name:, organisation_default:)
+      workflow = Workflow.create!(organisation:, name:, organisation_default:,
+                                  movement: edges ? :restricted : :free, **attributes)
       stages_by_name = stages.each_with_index.to_h do |stage, index|
         [stage, workflow.stages.create!(name: stage, position: index + 1)]
       end
       outcomes_by_name = outcomes.each_with_index.to_h do |(outcome, success), index|
         [outcome, workflow.outcomes.create!(name: outcome, success:, position: index + 1)]
       end
+      roles_by_name = statuses.flat_map { it[:roles] || [] }.uniq.each_with_index
+                              .to_h do |role, index|
+        [role, workflow.roles.create!(name: role, position: index + 1)]
+      end
       final = statuses.rindex { it[:category] == :done }
-      statuses.each_with_index do |status, index|
+      by_ref = statuses.each_with_index.to_h do |status, index|
         category = status.fetch(:category)
-        workflow.statuses.create!(
+        created = workflow.statuses.create!(
           name: status.fetch(:name), category:, position: index + 1, final: index == final,
           colour: status[:colour] || Status::DEFAULT_COLOURS.fetch(category),
-          stage: stages_by_name[status[:stage]],
-          closes_with_outcome: status[:closes] && outcomes_by_name.fetch(status[:closes])
+          stage: stages_by_name[status[:stage]], card_limit: status[:limit],
+          requires_assignee: status[:assignee] || false,
+          closes_with_outcome: status[:closes] && outcomes_by_name.fetch(status[:closes]),
+          roles: (status[:roles] || []).map { roles_by_name.fetch(it) }
         )
+        [[status[:stage], status[:name]].compact.join('/'), created]
+      end
+      edges&.each do |from, tos|
+        tos.each do |to|
+          workflow.allowed_moves.create!(from_status: by_ref.fetch(from),
+                                         to_status: by_ref.fetch(to))
+        end
       end
       workflow
     end
@@ -50,11 +79,11 @@ Workflow::Template::ALL = [
   ),
   Workflow::Template.new(
     key: :team_kanban, name: 'Team kanban', stages: [],
-    blurb: 'Pull work across a board, from backlog to done.',
+    blurb: 'Pull work across a board, with limits on the busy columns.',
     statuses: [{ name: 'Backlog', category: :not_started, colour: 'grey' },
                { name: 'Ready', category: :not_started },
-               { name: 'In progress', category: :in_progress },
-               { name: 'Review', category: :in_progress, colour: 'teal' },
+               { name: 'In progress', category: :in_progress, limit: 3 },
+               { name: 'Review', category: :in_progress, colour: 'teal', limit: 2 },
                { name: 'Done', category: :done }],
     outcomes: [['Shipped', true], ["Won't do", false], ['Duplicate', false]]
   ),
@@ -77,7 +106,7 @@ Workflow::Template::ALL = [
     blurb: 'One status per step, from triage to release.',
     statuses: [{ name: 'Triage', category: :triage },
                { name: 'Backlog', category: :not_started },
-               { name: 'In progress', category: :in_progress },
+               { name: 'In progress', category: :in_progress, assignee: true },
                { name: 'In review', category: :in_progress, colour: 'teal' },
                { name: 'QA', category: :in_progress, colour: 'pink' },
                { name: 'Released', category: :done }],
@@ -87,7 +116,7 @@ Workflow::Template::ALL = [
     key: :support, name: 'Support desk', stages: [],
     blurb: 'Tickets, with two kinds of waiting.',
     statuses: [{ name: 'New', category: :triage },
-               { name: 'Open', category: :in_progress },
+               { name: 'Open', category: :in_progress, assignee: true },
                { name: 'Waiting on customer', category: :waiting },
                { name: 'Waiting on vendor', category: :waiting, colour: 'slate' },
                { name: 'Resolved', category: :done }],
@@ -106,35 +135,45 @@ Workflow::Template::ALL = [
   ),
   Workflow::Template.new(
     key: :hiring, name: 'Hiring', stages: [],
-    blurb: 'Candidates through interviews to an offer.',
+    blurb: 'Candidates through interviews. Only hiring managers make offers.',
     statuses: [{ name: 'Applied', category: :triage },
                { name: 'Phone screen', category: :in_progress, colour: 'teal' },
                { name: 'Portfolio review', category: :in_progress, colour: 'blue' },
                { name: 'Final interview', category: :in_progress },
-               { name: 'Offer', category: :in_progress, colour: 'pink' },
+               { name: 'Offer', category: :in_progress, colour: 'pink', roles: ['Hiring manager'] },
                { name: 'Hired', category: :done, closes: 'Hired' }],
     outcomes: [['Hired', true], ['Rejected', false], ['Withdrew', false]]
   ),
   Workflow::Template.new(
     key: :editorial, name: 'Editorial', stages: %w[Write Edit Publish],
-    blurb: 'Stories through writing, editing and a legal check.',
+    blurb: 'Stories through writing, editing and a legal check, in a fixed order.',
     statuses: [{ name: 'Pitches', category: :triage },
                { name: 'Commissioned', category: :not_started, stage: 'Write' },
                { name: 'Drafting', category: :in_progress, stage: 'Write' },
                { name: 'Editing', category: :in_progress, stage: 'Edit', colour: 'teal' },
                { name: 'Legal review', category: :in_progress, stage: 'Edit', colour: 'orange' },
-               { name: 'Scheduled', category: :in_progress, stage: 'Publish', colour: 'blue' },
+               { name: 'Scheduled', category: :in_progress, stage: 'Publish', colour: 'blue',
+                 roles: ['Legal'] },
                { name: 'Published', category: :done, stage: 'Publish', closes: 'Published' }],
+    edges: { 'Pitches' => ['Write/Commissioned'],
+             'Write/Commissioned' => ['Write/Drafting', 'Pitches'],
+             'Write/Drafting' => ['Edit/Editing', 'Write/Commissioned'],
+             'Edit/Editing' => ['Edit/Legal review', 'Write/Drafting'],
+             'Edit/Legal review' => ['Publish/Scheduled', 'Edit/Editing'],
+             'Publish/Scheduled' => ['Publish/Published', 'Edit/Legal review'] },
     outcomes: [['Published', true], ['Spiked', false]]
   ),
   Workflow::Template.new(
     key: :approval, name: 'Approval gate', stages: [],
-    blurb: 'Requests wait for sign-off before anyone acts on them.',
+    blurb: 'Requests need an approver’s sign-off before anyone acts on them.',
     statuses: [{ name: 'Requested', category: :triage },
                { name: 'Awaiting approval', category: :not_started, colour: 'purple' },
-               { name: 'Approved', category: :not_started, colour: 'teal' },
+               { name: 'Approved', category: :not_started, colour: 'teal', roles: ['Approver'] },
                { name: 'Ordered', category: :in_progress },
                { name: 'Received', category: :done, closes: 'Delivered' }],
+    edges: { 'Requested' => ['Awaiting approval'],
+             'Awaiting approval' => %w[Approved Requested],
+             'Approved' => ['Ordered'], 'Ordered' => %w[Received Approved] },
     outcomes: [['Delivered', true], ['Rejected', false], ['Cancelled', false]]
   )
 ].index_by(&:key).freeze
