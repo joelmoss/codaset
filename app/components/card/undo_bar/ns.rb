@@ -5,10 +5,10 @@ module Components
   # the toast a move, relocation, close or reopen would otherwise show, so the message appears
   # once.
   #
-  # `undo` is what CardsController put in the flash: the message, and the fields Card::Undo takes
-  # to run the opposite command. The form posts them back as they are; Card::Undo checks them
-  # against the card as it is now, through the same rules, so a stale or edited form can do no
-  # more than the person could do by hand.
+  # `token` is what Card::Undo takes to run the opposite command (Card::UndoToken), and `message`
+  # what just happened. The form posts the token back as it is; Card::Undo checks it against the
+  # card as it is now, through the same rules, so a stale or edited form can do no more than the
+  # person could do by hand.
   #
   # Rendered outside the page's <sync-stream>: the move it offers to undo signals that stream, and
   # the refetch that follows has no flash to render it from, so inside it the morph would remove
@@ -23,12 +23,9 @@ module Components
 
     register_element :card_undo
 
-    # What Card::Undo takes, and so all CardsController#undo permits. A blank one is left out, which
-    # Card::Undo reads as nil: for `project_id` and `moved_project_id`, no project.
-    FIELDS = %w[action transition_id status_id reopen outcome_id project_id moved_project_id].freeze
-
     prop :card, _Nilable(::Card)
-    prop :undo, Hash, default: -> { {} }
+    prop :token, _Nilable(::Card::UndoToken), default: nil
+    prop :message, _Nilable(String), default: nil
     prop :remote, _Boolean, default: false
 
     def view_template
@@ -36,17 +33,16 @@ module Components
 
       data = @remote ? { remote: true, undone: I18n.t('flash.cards.undone') } : {}
       card_undo(class: :@base, role: 'status', data:) do
-        p(class: :@message) { @undo['message'] }
+        p(class: :@message) { @message }
         form(action: undo_card_path(@card), method: 'post', class: :@form) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          FIELDS.each do |field|
-            value = @undo[field]
-            input(type: 'hidden', name: "undo[#{field}]", value: value.to_s) if value.to_s != ''
+          @token&.to_params&.each do |field, value|
+            input(type: 'hidden', name: "undo[#{field}]", value: value.to_s)
           end
           button(type: 'submit', class: :@button,
-                 aria: { label: I18n.t('cards.panel.undo_label', message: @undo['message']) }) do
+                 aria: { label: I18n.t('cards.panel.undo_label', message: @message) }) do
             I18n.t('cards.panel.undo')
           end
         end

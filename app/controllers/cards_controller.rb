@@ -76,10 +76,11 @@ class CardsController < ApplicationController
       @resource.reload
       message = [t('flash.cards.relocated', status: @resource.status_label),
                  *result.warning_messages].join(' ')
-      flash[:undo] = { action: 'relocate', **from, message:,
-                       moved_project_id: @resource.project_id,
-                       transition_id: @resource.current_transition.id,
-                       reopen: !was_closed && @resource.closed? }.stringify_keys
+      token = Card::UndoToken.new(action: 'relocate', **from,
+                                  moved_project_id: @resource.project_id,
+                                  transition_id: @resource.current_transition.id,
+                                  reopen: !was_closed && @resource.closed?)
+      flash[:undo] = undo_flash(token, message)
       redirect_to card_path(@resource), status: :see_other
     else
       flash[:alert] = result.message
@@ -108,8 +109,8 @@ class CardsController < ApplicationController
                 else
                   t('flash.cards.moved', status: @resource.status_label)
                 end
-      [message, { action: 'move', status_id: from, reopen: closed_on_arrival,
-                  transition_id: @resource.current_transition.id }]
+      [message, Card::UndoToken.new(action: 'move', status_id: from, reopen: closed_on_arrival,
+                                    transition_id: @resource.current_transition.id)]
     end
   end
 
@@ -117,27 +118,22 @@ class CardsController < ApplicationController
     outcome = Outcome.find_by(id: params[:outcome_id])
     result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
     respond_to_command(result) do
-      [t('flash.cards.closed', outcome: outcome.name), { action: 'close' }]
+      [t('flash.cards.closed', outcome: outcome.name), Card::UndoToken.new(action: 'close')]
     end
   end
 
   def reopen
     outcome_id = @resource.outcome_id
     respond_to_command(Card::Reopen.call(card: @resource, actor: Current.user)) do
-      [t('flash.cards.reopened'), { action: 'reopen', outcome_id: }]
+      [t('flash.cards.reopened'), Card::UndoToken.new(action: 'reopen', outcome_id:)]
     end
   end
 
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
   # leaves behind is a plain notice.
   def undo
-    undo = params.expect(undo: Components::Card::UndoBar::FIELDS)
-    result = Card::Undo.call(card: @resource, actor: Current.user,
-                             action: undo[:action].to_s, transition_id: undo[:transition_id],
-                             status_id: undo[:status_id], outcome_id: undo[:outcome_id],
-                             project_id: undo[:project_id],
-                             moved_project_id: undo[:moved_project_id],
-                             reopen: ActiveModel::Type::Boolean.new.cast(undo[:reopen]) || false)
+    token = Card::UndoToken.from_params(params.expect(undo: Card::UndoToken.fields))
+    result = Card::Undo.call(card: @resource, actor: Current.user, **token.to_h)
     respond_to_command(result) { t('flash.cards.undone') }
   end
 
@@ -182,14 +178,14 @@ class CardsController < ApplicationController
         message, undo = yield
         return head :no_content if undo.nil?
 
-        return render_undo_bar(undo:, message: [message, *result.warning_messages].join(' '))
+        return render_undo_bar(undo, message: [message, *result.warning_messages].join(' '))
       end
 
       if result.ok?
         message, undo = yield
         message = [message, *result.warning_messages].join(' ')
         if undo
-          flash[:undo] = { **undo, message: }.stringify_keys
+          flash[:undo] = undo_flash(undo, message)
         else
           flash[:notice] = message
         end
@@ -199,10 +195,13 @@ class CardsController < ApplicationController
       redirect_to card_path(@resource), status: :see_other
     end
 
-    def render_undo_bar(undo:, message:)
-      undo = { **undo, message: }.stringify_keys
-      render Components::Card::UndoBar.new(card: @resource, undo:, remote: true), layout: false
+    def render_undo_bar(token, message:)
+      render Components::Card::UndoBar.new(card: @resource, token:, message:, remote: true),
+             layout: false
     end
+
+    # The token's fields and the message beside them, as the card page reads them back.
+    def undo_flash(token, message) = { **token.to_params, 'message' => message }
 
     # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.

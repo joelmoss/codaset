@@ -81,7 +81,8 @@ module Views
         undo = view_context.flash[:undo]
         return if !undo.is_a?(Hash)
 
-        render Components::Card::UndoBar.new(card: @card, undo: undo.to_h.stringify_keys)
+        render Components::Card::UndoBar.new(card: @card, token: ::Card::UndoToken.from_params(undo),
+                                             message: undo.to_h.stringify_keys['message'])
       end
 
       def render_header
