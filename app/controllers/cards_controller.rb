@@ -21,6 +21,7 @@ class CardsController < ApplicationController
   def index
     @projects = selectable_projects
     @project = resolve_board_project
+    return head(:not_found) if sync_fragment? && !refetched_board_resolved?
     return render_project_picker if @project.nil?
 
     session[:board_project_id] = @project.id
@@ -214,6 +215,16 @@ class CardsController < ApplicationController
     end
 
     def find_selectable(id) = id.presence && selectable_projects.find { it.id == id }
+
+    # A refetch is a rendered board asking for itself again, so only the board it asked for will
+    # do. The picker is not a fragment the client can morph, and the full page's fallbacks would
+    # hand a tab left open on a deleted project somebody else's board. Anything else is a 404,
+    # which the <sync-stream> client shows as "gone".
+    def refetched_board_resolved?
+      return false if @project.nil?
+
+      params[:project_id].blank? || @project.id == params[:project_id]
+    end
 
     def render_project_picker = render_plex_view(action: 'choose_project')
 

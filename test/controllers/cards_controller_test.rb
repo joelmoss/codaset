@@ -466,6 +466,28 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'Which board?', response.body
   end
 
+  # A refetch is a board asking for its own fragment back. When its project has gone, or the viewer
+  # lost access to it, the picker is not a fragment the client can morph — and the stale page has to
+  # learn its board is gone rather than be handed something else.
+  test 'a sync refetch for a project the viewer cannot see is a 404, not the picker' do
+    Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    Project.create!(name: 'Gemini', organisation: organisations(:acme))
+
+    get cards_path(project_id: SecureRandom.uuid, sync_fragment: 1)
+
+    assert_response :not_found
+  end
+
+  # The full page falls back to the viewer's only project; a refetch must not, or a tab left open
+  # on a deleted board would quietly morph into a different project's board.
+  test 'a sync refetch for a vanished project does not fall back to another board' do
+    in_project('Somebody else', todo, board_project)
+
+    get cards_path(project_id: SecureRandom.uuid, sync_fragment: 1)
+
+    assert_response :not_found
+  end
+
   test 'the picker offers every project in the viewer organisations, and marks the current one' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
     Project.create!(name: 'Gemini', organisation: organisations(:acme))
