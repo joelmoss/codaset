@@ -27,6 +27,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--space) / 2);
+  margin: 0;
   padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
 
   & + & {
