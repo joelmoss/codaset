@@ -22,6 +22,11 @@ class CardsController < ApplicationController
   # after somebody removed it) falls back to the default rather than failing.
   def index
     return load_organisation_board if organisation_board?
+    # A refetch of an organisation-wide board whose workflow was archived, or of a project board
+    # whose project stopped using the workflow on screen, answers 404 like any other board that no
+    # longer exists, rather than morphing another board's columns in under the old heading. A full
+    # page load falls back to the project's default instead.
+    return head(:not_found) if sync_fragment? && params[:across] == 'organisation'
 
     @projects = selectable_projects
     @project = resolve_board_project
@@ -30,7 +35,10 @@ class CardsController < ApplicationController
 
     session[:board_project_id] = @project.id
     @workflows = @project.workflows.active.order(:name).to_a
-    @workflow = @workflows.find { it.id == params[:workflow_id] } || @project.default_workflow
+    @workflow = @workflows.find { it.id == params[:workflow_id] }
+    return head(:not_found) if @workflow.nil? && sync_fragment? && params[:workflow_id].present?
+
+    @workflow ||= @project.default_workflow
     @kanban_columns = kanban_columns_for(@workflow)
     @rules = Workflow::Rules.new(@workflow, actor: Current.user)
   end
@@ -62,7 +70,17 @@ class CardsController < ApplicationController
     project = params[:project_id].presence &&
               Project.find_by(id: params[:project_id], organisation_id: @resource.organisation_id)
     status = params[:status_id].presence && Status.active.find_by(id: params[:status_id])
-    result = Card::Relocate.call(card: @resource, actor: Current.user, project:, status:)
+    # A project or status that was named but is not there is a refusal, never "no project" or
+    # "keep its status" — that would quietly detach the card from its project.
+    result = if params[:project_id].present? && project.nil?
+               ApplicationCommand::Result.new(reason: :project_missing, interpolations: {},
+                                              warnings: [], value: nil)
+             elsif params[:status_id].present? && status.nil?
+               ApplicationCommand::Result.new(reason: :status_missing, interpolations: {},
+                                              warnings: [], value: nil)
+             else
+               Card::Relocate.call(card: @resource, actor: Current.user, project:, status:)
+             end
     if result.ok?
       flash[:notice] = [t('flash.cards.relocated', status: @resource.reload.status_label),
                         *result.warning_messages].join(' ')

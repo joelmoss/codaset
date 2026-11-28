@@ -27,8 +27,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--space) / 2);
+  min-height: 3rem;
   margin: 0;
-  padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
+  padding: calc(var(--space) / 3) calc(var(--space) / 1.5);
 
   & + & {
     border-top: 1px solid var(--line-1);
@@ -54,6 +55,10 @@
 
 .inline_form {
   display: inline;
+
+  & button {
+    margin: 0;
+  }
 }
 
 .add {

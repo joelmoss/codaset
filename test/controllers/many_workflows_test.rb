@@ -45,12 +45,22 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_select 'article', text: /Ship the API/
   end
 
-  test 'a workflow the project does not use falls back to its default rather than failing' do
-    get cards_path(project_id: @platform.id, workflow_id: workflows(:acme_editorial).id,
-                   sync_fragment: 1)
+  test 'a workflow the project does not use falls back to its default on a page load' do
+    get cards_path(project_id: @platform.id, workflow_id: workflows(:acme_editorial).id)
 
     assert_response :success
     assert_equal ['New', 'Confirmed', 'Fixing', 'Waiting on reporter', 'Fixed'], column_titles
+  end
+
+  # Not another board's columns morphed in under the old heading.
+  test 'a refetch of a board that no longer exists answers 404' do
+    get cards_path(project_id: @platform.id, workflow_id: workflows(:acme_editorial).id,
+                   sync_fragment: 1)
+    assert_response :not_found
+
+    @delivery.update!(archived_at: Time.current)
+    get cards_path(workflow_id: @delivery.id, across: 'organisation', sync_fragment: 1)
+    assert_response :not_found
   end
 
   test 'the organisation-wide board shows every project on the workflow, counts and no limits' do
@@ -152,6 +162,16 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to relocation_card_path(fixing, project_id: elsewhere.id)
     assert_equal I18n.t('commands.refused.workflow_needed'), flash[:alert]
+  end
+
+  test 'a project that is named but not there is refused, never read as no project' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    globex = Project.create!(name: 'Globex', organisation: organisations(:globex))
+
+    patch relocate_card_path(fixing), params: { project_id: globex.id }
+
+    assert_equal I18n.t('commands.refused.project_missing'), flash[:alert]
+    assert_equal @platform, fixing.reload.project
   end
 
   test 'the card form no longer changes a card project; the move page does' do
