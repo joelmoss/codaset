@@ -61,6 +61,15 @@ a missing browser build fails on the first `visit`.
 Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
 `/demo` in development only.
 
+**Every deploy must run `bin/rails workflows:sync_templates`, after migrations.** Editing a
+definition in `Workflow::Template` changes no workflow by itself: the task applies each definition
+to Codaset's template workflow as a new version, which every organisation's linked copy is then
+offered, and does nothing when they already match, so it is safe to run on every deploy.
+`bin/docker-entrypoint` runs it after `db:prepare`, and the seeds run it. Production deploys
+through Hatchbox (CI's `deploy` job), whose release commands live in the Hatchbox app settings, not
+in this repo — the task must be added there after `db:migrate`; `.hatchbox/pre-build` runs before
+migrations, so it cannot go there.
+
 ## Health Stack
 
 - lint: bin/rubocop

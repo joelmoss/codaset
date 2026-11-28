@@ -231,6 +231,7 @@ en:
       not_linked: "This workflow isn't a linked copy."
       no_update: "There's no update to accept."
       update_moved_on: "Its source has changed again since you looked. Review the latest update."
+      unchanged: "The template already matches its definition."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       status_admits_anybody: "%{status} now lets anybody move cards in."
@@ -243,6 +244,7 @@ en:
   workflow_events:
     rename_workflow: "renamed the workflow from %{from} to %{to}"
     link_copy: "linked a copy of %{source} from %{organisation}"
+    sync_template: "updated the template from Codaset's definition of %{template}"
     detach: "detached it from %{source}"
     accept_update:
       zero: "accepted version %{version} of %{source}"

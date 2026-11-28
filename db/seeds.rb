@@ -20,6 +20,12 @@
 # Seeded RNG keeps the generated spread reproducible across runs and machines.
 rng = Random.new(20_240_527)
 
+# --- Templates ------------------------------------------------------------------------------------
+
+# Codaset's template workflows, level with their definitions in Workflow::Template, before anything
+# links to them. Every deploy runs the same sync (`bin/rails workflows:sync_templates`).
+Workflow::Template.sync!
+
 # --- People ---------------------------------------------------------------------------------------
 
 # Who to sign in as. Auth is passwordless, so any of these gets you in: enter the address at

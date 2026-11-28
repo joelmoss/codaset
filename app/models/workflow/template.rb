@@ -15,6 +15,13 @@
 # roles that may move cards in). Board order is the order listed. The last Done status is final, as
 # in the prototype. Outcomes are `[name, success]`. `edges`, when present, restricts movement to
 # those moves, naming a status by "Stage/Name" or its name.
+#
+# Changing a definition here changes no workflow by itself: `sync!` (`bin/rails
+# workflows:sync_templates`, run on every deploy and by the seeds) applies each definition to its
+# template workflow as a new version, which every linked copy is then offered. The template's parts
+# are matched to the definition by name ("Stage/Name" for a status) and updated in place, so they
+# keep the ids their copies' parts point at; renaming one here reads as removing it and adding
+# another.
 Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outcomes, :edges) do
   def self.fetch(key) = Workflow::Template::ALL.fetch(key.to_sym)
 
@@ -22,6 +29,67 @@ Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outco
   def self.keys = Workflow::Template::ALL.keys
 
   def initialize(edges: nil, **) = super
+
+  # Brings each template workflow level with its definition (Workflows::SyncTemplate), building
+  # one that does not exist yet. Answers `{ key => :created | :updated | :unchanged }`.
+  def self.sync!(templates = Workflow::Template::ALL.values)
+    templates.to_h do |template|
+      workflow = Workflow.find_by(template_key: template.key)
+      next [template.key, :created] if workflow.nil? && template.workflow
+
+      result = Workflows::SyncTemplate.call(workflow:, actor: nil, template:)
+      raise "#{template.key}: #{result.message}" if result.refused? && result.reason != :unchanged
+
+      [template.key, result.ok? ? :updated : :unchanged]
+    end
+  end
+
+  # How a definition names a status: "Stage/Name" in a stage, else its name.
+  def self.ref(stage, name) = [stage, name].compact.join('/')
+
+  # A workflow, read as `#definition` describes one: its live parts only, in order.
+  def self.definition_of(workflow)
+    statuses = workflow.statuses.active.in_board_order
+                       .includes(:stage, :closes_with_outcome, :roles).to_a
+    refs = statuses.to_h { [it.id, ref(it.stage&.name, it.name)] }
+    {
+      name: workflow.name, movement: workflow.movement, stages: workflow.stages.map(&:name),
+      outcomes: workflow.outcomes.active.in_order.map { [it.name, it.success] },
+      roles: workflow.roles.active.in_order.map(&:name),
+      statuses: statuses.map do |status|
+        [refs[status.id], status.category, status.colour, status.final, status.card_limit,
+         status.card_limit_blocks, status.requires_assignee, status.closes_with_outcome&.name,
+         status.roles.reject(&:archived_at).map(&:name).sort]
+      end,
+      edges: workflow.allowed_moves.map { [refs[it.from_status_id], refs[it.to_status_id]] }.sort
+    }
+  end
+
+  # The definition in the shape `.definition_of` reads a workflow in, with every default applied,
+  # so the two compare equal exactly when the workflow is what the definition builds.
+  def definition
+    {
+      name:, movement: edges ? 'restricted' : 'free', stages:,
+      outcomes: outcomes.map { |outcome, success| [outcome, success] },
+      roles: role_names,
+      statuses: statuses.each_with_index.map do |status, index|
+        [ref_of(status), status.fetch(:category).to_s, colour_of(status), index == final_index,
+         status[:limit], false, status[:assignee] || false, status[:closes],
+         (status[:roles] || []).sort]
+      end,
+      edges: (edges || {}).flat_map { |from, tos| tos.map { [from, it] } }.sort
+    }
+  end
+
+  # Every role the statuses name, in the order they first name them.
+  def role_names = statuses.flat_map { it[:roles] || [] }.uniq
+
+  # The last Done status is final.
+  def final_index = statuses.rindex { it[:category] == :done }
+
+  def ref_of(status) = self.class.ref(status[:stage], status[:name])
+
+  def colour_of(status) = status[:colour] || Status::DEFAULT_COLOURS.fetch(status[:category])
 
   # The public workflow in Codaset's organisation that organisations link to for this template.
   def workflow
@@ -41,16 +109,15 @@ Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outco
       outcomes_by_name = outcomes.each_with_index.to_h do |(outcome, success), index|
         [outcome, workflow.outcomes.create!(name: outcome, success:, position: index + 1)]
       end
-      roles_by_name = statuses.flat_map { it[:roles] || [] }.uniq.each_with_index
-                              .to_h do |role, index|
+      roles_by_name = role_names.each_with_index.to_h do |role, index|
         [role, workflow.roles.create!(name: role, position: index + 1)]
       end
-      final = statuses.rindex { it[:category] == :done }
+      final = final_index
       by_ref = statuses.each_with_index.to_h do |status, index|
         category = status.fetch(:category)
         created = workflow.statuses.create!(
           name: status.fetch(:name), category:, position: index + 1, final: index == final,
-          colour: status[:colour] || Status::DEFAULT_COLOURS.fetch(category),
+          colour: colour_of(status),
           stage: stages_by_name[status[:stage]], card_limit: status[:limit],
           requires_assignee: status[:assignee] || false,
           closes_with_outcome: status[:closes] && outcomes_by_name.fetch(status[:closes]),
