@@ -29,7 +29,7 @@ module Views
           a(href: workflow_path(workflow)) { workflow.name }
           span(class: :@owner) do
             plain workflow.organisation.name
-            tags(workflow).each { span(class: :@tag) { it } }
+            tags(workflow).each { |tag| span(class: :@tag) { tag } }
           end
           if workflow.update_offered?
             a(href: workflow_update_path(workflow), class: :@update) { 'Update available' }

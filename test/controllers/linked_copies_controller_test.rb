@@ -95,6 +95,19 @@ class LinkedCopiesControllerTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body.at_css('form[data-accept] button:not([disabled])')
   end
 
+  test 'the workflows list marks a linked copy, a shared workflow and an update available' do
+    copy = linked_copy
+    Workflows::RenameWorkflow.call(workflow: @personal, actor: users(:one), name: 'Mine')
+
+    get workflows_path
+
+    page = response.parsed_body
+    copy_row = page.at_css("a[href='#{workflow_path(copy)}']").parent
+    assert_match 'Linked copy', copy_row.text
+    assert copy_row.at_css("a[href='#{workflow_update_path(copy)}']")
+    assert_match 'Shared', page.at_css("a[href='#{workflow_path(@personal)}']").parent.text
+  end
+
   test 'sharing is set from the editor' do
     post workflow_edits_path(@personal), params: { command: 'set_sharing', sharing: 'public' }
 

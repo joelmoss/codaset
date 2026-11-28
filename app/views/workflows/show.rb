@@ -136,7 +136,7 @@ module Views
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'command', value: 'detach')
-          button(type: 'submit', class: :@button) { 'Detach…' }
+          button(type: 'submit', class: :@button, data: { variant: 'quiet' }) { 'Detach…' }
         end
       end
 
