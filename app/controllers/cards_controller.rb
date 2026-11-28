@@ -65,13 +65,15 @@ class CardsController < ApplicationController
   end
 
   # Moves the card to another project or workflow (Card::Relocate), after the relocation page
-  # showed where it lands.
+  # showed where it lands, and offers to put it back where it was (Card::Undo).
   def relocate
     project = params[:project_id].presence &&
               Project.find_by(id: params[:project_id], organisation_id: @resource.organisation_id)
     status = params[:status_id].presence && Status.active.find_by(id: params[:status_id])
     # A project or status that was named but is not there is a refusal, never "no project" or
     # "keep its status" — that would quietly detach the card from its project.
+    from = { project_id: @resource.project_id, status_id: @resource.current_state }
+    was_closed = @resource.closed?
     result = if params[:project_id].present? && project.nil?
                ApplicationCommand::Result.new(reason: :project_missing, interpolations: {},
                                               warnings: [], value: nil)
@@ -82,8 +84,12 @@ class CardsController < ApplicationController
                Card::Relocate.call(card: @resource, actor: Current.user, project:, status:)
              end
     if result.ok?
-      flash[:notice] = [t('flash.cards.relocated', status: @resource.reload.status_label),
-                        *result.warning_messages].join(' ')
+      @resource.reload
+      message = [t('flash.cards.relocated', status: @resource.status_label),
+                 *result.warning_messages].join(' ')
+      flash[:undo] = { action: 'relocate', **from, message:, moved_project_id: project&.id,
+                       transition_id: @resource.current_transition.id,
+                       reopen: !was_closed && @resource.closed? }.stringify_keys
       redirect_to card_path(@resource), status: :see_other
     else
       flash[:alert] = result.message
@@ -132,10 +138,12 @@ class CardsController < ApplicationController
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
   # leaves behind is a plain notice.
   def undo
-    undo = params.expect(undo: %i[action transition_id status_id reopen outcome_id])
+    undo = params.expect(undo: Components::Card::UndoBar::FIELDS)
     result = Card::Undo.call(card: @resource, actor: Current.user,
                              action: undo[:action].to_s, transition_id: undo[:transition_id],
                              status_id: undo[:status_id], outcome_id: undo[:outcome_id],
+                             project_id: undo[:project_id],
+                             moved_project_id: undo[:moved_project_id],
                              reopen: ActiveModel::Type::Boolean.new.cast(undo[:reopen]) || false)
     respond_to_command(result) { t('flash.cards.undone') }
   end

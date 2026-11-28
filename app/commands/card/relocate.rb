@@ -18,6 +18,8 @@
 class Card::Relocate < Card::Command
   prop :project, _Nilable(::Project)
   prop :status, _Nilable(::Status), default: nil
+  # Recorded on the transition beside the actor — Card::Undo names the relocation it undoes.
+  prop :metadata, Hash, default: -> { {} }
 
   def perform
     refuse!(:project_missing) if @project && @project.organisation_id != @card.organisation_id
@@ -41,7 +43,7 @@ class Card::Relocate < Card::Command
       return if @status.id == @card.current_state
 
       rules = Workflow::Rules.new(@status.workflow, actor: @actor)
-      metadata = { actor_id: @actor.id }
+      metadata = { **@metadata, actor_id: @actor.id }
       if @status.workflow_id == @card.workflow.id
         adopt(rules.check(@card, @status, occupancy: occupancy))
         @card.update!(board_position: last_position)

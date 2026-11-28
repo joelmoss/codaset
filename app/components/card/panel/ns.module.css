@@ -223,3 +223,33 @@
   line-height: 1.5;
   color: var(--text-2);
 }
+
+/* Another project or workflow: set apart under a rule like Close, as a quiet link rather than an
+   action, because it leads to a page that previews the move rather than making it. The arrow is
+   drawn, so the link's name is the sentence alone. */
+.relocate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: calc(var(--space) / 1.25);
+  border-top: 1px solid var(--line-1);
+  font-size: 0.875rem;
+  color: var(--text-1);
+  text-decoration: none;
+
+  &::after {
+    content: '\2192';
+    color: var(--text-3);
+    transition: translate 150ms ease;
+  }
+
+  &:hover {
+    color: var(--accent);
+
+    &::after {
+      color: inherit;
+      translate: 2px 0;
+    }
+  }
+}

@@ -139,6 +139,7 @@ en:
       finish: "Close as %{outcome}"
       undo: "Undo"
       undo_label: "Undo: %{message}"
+      relocate: "Move to another project or workflow"
     timeline:
       close: "Closed as"
       close_undo: "Undone, closed as"

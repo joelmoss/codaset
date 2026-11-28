@@ -3,7 +3,7 @@
 module Components
   # The card page's workflow actions (ADR 0004): Resume or Advance, Pause to each Waiting status,
   # Move to any status, and Close as one of the workflow's outcomes — or, for a closed card, what
-  # it was closed as and Reopen.
+  # it was closed as and Reopen. Last, a link to move it to another project or workflow.
   #
   # Everything it offers comes from Card::Actions, which asked Workflow::Rules for this viewer, so
   # a move the viewer may not make is shown disabled with the rules' own reason beside it (ADR
@@ -24,6 +24,7 @@ module Components
       section(class: :@base, aria: { labelledby: 'card-panel-title' }) do
         h2(class: :@title, id: 'card-panel-title') { t('title') }
         @card.closed? ? render_closed : render_open
+        render_relocate
       end
     end
 
@@ -147,6 +148,13 @@ module Components
             button(type: 'submit', data: { variant: 'quiet' }) { t('reopen') }
           end
         end
+      end
+
+      # Another project or workflow is a page of its own, which shows where the card lands before
+      # it moves (CardsController#relocation). Offered closed too: a closed card may still change
+      # project while it keeps its status.
+      def render_relocate
+        a(href: relocation_card_path(@card), class: :@relocate) { t('relocate') }
       end
 
       # A method-override PATCH form posting to one of the card's command endpoints.

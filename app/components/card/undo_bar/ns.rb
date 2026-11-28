@@ -2,7 +2,8 @@
 
 module Components
   # What just happened to the card, with an Undo for a few seconds (ADR 0004). It stands in for
-  # the toast a move, close or reopen would otherwise show, so the message appears once.
+  # the toast a move, relocation, close or reopen would otherwise show, so the message appears
+  # once.
   #
   # `undo` is what CardsController put in the flash: the message, and the fields Card::Undo takes
   # to run the opposite command. The form posts them back as they are; Card::Undo checks them
@@ -17,7 +18,9 @@ module Components
 
     register_element :card_undo
 
-    FIELDS = %w[action transition_id status_id reopen outcome_id].freeze
+    # What Card::Undo takes, and so all CardsController#undo permits. A blank one is left out, which
+    # Card::Undo reads as nil: for `project_id` and `moved_project_id`, no project.
+    FIELDS = %w[action transition_id status_id reopen outcome_id project_id moved_project_id].freeze
 
     prop :card, ::Card
     prop :undo, Hash

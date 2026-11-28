@@ -22,6 +22,13 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
 
   def column_titles = css_select('kanban-column h3').map { it.text.strip }
 
+  # What the page's undo bar would post back.
+  def rendered_undo_fields
+    css_select('card-undo input[name^="undo["]').to_h do |input|
+      [input['name'][/undo\[(\w+)\]/, 1], input['value']]
+    end
+  end
+
   # --- Boards -----------------------------------------------------------------------------------
 
   test 'a project board shows its default workflow, and the switcher offers its others' do
@@ -172,6 +179,48 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
 
     assert_equal I18n.t('commands.refused.project_missing'), flash[:alert]
     assert_equal @platform, fixing.reload.project
+  end
+
+  test 'a relocation offers its undo, which puts the card back where it was' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: @org)
+    patch relocate_card_path(fixing), params: { project_id: elsewhere.id,
+                                                status_id: statuses(:acme_build_doing).id }
+    follow_redirect!
+
+    assert_select 'main > card-undo p',
+                  text: I18n.t('flash.cards.relocated', status: 'Build · Doing')
+    patch undo_card_path(fixing), params: { undo: rendered_undo_fields }
+
+    assert_equal I18n.t('flash.cards.undone'), flash[:notice]
+    assert_equal @platform, fixing.reload.project
+    assert_equal 'Fixing', fixing.status.name
+  end
+
+  test 'the undo of a relocation the rules now refuse says why' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: @org)
+    patch relocate_card_path(fixing), params: { project_id: elsewhere.id,
+                                                status_id: statuses(:acme_build_doing).id }
+    follow_redirect!
+    status_named(@triage, 'Fixing').update!(requires_assignee: true)
+
+    patch undo_card_path(fixing), params: { undo: rendered_undo_fields }
+
+    assert_equal I18n.t('commands.refused.assignee_required', status: 'Fixing'), flash[:alert]
+    assert_equal elsewhere, fixing.reload.project
+  end
+
+  test 'the card panel links to relocation, open or closed' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+
+    get card_path(fixing)
+    assert_select 'aside a[href=?]', relocation_card_path(fixing),
+                  text: I18n.t('cards.panel.relocate')
+
+    Card::Close.call(card: fixing, outcome: @triage.outcomes.first, actor: users(:one))
+    get card_path(fixing)
+    assert_select 'aside a[href=?]', relocation_card_path(fixing)
   end
 
   test 'the card form no longer changes a card project; the move page does' do
