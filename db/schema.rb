@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_212659) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -84,6 +84,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_212659) do
     t.uuid "organisation_id", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.boolean "admin", default: false, null: false
     t.index ["organisation_id"], name: "index_organisation_memberships_on_organisation_id"
     t.index ["user_id", "organisation_id"], name: "index_organisation_memberships_on_user_id_and_organisation_id", unique: true
     t.index ["user_id"], name: "index_organisation_memberships_on_user_id"
@@ -95,6 +96,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_212659) do
     t.string "name"
     t.datetime "updated_at", null: false
     t.boolean "personal", default: false, null: false
+    t.boolean "members_manage_workflows", default: false, null: false
     t.index ["creator_id"], name: "index_organisations_on_creator_id"
     t.index ["creator_id"], name: "index_organisations_on_one_personal_per_creator", unique: true, where: "personal"
   end

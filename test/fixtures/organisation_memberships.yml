@@ -1,6 +1,9 @@
+# The creator of each organisation is its admin, as OrganisationMembership makes them on create —
+# fixtures bypass callbacks, so it is written here. User two is a plain member of Acme.
 one_acme:
   user: one
   organisation: acme
+  admin: true
 
 two_acme:
   user: two
@@ -9,11 +12,14 @@ two_acme:
 two_globex:
   user: two
   organisation: globex
+  admin: true
 
 one_personal:
   user: one
   organisation: personal_one
+  admin: true
 
 two_personal:
   user: two
   organisation: personal_two
+  admin: true

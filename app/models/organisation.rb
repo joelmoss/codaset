@@ -38,6 +38,18 @@ class Organisation < ApplicationRecord
 
   def to_s = name
 
+  # May this user change the organisation's workflows and who holds their roles (ADR 0004)? An
+  # admin may, and so may every member once `members_manage_workflows` opens it to them. In a
+  # personal organisation the user is always the admin, so that is derived rather than stored.
+  def manages_workflows?(user)
+    return false if user.nil?
+
+    membership = organisation_memberships.find_by(user:)
+    return false if membership.nil?
+
+    personal? || members_manage_workflows? || membership.admin?
+  end
+
   # A card page renders this organisation's name, so a rename makes every one of those pages stale.
   # One entry on the organisation's own stream covers all of them, however many cards it has — see
   # Sync::Streams.

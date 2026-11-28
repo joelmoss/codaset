@@ -97,4 +97,29 @@ class OrganisationTest < ActiveSupport::TestCase
     assert shared.update(name: 'Globex Ltd')
     assert shared.destroy
   end
+
+  test 'only admins manage workflows, unless the organisation opens that to every member' do
+    acme = organisations(:acme)
+
+    assert acme.manages_workflows?(users(:one))
+    assert_not acme.manages_workflows?(users(:two))
+
+    acme.update!(members_manage_workflows: true)
+    assert acme.manages_workflows?(users(:two))
+  end
+
+  test 'nobody outside an organisation manages its workflows, whatever the setting' do
+    globex = organisations(:globex)
+    globex.update!(members_manage_workflows: true)
+
+    assert_not globex.manages_workflows?(users(:one))
+    assert_not globex.manages_workflows?(nil)
+  end
+
+  test 'in a personal organisation the user is always the admin' do
+    user = User.create!(email_address: 'new@example.com')
+    user.personal_organisation.organisation_memberships.sole.update!(admin: false)
+
+    assert user.personal_organisation.manages_workflows?(user)
+  end
 end
