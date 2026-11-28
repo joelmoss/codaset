@@ -115,6 +115,20 @@ use_workflows(website, staged)
 use_workflows(billing, bug_triage, delivery)
 use_workflows(mobile, mobile.default_workflow, delivery)
 
+# Sharing (ADR 0004): Acme Corp shares Bug triage with its members' organisations, Grace (in both)
+# links it into Globex, and Acme then renames a status — so Globex has an update waiting, with a
+# preview of where Data Pipeline's cards will be, and both workflow lists show the link.
+if !Workflow.exists?(organisation: organisations[1], source: bug_triage)
+  Workflows::SetSharing.call(workflow: bug_triage, actor: people[0], sharing: 'organisations')
+  linked = Workflows::LinkCopy.call(workflow: bug_triage, organisation: organisations[1],
+                                    actor: people[1]).value
+  data_pipeline = projects_by_org.fetch(organisations[1]).first
+  use_workflows(data_pipeline, linked, data_pipeline.default_workflow)
+  Workflows::RenameStatus.call(workflow: bug_triage, actor: people[0],
+                               status_id: bug_triage.statuses.find_by!(name: 'Confirmed').id,
+                               name: 'Accepted')
+end
+
 # --- Personal organisations -----------------------------------------------------------------------
 
 # Every user owns one, created with them — see User. It is where a card goes when it belongs to
