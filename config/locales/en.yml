@@ -149,6 +149,9 @@ en:
       stages_already_on: "Stages are already on."
       stages_already_off: "Stages are already off."
       unknown_command: "That isn't an edit Codaset knows how to make."
+      movement_invalid: "Movement is either free or restricted."
+      move_to_itself: "A card can't move to the status it's already in."
+      preset_invalid: "That isn't one of the quick sets."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       category_changed_with_cards:
@@ -189,3 +192,13 @@ en:
       "on": "made %{outcome} count as a success"
       "off": "made %{outcome} not count as a success"
     remove_outcome: "removed the outcome %{outcome}"
+    set_movement:
+      free: "made movement free"
+      restricted: "restricted movement"
+    set_allowed_move:
+      "on": "let cards move from %{from} to %{to}"
+      "off": "stopped cards moving from %{from} to %{to}"
+    set_move_preset:
+      all: "set the allowed moves to allow everything"
+      linear: "set the allowed moves to next step, or back to any earlier one"
+      none: "cleared the allowed moves"

@@ -34,8 +34,14 @@ class WorkflowEditsController < ApplicationController
     'rename_outcome' => [Workflows::RenameOutcome, { outcome_id: :string, name: :string }],
     'set_outcome_success' => [Workflows::SetOutcomeSuccess,
                               { outcome_id: :string, success: :boolean }],
-    'remove_outcome' => [Workflows::RemoveOutcome, { outcome_id: :string }]
+    'remove_outcome' => [Workflows::RemoveOutcome, { outcome_id: :string }],
+    'set_movement' => [Workflows::SetMovement, { movement: :string }],
+    'set_allowed_move' => [Workflows::SetAllowedMove,
+                           { from_status_id: :string, to_status_id: :string, allowed: :boolean }],
+    'set_move_preset' => [Workflows::SetMovePreset, { preset: :string }]
   }.freeze
+
+  MOVEMENT_COMMANDS = %w[set_movement set_allowed_move set_move_preset].freeze
 
   def create
     workflow = Workflow.where(organisation_id: Current.user.organisation_ids)
@@ -87,6 +93,8 @@ class WorkflowEditsController < ApplicationController
 
     # Back to what was edited, so a full reload lands where the person was working.
     def anchor
+      return 'movement' if MOVEMENT_COMMANDS.include?(params[:command])
+
       if params[:status_id].present? && params[:command] != 'delete_status'
         "status-#{params[:status_id]}"
       elsif params[:outcome_id].present? || params[:command] == 'add_outcome'

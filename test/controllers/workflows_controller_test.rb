@@ -22,6 +22,34 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'renamed On hold to Parked', page.at_css('[data-history]').text
   end
 
+  test 'a restricted workflow shows its allowed moves in the grid and the flow' do
+    editorial = workflows(:acme_editorial)
+
+    get workflow_path(editorial)
+
+    page = response.parsed_body
+    cell = page.at_css("[data-move='#{statuses(:editorial_pitches).id} " \
+                       "#{statuses(:editorial_commissioned).id}']")
+    assert_equal 'true', cell['aria-pressed']
+    assert_equal 11, page.css('[data-move][aria-pressed=true]').size
+    assert_includes page.at_css('workflow-flow').text, 'Allowed move'
+  end
+
+  test 'a restricted workflow with no moves warns of the statuses cards cannot leave' do
+    editorial = workflows(:acme_editorial)
+    editorial.allowed_moves.delete_all
+
+    get workflow_path(editorial)
+
+    assert_includes response.parsed_body.css('[data-flow-node]').map(&:text).join, 'No way out'
+  end
+
+  test 'a free workflow shows no grid' do
+    get workflow_path(@workflow)
+
+    assert_empty response.parsed_body.css('[data-move]')
+  end
+
   test "a workflow of an organisation you don't belong to is not found" do
     get workflow_path(workflows(:globex_kanban))
 

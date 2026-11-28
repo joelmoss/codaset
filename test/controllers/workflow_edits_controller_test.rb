@@ -57,6 +57,19 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 5, @status.reload.position
   end
 
+  test 'the grid stops a move with a boolean from the form' do
+    editorial = workflows(:acme_editorial)
+    from = statuses(:editorial_pitches)
+    to = statuses(:editorial_commissioned)
+
+    post workflow_edits_path(editorial),
+         params: { command: 'set_allowed_move', from_status_id: from.id, to_status_id: to.id,
+                   allowed: '0' }
+
+    assert_redirected_to workflow_path(editorial, anchor: 'movement')
+    assert_not editorial.allowed_moves.exists?(from_status: from, to_status: to)
+  end
+
   test 'an unknown command is refused' do
     post workflow_edits_path(@workflow), params: { command: 'destroy_everything' },
                                          headers: { 'Accept' => 'application/json' }

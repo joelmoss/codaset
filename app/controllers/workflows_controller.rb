@@ -26,11 +26,22 @@ class WorkflowsController < ApplicationController
     @outcome_counts = Card.where(outcome: @outcomes).group(:outcome_id).count
     @projects = Project.where(default_workflow: @workflow).order(:name).to_a
     @events = @workflow.events.includes(:actor).limit(HISTORY_LIMIT).to_a
+    @allowed = allowed_moves
   end
 
   private
 
     def workflows = Workflow.where(organisation_id: Current.user.organisation_ids)
+
+    # `{ from_id => [to_id, ...] }` under restricted movement, as Workflow::FlowLayout and the grid
+    # read it; nil under free movement. Empty, never nil, when a restricted workflow allows nothing,
+    # so the diagram still flags every status cards cannot leave.
+    def allowed_moves
+      return if @workflow.free?
+
+      @workflow.allowed_moves.pluck(:from_status_id, :to_status_id)
+               .group_by(&:first).transform_values { it.map(&:last) }
+    end
 
     def counts_by_status(**conditions)
       Card.where(conditions).joins(:transitions)
