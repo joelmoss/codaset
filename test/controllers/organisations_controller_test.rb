@@ -13,6 +13,17 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test 'edit offers an admin the switch for who manages workflows, and shows others it read-only' do
+    get edit_organisation_path(organisations(:acme))
+    switch = response.parsed_body.at_css('#workflows button[role=switch]')
+    assert_equal 'false', switch['aria-checked']
+    assert_nil switch['disabled']
+
+    sign_in_as(users(:two))
+    get edit_organisation_path(organisations(:acme))
+    assert response.parsed_body.at_css('#workflows button[role=switch]')['disabled']
+  end
+
   test 'show lists cards under the same tabs as home, scoped to the organisation' do
     other_org = member_of('Beta Inc')
     here  = Card.create!(title: 'Acme assigned', type: :feature, creator: users(:one),

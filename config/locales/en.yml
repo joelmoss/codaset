@@ -102,6 +102,10 @@ en:
         notice: "Organisation renamed."
       destroy:
         notice: "Organisation deleted."
+    organisation_workflow_settings:
+      update:
+        "on": "Every member can now manage this organisation's workflows."
+        "off": "Only admins can now manage this organisation's workflows."
     projects:
       create:
         notice: "Project created."
@@ -195,6 +199,7 @@ en:
       replacement_needed: "Pick another workflow for its cards to move to."
       replacement_invalid: "Its cards must move to another live workflow of this organisation."
       holder_not_a_member: "Only members of this organisation can hold its roles."
+      not_admin: "Only an admin of this organisation can change that."
       not_workflow_manager: "Only an admin of this organisation can change its workflows."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."

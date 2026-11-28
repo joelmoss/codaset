@@ -38,13 +38,14 @@ class Organisation < ApplicationRecord
 
   def to_s = name
 
-  # May this user change the organisation's workflows and who holds their roles (ADR 0004)? An
-  # admin may, and so may every member once `members_manage_workflows` opens it to them. In a
-  # personal organisation the user is always the admin, so that is derived rather than stored.
-  def manages_workflows?(user)
-    return false if user.nil?
+  # Is this user one of the organisation's admins (ADR 0004)? In a personal organisation the user
+  # is always the admin, so that is derived rather than stored.
+  def admin?(user) = membership_of(user)&.then { personal? || it.admin? } || false
 
-    membership = organisation_memberships.find_by(user:)
+  # May this user change the organisation's workflows and who holds their roles? An admin may, and
+  # so may every member once `members_manage_workflows` opens it to them.
+  def manages_workflows?(user)
+    membership = membership_of(user)
     return false if membership.nil?
 
     personal? || members_manage_workflows? || membership.admin?
@@ -66,6 +67,8 @@ class Organisation < ApplicationRecord
   end
 
   private
+
+    def membership_of(user) = user && organisation_memberships.find_by(user:)
 
     def create_default_workflow!
       template = personal? ? :simple_todo : :team_kanban

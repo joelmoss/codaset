@@ -57,6 +57,8 @@ Rails.application.routes.draw do
           end
         end
       end
+      # Whether every member may manage the organisation's workflows. A command, like every write.
+      resource :workflow_setting, only: :update, controller: 'organisation_workflow_settings'
     end
 
     # Status and closure change only through commands (ADR 0003), each its own endpoint.
