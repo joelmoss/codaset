@@ -266,6 +266,8 @@ needed.times do
   # is set explicitly, to a member, the way Card::Close sets it from its actor — and
   # the show page renders "Closed as … by …" from it.
   next if rng.rand >= 0.12
+  # A status that closes the cards arriving in it already closed this one, and recorded it.
+  next if card.closed?
 
   card.update!(closed_at: [stamp + rng.rand(1..14).days, Time.current].min,
                outcome: workflow.outcomes.active.to_a.sample(random: rng),
