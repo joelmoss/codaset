@@ -21,10 +21,17 @@ class Status < ApplicationRecord
     triage: 'grey', not_started: 'blue', in_progress: 'amber', waiting: 'purple', done: 'green'
   }.freeze
 
+  # How each category reads, and what it does, in the editor.
+  def self.human_category(category) = I18n.t(category, scope: 'statuses.categories')
+
   COLOURS = %w[grey slate blue teal green amber orange red pink purple].freeze
 
   belongs_to :workflow
   belongs_to :stage, optional: true
+
+  # Close-on-arrival: every card a person moves here is closed with this outcome (see
+  # Card#transition_to!). One of the workflow's own live outcomes.
+  belongs_to :closes_with_outcome, class_name: 'Outcome', optional: true, inverse_of: false
 
   scope :active, -> { where(archived_at: nil) }
 
@@ -36,6 +43,8 @@ class Status < ApplicationRecord
   validates :colour, inclusion: { in: COLOURS }
   validates :position, presence: true, numericality: { only_integer: true }
   validate :stage_belongs_to_workflow
+  validate :final_only_when_done
+  validate :closes_with_outcome_belongs_to_workflow
 
   def archived? = archived_at.present?
   def to_s = name
@@ -49,6 +58,17 @@ class Status < ApplicationRecord
   def self.label_for(name:, stage_name:) = stage_name ? "#{stage_name} · #{name}" : name
 
   private
+
+    # A final status is a Done one that means the card has finished the workflow (ADR 0004).
+    def final_only_when_done
+      errors.add(:final, :not_done) if final? && !done?
+    end
+
+    def closes_with_outcome_belongs_to_workflow
+      return if closes_with_outcome.nil? || closes_with_outcome.workflow_id == workflow_id
+
+      errors.add(:closes_with_outcome, :invalid)
+    end
 
     def stage_belongs_to_workflow
       return if stage.nil? || stage.workflow_id == workflow_id

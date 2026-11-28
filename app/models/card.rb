@@ -278,9 +278,22 @@ class Card < ApplicationRecord
     previous if previous&.in_progress? && !previous.archived?
   end
 
-  # In a Done status with nowhere left to advance: the card page offers to close it. An offer,
-  # never an automatic close — the outcome is the closer's to give.
-  def finished_workflow? = !closed? && status&.done? == true && advance_status.nil?
+  # In a final status and not closed (ADR 0004): the card page offers to close it. An offer, never
+  # an automatic close — the outcome is the closer's to give, unless the status itself closes the
+  # cards that arrive in it (see `transition_to!`).
+  def finished_workflow? = !closed? && status&.final? == true
+
+  # A move a person makes, through any path: the board's `move_on_board`, the `state=` attribute
+  # and a command calling this directly all arrive here. A status that closes the cards arriving in
+  # it does so now, with its outcome, in the same transaction as the move.
+  #
+  # System moves (`record_transition!`: a deleted status draining, a project change) never close a
+  # card — nobody chose to put it there.
+  def transition_to!(...)
+    transaction do
+      super.tap { close_on_arrival }
+    end
+  end
 
   # ── Closure ─────────────────────────────────────────────────────────────────────────────────
 
@@ -291,6 +304,15 @@ class Card < ApplicationRecord
   def reopen! = update!(closed_at: nil, outcome: nil, closed_by: nil)
 
   private
+
+    def close_on_arrival
+      return if closed?
+
+      outcome = status&.closes_with_outcome
+      return if outcome.nil? || outcome.archived_at
+
+      update!(outcome:, closed_at: Time.current, closed_by: Current.user)
+    end
 
     def default_to_personal_organisation
       self.organisation ||= creator&.personal_organisation

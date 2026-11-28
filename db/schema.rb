@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_202140) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_205152) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -148,6 +148,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_202140) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "final", default: false, null: false
+    t.uuid "closes_with_outcome_id"
+    t.index ["closes_with_outcome_id"], name: "index_statuses_on_closes_with_outcome_id"
     t.index ["stage_id"], name: "index_statuses_on_stage_id"
     t.index ["workflow_id"], name: "index_statuses_on_workflow_id"
   end
@@ -171,6 +174,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_202140) do
     t.string "email_address", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
+  create_table "workflow_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "actor_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_workflow_events_on_actor_id"
+    t.index ["workflow_id"], name: "index_workflow_events_on_workflow_id"
   end
 
   create_table "workflows", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -198,7 +211,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_202140) do
   add_foreign_key "projects", "workflows", column: "default_workflow_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "stages", "workflows"
+  add_foreign_key "statuses", "outcomes", column: "closes_with_outcome_id"
   add_foreign_key "statuses", "stages"
   add_foreign_key "statuses", "workflows"
+  add_foreign_key "workflow_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "workflow_events", "workflows"
   add_foreign_key "workflows", "organisations"
 end

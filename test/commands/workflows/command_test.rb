@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+class Workflows::CommandTest < ActiveSupport::TestCase
+  setup do
+    @workflow = workflows(:acme_delivery)
+    @actor = users(:one)
+  end
+
+  test 'an edit is recorded in the workflow history with who made it' do
+    result = Workflows::RenameWorkflow.call(workflow: @workflow, actor: @actor, name: 'Delivery')
+
+    assert_predicate result, :ok?
+    event = @workflow.events.first
+    assert_equal @actor, event.actor
+    assert_equal 'rename_workflow', event.action
+    assert_equal 'renamed the workflow from Staged delivery to Delivery', event.description
+  end
+
+  test 'a refused edit changes nothing and records nothing' do
+    result = nil
+    assert_no_difference -> { WorkflowEvent.count } do
+      result = Workflows::RenameWorkflow.call(workflow: @workflow, actor: @actor, name: ' ')
+    end
+
+    assert_predicate result, :refused?
+    assert_equal :invalid, result.reason
+    assert_equal 'Staged delivery', @workflow.reload.name
+  end
+
+  test 'an edit signals the organisation board, which every view of the workflow listens to' do
+    Sync::Buffer.discard!
+    Sync::Store.current.clear!
+    stream = Sync::Streams.for_organisation_board(organisations(:acme).id)
+
+    Workflows::RenameWorkflow.call(workflow: @workflow, actor: @actor, name: 'Delivery')
+
+    assert_not_nil Sync::Stream.head([stream])[stream]
+  end
+end

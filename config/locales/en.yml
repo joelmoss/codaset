@@ -49,6 +49,10 @@ en:
               not_in_workflow: "must be one of the outcomes of the card's workflow"
             assignee:
               not_a_member: "must be a member of the card's organisation"
+        status:
+          attributes:
+            final:
+              not_done: "can only be set on a Done status"
         organisation:
           attributes:
             base:
@@ -95,3 +99,79 @@ en:
         notice: "Project renamed."
       destroy:
         notice: "Project deleted."
+
+  statuses:
+    categories:
+      triage: "Triage"
+      not_started: "Not started"
+      in_progress: "In progress"
+      waiting: "Waiting"
+      done: "Done"
+    category_hints:
+      triage: "Where new cards wait to be sorted. Advance skips it."
+      not_started: "Accepted work nobody has started yet."
+      in_progress: "Work under way. Cards here can be paused."
+      waiting: "Pause moves cards here, and Resume takes them back to where they were. Advance skips it."
+      done: "Finished with. A final Done status means the card has finished the workflow."
+
+  workflows:
+    first_stage: "Stage 1"
+    new_status: "New status"
+    new_stage: "New stage"
+    new_outcome: "New outcome"
+
+  commands:
+    refused:
+      invalid: "%{message}"
+      status_missing: "That status no longer exists."
+      stage_missing: "That stage no longer exists."
+      outcome_missing: "That outcome no longer exists."
+      category_invalid: "That isn't one of the five categories."
+      cannot_move_further: "It can't move any further that way."
+      final_needs_done: "Only a Done status can be final."
+      last_status: "A workflow needs at least one status."
+      last_outcome: "A workflow needs at least one outcome, or its cards couldn't be closed."
+      destination_needed: "Choose where its cards go."
+      destination_invalid: "Its cards must go to another status of this workflow."
+      stages_already_on: "Stages are already on."
+      stages_already_off: "Stages are already off."
+      unknown_command: "That isn't an edit Codaset knows how to make."
+    warnings:
+      category_changed_with_cards:
+        one: "%{status} holds 1 card, which now counts as its new category."
+        other: "%{status} holds %{count} cards, which now count as its new category."
+
+  # A workflow's history, one line per edit. The actor and time are rendered beside each line, and
+  # every value is the name as it was when the edit was made.
+  workflow_events:
+    rename_workflow: "renamed the workflow from %{from} to %{to}"
+    add_status: "added the %{category} status %{status}"
+    rename_status: "renamed %{from} to %{to}"
+    recolour_status: "recoloured %{status} from %{from} to %{to}"
+    change_status_category: "changed %{status} from %{from} to %{to}"
+    move_status: "moved %{status} %{direction}"
+    set_status_stage:
+      "on": "put %{status} in the stage %{stage}"
+      "off": "took %{status} out of its stage"
+    set_status_final:
+      "on": "made %{status} final"
+      "off": "made %{status} not final"
+    set_status_closes_with:
+      "on": "set %{status} to close arriving cards as %{outcome}"
+      "off": "stopped %{status} closing arriving cards"
+    delete_status:
+      "on": "deleted %{status} and moved its cards to %{destination}"
+      "off": "deleted %{status}"
+    set_stages:
+      "on": "turned stages on"
+      "off": "turned stages off"
+    add_stage: "added the stage %{stage}"
+    rename_stage: "renamed the stage %{from} to %{to}"
+    move_stage: "moved the stage %{stage} %{direction}"
+    remove_stage: "removed the stage %{stage}"
+    add_outcome: "added the outcome %{outcome}"
+    rename_outcome: "renamed the outcome %{from} to %{to}"
+    set_outcome_success:
+      "on": "made %{outcome} count as a success"
+      "off": "made %{outcome} not count as a success"
+    remove_outcome: "removed the outcome %{outcome}"

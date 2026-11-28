@@ -11,6 +11,8 @@
 #
 # Statuses, outcomes and workflows are archived, never destroyed, so history can still name them.
 class Workflow < ApplicationRecord
+  include ModelConcerns::Syncable
+
   strip_attributes collapse_spaces: true
 
   belongs_to :organisation
@@ -18,12 +20,24 @@ class Workflow < ApplicationRecord
   has_many :stages, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :workflow
   has_many :statuses, dependent: :destroy, inverse_of: :workflow
   has_many :outcomes, dependent: :destroy, inverse_of: :workflow
+  has_many :events, -> { newest_first }, class_name: 'WorkflowEvent', dependent: :destroy,
+                                         inverse_of: :workflow
 
   scope :active, -> { where(archived_at: nil) }
 
   validates :name, presence: true
 
   def to_s = name
+
+  # Every board in the organisation renders from its workflows, as do card pages and the editor,
+  # and all of them listen to the organisation's board stream. A workflow edit signals that one
+  # stream (see Workflows::Command) rather than a stream of its own nobody subscribes to.
+  def sync_streams(snapshot)
+    organisation_id = snapshot[:organisation_id]
+    return [] if organisation_id.blank?
+
+    [Sync::Streams.for_organisation_board(organisation_id)]
+  end
 
   # Where a new card on this workflow starts: the first live status in board order. With a Triage
   # status that is the Triage one, because definitions put it first; without one (Simple to-do,

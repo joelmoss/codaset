@@ -54,6 +54,7 @@ acme_build_done:
   category: done
   colour: green
   position: 7
+  final: true
 
 acme_on_hold:
   workflow: acme_delivery
@@ -82,6 +83,7 @@ globex_done:
   category: done
   colour: green
   position: 3
+  final: true
 
 personal_one_todo:
   workflow: personal_one_todo
@@ -96,6 +98,7 @@ personal_one_done:
   category: done
   colour: green
   position: 2
+  final: true
 
 personal_two_todo:
   workflow: personal_two_todo
@@ -110,3 +113,4 @@ personal_two_done:
   category: done
   colour: green
   position: 2
+  final: true

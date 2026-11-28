@@ -232,12 +232,52 @@ class CardTest < ActiveSupport::TestCase
     assert_nil acme_card(state: statuses(:acme_plan_todo).id).pause_status
   end
 
-  test 'a card in the last Done status has finished its workflow' do
+  test 'a card in a final Done status has finished its workflow' do
     card = acme_card(state: statuses(:acme_plan_done).id)
     assert_not_predicate card, :finished_workflow?
 
     card.update!(state: statuses(:acme_build_done).id)
     assert_predicate card, :finished_workflow?
+  end
+
+  test 'finishing follows the final flag, not board order' do
+    statuses(:acme_build_done).update!(final: false)
+    statuses(:acme_plan_done).update!(final: true)
+
+    assert_predicate acme_card(state: statuses(:acme_plan_done).id), :finished_workflow?
+    assert_not_predicate acme_card(state: statuses(:acme_build_done).id), :finished_workflow?
+  end
+
+  test 'a card arriving in a status that closes cards is closed with its outcome' do
+    statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
+    card = acme_card(state: statuses(:acme_build_doing).id)
+
+    Current.set(session: users(:one).sessions.create!) do
+      card.update!(state: statuses(:acme_build_done).id)
+    end
+
+    card.reload
+    assert_predicate card, :closed?
+    assert_equal outcomes(:acme_shipped), card.outcome
+    assert_equal users(:one), card.closed_by
+    assert_equal statuses(:acme_build_done), card.status
+  end
+
+  test 'a board move into a closing status closes the card' do
+    statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
+    project = Project.create!(name: 'Relaunch', organisation: organisations(:acme))
+    card = acme_card(project:, state: statuses(:acme_build_doing).id)
+
+    assert card.move_on_board(state: statuses(:acme_build_done).id)
+    assert_equal outcomes(:acme_shipped), card.reload.outcome
+  end
+
+  test 'a system move into a closing status leaves the card open' do
+    statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
+    card = acme_card(state: statuses(:acme_build_doing).id)
+
+    card.record_transition!(statuses(:acme_build_done).id)
+    assert_not_predicate card.reload, :closed?
   end
 
   # --- Closure ---------------------------------------------------------------------------------
