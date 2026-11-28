@@ -83,7 +83,37 @@ project_names = {
 projects_by_org = project_names.each_with_object({}) do |(org, names), acc|
   acc[org] = names.map { |name| Project.find_or_create_by!(name:, organisation: org) }
 end
-projects_by_org.fetch(organisations[0]).first.update!(default_workflow: staged)
+# A project uses one or more workflows (ADR 0004). Website Relaunch switches to Staged delivery, and
+# Billing Platform uses two — Bug triage, its default, and Delivery, which Mobile App also uses —
+# so the board switcher, the organisation-wide board and the Overview all have something to show.
+def seed_workflow(organisation, name, statuses)
+  Workflow.find_by(organisation:, name:) || Workflow.create!(organisation:, name:).tap do |workflow|
+    statuses.each_with_index do |(status, category), index|
+      workflow.statuses.create!(name: status, category:, position: index + 1,
+                                colour: Status::DEFAULT_COLOURS.fetch(category))
+    end
+    workflow.outcomes.create!(name: 'Done', success: true, position: 1)
+    workflow.outcomes.create!(name: "Won't do", success: false, position: 2)
+  end
+end
+
+def use_workflows(project, default, *others)
+  [default, *others].each { ProjectWorkflow.find_or_create_by!(project:, workflow: it) }
+  project.update!(default_workflow: default)
+  project.project_workflows.where.not(workflow: [default, *others]).delete_all
+end
+
+bug_triage = seed_workflow(organisations[0], 'Bug triage',
+                           [['New', :triage], ['Confirmed', :not_started], ['Fixing', :in_progress],
+                            ['Waiting on reporter', :waiting], ['Fixed', :done]])
+delivery = seed_workflow(organisations[0], 'Delivery',
+                         [['Backlog', :not_started], ['Building', :in_progress],
+                          ['Shipped', :done]])
+
+website, mobile, billing = projects_by_org.fetch(organisations[0])
+use_workflows(website, staged)
+use_workflows(billing, bug_triage, delivery)
+use_workflows(mobile, mobile.default_workflow, delivery)
 
 # --- Personal organisations -----------------------------------------------------------------------
 
@@ -194,6 +224,8 @@ needed.times do
     creator:,
     organisation: org,
     project:,
+    # Spread over the workflows a project uses, so each of its boards has cards.
+    starting_workflow_id: project && project.workflows.to_a.sample(random: rng).id,
     assignee: rng.rand < 0.78 ? members.sample(random: rng) : nil,
     description: rng.rand < 0.55 ? descriptions.sample(random: rng) : nil
   )
@@ -283,15 +315,12 @@ end
 
 # Every card above lands with `board_position` at its default of 0, so `in_board_order` falls back
 # to created_at for all of them and a drag has no existing order to slot into. Number each board
-# column 1..n instead, matching what `Card::Move` maintains: same group (project + status,
-# open cards only), same order, so a seeded board and a dragged one are indistinguishable.
-Project.includes(:default_workflow).find_each do |project|
-  project.default_workflow.statuses.each do |status|
-    Card.where(project_id: project.id, closed_at: nil).at_status(status)
-        .in_board_order.each_with_index do |card, index|
-      next if card.board_position == index + 1
+# column 1..n instead, matching what `Card::Move` maintains: one order per status, shared by every
+# board that shows it (open cards only), so a seeded board and a dragged one are indistinguishable.
+Status.find_each do |status|
+  Card.where(closed_at: nil).at_status(status).in_board_order.each_with_index do |card, index|
+    next if card.board_position == index + 1
 
-      card.update_columns(board_position: index + 1) # rubocop:disable Rails/SkipsModelValidations
-    end
+    card.update_columns(board_position: index + 1) # rubocop:disable Rails/SkipsModelValidations
   end
 end

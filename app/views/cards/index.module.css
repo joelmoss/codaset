@@ -52,7 +52,7 @@ body:has([data-board-page]) {
 .switcher {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: calc(var(--space) / 2) var(--space);
   margin-block: calc(var(--space) / 2) var(--space);
   border-bottom: 1px solid var(--line-1);

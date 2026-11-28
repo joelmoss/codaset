@@ -44,6 +44,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     Transition.delete_all
     Card.delete_all
+    ProjectWorkflow.delete_all
     Project.delete_all
     # Workflows hang off organisations, and projects and cards point into them, so they go after
     # both and before the organisations. A status can name the outcome it closes cards with, so
