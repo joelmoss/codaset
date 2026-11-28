@@ -257,7 +257,8 @@ class Card < ApplicationRecord
   # metadata names, else the signed-in user.
   #
   # System moves (`record_transition!`: a deleted status draining, a project change) never close a
-  # card — nobody chose to put it there.
+  # card — nobody chose to put it there. A relocation into another workflow is somebody's choice,
+  # and closes on arrival through `arrive!`.
   def transition_to!(to_state, metadata: {})
     transaction do
       super.tap { close_on_arrival(by_id: metadata[:actor_id] || Current.user&.id) }

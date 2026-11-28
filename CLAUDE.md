@@ -145,9 +145,11 @@ them.
 ### CRUD controllers
 
 `ControllerConcerns::Crud` provides a generic `index`/`show`/`new`/`create`/`edit`/`update`/
-`destroy` set wired through the `responders` gem. Concrete controllers (e.g. `CardsController`)
+`destroy` set wired through the `responders` gem. Concrete controllers (e.g. `ProjectsController`)
 just declare `creatable_params`/`updatable_params` and `collection`. `params[:validate_only]`
-short-circuits create/update for client-side validation flows.
+short-circuits create/update for client-side validation flows. `CardsController` keeps Crud's
+`update` for its responses only: a saved card is written by its commands (`app/commands/card/`,
+ADR 0003), the form's fields by `Card::Edit`.
 
 ### View resolution
 

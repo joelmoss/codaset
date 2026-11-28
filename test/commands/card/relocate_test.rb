@@ -122,6 +122,19 @@ class Card::RelocateTest < ActiveSupport::TestCase
     assert_equal users(:two), card.closed_by
   end
 
+  test 'arriving in another project and a status that closes its cards closes it there' do
+    doing = statuses(:acme_build_doing)
+    doing.update!(closes_with_outcome: doing.workflow.outcomes.active.first)
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
+    card = card()
+
+    assert_predicate relocate(card, project: elsewhere, status: doing), :ok?
+    card.reload
+    assert_predicate card, :closed?
+    assert_equal elsewhere, card.project
+    assert_equal doing, card.status
+  end
+
   test 'changing project and keeping the status still answers to its blocking card limit' do
     other = Project.create!(name: 'Other', organisation: organisations(:acme),
                             default_workflow: @triage)
