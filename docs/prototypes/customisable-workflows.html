@@ -1,0 +1,1817 @@
+<title>Codaset Workflows Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<!--
+  PROTOTYPE — throwaway. Answers one question: can a single workflow model (statuses you name, each
+  tagged with one of five fixed categories, optionally grouped into stages, with optional movement
+  and role rules, and closing kept separate with per-workflow outcomes) cover nine real workflows,
+  and is it pleasant to configure and to use day to day? Nothing is saved; reload to start again.
+  The `Workflow` module below is pure and is the part worth lifting into the real code.
+-->
+<style>
+/* Layout: three panes (projects · board or editor · scenario guide), collapsing to one column. */
+:root {
+  --bg: #f6f5f1; --surface: #fbfaf6; --raised: #ffffff; --sunk: #efede6; --hover: #e9e7df;
+  --line: rgba(20, 18, 12, 0.09); --line-strong: rgba(20, 18, 12, 0.17);
+  --text: #1a1813; --text-2: #5b574d; --text-3: #7f796c; --text-4: #b3ad9e;
+  --accent: #b9521a; --accent-fill: #f08a4b; --on-accent: #ffffff;
+  --accent-soft: rgba(204, 90, 31, 0.1); --accent-line: rgba(204, 90, 31, 0.32);
+  --ok: #2f7d43; --ok-soft: rgba(47, 138, 71, 0.12);
+  --warn: #9a5f0f; --warn-soft: rgba(200, 122, 28, 0.15);
+  --no: #b42318; --no-soft: rgba(185, 28, 28, 0.09);
+  --overlay: rgba(20, 18, 12, 0.36);
+  --shadow-pop: 0 1px 2px rgba(20, 18, 12, 0.06), 0 8px 24px rgba(20, 18, 12, 0.1), 0 18px 44px rgba(20, 18, 12, 0.08);
+  --shadow-card: 0 1px 0 rgba(20, 18, 12, 0.03), 0 0 0 0.5px rgba(20, 18, 12, 0.04);
+  --c-grey: #8b8678; --c-slate: #5b6b86; --c-blue: #2e6cd1; --c-teal: #0d8599; --c-green: #2f8a47;
+  --c-amber: #c87a1c; --c-orange: #d4622a; --c-red: #c43c3c; --c-pink: #c2417c; --c-purple: #7b52c7;
+  --font: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px; --col-w: 252px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0b0e; --surface: #111116; --raised: #17171f; --sunk: #0e0e12; --hover: #20202a;
+    --line: rgba(255, 255, 255, 0.07); --line-strong: rgba(255, 255, 255, 0.15);
+    --text: #ecedf2; --text-2: #a6a8b3; --text-3: #7b7d87; --text-4: #51535b;
+    --accent: #f08a4b; --accent-fill: #f08a4b; --on-accent: #17110c;
+    --accent-soft: rgba(240, 138, 75, 0.14); --accent-line: rgba(240, 138, 75, 0.38);
+    --ok: #5fc97a; --ok-soft: rgba(95, 201, 122, 0.14);
+    --warn: #f0a13a; --warn-soft: rgba(240, 161, 58, 0.15);
+    --no: #f06464; --no-soft: rgba(240, 100, 100, 0.13);
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.04), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+    --c-grey: #8d8f99; --c-slate: #98a6c0; --c-blue: #6ca8ff; --c-teal: #45c4d4; --c-green: #5fc97a;
+    --c-amber: #f0a13a; --c-orange: #f08a4b; --c-red: #f06464; --c-pink: #f07ab0; --c-purple: #b394f5;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0b0e; --surface: #111116; --raised: #17171f; --sunk: #0e0e12; --hover: #20202a;
+  --line: rgba(255, 255, 255, 0.07); --line-strong: rgba(255, 255, 255, 0.15);
+  --text: #ecedf2; --text-2: #a6a8b3; --text-3: #7b7d87; --text-4: #51535b;
+  --accent: #f08a4b; --accent-fill: #f08a4b; --on-accent: #17110c;
+  --accent-soft: rgba(240, 138, 75, 0.14); --accent-line: rgba(240, 138, 75, 0.38);
+  --ok: #5fc97a; --ok-soft: rgba(95, 201, 122, 0.14);
+  --warn: #f0a13a; --warn-soft: rgba(240, 161, 58, 0.15);
+  --no: #f06464; --no-soft: rgba(240, 100, 100, 0.13);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.04), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --c-grey: #8d8f99; --c-slate: #98a6c0; --c-blue: #6ca8ff; --c-teal: #45c4d4; --c-green: #5fc97a;
+  --c-amber: #f0a13a; --c-orange: #f08a4b; --c-red: #f06464; --c-pink: #f07ab0; --c-purple: #b394f5;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 2px; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+
+/* ── Top bar ─────────────────────────────────────────────── */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.brand-mark { width: 9px; height: 9px; border-radius: 2px; background: var(--accent-fill); }
+.brand-sep { color: var(--text-4); font-weight: 400; }
+.brand-page { color: var(--text-2); font-weight: 500; }
+.proto-pill { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line); }
+.actor { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
+.actor select { background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px 8px; font-weight: 500; color: var(--text); }
+.role-chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--sunk); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
+
+/* ── Shell ───────────────────────────────────────────────── */
+.shell { display: grid; grid-template-columns: 212px minmax(0, 1fr) 330px; min-height: calc(100vh - 52px); }
+.nav { border-right: 1px solid var(--line); padding: 18px 10px; background: var(--surface); }
+.nav-org { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); padding: 0 10px; margin: 14px 0 6px; }
+.nav-org:first-child { margin-top: 0; }
+.nav-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: var(--radius); }
+.nav-item:hover { background: var(--hover); }
+.nav-item[aria-current="true"] { background: var(--raised); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.nav-name { font-weight: 500; font-size: 13.5px; }
+.nav-wf { font-size: 12px; color: var(--text-3); }
+.main { min-width: 0; padding-block: 20px 40px; padding-left: 24px; padding-right: 24px; }
+.guide { border-left: 1px solid var(--line); background: var(--surface); padding: 18px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ── Project header ──────────────────────────────────────── */
+.proj-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.crumb { font-size: 12.5px; color: var(--text-3); margin-bottom: 3px; }
+.proj-head h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.015em; }
+.proj-meta { font-size: 12.5px; color: var(--text-3); margin-top: 3px; }
+.tabs { margin-left: auto; display: inline-flex; padding: 3px; gap: 2px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; }
+.tab { border: 0; background: none; padding: 5px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.tab[aria-selected="true"] { background: var(--raised); color: var(--text); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+
+/* ── Board ───────────────────────────────────────────────── */
+.board-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-3); margin-bottom: 10px; }
+.board-bar .hint { margin-left: auto; }
+.board-scroll { overflow-x: auto; padding-bottom: 12px; margin-inline: -4px; padding-inline: 4px; }
+.board { display: flex; align-items: flex-start; gap: 10px; width: max-content; }
+.stage { display: flex; flex-direction: column; gap: 6px; }
+.stage-head { height: 26px; display: flex; align-items: center; }
+.stage-head button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 6px; margin-left: -6px; border-radius: 5px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); }
+.stage-head button:hover { background: var(--hover); }
+.stage-rule { flex: 1; height: 1px; background: var(--line-strong); margin-left: 8px; }
+.stage-cols { display: flex; gap: 10px; align-items: flex-start; padding: 6px; margin: -6px; border-radius: 10px; }
+.stage:not(.stage--none) .stage-cols { background: color-mix(in srgb, var(--sunk) 70%, transparent); outline: 1px dashed var(--line); }
+.chev { width: 10px; height: 10px; transition: transform 0.15s ease; }
+.stage-collapsed { width: 44px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--sunk); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text-2); min-height: 220px; }
+.stage-collapsed:hover { background: var(--hover); }
+.stage-collapsed .vname { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; font-size: 12.5px; letter-spacing: 0.02em; }
+.stage-collapsed .n { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); }
+
+.col { position: relative; width: var(--col-w); flex: none; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; transition: background 0.12s, border-color 0.12s, opacity 0.12s; }
+.col-head { display: flex; flex-direction: column; gap: 3px; padding: 0 2px 6px; border-bottom: 1px solid var(--line); }
+.col-title { display: flex; align-items: center; gap: 7px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.col-title h3 { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-title .n { font-family: var(--mono); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.col-sub { display: flex; align-items: center; gap: 6px; min-height: 18px; flex-wrap: wrap; }
+.cat-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); }
+.wip { font-family: var(--mono); font-size: 10.5px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wip.at { color: var(--warn); border-color: currentColor; background: var(--warn-soft); }
+.wip.over { color: var(--no); border-color: currentColor; background: var(--no-soft); }
+.rule-tag { font-size: 10.5px; padding: 0 6px; border-radius: 99px; background: var(--sunk); color: var(--text-2); border: 1px solid var(--line); white-space: nowrap; }
+.sum { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cards { display: flex; flex-direction: column; gap: 7px; min-height: 44px; }
+.empty { font-size: 12px; color: var(--text-4); text-align: center; padding: 12px 0; border: 1px dashed var(--line); border-radius: 7px; }
+
+.card { position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; box-shadow: var(--shadow-card); cursor: grab; display: flex; flex-direction: column; gap: 7px; transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s; }
+.card:hover { border-color: var(--line-strong); }
+.card:active { cursor: grabbing; }
+.card-title { font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.card-foot { display: flex; align-items: center; gap: 6px; min-height: 20px; flex-wrap: wrap; }
+.card-foot .spacer { flex: 1; }
+.type { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+.type.bug { color: var(--c-red); }
+.value { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.avatar { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 9.5px; font-weight: 700; color: #fff; background: var(--c); flex: none; }
+.avatar.none { background: none; border: 1px dashed var(--line-strong); }
+.card.closed { cursor: pointer; background: var(--surface); box-shadow: none; }
+.card.closed .card-title { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-4); }
+.outcome { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.outcome.win { background: var(--ok-soft); color: var(--ok); }
+.outcome.lose { background: var(--sunk); color: var(--text-2); border: 1px solid var(--line); }
+.card.flash { animation: flash 1.3s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent-line); border-color: var(--accent-fill); } 100% { box-shadow: var(--shadow-card); } }
+.closed-toggle { border: 0; background: none; font-size: 12px; color: var(--text-3); padding: 2px 2px; text-align: left; display: flex; align-items: center; gap: 5px; }
+.closed-toggle:hover { color: var(--text); }
+.closed-list { display: flex; flex-direction: column; gap: 6px; }
+
+/* Drag state */
+.is-dragging .col[data-drop="no"] { opacity: 0.42; background: var(--sunk); }
+.is-dragging .col[data-drop="no"].hover { cursor: not-allowed; opacity: 0.75; border-color: var(--no); }
+.is-dragging .col[data-drop="ok"].hover, .is-dragging .col[data-drop="self"].hover { background: var(--accent-soft); border-color: var(--accent-line); }
+.card.dragging { opacity: 0.4; }
+.card.insert-before::before, .cards.insert-end::after { content: ""; display: block; height: 2px; border-radius: 2px; background: var(--accent-fill); }
+.card.insert-before::before { position: absolute; left: 0; right: 0; top: -5px; }
+.cards.insert-end::after { margin-top: -2px; }
+.refusal { display: none; position: absolute; left: 8px; right: 8px; top: 58px; z-index: 2; background: var(--raised); color: var(--no); border: 1px solid var(--no); border-radius: 7px; padding: 8px 10px; font-size: 12px; font-weight: 500; box-shadow: var(--shadow-pop); }
+.is-dragging .col[data-drop="no"].hover .refusal { display: block; }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--raised); padding: 6px 11px; border-radius: var(--radius); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background 0.12s, border-color 0.12s; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:disabled { cursor: not-allowed; opacity: 0.5; }
+.btn.primary { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-fill) 88%, var(--text)); }
+.btn.ghost { border-color: transparent; background: none; color: var(--text-2); }
+.btn.ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.btn.danger { color: var(--no); }
+.btn.sm { padding: 3px 8px; font-size: 12px; }
+.btn.win { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.icon-btn { border: 0; background: none; width: 26px; height: 26px; border-radius: 5px; display: inline-grid; place-items: center; color: var(--text-3); }
+.icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+.icon-btn svg { width: 14px; height: 14px; }
+
+/* ── Drawer ──────────────────────────────────────────────── */
+.scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 20; animation: fade 0.15s ease; }
+@keyframes fade { from { opacity: 0; } }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 21; background: var(--raised); border-left: 1px solid var(--line); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; animation: slide 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+.drawer-top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--text-3); }
+.drawer-top .icon-btn { margin-left: auto; }
+.drawer-body { overflow-y: auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 20px; }
+.drawer h2 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.status-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 8px; border-radius: 99px; background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--text); font-size: 12.5px; font-weight: 500; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.pill .cat-tag { margin-left: 2px; }
+.section-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reason { font-size: 12px; color: var(--no); margin-top: 6px; display: flex; gap: 6px; align-items: flex-start; }
+.reason svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field select, .field input, .select { background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 6px 8px; font-size: 13px; max-width: 100%; }
+.banner { border-radius: 8px; padding: 11px 13px; font-size: 13px; display: flex; flex-direction: column; gap: 9px; }
+.banner.win { background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); }
+.banner.closed { background: var(--sunk); border: 1px solid var(--line); }
+.history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.history li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; font-size: 12.5px; color: var(--text-2); padding: 6px 0; position: relative; }
+.history li::before { content: ""; position: absolute; left: 6px; top: 20px; bottom: -6px; width: 1px; background: var(--line-strong); }
+.history li:last-child::before { display: none; }
+.history .hdot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; margin-left: 2px; background: var(--c, var(--text-4)); }
+.history strong { color: var(--text); font-weight: 500; }
+.history time { font-family: var(--mono); font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* ── Editor ──────────────────────────────────────────────── */
+.editor { display: flex; flex-direction: column; gap: 18px; max-width: 980px; }
+.ed-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ed-name { font-size: 17px; font-weight: 600; border: 1px solid transparent; background: none; border-radius: var(--radius); padding: 4px 8px; margin-left: -8px; min-width: 0; flex: 1 1 220px; }
+.ed-name:hover { border-color: var(--line); }
+.ed-name:focus { border-color: var(--line-strong); background: var(--raised); outline: none; }
+.ed-note { font-size: 12.5px; color: var(--text-3); }
+/* Flow diagram: HTML status nodes over one SVG layer of edges, all positioned from the workflow. */
+.flow-scroll { overflow-x: auto; border-bottom: 1px solid var(--line); }
+.flow { position: relative; margin-inline: auto; }
+.flow > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.flow-panel .e { transition: opacity 0.15s; }
+.flow-panel .e path { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; transition: stroke 0.15s; }
+.flow-panel .e .head { fill: var(--text-3); stroke: none; }
+.flow-panel .e.back path:not(.head) { stroke: var(--text-4); stroke-dasharray: 4 3; }
+.flow-panel .e.back .head { fill: var(--text-4); }
+.flow-panel .e.pause path:not(.head) { stroke-dasharray: 0.5 4; stroke-width: 2; }
+.flow-panel .e.hl path:not(.head) { stroke: var(--accent-fill); }
+.flow-panel .e.hl .head { fill: var(--accent-fill); }
+.flow-panel .e text { font: 500 10.5px var(--font); fill: var(--text-3); stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.flow-panel .e .term { fill: var(--text-3); stroke: none; }
+.flow-panel .e .ring { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.flow-panel .e.hl .term { fill: var(--accent-fill); }
+.flow-panel .e.hl .ring { stroke: var(--accent-fill); }
+.flow.tracing .e:not(.hl) { opacity: 0.12; }
+.flow.tracing .fnode:not(.hl) { opacity: 0.45; }
+.fstage { position: absolute; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--sunk); }
+.fstage-name { position: absolute; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; line-height: 16px; color: var(--text-2); padding: 0 4px; border-radius: 4px; background: var(--sunk); white-space: nowrap; }
+.fnode { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 9px 6px 12px; text-align: left; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: var(--shadow-card), inset 3px 0 0 var(--c); transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.fnode:hover, .fnode.hl { border-color: var(--accent-line); }
+.fnode:hover { box-shadow: 0 0 0 3px var(--accent-soft), inset 3px 0 0 var(--c); }
+.fnode.waiting { border-style: dashed; }
+.fnode-name { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 16px; }
+.fnode-name .dot { margin-top: 4px; }
+.fnode-name .nm { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.fnode-meta { display: flex; align-items: baseline; gap: 6px; line-height: 14px; min-width: 0; }
+.fnode-meta .cat-tag { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fnode-n { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fnode-chips { display: flex; gap: 4px; min-height: 15px; overflow: hidden; }
+.fchip { flex: 0 1 auto; min-width: 0; font-size: 10px; line-height: 15px; padding: 0 5px; border-radius: 99px; background: var(--sunk); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fchip svg { width: 9px; height: 9px; vertical-align: -1px; margin-right: 3px; }
+.fchip.win { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.fchip.warn, .fchip.any { flex-shrink: 0; }
+.fchip.warn { background: var(--no-soft); color: var(--no); border-color: transparent; font-weight: 600; }
+.fchip.any { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.flow-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px 14px; font-size: 12px; color: var(--text-3); }
+.key { display: inline-flex; align-items: center; gap: 7px; }
+.key svg { overflow: visible; flex: none; }
+.close-key { margin-left: auto; flex-wrap: wrap; gap: 5px; }
+.row.flash { animation: rowflash 1.6s ease-out; }
+@keyframes rowflash { 0%, 35% { background: var(--accent-soft); } 100% { background: transparent; } }
+.panel { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; }
+.panel-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.panel-head h2 { font-size: 15px; font-weight: 650; }
+.panel-head p { font-size: 12.5px; color: var(--text-3); margin-top: 2px; max-width: 60ch; }
+.panel-head .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.panel-body { padding: 8px 16px 16px; }
+.panel.focus { box-shadow: 0 0 0 2px var(--accent-line); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; border: 0; background: none; padding: 0; }
+.switch .track { width: 30px; height: 18px; border-radius: 99px; background: var(--line-strong); position: relative; transition: background 0.15s; }
+.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
+.switch[aria-checked="true"] .track { background: var(--accent-fill); }
+.switch[aria-checked="true"] .track::after { transform: translateX(12px); }
+
+.band { padding-top: 12px; }
+.band-head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 6px; flex-wrap: wrap; }
+.band-head h3 { font-size: 12px; font-family: var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-2); font-weight: 600; }
+.band-head p { font-size: 12px; color: var(--text-3); }
+.band-head input { font-weight: 600; font-size: 13.5px; border: 1px solid transparent; background: none; border-radius: 5px; padding: 2px 6px; margin-left: -6px; width: 180px; }
+.band-head input:hover { border-color: var(--line); }
+.band-head input:focus { border-color: var(--line-strong); background: var(--raised); outline: none; }
+.band-head .tools { margin-left: auto; display: flex; gap: 2px; }
+.rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.rows:empty { display: none; }
+.row { display: grid; grid-template-columns: 22px minmax(120px, 1.4fr) minmax(110px, 1fr) auto auto auto; gap: 8px; align-items: center; padding: 6px 8px; }
+.row.staged { grid-template-columns: 22px minmax(120px, 1.4fr) minmax(110px, 1fr) minmax(100px, 0.9fr) auto auto auto; }
+.row + .row, .rules + .row { border-top: 1px solid var(--line); }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent); }
+.row input[type="text"], .row select, .row input[type="number"] { border: 1px solid transparent; background: none; border-radius: 5px; padding: 4px 6px; min-width: 0; width: 100%; font-size: 13px; }
+.row input[type="text"] { font-weight: 500; }
+.row input:hover, .row select:hover { border-color: var(--line); }
+.row input:focus, .row select:focus { border-color: var(--line-strong); background: var(--surface); outline: none; }
+.row .wip-in { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.row .wip-in input { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+.row .count { font-size: 12px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+.row .tools { display: flex; gap: 2px; align-items: center; }
+.rules-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; font-size: 11.5px; padding: 2px 8px; color: var(--text-2); white-space: nowrap; }
+.rules-btn.has { border-color: var(--accent-line); color: var(--accent); background: var(--accent-soft); }
+.rules { padding: 10px 12px 12px 38px; background: var(--surface); display: grid; gap: 10px; font-size: 13px; border-top: 1px dashed var(--line); }
+.rules .rule { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rules .rule > span:first-child { color: var(--text-2); min-width: 190px; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line-strong); background: var(--raised); border-radius: 99px; padding: 2px 9px; font-size: 12px; color: var(--text-2); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 500; }
+.add-row { margin-top: 6px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; }
+.seg button { border: 0; background: none; padding: 4px 11px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.matrix-wrap { overflow-x: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.matrix { border-collapse: collapse; font-size: 12px; }
+.matrix th, .matrix td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; }
+.matrix thead th { vertical-align: bottom; padding: 8px 4px; font-weight: 500; color: var(--text-2); }
+.matrix thead th .v { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.matrix tbody th { text-align: left; padding: 5px 10px; font-weight: 500; white-space: nowrap; color: var(--text); }
+.matrix tbody th .lbl { display: inline-flex; align-items: center; gap: 6px; }
+.matrix .corner { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; color: var(--text-3); text-transform: uppercase; text-align: left; padding: 8px 10px; }
+.edge { width: 30px; height: 28px; border: 0; background: none; display: grid; place-items: center; }
+.edge span { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; }
+.edge[aria-pressed="true"] span { background: var(--accent-fill); border-color: var(--accent-fill); }
+.edge[aria-pressed="true"] span::after { content: ""; width: 7px; height: 4px; border-left: 2px solid var(--on-accent); border-bottom: 2px solid var(--on-accent); transform: rotate(-45deg) translate(1px, -1px); }
+.edge:hover span { border-color: var(--accent-fill); }
+.matrix td.self { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--line) 4px 5px); }
+.free-note { margin-top: 12px; font-size: 13px; color: var(--text-2); display: flex; gap: 10px; align-items: center; background: var(--raised); border: 1px solid var(--line); padding: 12px 14px; border-radius: 8px; }
+.preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; align-items: center; font-size: 12px; color: var(--text-3); }
+.outcome-row { grid-template-columns: minmax(140px, 1fr) auto auto auto; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 12px 16px 16px; }
+.legend div { font-size: 12px; color: var(--text-3); }
+.legend strong { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+
+/* ── Guide ───────────────────────────────────────────────── */
+.about { font-size: 12.5px; color: var(--text-2); }
+.about summary { cursor: pointer; font-weight: 600; color: var(--text); list-style: none; display: flex; align-items: center; gap: 6px; }
+.about summary::-webkit-details-marker { display: none; }
+.about[open] summary .chev { transform: rotate(90deg); }
+.about p { margin-top: 8px; }
+.eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.scenario h2 { font-size: 15px; font-weight: 650; }
+.scenario > p { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.steps { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.step { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 8px; border-radius: 8px; }
+.step .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; font-family: var(--mono); border: 1px solid var(--line-strong); color: var(--text-3); }
+.step.done .num { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.step.current { background: var(--raised); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.step.current .num { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; }
+.step-label { font-size: 13px; font-weight: 500; }
+.step.done .step-label, .step.todo .step-label { color: var(--text-3); }
+.step-watch { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+.step .btn { margin-top: 8px; }
+.guide-tools { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.activity h3 { font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 500; margin-bottom: 8px; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.log li { display: grid; grid-template-columns: 38px 1fr; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.log time { font-family: var(--mono); font-size: 11px; color: var(--text-3); padding-top: 1px; font-variant-numeric: tabular-nums; }
+.log .no { color: var(--no); }
+.log .warn { color: var(--warn); }
+.log-empty { font-size: 12.5px; color: var(--text-4); }
+
+/* ── Modal & popover & toasts ───────────────────────────── */
+.modal { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-pop); animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.modal.wide { width: min(900px, calc(100vw - 32px)); }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } }
+.modal .scrim { z-index: -1; }
+.modal-head { padding: 18px 20px 6px; }
+.modal-head h2 { font-size: 17px; font-weight: 650; }
+.modal-head p { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.modal-body { padding: 12px 20px; display: flex; flex-direction: column; gap: 12px; }
+.modal-foot { padding: 12px 20px 18px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.scrim.top { z-index: 30; }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.tpl { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.tpl:hover { border-color: var(--line-strong); }
+.tpl[aria-pressed="true"] { border-color: var(--accent-fill); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--raised); }
+.tpl h3 { font-size: 13.5px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.tpl p { font-size: 12px; color: var(--text-3); }
+.tpl-strip { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; }
+.tpl-strip span { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--text-2); white-space: nowrap; }
+.tpl .current-tag { font-size: 10.5px; font-weight: 500; color: var(--text-3); margin-left: auto; }
+.map-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.map-table td { padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.map-table td.arrow { color: var(--text-3); width: 28px; text-align: center; }
+.map-table td.cnt { text-align: right; color: var(--text-3); font-family: var(--mono); font-size: 12px; }
+.lbl-dot { display: inline-flex; align-items: center; gap: 6px; }
+.popover { position: fixed; z-index: 32; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); padding: 8px; display: grid; grid-template-columns: repeat(5, 26px); gap: 6px; }
+.popover button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--c); }
+.popover button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--c); }
+.toasts { position: fixed; z-index: 40; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: min(520px, calc(100vw - 32px)); }
+.toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 13px; box-shadow: var(--shadow-pop); animation: rise 0.2s ease; max-width: 100%; }
+.toast .ti { width: 16px; height: 16px; flex: none; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.toast.ok .ti { background: var(--c-green); color: #fff; }
+.toast.warn .ti { background: var(--c-amber); color: #fff; }
+.toast.no .ti { background: var(--c-red); color: #fff; }
+.toast.info .ti { background: var(--c-blue); color: #fff; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 1240px) {
+  .shell { grid-template-columns: minmax(0, 1fr) 320px; }
+  .nav { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+  .nav-org { display: none; }
+  .nav-item { width: auto; flex: none; }
+}
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .guide { border-left: 0; border-top: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .row, .row.staged { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .row > select, .row .wip-in, .row .count { grid-column: 2 / -1; }
+  .row .tools { grid-column: 2 / -1; justify-content: flex-start; }
+  .rules { padding-left: 12px; }
+  .rules .rule > span:first-child { min-width: 0; }
+  .tabs { margin-left: 0; }
+}
+</style>
+
+<div id="app"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════════
+   Workflow — the pure model. No DOM. Every function takes plain data and
+   returns new data. This is the part of the prototype worth keeping.
+   ════════════════════════════════════════════════════════════════════════════ */
+const Workflow = (() => {
+  const CATEGORIES = [
+    { key: 'triage', label: 'Triage', hint: 'New and unsorted. Nobody has decided what to do with it yet.' },
+    { key: 'unstarted', label: 'Not started', hint: 'Accepted, waiting for someone to pick it up.' },
+    { key: 'started', label: 'In progress', hint: 'Somebody is working on it.' },
+    { key: 'waiting', label: 'Waiting', hint: 'Blocked on someone outside the team. Resume returns it to where it was.' },
+    { key: 'done', label: 'Done', hint: 'Finished with. The last one on the board means the card has finished the workflow.' },
+  ];
+  const KEYS = CATEGORIES.map(c => c.key);
+  const DEFAULT_COLOUR = { triage: 'grey', unstarted: 'blue', started: 'amber', waiting: 'purple', done: 'green' };
+  const COLOURS = ['grey', 'slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'purple'];
+  const category = key => CATEGORIES.find(c => c.key === key);
+  const rank = s => KEYS.indexOf(s.category);
+
+  const live = wf => wf.statuses.filter(s => !s.archived);
+  const status = (wf, id) => wf.statuses.find(s => s.id === id);
+  const stageOf = (wf, s) => (wf.stagesEnabled && s ? wf.stages.find(g => g.id === s.stageId) || null : null);
+
+  // Board order. Without stages: by category, then by the order you set within a category. With
+  // stages: unstaged triage first, then each stage (by category inside it), then other unstaged.
+  function ordered(wf) {
+    const all = live(wf);
+    const cmp = (a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b);
+    if (!wf.stagesEnabled) return [...all].sort(cmp);
+    const staged = s => wf.stages.some(g => g.id === s.stageId);
+    const loose = all.filter(s => !staged(s));
+    return [
+      ...loose.filter(s => s.category === 'triage').sort(cmp),
+      ...wf.stages.flatMap(g => all.filter(s => s.stageId === g.id).sort(cmp)),
+      ...loose.filter(s => s.category !== 'triage').sort(cmp),
+    ];
+  }
+
+  function label(wf, id) {
+    const s = status(wf, id);
+    if (!s) return 'a removed status';
+    const g = stageOf(wf, s);
+    return g ? `${g.name} · ${s.name}` : s.name;
+  }
+
+  const openIn = (project, statusId) => project.cards.filter(c => c.statusId === statusId && !c.closed);
+  const listOf = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} or ${arr.at(-1)}`;
+
+  // May this person move this card to that status? Returns { ok, reason } or { ok, warnings }.
+  function check(project, card, toId, actor) {
+    const wf = project.workflow;
+    const to = status(wf, toId);
+    if (!to || to.archived) return { ok: false, reason: 'That status no longer exists.' };
+    if (card.statusId === toId) return { ok: false, reason: `It’s already in ${to.name}.` };
+    if (card.closed) return { ok: false, reason: 'This card is closed. Reopen it before moving it.' };
+    if (wf.movement === 'restricted' && !(wf.allowed[card.statusId] || []).includes(toId)) {
+      return { ok: false, reason: `${label(wf, card.statusId)} can’t go straight to ${label(wf, toId)} in this workflow.` };
+    }
+    const roles = to.rules?.roles || [];
+    if (roles.length && !roles.some(r => actor.roles.includes(r))) {
+      return { ok: false, reason: `Only people with the ${listOf(roles)} role can move cards into ${to.name}.` };
+    }
+    if (to.rules?.assignee && !card.assigneeId) return { ok: false, reason: `Assign someone before moving it to ${to.name}.` };
+    const warnings = [];
+    if (to.wip && openIn(project, toId).length + 1 > to.wip) warnings.push(`${to.name} is over its limit of ${to.wip}.`);
+    return { ok: true, warnings };
+  }
+
+  const putCard = (project, card) => ({ ...project, cards: project.cards.map(c => (c.id === card.id ? card : c)) });
+
+  function rankAt(project, statusId, beforeId, movingId) {
+    const list = project.cards.filter(c => c.statusId === statusId && c.id !== movingId && !c.closed).sort((a, b) => a.rank - b.rank);
+    if (!list.length) return 1;
+    const i = beforeId ? list.findIndex(c => c.id === beforeId) : -1;
+    if (i < 0) return list.at(-1).rank + 1;
+    const prev = i > 0 ? list[i - 1].rank : list[i].rank - 2;
+    return (prev + list[i].rank) / 2;
+  }
+
+  function closeCard(card, outcome, actor, at, auto = false) {
+    return {
+      ...card,
+      closed: { outcomeId: outcome.id, actorId: actor.id, at },
+      history: [...card.history, { kind: 'close', outcomeId: outcome.id, outcomeName: outcome.name, success: outcome.success, actorId: actor.id, at, auto }],
+    };
+  }
+
+  function move(project, cardId, toId, actor, at, beforeId = null) {
+    const wf = project.workflow;
+    const card = project.cards.find(c => c.id === cardId);
+    if (card.statusId === toId && !card.closed) {
+      return { project: putCard(project, { ...card, rank: rankAt(project, toId, beforeId, cardId) }), result: { ok: true, reorder: true, warnings: [] } };
+    }
+    const r = check(project, card, toId, actor);
+    if (!r.ok) return { project, result: r };
+    const to = status(wf, toId);
+    let next = {
+      ...card, statusId: toId, rank: rankAt(project, toId, beforeId, cardId),
+      history: [...card.history, { kind: 'move', from: card.statusId, to: toId, fromLabel: label(wf, card.statusId), toLabel: label(wf, toId), actorId: actor.id, at }],
+    };
+    let autoClosed = null;
+    const outcome = to.autoClose && wf.outcomes.find(o => o.id === to.autoClose && !o.archived);
+    if (outcome) { next = closeCard(next, outcome, actor, at, true); autoClosed = outcome; }
+    return { project: putCard(project, next), result: { ok: true, warnings: r.warnings, autoClosed } };
+  }
+
+  function close(project, cardId, outcomeId, actor, at) {
+    const card = project.cards.find(c => c.id === cardId);
+    const outcome = project.workflow.outcomes.find(o => o.id === outcomeId);
+    if (card.closed) return { project, result: { ok: false, reason: 'It’s already closed.' } };
+    return { project: putCard(project, closeCard(card, outcome, actor, at)), result: { ok: true, outcome } };
+  }
+
+  function reopen(project, cardId, actor, at) {
+    const card = project.cards.find(c => c.id === cardId);
+    if (!card.closed) return { project, result: { ok: false, reason: 'It isn’t closed.' } };
+    const next = { ...card, closed: null, rank: rankAt(project, card.statusId, null, card.id), history: [...card.history, { kind: 'reopen', actorId: actor.id, at }] };
+    return { project: putCard(project, next), result: { ok: true } };
+  }
+
+  function assign(project, cardId, personId, actor, at) {
+    const card = project.cards.find(c => c.id === cardId);
+    const next = { ...card, assigneeId: personId || null, history: [...card.history, { kind: 'assign', personId: personId || null, actorId: actor.id, at }] };
+    return { project: putCard(project, next), result: { ok: true } };
+  }
+
+  // Advance: the next status on the board that isn't Triage or Waiting.
+  function advanceTarget(wf, card) {
+    if (card.closed) return null;
+    const list = ordered(wf);
+    const i = list.findIndex(s => s.id === card.statusId);
+    return list.slice(i + 1).find(s => s.category !== 'waiting' && s.category !== 'triage') || null;
+  }
+
+  // Resume: back to the In progress status a card was paused from.
+  function resumeTarget(wf, card) {
+    const cur = status(wf, card.statusId);
+    if (card.closed || cur?.category !== 'waiting') return null;
+    const entry = [...card.history].reverse().find(h => h.kind === 'move' && h.to === card.statusId);
+    const prev = entry && status(wf, entry.from);
+    return prev && !prev.archived && prev.category === 'started' ? prev : null;
+  }
+
+  // Pause: any Waiting status, offered to a card that is In progress.
+  function pauseTargets(wf, card) {
+    const cur = status(wf, card.statusId);
+    if (card.closed || cur?.category !== 'started') return [];
+    return ordered(wf).filter(s => s.category === 'waiting');
+  }
+
+  const lastDone = wf => [...ordered(wf)].reverse().find(s => s.category === 'done') || null;
+  const hasFinished = (wf, card) => !card.closed && lastDone(wf)?.id === card.statusId;
+
+  // ── Editing ───────────────────────────────────────────────────────────────
+  let seq = 0;
+  const uid = p => `${p}-${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  function addStatus(wf, { category: cat, stageId = null, name = 'New status' }) {
+    const s = { id: uid('st'), name, category: cat, stageId, colour: DEFAULT_COLOUR[cat], wip: null, rules: { roles: [], assignee: false }, autoClose: null };
+    const allowed = { ...wf.allowed };
+    if (wf.movement === 'restricted') {
+      const ids = live(wf).map(x => x.id);
+      allowed[s.id] = [...ids];
+      ids.forEach(id => { allowed[id] = [...(allowed[id] || []), s.id]; });
+    }
+    return { workflow: { ...wf, statuses: [...wf.statuses, s], allowed }, id: s.id };
+  }
+
+  const updateStatus = (wf, id, patch) => ({ ...wf, statuses: wf.statuses.map(s => (s.id === id ? { ...s, ...patch } : s)) });
+
+  function shiftStatus(wf, id, dir) {
+    const s = status(wf, id);
+    const g = stageOf(wf, s)?.id ?? null;
+    const peers = ordered(wf).filter(x => x.category === s.category && (stageOf(wf, x)?.id ?? null) === g);
+    const other = peers[peers.indexOf(s) + dir];
+    if (!other) return wf;
+    const arr = [...wf.statuses];
+    const a = arr.indexOf(s), b = arr.indexOf(other);
+    [arr[a], arr[b]] = [arr[b], arr[a]];
+    return { ...wf, statuses: arr };
+  }
+
+  const canShift = (wf, id, dir) => shiftStatus(wf, id, dir) !== wf;
+
+  // Deleting archives the status, so history keeps its name, and moves its cards somewhere you pick.
+  function deleteStatus(project, id, moveToId, actor, at) {
+    const wf = project.workflow;
+    const fromLabel = label(wf, id), toLabel = label(wf, moveToId);
+    let r = 1000 + rankAt(project, moveToId, null, null);
+    const cards = project.cards.map(c => c.statusId !== id ? c : ({
+      ...c, statusId: moveToId, rank: r++,
+      history: [...c.history, { kind: 'move', from: id, to: moveToId, fromLabel, toLabel, actorId: actor.id, at, note: `${fromLabel} was deleted` }],
+    }));
+    const allowed = Object.fromEntries(Object.entries(wf.allowed).filter(([k]) => k !== id).map(([k, v]) => [k, v.filter(x => x !== id)]));
+    return { ...project, cards, workflow: { ...wf, allowed, statuses: wf.statuses.map(s => (s.id === id ? { ...s, archived: true } : s)) } };
+  }
+
+  const setStages = (wf, on) => ({ ...wf, stagesEnabled: on, stages: on && !wf.stages.length ? [{ id: uid('g'), name: 'Stage 1' }] : wf.stages });
+  function addStage(wf) { return { ...wf, stages: [...wf.stages, { id: uid('g'), name: `Stage ${wf.stages.length + 1}` }] }; }
+  const renameStage = (wf, id, name) => ({ ...wf, stages: wf.stages.map(g => (g.id === id ? { ...g, name } : g)) });
+  const removeStage = (wf, id) => ({ ...wf, stages: wf.stages.filter(g => g.id !== id), statuses: wf.statuses.map(s => (s.stageId === id ? { ...s, stageId: null } : s)) });
+  function shiftStage(wf, id, dir) {
+    const arr = [...wf.stages]; const i = arr.findIndex(g => g.id === id); const j = i + dir;
+    if (j < 0 || j >= arr.length) return wf;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    return { ...wf, stages: arr };
+  }
+
+  function setMovement(wf, mode) {
+    if (mode === 'restricted' && !Object.keys(wf.allowed).length) return { ...wf, movement: mode, allowed: edgesFor(wf, 'all') };
+    return { ...wf, movement: mode };
+  }
+  function toggleEdge(wf, from, to) {
+    const cur = wf.allowed[from] || [];
+    return { ...wf, allowed: { ...wf.allowed, [from]: cur.includes(to) ? cur.filter(x => x !== to) : [...cur, to] } };
+  }
+  function edgesFor(wf, preset) {
+    const list = ordered(wf); const out = {};
+    list.forEach((s, i) => {
+      if (preset === 'all') out[s.id] = list.filter(x => x !== s).map(x => x.id);
+      else if (preset === 'none') out[s.id] = [];
+      else out[s.id] = list.filter((x, j) => j === i + 1 || j < i).map(x => x.id); // forward one, back any
+    });
+    return out;
+  }
+
+  function addOutcome(wf) { return { ...wf, outcomes: [...wf.outcomes, { id: uid('o'), name: 'New outcome', success: false }] }; }
+  const updateOutcome = (wf, id, patch) => ({ ...wf, outcomes: wf.outcomes.map(o => (o.id === id ? { ...o, ...patch } : o)) });
+  function removeOutcome(project, id) {
+    const wf = project.workflow;
+    const used = project.cards.some(c => c.closed?.outcomeId === id);
+    const outcomes = used ? wf.outcomes.map(o => (o.id === id ? { ...o, archived: true } : o)) : wf.outcomes.filter(o => o.id !== id);
+    return { ...project, workflow: { ...wf, outcomes, statuses: wf.statuses.map(s => (s.autoClose === id ? { ...s, autoClose: null } : s)) } };
+  }
+
+  // Switching workflow: each card lands in the first status of its category (Done goes to the last
+  // Done), falling back to the nearest category when the new workflow has none.
+  const FALLBACK = { triage: ['triage', 'unstarted', 'started'], unstarted: ['unstarted', 'triage', 'started'], started: ['started', 'unstarted'], waiting: ['waiting', 'started', 'unstarted'], done: ['done'] };
+  function mapStatus(oldWf, newWf, statusId) {
+    const old = status(oldWf, statusId);
+    const list = ordered(newWf);
+    for (const cat of FALLBACK[old.category]) {
+      const hits = list.filter(s => s.category === cat);
+      if (hits.length) return cat === 'done' ? hits.at(-1) : hits[0];
+    }
+    return list[0];
+  }
+  function planSwitch(project, newWf) {
+    const rows = new Map();
+    for (const c of project.cards) {
+      const to = mapStatus(project.workflow, newWf, c.statusId);
+      const key = `${c.statusId}>${to.id}`;
+      rows.set(key, { from: label(project.workflow, c.statusId), fromStatus: status(project.workflow, c.statusId), to: label(newWf, to.id), toStatus: to, count: (rows.get(key)?.count || 0) + 1 });
+    }
+    return [...rows.values()];
+  }
+  function applySwitch(project, newWf, actor, at) {
+    const cards = project.cards.map(c => {
+      const to = mapStatus(project.workflow, newWf, c.statusId);
+      const outcome = c.closed && (newWf.outcomes.find(o => o.name === project.workflow.outcomes.find(x => x.id === c.closed.outcomeId)?.name) || newWf.outcomes.find(o => o.success === project.workflow.outcomes.find(x => x.id === c.closed.outcomeId)?.success) || newWf.outcomes[0]);
+      return {
+        ...c, statusId: to.id,
+        closed: c.closed ? { ...c.closed, outcomeId: outcome.id } : null,
+        history: [...c.history, { kind: 'move', from: c.statusId, to: to.id, fromLabel: label(project.workflow, c.statusId), toLabel: label(newWf, to.id), actorId: actor.id, at, note: `the workflow changed to ${newWf.name}` }],
+      };
+    });
+    return { ...project, cards, workflow: newWf };
+  }
+
+  return {
+    CATEGORIES, COLOURS, DEFAULT_COLOUR, category, ordered, label, status, stageOf, openIn, check, move, close, reopen, assign,
+    advanceTarget, resumeTarget, pauseTargets, lastDone, hasFinished,
+    addStatus, updateStatus, shiftStatus, canShift, deleteStatus, setStages, addStage, renameStage, removeStage, shiftStage,
+    setMovement, toggleEdge, edgesFor, addOutcome, updateOutcome, removeOutcome, planSwitch, applySwitch,
+  };
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Example data: people, templates, and nine projects with scenarios.
+   ════════════════════════════════════════════════════════════════════════════ */
+const ROLES = ['Legal', 'Approver', 'Hiring manager'];
+const PEOPLE = [
+  { id: 'ana', name: 'Ana Ruiz', short: 'Ana', initials: 'AR', roles: [], colour: 'blue' },
+  { id: 'ben', name: 'Ben Okafor', short: 'Ben', initials: 'BO', roles: ['Legal'], colour: 'teal' },
+  { id: 'priya', name: 'Priya Shah', short: 'Priya', initials: 'PS', roles: ['Hiring manager', 'Approver'], colour: 'purple' },
+];
+const person = id => PEOPLE.find(p => p.id === id);
+
+const STAGED = ['Plan', 'Build', 'QA', 'Release'];
+const TEMPLATES = [
+  { key: 'todo', name: 'Simple to-do', blurb: 'Two statuses. Moving a card to Done closes it.',
+    statuses: [{ name: 'To do', cat: 'unstarted' }, { name: 'Done', cat: 'done', autoClose: 'Done' }],
+    outcomes: [['Done', true], ['Dropped', false]] },
+  { key: 'kanban', name: 'Team kanban', blurb: 'Pull work across a board, with limits on the busy columns.',
+    statuses: [{ name: 'Backlog', cat: 'unstarted', colour: 'grey' }, { name: 'Ready', cat: 'unstarted' }, { name: 'In progress', cat: 'started', wip: 3 }, { name: 'Review', cat: 'started', colour: 'teal', wip: 2 }, { name: 'Done', cat: 'done' }],
+    outcomes: [['Shipped', true], ['Won’t do', false], ['Duplicate', false]] },
+  { key: 'staged', name: 'Staged delivery', blurb: 'Stages, each with To do, Doing and Done. Codaset’s current model.',
+    stages: STAGED,
+    statuses: [{ name: 'Triage', cat: 'triage' }, ...STAGED.flatMap(g => [{ name: 'To do', cat: 'unstarted', stage: g }, { name: 'Doing', cat: 'started', stage: g }, { name: 'Done', cat: 'done', stage: g }]), { name: 'On hold', cat: 'waiting', colour: 'slate' }],
+    outcomes: [['Shipped', true], ['Won’t do', false], ['Duplicate', false]] },
+  { key: 'software', name: 'Software, flat', blurb: 'One status per step, from triage to release.',
+    statuses: [{ name: 'Triage', cat: 'triage' }, { name: 'Backlog', cat: 'unstarted' }, { name: 'In progress', cat: 'started', assignee: true }, { name: 'In review', cat: 'started', colour: 'teal' }, { name: 'QA', cat: 'started', colour: 'pink' }, { name: 'Released', cat: 'done' }],
+    outcomes: [['Completed', true], ['Won’t fix', false], ['Duplicate', false]] },
+  { key: 'support', name: 'Support desk', blurb: 'Tickets, with two kinds of waiting.',
+    statuses: [{ name: 'New', cat: 'triage' }, { name: 'Open', cat: 'started', assignee: true }, { name: 'Waiting on customer', cat: 'waiting' }, { name: 'Waiting on vendor', cat: 'waiting', colour: 'slate' }, { name: 'Resolved', cat: 'done' }],
+    outcomes: [['Solved', true], ['Won’t fix', false], ['Duplicate', false], ['Spam', false]] },
+  { key: 'sales', name: 'Sales pipeline', blurb: 'Deals by stage. Lost deals stay where they dropped out.',
+    statuses: [{ name: 'Lead', cat: 'triage' }, { name: 'Qualified', cat: 'unstarted' }, { name: 'Demo booked', cat: 'started', colour: 'teal' }, { name: 'Proposal sent', cat: 'started' }, { name: 'Negotiation', cat: 'started', colour: 'orange' }, { name: 'Signed', cat: 'done', autoClose: 'Won' }],
+    outcomes: [['Won', true], ['Lost', false], ['No decision', false]] },
+  { key: 'hiring', name: 'Hiring', blurb: 'Candidates through interviews. Only hiring managers make offers.',
+    statuses: [{ name: 'Applied', cat: 'triage' }, { name: 'Phone screen', cat: 'started', colour: 'teal' }, { name: 'Portfolio review', cat: 'started', colour: 'blue' }, { name: 'Final interview', cat: 'started' }, { name: 'Offer', cat: 'started', colour: 'pink', roles: ['Hiring manager'] }, { name: 'Hired', cat: 'done', autoClose: 'Hired' }],
+    outcomes: [['Hired', true], ['Rejected', false], ['Withdrew', false]] },
+  { key: 'editorial', name: 'Editorial', blurb: 'Stories through writing, editing and a legal check, in a fixed order.',
+    stages: ['Write', 'Edit', 'Publish'],
+    statuses: [{ name: 'Pitches', cat: 'triage' }, { name: 'Commissioned', cat: 'unstarted', stage: 'Write' }, { name: 'Drafting', cat: 'started', stage: 'Write' }, { name: 'Editing', cat: 'started', stage: 'Edit', colour: 'teal' }, { name: 'Legal review', cat: 'started', stage: 'Edit', colour: 'orange' }, { name: 'Scheduled', cat: 'started', stage: 'Publish', colour: 'blue', roles: ['Legal'] }, { name: 'Published', cat: 'done', stage: 'Publish', autoClose: 'Published' }],
+    edges: { 'Pitches': ['Write/Commissioned'], 'Write/Commissioned': ['Write/Drafting', 'Pitches'], 'Write/Drafting': ['Edit/Editing', 'Write/Commissioned'], 'Edit/Editing': ['Edit/Legal review', 'Write/Drafting'], 'Edit/Legal review': ['Publish/Scheduled', 'Edit/Editing'], 'Publish/Scheduled': ['Publish/Published', 'Edit/Legal review'], 'Publish/Published': [] },
+    outcomes: [['Published', true], ['Spiked', false]] },
+  { key: 'approval', name: 'Approval gate', blurb: 'Requests need an approver’s sign-off before anyone acts on them.',
+    statuses: [{ name: 'Requested', cat: 'triage' }, { name: 'Awaiting approval', cat: 'unstarted', colour: 'purple' }, { name: 'Approved', cat: 'unstarted', colour: 'teal', roles: ['Approver'] }, { name: 'Ordered', cat: 'started' }, { name: 'Received', cat: 'done', autoClose: 'Delivered' }],
+    edges: { 'Requested': ['Awaiting approval'], 'Awaiting approval': ['Approved', 'Requested'], 'Approved': ['Ordered'], 'Ordered': ['Received', 'Approved'], 'Received': [] },
+    outcomes: [['Delivered', true], ['Rejected', false], ['Cancelled', false]] },
+];
+
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+function buildWorkflow(t) {
+  const gid = n => `${t.key}-g-${slug(n)}`;
+  const sid = ref => `${t.key}-s-${slug(ref)}`;
+  const oid = n => `${t.key}-o-${slug(n)}`;
+  const statuses = t.statuses.map(d => {
+    const ref = d.stage ? `${d.stage}/${d.name}` : d.name;
+    return { id: sid(ref), ref, name: d.name, category: d.cat, stageId: d.stage ? gid(d.stage) : null, colour: d.colour || Workflow.DEFAULT_COLOUR[d.cat], wip: d.wip || null, rules: { roles: d.roles || [], assignee: !!d.assignee }, autoClose: d.autoClose ? oid(d.autoClose) : null };
+  });
+  const allowed = {};
+  if (t.edges) for (const [from, tos] of Object.entries(t.edges)) allowed[sid(from)] = tos.map(sid);
+  return {
+    template: t.key, name: t.name, stagesEnabled: !!t.stages, stages: (t.stages || []).map(n => ({ id: gid(n), name: n })),
+    statuses, outcomes: t.outcomes.map(([n, ok]) => ({ id: oid(n), name: n, success: ok })), movement: t.edges ? 'restricted' : 'free', allowed,
+  };
+}
+
+// cards: [title, statusRef, { assignee, via, closed, type, value }]
+const PROJECTS = [
+  { key: 'errands', name: 'Errands', org: 'Personal', template: 'todo',
+    cards: [['Book a dentist check-up', 'To do'], ['Renew passport', 'To do'], ['Fix the bike’s back tyre', 'To do'], ['Order Mum’s birthday present', 'To do'], ['Pay council tax', 'Done', { closed: 'Done' }]],
+    guide: { summary: 'Your own list. Two statuses and nothing else to learn. On a personal list, moving a card to Done and finishing it are the same thing, so Done closes cards as they arrive.',
+      steps: [
+        { label: 'Tick off ‘Renew passport’', watch: 'Advance moves it to Done, and Done closes it on arrival. Closed cards fold away at the bottom of their column.', run: a => { const r = a.advance('Renew passport'); a.showClosed('Done'); return r; } },
+        { label: 'Change your mind and reopen it', watch: 'Reopening leaves the card where it is, open again in Done.', run: a => a.reopen('Renew passport') },
+        { label: 'Look at how this workflow is set up', watch: 'The flow at the top shows the whole workflow: cards start in To do, Advance takes them to Done, and Done closes them. Hover a status to trace it.', run: a => a.view('editor', 'flow') },
+        { label: 'Add a Doing status', watch: 'It’s an In progress status, so the flow draws it between To do and Done without you placing it. The board gets a new column too.', run: a => a.addStatus('started', 'Doing') },
+        { label: 'Outgrow the list: switch to Team kanban', watch: 'Before anything moves, Codaset shows where each card will land. Cards move by category, and their history is kept.', run: a => a.gallery('kanban') },
+      ] } },
+  { key: 'website', name: 'Website refresh', org: 'Northwind', template: 'kanban',
+    cards: [['Accessibility audit', 'Backlog'], ['Blog index redesign', 'Backlog'], ['Pricing page copy', 'Ready'], ['Footer links clean-up', 'Ready'], ['Navigation rebuild', 'In progress', { assignee: 'ana' }], ['Case study template', 'In progress', { assignee: 'priya' }], ['Image CDN migration', 'In progress', { assignee: 'ben' }], ['Hero illustration', 'Review', { assignee: 'ben' }], ['Contact form validation', 'Review', { assignee: 'ana' }], ['Brand colour tokens', 'Done', { closed: 'Shipped' }]],
+    guide: { summary: 'A small team pulling work across a board. In progress is limited to 3 cards and Review to 2.',
+      steps: [
+        { label: 'Ana starts ‘Pricing page copy’', watch: 'In progress already holds 3, its limit. The limit warns rather than blocks: the move goes through and the count turns red.', run: a => a.move('Pricing page copy', 'In progress') },
+        { label: 'Ben signs off ‘Hero illustration’', watch: 'Movement is free in this workflow, so any card can go to any column.', run: a => { a.as('ben'); return a.move('Hero illustration', 'Done'); } },
+        { label: 'Close it as Shipped', watch: 'Done doesn’t close cards here. The team closes them when they’ve shipped.', run: a => { const r = a.close('Hero illustration', 'Shipped'); a.showClosed('Done'); return r; } },
+        { label: 'Now drag a card yourself', watch: 'Drag any card between columns, or up and down to reorder it. Click a card to open it.', run: a => a.note('Drag a card to another column, or click one to open it.') },
+      ] } },
+  { key: 'payments', name: 'Payments API', org: 'Northwind', template: 'staged',
+    cards: [['Support Apple Pay on web', 'Triage', { type: 'feature' }], ['Payout scheduling', 'Plan/To do', { type: 'feature' }], ['Currency rounding spec', 'Plan/Doing', { assignee: 'priya', type: 'chore' }], ['Webhook retries', 'Plan/Done', { type: 'feature' }], ['Partial captures', 'Build/To do', { type: 'feature' }], ['Idempotency keys', 'Build/Doing', { assignee: 'ben', type: 'feature' }], ['Ledger export', 'Build/Doing', { assignee: 'ana', type: 'feature' }], ['Card vaulting', 'Build/Done', { type: 'feature' }], ['3-D Secure fallback', 'QA/Doing', { assignee: 'ana', type: 'bug' }], ['Rate limit headers', 'Release/To do', { type: 'chore' }], ['Refund API', 'Release/Doing', { assignee: 'priya', type: 'feature' }], ['Receipt emails', 'Release/Done', { closed: 'Shipped', type: 'feature' }]],
+    guide: { summary: 'Codaset’s current model, rebuilt as a template: four stages, each with To do, Doing and Done. The difference is that the board shows every stage at once.',
+      steps: [
+        { label: 'Advance ‘Webhook retries’ out of Plan', watch: 'Advance goes from Plan · Done to Build · To do, crossing into the next stage.', run: a => a.advance('Webhook retries') },
+        { label: 'Put ‘Idempotency keys’ on hold', watch: 'On hold belongs to no stage, so it sits after Release. Pause is offered from any Doing column.', run: a => a.pause('Idempotency keys', 'On hold') },
+        { label: 'Resume it', watch: 'It goes back to Build · Doing, where it was paused from, not to the start of the stage.', run: a => a.resume('Idempotency keys') },
+        { label: 'Collapse Plan and QA', watch: 'A collapsed stage folds into a narrow strip showing its card count. Click the strip to open it again.', run: a => { a.collapse('Plan'); a.collapse('QA'); return a.note('Plan and QA collapsed.'); } },
+        { label: 'Finish ‘Refund API’', watch: 'Release · Done is the last Done on the board, so the card has finished the workflow, and its panel offers to close it as Shipped.', run: a => { const r = a.advance('Refund API'); a.open('Refund API'); return r; } },
+      ] } },
+  { key: 'mobile', name: 'Mobile app', org: 'Northwind', template: 'software',
+    cards: [['Crash on Android 15 login', 'Triage', { type: 'bug' }], ['Dark mode icons look washed out', 'Triage', { type: 'bug' }], ['Offline mode', 'Triage', { type: 'feature' }], ['Biometric unlock', 'Backlog', { type: 'feature' }], ['Push notification settings', 'Backlog', { type: 'feature' }], ['Onboarding carousel', 'In progress', { assignee: 'ana', type: 'feature' }], ['Deep links for invites', 'In review', { assignee: 'ben', type: 'feature' }], ['Image caching', 'QA', { assignee: 'priya', type: 'chore' }], ['4.2 release notes', 'Released', { closed: 'Completed', type: 'chore' }]],
+    guide: { summary: 'A flat software workflow with one status per step. In progress has one rule: a card needs an assignee to go there.',
+      steps: [
+        { label: 'Accept ‘Crash on Android 15 login’ from Triage', watch: 'Advance from Triage goes to the first status that isn’t Triage, which here is Backlog.', run: a => a.advance('Crash on Android 15 login') },
+        { label: 'Try to start it with nobody assigned', watch: 'In progress needs an assignee, so Codaset refuses the move and gives the reason.', run: a => a.move('Crash on Android 15 login', 'In progress') },
+        { label: 'Ana assigns it to herself', watch: 'Assigning is all the rule asks for.', run: a => a.assign('Crash on Android 15 login', 'ana') },
+        { label: 'Start it again', watch: 'This time the move goes through.', run: a => a.move('Crash on Android 15 login', 'In progress') },
+        { label: 'Close ‘Dark mode icons…’ as a duplicate', watch: 'Closing never moves a card. It stays in Triage, closed. Open the closed list under Triage to see it.', run: a => { const r = a.close('Dark mode icons', 'Duplicate'); a.showClosed('Triage'); return r; } },
+      ] } },
+  { key: 'support', name: 'Customer support', org: 'Northwind', template: 'support',
+    cards: [['Refund not received (order #4471)', 'New'], ['Can’t reset password', 'New'], ['Invoice shows the wrong VAT number', 'Open', { assignee: 'ana' }], ['CSV export times out', 'Open', { assignee: 'ben' }], ['Login loop on Safari', 'Waiting on customer', { assignee: 'ben', via: 'Open' }], ['SMS codes arrive late', 'Waiting on vendor', { assignee: 'priya', via: 'Open' }], ['Duplicate charge in March', 'Resolved', { assignee: 'ana' }], ['Change billing email', 'Resolved', { closed: 'Solved', assignee: 'ana' }]],
+    guide: { summary: 'A support desk. Tickets wait on two different things, the customer or a vendor, and both are Waiting statuses.',
+      steps: [
+        { label: 'Ana takes ‘Refund not received’', watch: 'Open needs an assignee, so Ana assigns herself first and then moves the ticket.', run: a => { a.assign('Refund not received', 'ana'); return a.move('Refund not received', 'Open'); } },
+        { label: 'Ask the customer for a screenshot', watch: 'Pause offers both Waiting statuses. This ticket is waiting on the customer.', run: a => a.pause('Refund not received', 'Waiting on customer') },
+        { label: 'The customer replies', watch: 'Resume sends it back to Open, the status it was paused from.', run: a => a.resume('Refund not received') },
+        { label: 'Refund issued: resolve it', watch: 'Advance skips the Waiting statuses and goes straight to Resolved.', run: a => a.advance('Refund not received') },
+        { label: 'Close it as Solved', watch: 'Outcomes belong to this workflow: Solved, Won’t fix, Duplicate and Spam.', run: a => { const r = a.close('Refund not received', 'Solved'); a.showClosed('Resolved'); return r; } },
+        { label: 'Delete ‘Waiting on vendor’', watch: 'A card is still in it, so Codaset asks where that card should go. Pick a status and confirm.', run: a => { a.view('editor', 'statuses'); return a.askDelete('Waiting on vendor'); } },
+      ] } },
+  { key: 'sales', name: 'Sales pipeline', org: 'Northwind', template: 'sales',
+    cards: [['Acme Logistics', 'Lead', { value: 18000 }], ['Northgate Clinics', 'Lead', { value: 42000 }], ['Pellow & Co', 'Qualified', { value: 9500, assignee: 'ana' }], ['Riverside Studios', 'Demo booked', { value: 12000, assignee: 'ben' }], ['Brightline Foods', 'Proposal sent', { value: 30000, assignee: 'ana' }], ['Okto Labs', 'Proposal sent', { value: 7200, assignee: 'priya' }], ['Harbor Freight Co', 'Negotiation', { value: 56000, assignee: 'priya' }], ['Fernway Hotels', 'Signed', { value: 21000, closed: 'Won', assignee: 'ana' }]],
+    guide: { summary: 'Deals, where each status is a stage of the sale. Won and Lost are outcomes, so a lost deal stays visible in the stage where it fell through.',
+      steps: [
+        { label: 'Qualify the Acme Logistics lead', watch: 'Lead is this workflow’s Triage. Advance moves the deal to Qualified.', run: a => a.advance('Acme Logistics') },
+        { label: 'Brightline Foods goes quiet: close it as Lost', watch: 'It stays in Proposal sent, closed as Lost, so you can see where deals fall through. Column totals count open deals only.', run: a => { const r = a.close('Brightline Foods', 'Lost'); a.showClosed('Proposal sent'); return r; } },
+        { label: 'Harbor Freight Co signs', watch: 'Signed closes deals as Won when they arrive.', run: a => { const r = a.advance('Harbor Freight Co'); a.showClosed('Signed'); return r; } },
+        { label: 'See how Won and Lost are set up', watch: 'Each outcome is marked as a success or not. Reports can count “won” without knowing this workflow’s words for it.', run: a => a.view('editor', 'outcomes') },
+      ] } },
+  { key: 'hiring', name: 'Senior designer hire', org: 'Northwind', template: 'hiring',
+    cards: [['Mara Lindqvist', 'Applied'], ['Jonah Pierce', 'Applied'], ['Sasha Ito', 'Applied'], ['Tom Byrne', 'Phone screen', { assignee: 'ana' }], ['Ama Mensah', 'Portfolio review', { assignee: 'ben' }], ['Lena Fischer', 'Final interview', { assignee: 'priya' }]],
+    guide: { summary: 'Candidates through interviews. Anyone can move candidates between interview stages, but only a hiring manager can make an offer.',
+      steps: [
+        { label: 'Ana moves Lena Fischer to Offer', watch: 'Offer is limited to the Hiring manager role, and Ana doesn’t have it.', run: a => a.move('Lena Fischer', 'Offer') },
+        { label: 'Switch to Priya, the hiring manager', watch: 'The “Acting as” menu at the top switches people. Priya has the Hiring manager and Approver roles.', run: a => a.as('priya') },
+        { label: 'Priya makes the offer', watch: 'Same move, different person. This time it goes through.', run: a => a.move('Lena Fischer', 'Offer') },
+        { label: 'Reject Tom Byrne after his phone screen', watch: 'A rejected candidate stays in the stage where they stopped, closed as Rejected.', run: a => { const r = a.close('Tom Byrne', 'Rejected'); a.showClosed('Phone screen'); return r; } },
+        { label: 'Lena accepts', watch: 'Hired closes the card as Hired when it arrives.', run: a => { const r = a.advance('Lena Fischer'); a.showClosed('Hired'); return r; } },
+      ] } },
+  { key: 'spring', name: 'Spring issue', org: 'Northwind', template: 'editorial',
+    cards: [['Night markets of Taipei', 'Pitches'], ['A year without plastic', 'Pitches'], ['The chair that changed offices', 'Write/Commissioned', { assignee: 'ana' }], ['The last lighthouse keepers', 'Write/Drafting', { assignee: 'ana' }], ['Rewilding the Thames', 'Write/Drafting', { assignee: 'priya' }], ['Interview with a type designer', 'Edit/Editing', { assignee: 'ben' }], ['Inside the supplement industry', 'Edit/Legal review', { assignee: 'ben' }], ['Spring recipes from Lisbon', 'Publish/Scheduled', { assignee: 'priya' }], ['Editor’s letter', 'Publish/Published', { closed: 'Published', assignee: 'priya' }]],
+    guide: { summary: 'Stories move through Write, Edit and Publish in a fixed order. Moves are restricted, and only Legal can schedule a story.',
+      steps: [
+        { label: 'Schedule ‘The last lighthouse keepers’ straight from Drafting', watch: 'This workflow allows only the moves its owner switched on. From Drafting, a story can go to Editing or back to Commissioned. Try dragging the card too: columns it can’t reach grey out.', run: a => a.move('The last lighthouse keepers', 'Publish/Scheduled') },
+        { label: 'Send it to editing', watch: 'Advance follows the allowed path and crosses into the Edit stage.', run: a => a.advance('The last lighthouse keepers') },
+        { label: 'Send it to legal review', watch: '', run: a => a.advance('The last lighthouse keepers') },
+        { label: 'Ana tries to schedule it', watch: 'The move is allowed, but Scheduled also needs the Legal role.', run: a => a.advance('The last lighthouse keepers') },
+        { label: 'Ben, from Legal, schedules it', watch: 'Ben has the Legal role, so the move goes through.', run: a => { a.as('ben'); return a.advance('The last lighthouse keepers'); } },
+        { label: 'See the flow this workflow allows', watch: 'With restricted movement, the flow draws every allowed move: solid arrows go forward, dashed ones send a story back. Hover a status to trace its moves.', run: a => a.view('editor', 'flow') },
+        { label: 'Let Drafting skip straight to Legal review', watch: 'One new move in the grid below, and the flow draws it as an arc over Editing.', run: a => { const r = a.allow('Write/Drafting', 'Edit/Legal review'); a.view('editor', 'flow'); return r; } },
+        { label: 'See the movement grid', watch: 'Each row is where a card is now, and each column is where it can go next. Tick or untick a box and watch the flow above change.', run: a => a.view('editor', 'movement') },
+      ] } },
+  { key: 'equipment', name: 'Equipment requests', org: 'Northwind', template: 'approval',
+    cards: [['16-inch laptop for Ana', 'Requested', { assignee: 'ana' }], ['Noise-cancelling headphones', 'Requested', { assignee: 'ben' }], ['Standing desk for Ben', 'Awaiting approval', { assignee: 'ben' }], ['Conference room camera', 'Awaiting approval', { assignee: 'priya' }], ['Monitor arms ×4', 'Approved', { assignee: 'priya' }], ['Replacement keyboard', 'Ordered', { assignee: 'ana' }], ['Ergonomic chair', 'Received', { closed: 'Delivered', assignee: 'ben' }]],
+    guide: { summary: 'Purchase requests. Nothing is ordered until someone with the Approver role signs it off, and the path through is fixed.',
+      steps: [
+        { label: 'Ana submits her laptop request', watch: 'Requested can only go on to Awaiting approval.', run: a => a.advance('16-inch laptop') },
+        { label: 'Ana tries to approve it herself', watch: 'Approved needs the Approver role, so Ana can’t approve her own request.', run: a => a.advance('16-inch laptop') },
+        { label: 'Priya approves it', watch: '', run: a => { a.as('priya'); return a.advance('16-inch laptop'); } },
+        { label: 'Priya rejects the standing desk', watch: 'Rejecting is closing, with the Rejected outcome. The request stays in Awaiting approval, where the decision was made.', run: a => { const r = a.close('Standing desk', 'Rejected'); a.showClosed('Awaiting approval'); return r; } },
+        { label: 'Priya orders the laptop', watch: '', run: a => a.advance('16-inch laptop') },
+        { label: 'It arrives', watch: 'Received closes the request as Delivered when it arrives.', run: a => { const r = a.advance('16-inch laptop'); a.showClosed('Received'); return r; } },
+      ] } },
+];
+
+function seedProject(def) {
+  const wf = buildWorkflow(TEMPLATES.find(t => t.key === def.template));
+  const find = ref => wf.statuses.find(s => s.ref === ref);
+  const cards = def.cards.map(([title, ref, o = {}], i) => {
+    const s = find(ref);
+    const history = [{ kind: 'created', to: (o.via ? find(o.via) : s).id, toLabel: Workflow.label(wf, (o.via ? find(o.via) : s).id), actorId: o.assignee || 'ana', at: -900 + i * 11 }];
+    if (o.via) history.push({ kind: 'move', from: find(o.via).id, to: s.id, fromLabel: Workflow.label(wf, find(o.via).id), toLabel: Workflow.label(wf, s.id), actorId: o.assignee || 'ana', at: -400 + i * 7 });
+    let closed = null;
+    if (o.closed) {
+      const oc = wf.outcomes.find(x => x.name === o.closed);
+      closed = { outcomeId: oc.id, actorId: o.assignee || 'ana', at: -200 };
+      history.push({ kind: 'close', outcomeId: oc.id, outcomeName: oc.name, success: oc.success, actorId: o.assignee || 'ana', at: -200 });
+    }
+    return { id: `${def.key}-${i}`, title, statusId: s.id, rank: i + 1, assigneeId: o.assignee || null, type: o.type || null, value: o.value || null, closed, history };
+  });
+  return { key: def.key, name: def.name, org: def.org, workflow: wf, cards };
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Page state and actions (throwaway shell).
+   ════════════════════════════════════════════════════════════════════════════ */
+const S = {
+  projects: Object.fromEntries(PROJECTS.map(d => [d.key, seedProject(d)])),
+  current: 'support', actorId: 'ana', view: 'board', focus: null,
+  drawer: null, modal: null, popover: null, collapsed: {}, closedOpen: {}, rulesOpen: {},
+  step: Object.fromEntries(PROJECTS.map(d => [d.key, 0])), log: [], clock: 0, flash: null,
+};
+const P = () => S.projects[S.current];
+const actor = () => person(S.actorId);
+const tick = () => (S.clock += 3);
+const fmt = at => { if (at < 0) return 'Earlier'; const m = 540 + at; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => `£${n.toLocaleString('en-GB')}`;
+
+function setProject(project) { S.projects[project.key] = project; }
+function log(text, kind = 'ok') { S.log.unshift({ project: S.current, at: S.clock, actor: S.actorId, text, kind }); }
+function toast(text, kind = 'ok') {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<span class="ti">${{ ok: '✓', warn: '!', no: '×', info: 'i' }[kind]}</span><span>${esc(text)}</span>`;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), kind === 'no' ? 5200 : 3600);
+}
+function report(result, okText) {
+  if (!result) return;
+  if (!result.ok) { toast(result.reason, 'no'); return; }
+  if (result.info) { toast(result.info, 'info'); return; }
+  if (result.warnings?.length) toast(`${okText}. ${result.warnings.join(' ')}`, 'warn');
+  else toast(okText, 'ok');
+}
+
+function doMove(cardId, toId, beforeId = null) {
+  const p = P(); const card = p.cards.find(c => c.id === cardId);
+  const at = tick();
+  const { project, result } = Workflow.move(p, cardId, toId, actor(), at, beforeId);
+  if (result.reorder) { setProject(project); render(); return result; }
+  const toLabel = Workflow.label(p.workflow, toId);
+  if (!result.ok) { log(`${actor().short} couldn’t move ‘${card.title}’ to ${toLabel}. ${result.reason}`, 'no'); report(result); render(); return result; }
+  setProject(project); S.flash = cardId;
+  let text = `${actor().short} moved ‘${card.title}’ to ${toLabel}`;
+  if (result.autoClosed) text += `, which closed it as ${result.autoClosed.name}`;
+  log(text + (result.warnings.length ? `. ${result.warnings.join(' ')}` : ''), result.warnings.length ? 'warn' : 'ok');
+  report(result, text); render(); return result;
+}
+function doClose(cardId, outcomeId) {
+  const p = P(); const card = p.cards.find(c => c.id === cardId);
+  const { project, result } = Workflow.close(p, cardId, outcomeId, actor(), tick());
+  if (!result.ok) { report(result); return result; }
+  setProject(project);
+  const text = `${actor().short} closed ‘${card.title}’ as ${result.outcome.name}`;
+  log(text); report(result, text); render(); return result;
+}
+function doReopen(cardId) {
+  const p = P(); const card = p.cards.find(c => c.id === cardId);
+  const { project, result } = Workflow.reopen(p, cardId, actor(), tick());
+  if (!result.ok) { report(result); return result; }
+  setProject(project); S.flash = cardId;
+  const text = `${actor().short} reopened ‘${card.title}’`;
+  log(text); report(result, text); render(); return result;
+}
+function doAssign(cardId, personId) {
+  const p = P(); const card = p.cards.find(c => c.id === cardId);
+  const { project, result } = Workflow.assign(p, cardId, personId, actor(), tick());
+  setProject(project);
+  const text = personId ? `${actor().short} assigned ‘${card.title}’ to ${person(personId).short}` : `${actor().short} unassigned ‘${card.title}’`;
+  log(text); report(result, text); render(); return result;
+}
+function editWorkflow(fn) { const p = P(); setProject({ ...p, workflow: fn(p.workflow) }); render(); }
+
+// The walkthrough API: domain-language verbs over the current project.
+const api = {
+  card: q => P().cards.find(c => c.title.startsWith(q)),
+  st: ref => P().workflow.statuses.find(s => !s.archived && (s.ref === ref || s.name === ref)),
+  as(id) { S.actorId = id; const p = person(id); log(`Now acting as ${p.name}${p.roles.length ? ` (${p.roles.join(', ')})` : ''}`, 'info'); return { ok: true, info: `Now acting as ${p.name}${p.roles.length ? `: ${p.roles.join(', ')}` : ''}` }; },
+  move(q, ref) { return doMove(api.card(q).id, api.st(ref).id); },
+  advance(q) {
+    const c = api.card(q); const wf = P().workflow;
+    const t = Workflow.resumeTarget(wf, c) || Workflow.advanceTarget(wf, c);
+    if (!t) { const r = { ok: false, reason: 'There’s nowhere further to advance it.' }; report(r); return r; }
+    return doMove(c.id, t.id);
+  },
+  pause(q, ref) { return api.move(q, ref); },
+  resume(q) { const c = api.card(q); return doMove(c.id, Workflow.resumeTarget(P().workflow, c).id); },
+  close(q, name) { const c = api.card(q); return doClose(c.id, P().workflow.outcomes.find(o => o.name === name && !o.archived).id); },
+  reopen(q) { return doReopen(api.card(q).id); },
+  assign(q, pid) { return doAssign(api.card(q).id, pid); },
+  // Scroll after the step's own render, which restores the old scroll position.
+  view(v, focus = null) { S.view = v; S.focus = focus; S.drawer = null; render(); if (focus) setTimeout(() => document.getElementById(`ed-${focus}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0); return null; },
+  allow(from, to) {
+    const f = api.st(from), t = api.st(to);
+    if (!(P().workflow.allowed[f.id] || []).includes(t.id)) editWorkflow(w => Workflow.toggleEdge(w, f.id, t.id));
+    log(`${actor().short} allowed ${f.name} to go straight to ${t.name}`);
+    return { ok: true, info: `${f.name} can now go straight to ${t.name}.` };
+  },
+  open(q) { S.drawer = api.card(q).id; render(); return null; },
+  collapse(name) { const g = P().workflow.stages.find(x => x.name === name); S.collapsed[g.id] = true; render(); return null; },
+  showClosed(ref) { const s = api.st(ref); if (s) { S.closedOpen[s.id] = true; render(); } return null; },
+  addStatus(cat, name) { const p = P(); const { workflow } = Workflow.addStatus(p.workflow, { category: cat, name }); setProject({ ...p, workflow }); log(`${actor().short} added the status ${name}`); render(); return { ok: true, info: `Added ${name} as an In progress status.` }; },
+  askDelete(ref) { const s = api.st(ref); openDelete(s.id); return null; },
+  gallery(key) { S.modal = { type: 'gallery', selected: key }; render(); return null; },
+  note(text) { return { ok: true, info: text }; },
+};
+
+function runStep() {
+  const def = PROJECTS.find(d => d.key === S.current);
+  const step = def.guide.steps[S.step[S.current]];
+  if (!step) return;
+  S.step[S.current] += 1;
+  const r = step.run(api);
+  if (r?.info) toast(r.info, 'info');
+  render();
+}
+function resetProject() {
+  const def = PROJECTS.find(d => d.key === S.current);
+  setProject(seedProject(def));
+  S.step[S.current] = 0; S.actorId = 'ana'; S.view = 'board'; S.drawer = null; S.modal = null;
+  S.log = S.log.filter(l => l.project !== S.current);
+  for (const s of P().workflow.statuses) { delete S.closedOpen[s.id]; }
+  for (const g of P().workflow.stages) { delete S.collapsed[g.id]; }
+  toast(`${def.name} is back to its starting point.`, 'info');
+  render();
+}
+function openDelete(statusId) {
+  const p = P(); const wf = p.workflow; const s = Workflow.status(wf, statusId);
+  const count = p.cards.filter(c => c.statusId === statusId).length;
+  const others = Workflow.ordered(wf).filter(x => x.id !== statusId);
+  if (others.length < 1) { toast('A workflow needs at least one status.', 'no'); return; }
+  if (!count) { deleteStatusNow(statusId, others[0].id); return; }
+  const same = others.find(x => x.category === s.category) || others.find(x => x.category === 'started') || others[0];
+  S.modal = { type: 'delete', statusId, target: same.id }; render();
+}
+function deleteStatusNow(statusId, targetId) {
+  const p = P(); const name = Workflow.status(p.workflow, statusId).name;
+  setProject(Workflow.deleteStatus(p, statusId, targetId, actor(), tick()));
+  S.modal = null;
+  const text = `${actor().short} deleted ${name}${targetId ? ` and moved its cards to ${Workflow.label(p.workflow, targetId)}` : ''}`;
+  log(text); toast(text, 'ok'); render();
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Rendering
+   ════════════════════════════════════════════════════════════════════════════ */
+const ICON = {
+  chev: '<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 2 6.5 5 3.5 8"/></svg>',
+  chevDown: '<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3.5 5 6.5 8 3.5"/></svg>',
+  up: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"/></svg>',
+  down: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg>',
+  x: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
+  lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  user: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/></svg>',
+};
+const cvar = c => `--c: var(--c-${c})`;
+const avatar = id => { const p = person(id); return p ? `<span class="avatar" style="${cvar(p.colour)}" title="${esc(p.name)}">${p.initials}</span>` : `<span class="avatar none" title="Unassigned"></span>`; };
+const catLabel = key => Workflow.category(key).label;
+function ruleTags(wf, s) {
+  const out = [];
+  if (s.rules.roles.length) out.push(`${s.rules.roles.join(', ')} only`);
+  if (s.rules.assignee) out.push('Needs assignee');
+  if (s.autoClose) { const o = wf.outcomes.find(x => x.id === s.autoClose); if (o) out.push(`Closes as ${o.name}`); }
+  return out;
+}
+
+function render() {
+  const sx = document.querySelector('.board-scroll')?.scrollLeft ?? 0;
+  const px = document.querySelector('.flow-scroll')?.scrollLeft ?? 0;
+  const mx = document.querySelector('.matrix-wrap')?.scrollLeft ?? 0;
+  const dy = document.querySelector('.drawer-body')?.scrollTop ?? 0;
+  const y = window.scrollY;
+  const flash = S.flash; S.flash = null;
+  document.getElementById('app').innerHTML = renderApp(flash);
+  const b = document.querySelector('.board-scroll'); if (b) b.scrollLeft = sx;
+  const pv = document.querySelector('.flow-scroll'); if (pv) pv.scrollLeft = px;
+  traced = null;
+  const m = document.querySelector('.matrix-wrap'); if (m) m.scrollLeft = mx;
+  const d = document.querySelector('.drawer-body'); if (d) d.scrollTop = dy;
+  window.scrollTo(0, y);
+  if (location.hash.slice(1) !== S.current) { try { history.replaceState(null, '', `#${S.current}`); } catch (e) { /* sandboxed */ } }
+}
+
+function renderApp(flash) {
+  const p = P(); const wf = p.workflow;
+  const statuses = Workflow.ordered(wf);
+  const a = actor();
+  return `
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark"></span>codaset<span class="brand-sep">/</span><span class="brand-page">workflows</span></div>
+    <span class="proto-pill">Prototype</span>
+    <div class="actor"><label for="actor">Acting as</label>
+      <select id="actor" data-change="actor">${PEOPLE.map(x => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      ${a.roles.length ? a.roles.map(r => `<span class="role-chip">${esc(r)}</span>`).join('') : '<span class="role-chip">Member</span>'}
+    </div>
+  </header>
+  <div class="shell">
+    <nav class="nav" aria-label="Projects">${renderNav()}</nav>
+    <main class="main">
+      <div class="proj-head">
+        <div>
+          <div class="crumb">${esc(p.org)}</div>
+          <h1>${esc(p.name)}</h1>
+          <div class="proj-meta">${esc(wf.name)} · ${statuses.length} statuses${wf.stagesEnabled ? ` in ${wf.stages.length} stages` : ''} · ${wf.movement === 'free' ? 'free movement' : 'restricted movement'}</div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="${S.view === 'board'}" data-act="view" data-view="board">Board</button>
+          <button class="tab" role="tab" aria-selected="${S.view === 'editor'}" data-act="view" data-view="editor">Workflow settings</button>
+        </div>
+      </div>
+      ${S.view === 'board' ? renderBoard(p, flash) : renderEditor(p)}
+    </main>
+    <aside class="guide" aria-label="Scenario">${renderGuide()}</aside>
+  </div>
+  ${S.drawer ? renderDrawer(p) : ''}
+  ${S.modal ? renderModal(p) : ''}
+  ${S.popover ? renderPopover(p) : ''}`;
+}
+
+function renderNav() {
+  const orgs = [...new Set(PROJECTS.map(d => d.org))];
+  return orgs.map(org => `<div class="nav-org">${esc(org)}</div>` + PROJECTS.filter(d => d.org === org).map(d => {
+    const p = S.projects[d.key];
+    return `<button class="nav-item" data-act="project" data-key="${d.key}" aria-current="${d.key === S.current}"><span class="nav-name">${esc(p.name)}</span><span class="nav-wf">${esc(p.workflow.name)}</span></button>`;
+  }).join('')).join('');
+}
+
+// ── Board ────────────────────────────────────────────────────────────────────
+function renderBoard(p, flash) {
+  const wf = p.workflow;
+  const cols = Workflow.ordered(wf);
+  const groups = [];
+  for (const s of cols) {
+    const g = Workflow.stageOf(wf, s);
+    const last = groups.at(-1);
+    if (last && last.stage?.id === g?.id && (g || !last.stage)) last.cols.push(s);
+    else groups.push({ stage: g, cols: [s] });
+  }
+  const open = p.cards.filter(c => !c.closed).length;
+  const closed = p.cards.length - open;
+  const html = groups.map(gr => {
+    if (!gr.stage) {
+      const inner = gr.cols.map(s => renderColumn(p, s, flash)).join('');
+      return wf.stagesEnabled ? `<div class="stage stage--none"><div class="stage-head"></div><div class="stage-cols">${inner}</div></div>` : inner;
+    }
+    const g = gr.stage;
+    const n = p.cards.filter(c => !c.closed && gr.cols.some(s => s.id === c.statusId)).length;
+    if (S.collapsed[g.id]) {
+      return `<div class="stage"><div class="stage-head"></div><button class="stage-collapsed" data-act="collapse" data-stage="${g.id}" title="Show ${esc(g.name)}"><span class="n">${n}</span><span class="vname">${esc(g.name)}</span></button></div>`;
+    }
+    return `<div class="stage"><div class="stage-head"><button data-act="collapse" data-stage="${g.id}" aria-expanded="true">${ICON.chevDown}${esc(g.name)} <span class="cat-tag">${n}</span></button><span class="stage-rule"></span></div><div class="stage-cols">${gr.cols.map(s => renderColumn(p, s, flash)).join('')}</div></div>`;
+  }).join('');
+  return `
+    <div class="board-bar"><span>${open} open card${open === 1 ? '' : 's'} · ${closed} closed</span><span class="hint">Drag cards between columns, or click one to open it.</span></div>
+    <div class="board-scroll"><div class="board">${html}</div></div>`;
+}
+
+function renderColumn(p, s, flash) {
+  const wf = p.workflow;
+  const inStatus = p.cards.filter(c => c.statusId === s.id).sort((a, b) => a.rank - b.rank);
+  const openCards = inStatus.filter(c => !c.closed);
+  const closedCards = inStatus.filter(c => c.closed);
+  const n = openCards.length;
+  const wipCls = s.wip ? (n > s.wip ? 'over' : n === s.wip ? 'at' : '') : '';
+  const valued = p.cards.some(c => c.value);
+  const sum = openCards.reduce((t, c) => t + (c.value || 0), 0);
+  const tags = ruleTags(wf, s);
+  return `
+  <section class="col" data-status="${s.id}" style="${cvar(s.colour)}">
+    <header class="col-head">
+      <div class="col-title"><span class="dot"></span><h3 title="${esc(s.name)}">${esc(s.name)}</h3><span class="n">${n}</span></div>
+      <div class="col-sub"><span class="cat-tag">${catLabel(s.category)}</span>${s.wip ? `<span class="wip ${wipCls}" title="Work-in-progress limit">${n}/${s.wip}</span>` : ''}${tags.map(t => `<span class="rule-tag">${esc(t)}</span>`).join('')}${valued ? `<span class="sum">${money(sum)}</span>` : ''}</div>
+    </header>
+    <div class="cards" data-list>${openCards.map(c => renderCard(c, flash)).join('') || '<div class="empty">No cards</div>'}</div>
+    ${closedCards.length ? `<button class="closed-toggle" data-act="toggle-closed" data-status="${s.id}" aria-expanded="${!!S.closedOpen[s.id]}">${S.closedOpen[s.id] ? ICON.chevDown : ICON.chev}${closedCards.length} closed</button>${S.closedOpen[s.id] ? `<div class="closed-list">${closedCards.map(c => renderCard(c, flash, wf)).join('')}</div>` : ''}` : ''}
+    <div class="refusal" aria-hidden="true"></div>
+  </section>`;
+}
+
+function renderCard(c, flash, wf = P().workflow) {
+  const outcome = c.closed && wf.outcomes.find(o => o.id === c.closed.outcomeId);
+  return `<article class="card${c.closed ? ' closed' : ''}${flash === c.id ? ' flash' : ''}" ${c.closed ? '' : 'draggable="true"'} data-card="${c.id}" data-act="open-card" tabindex="0" aria-label="${esc(c.title)}">
+    <div class="card-title">${esc(c.title)}</div>
+    <div class="card-foot">${c.type ? `<span class="type ${c.type}">${c.type}</span>` : ''}${c.value ? `<span class="value">${money(c.value)}</span>` : ''}${outcome ? `<span class="outcome ${outcome.success ? 'win' : 'lose'}">${esc(outcome.name)}</span>` : ''}<span class="spacer"></span>${avatar(c.assigneeId)}</div>
+  </article>`;
+}
+
+// ── Card drawer ──────────────────────────────────────────────────────────────
+function renderDrawer(p) {
+  const wf = p.workflow; const c = p.cards.find(x => x.id === S.drawer);
+  if (!c) return '';
+  const s = Workflow.status(wf, c.statusId);
+  const a = actor();
+  const outcome = c.closed && wf.outcomes.find(o => o.id === c.closed.outcomeId);
+  const resume = Workflow.resumeTarget(wf, c);
+  const adv = Workflow.advanceTarget(wf, c);
+  const primary = resume ? { t: resume, verb: 'Resume' } : adv ? { t: adv, verb: 'Advance' } : null;
+  const pchk = primary && Workflow.check(p, c, primary.t.id, a);
+  const pauses = Workflow.pauseTargets(wf, c);
+  const finished = Workflow.hasFinished(wf, c);
+  const success = wf.outcomes.find(o => o.success && !o.archived);
+  const statuses = Workflow.ordered(wf);
+  const options = statuses.map(x => {
+    const r = x.id === c.statusId ? null : Workflow.check(p, c, x.id, a);
+    return `<option value="${x.id}" ${x.id === c.statusId ? 'selected' : ''} ${r && !r.ok ? 'disabled' : ''}>${esc(Workflow.label(wf, x.id))}${r && !r.ok ? ' (not allowed)' : ''}</option>`;
+  }).join('');
+  return `
+  <div class="scrim" data-act="close-drawer"></div>
+  <aside class="drawer" role="dialog" aria-label="${esc(c.title)}">
+    <div class="drawer-top"><span>${esc(p.name)}</span><button class="icon-btn" data-act="close-drawer" aria-label="Close">${ICON.x}</button></div>
+    <div class="drawer-body">
+      <div>
+        <h2>${esc(c.title)}</h2>
+        <div class="status-line">
+          <span class="pill" style="${cvar(s.colour)}"><span class="dot"></span>${esc(Workflow.label(wf, s.id))}<span class="cat-tag">${catLabel(s.category)}</span></span>
+          ${outcome ? `<span class="outcome ${outcome.success ? 'win' : 'lose'}">Closed · ${esc(outcome.name)}</span>` : ''}
+          ${c.value ? `<span class="value">${money(c.value)}</span>` : ''}
+        </div>
+      </div>
+      ${finished && success ? `<div class="banner win"><div><strong>This card has finished the workflow.</strong> ${esc(s.name)} is the last Done status.</div><div><button class="btn win sm" data-act="close-as" data-outcome="${success.id}">Close as ${esc(success.name)}</button></div></div>` : ''}
+      ${c.closed ? `<div class="banner closed"><div>Closed as <strong>${esc(outcome?.name)}</strong> by ${esc(person(c.closed.actorId)?.short)}. It keeps its place in ${esc(s.name)}; reopening it changes nothing else.</div><div><button class="btn sm" data-act="reopen">Reopen</button></div></div>` : `
+      <div>
+        <div class="section-label">Move</div>
+        <div class="actions">
+          ${primary ? `<button class="btn primary" data-act="move-to" data-to="${primary.t.id}" ${pchk.ok ? '' : 'disabled'}>${primary.verb} to ${esc(Workflow.label(wf, primary.t.id))}</button>` : ''}
+          ${pauses.map(w => { const r = Workflow.check(p, c, w.id, a); return `<button class="btn" data-act="move-to" data-to="${w.id}" ${r.ok ? '' : 'disabled'}><span class="dot" style="${cvar(w.colour)}"></span>${esc(w.name)}</button>`; }).join('')}
+        </div>
+        ${primary && !pchk.ok ? `<div class="reason">${ICON.lock}<span>${esc(pchk.reason)}</span></div>` : ''}
+        <div class="field" style="margin-top:12px"><label class="section-label" for="move-select" style="margin:0">Or move to</label><select id="move-select" data-change="move-select">${options}</select></div>
+      </div>`}
+      <div class="field"><label class="section-label" for="assignee" style="margin:0">Assignee</label>
+        <select id="assignee" data-change="assign"><option value="">Nobody</option>${PEOPLE.map(x => `<option value="${x.id}" ${c.assigneeId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      ${c.closed ? '' : `<div><div class="section-label">Close as</div><div class="actions">${wf.outcomes.filter(o => !o.archived).map(o => `<button class="btn sm ${o.success ? 'win' : ''}" data-act="close-as" data-outcome="${o.id}">${esc(o.name)}</button>`).join('')}</div></div>`}
+      <div><div class="section-label">History</div><ol class="history">${[...c.history].reverse().map(h => renderHistory(wf, h)).join('')}</ol></div>
+    </div>
+  </aside>`;
+}
+
+function renderHistory(wf, h) {
+  const who = person(h.actorId)?.short || 'Someone';
+  const colourOf = id => Workflow.status(wf, id)?.colour;
+  let text, col;
+  if (h.kind === 'created') { text = `<strong>${esc(who)}</strong> created it in ${esc(h.toLabel)}`; col = colourOf(h.to); }
+  else if (h.kind === 'move') { text = `<strong>${esc(who)}</strong> moved it from ${esc(h.fromLabel)} to <strong>${esc(h.toLabel)}</strong>${h.note ? ` because ${esc(h.note)}` : ''}`; col = colourOf(h.to); }
+  else if (h.kind === 'close') { text = h.auto ? `Closed as <strong>${esc(h.outcomeName)}</strong> on arrival` : `<strong>${esc(who)}</strong> closed it as <strong>${esc(h.outcomeName)}</strong>`; col = h.success ? 'green' : 'grey'; }
+  else if (h.kind === 'reopen') { text = `<strong>${esc(who)}</strong> reopened it`; col = 'orange'; }
+  else { text = h.personId ? `<strong>${esc(who)}</strong> assigned it to ${esc(person(h.personId).short)}` : `<strong>${esc(who)}</strong> unassigned it`; col = 'slate'; }
+  return `<li><span class="hdot" style="${col ? cvar(col) : ''}"></span><span>${text}</span><time>${fmt(h.at)}</time></li>`;
+}
+
+// ── Editor ───────────────────────────────────────────────────────────────────
+function renderEditor(p) {
+  const wf = p.workflow;
+  return `
+  <div class="editor">
+    <div class="ed-head">
+      <input class="ed-name" id="wf-name" value="${esc(wf.name)}" data-change="wf-name" aria-label="Workflow name">
+      <span class="ed-note">Used by ${esc(p.name)}</span>
+      <button class="btn" data-act="gallery">Switch to a template…</button>
+    </div>
+    ${renderFlow(p)}
+    ${renderStatusesPanel(p)}
+    ${renderMovementPanel(p)}
+    ${renderOutcomesPanel(p)}
+  </div>`;
+}
+
+// ── Flow diagram ─────────────────────────────────────────────────────────────
+// Drawn entirely from the workflow, so every edit in the panels below redraws it. Statuses run
+// left to right in board order, Waiting statuses sit on a row underneath, and stages box their
+// statuses. Free movement draws the path Advance takes; restricted movement draws every allowed
+// move, folding a status that can reach (or be reached from) every other into a single chip.
+const FLOW = { W: 148, H: 64, TALL: 80, GAP: 38, STAGE_GAP: 18, PAD: 20, LEAD: 52, TAIL: 78, STAGE_HEAD: 26, ROW_GAP: 66 };
+const rd = n => Math.round(n * 10) / 10;
+const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
+const arcH = span => 24 + 13 * Math.min(span - 2, 6);
+function arrowHead(x, y, ang) {
+  const L = 7, w = 3.6, ux = Math.cos(ang), uy = Math.sin(ang);
+  return `M${rd(x)},${rd(y)} L${rd(x - L * ux - w * uy)},${rd(y - L * uy + w * ux)} L${rd(x - L * ux + w * uy)},${rd(y - L * uy - w * ux)} Z`;
+}
+
+let measureCtx;
+function nameWidth(text) {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return text.length * 7.2;
+  measureCtx.font = `600 12.5px ${getComputedStyle(document.body).fontFamily}`;
+  return measureCtx.measureText(text).width;
+}
+
+function flowModel(wf) {
+  const list = Workflow.ordered(wf);
+  let spine = list.filter(s => s.category !== 'waiting');
+  let waits = list.filter(s => s.category === 'waiting');
+  if (!spine.length) { spine = waits; waits = []; }
+  const restricted = wf.movement === 'restricted';
+  const ids = list.map(s => s.id);
+  const outOf = id => (wf.allowed[id] || []).filter(t => t !== id && ids.includes(t));
+  const big = restricted && ids.length >= 3;
+  const anywhere = new Set(big ? ids.filter(id => ids.every(t => t === id || outOf(id).includes(t))) : []);
+  const fromAnywhere = new Set(big ? ids.filter(id => ids.every(f => f === id || outOf(f).includes(id))) : []);
+  const edges = restricted
+    ? ids.flatMap(id => outOf(id).map(to => ({ from: id, to, folds: anywhere.has(id) || fromAnywhere.has(to) })))
+    : spine.flatMap((s, i) => { const t = spine.slice(i + 1).find(x => x.category !== 'triage'); return t ? [{ from: s.id, to: t.id }] : []; });
+  // With restricted movement, the diagram doubles as a check: flag statuses cards can't leave or reach.
+  const warn = {};
+  if (restricted) {
+    const last = Workflow.lastDone(wf)?.id;
+    for (const s of list) {
+      const noOut = !outOf(s.id).length && s.id !== last && !s.autoClose;
+      const noIn = !ids.some(f => f !== s.id && outOf(f).includes(s.id)) && s.id !== ids[0] && s.category !== 'triage';
+      if (noOut || noIn) warn[s.id] = noOut && noIn ? 'Cut off' : noOut ? 'No way out' : 'No way in';
+    }
+  }
+  return { list, spine, waits, restricted, anywhere, fromAnywhere, edges, warn, outOf };
+}
+
+function flowTitle(p, m, s) {
+  const wf = p.workflow; const n = Workflow.openIn(p, s.id).length;
+  const parts = [`${Workflow.label(wf, s.id)} (${catLabel(s.category)})`, `${n} open card${n === 1 ? '' : 's'}`, ...ruleTags(wf, s)];
+  if (s.wip) parts.push(`Limit of ${s.wip}`);
+  if (m.restricted) {
+    const outs = m.outOf(s.id).map(id => Workflow.label(wf, id));
+    parts.push(m.anywhere.has(s.id) ? 'Can move to any status' : outs.length ? `Can move to ${outs.join(', ')}` : 'Cards here can’t move anywhere');
+  }
+  if (m.warn[s.id]) parts.push(m.warn[s.id]);
+  return `${parts.join(' · ')}. Click to edit it.`;
+}
+
+function renderFlow(p) {
+  const wf = p.workflow;
+  const { W, GAP, STAGE_GAP, PAD, LEAD, TAIL, STAGE_HEAD, ROW_GAP } = FLOW;
+  const m = flowModel(wf);
+  const { spine, waits, restricted } = m;
+  // Every node is one height, tall enough for two-line names when any status needs them.
+  const H = m.list.some(s => nameWidth(s.name) > W - 35) ? FLOW.TALL : FLOW.H;
+
+  // Horizontal: the main row, with extra room wherever the stage changes.
+  const pos = {};
+  let x = PAD + LEAD, prev;
+  spine.forEach((s, i) => {
+    const g = Workflow.stageOf(wf, s)?.id ?? null;
+    if (i) x += GAP + (g !== prev ? STAGE_GAP : 0);
+    pos[s.id] = { x, i, row: 0 }; x += W; prev = g;
+  });
+  const last = Workflow.lastDone(wf);
+  const endMark = !!last && spine.at(-1)?.id === last.id;
+  let width = x + (endMark ? TAIL : 0) + PAD;
+  const cx = id => pos[id].x + W / 2;
+  // A status that can reach (or be reached from) every other shows a chip instead of its arrows,
+  // except the arrows to its neighbours, which keep the main path readable.
+  const adjacent = e => pos[e.from] && pos[e.to] && Math.abs(pos[e.to].i - pos[e.from].i) === 1;
+  const edges = m.edges.filter(e => !e.folds || adjacent(e));
+
+  // Vertical: room above for forward arcs and stage names, below for backward arcs.
+  const spineIds = new Set(spine.map(s => s.id));
+  const sameRow0 = e => spineIds.has(e.from) && spineIds.has(e.to);
+  const span = e => pos[e.to].i - pos[e.from].i;
+  const top = Math.max(0, ...edges.filter(e => sameRow0(e) && span(e) > 1).map(e => arcH(span(e))));
+  const below = Math.max(0, ...edges.filter(e => sameRow0(e) && span(e) < -1).map(e => arcH(-span(e))));
+  const staged = spine.some(s => Workflow.stageOf(wf, s));
+  const y0 = PAD + Math.max(top ? top + 8 : 0, staged ? STAGE_HEAD : 0);
+  const spineBottom = y0 + H + Math.max(below, staged ? 10 : 0);
+  const y1 = spineBottom + ROW_GAP;
+
+  // The Waiting row sits under the statuses it connects to: In progress ones when movement is free.
+  const started = spine.filter(s => s.category === 'started');
+  const bracket = !restricted && waits.length > 0 && started.length > 0;
+  if (waits.length) {
+    const waitIds = new Set(waits.map(w => w.id));
+    const linked = restricted ? spine.filter(s => edges.some(e => (e.from === s.id && waitIds.has(e.to)) || (e.to === s.id && waitIds.has(e.from)))) : started;
+    const anchor = linked.length ? linked : spine;
+    const mid = (Math.min(...anchor.map(s => cx(s.id))) + Math.max(...anchor.map(s => cx(s.id)))) / 2;
+    const rowW = waits.length * W + (waits.length - 1) * GAP;
+    const wx = Math.max(PAD + LEAD, mid - rowW / 2);
+    waits.forEach((s, j) => { pos[s.id] = { x: wx + j * (W + GAP), i: j, row: 1 }; });
+    width = Math.max(width, wx + rowW + PAD);
+  }
+  const wBelow = Math.max(0, ...edges.filter(e => pos[e.from].row === 1 && pos[e.to].row === 1 && Math.abs(span(e)) > 1).map(e => arcH(Math.abs(span(e)))));
+  const height = (waits.length ? y1 + H + wBelow : spineBottom) + PAD;
+
+  // Edges.
+  const drawn = new Set(edges.map(e => `${e.from}>${e.to}`));
+  const svg = [];
+  const g = (cls, ends, d, hx, hy, ang, extra = '') => `<g class="e ${cls}" data-ends="${ends.join(' ')}"><path d="${d}"/>${hx == null ? '' : `<path class="head" d="${arrowHead(hx, hy, ang)}"/>`}${extra}</g>`;
+  const DOWN = Math.PI / 2, UP = -Math.PI / 2;
+  for (const e of edges) {
+    const a = pos[e.from], b = pos[e.to], ends = [e.from, e.to];
+    if (a.row === b.row) {
+      const yTop = a.row ? y1 : y0, d = b.i - a.i;
+      if (Math.abs(d) === 1) {
+        const y = yTop + H / 2 + (drawn.has(`${e.to}>${e.from}`) ? (d > 0 ? -5 : 5) : 0);
+        const x1 = d > 0 ? a.x + W : a.x, x2 = d > 0 ? b.x : b.x + W, k = d > 0 ? 5 : -5;
+        svg.push(g(d > 0 ? 'fwd' : 'back', ends, `M${rd(x1)},${rd(y)} L${rd(x2 - k)},${rd(y)}`, x2, y, d > 0 ? 0 : Math.PI));
+      } else if (d > 0 && a.row === 0) {
+        const x1 = cx(e.from) + 14, x2 = cx(e.to) - 14, h = arcH(d);
+        svg.push(g('fwd', ends, `M${rd(x1)},${yTop} C${rd(x1)},${yTop - h} ${rd(x2)},${yTop - h} ${rd(x2)},${yTop - 5}`, x2, yTop, DOWN));
+      } else {
+        const yb = yTop + H, h = arcH(Math.abs(d)), s = d > 0 ? 1 : -1;
+        const x1 = cx(e.from) + 14 * s, x2 = cx(e.to) - 14 * s;
+        svg.push(g(d > 0 ? 'fwd' : 'back', ends, `M${rd(x1)},${yb} C${rd(x1)},${yb + h} ${rd(x2)},${yb + h} ${rd(x2)},${yb + 5}`, x2, yb, UP));
+      }
+    } else if (a.row === 0) {
+      const x1 = cx(e.from) - 10, x2 = cx(e.to) - 10, ya = y0 + H, yb = y1, dy = (yb - ya) / 2;
+      svg.push(g('fwd', ends, `M${rd(x1)},${ya} C${rd(x1)},${rd(ya + dy)} ${rd(x2)},${rd(yb - dy)} ${rd(x2)},${yb - 5}`, x2, yb, DOWN));
+    } else {
+      const x1 = cx(e.from) + 10, x2 = cx(e.to) + 10, ya = y1, yb = y0 + H, dy = (ya - yb) / 2;
+      svg.push(g('fwd', ends, `M${rd(x1)},${ya} C${rd(x1)},${rd(ya - dy)} ${rd(x2)},${rd(yb + dy)} ${rd(x2)},${yb + 5}`, x2, yb, UP));
+    }
+  }
+
+  // Free movement: Pause leaves any In progress status for a Waiting one, and Resume goes back.
+  if (bracket) {
+    const xs = started.map(s => cx(s.id));
+    let bx1 = Math.min(...xs), bx2 = Math.max(...xs);
+    if (bx2 - bx1 < 40) { const c = (bx1 + bx2) / 2; bx1 = c - 20; bx2 = c + 20; }
+    const by = spineBottom + 16, dy = (y1 - by) / 2;
+    const startedIds = started.map(s => s.id);
+    svg.push(g('pause', [...startedIds, ...waits.map(w => w.id)], xs.map(v => `M${rd(v)},${y0 + H} L${rd(v)},${by}`).join(' ') + ` M${rd(bx1)},${by} L${rd(bx2)},${by}`));
+    waits.forEach((w, j) => {
+      const wl = cx(w.id) - 14, wr = cx(w.id) + 14;
+      let px = clamp(wl, bx1, bx2), rx = clamp(wr, bx1, bx2);
+      if (rx - px < 20) { const c = clamp((px + rx) / 2, bx1 + 10, bx2 - 10); px = c - 10; rx = c + 10; }
+      const ends = [...startedIds, w.id];
+      const lp = j === 0 ? `<text x="${rd(Math.min(px, wl) - 6)}" y="${rd(by + dy + 4)}" text-anchor="end">Pause</text>` : '';
+      const lr = j === waits.length - 1 ? `<text x="${rd(Math.max(rx, wr) + 6)}" y="${rd(by + dy + 4)}">Resume</text>` : '';
+      svg.push(g('pause', ends, `M${rd(px)},${by} C${rd(px)},${rd(by + dy)} ${rd(wl)},${rd(y1 - dy)} ${rd(wl)},${y1 - 5}`, wl, y1, DOWN, lp));
+      svg.push(g('pause', ends, `M${rd(wr)},${y1} C${rd(wr)},${rd(y1 - dy)} ${rd(rx)},${rd(by + dy)} ${rd(rx)},${by + 5}`, rx, by, UP, lr));
+    });
+  }
+
+  // Where cards start, and where they finish.
+  if (spine.length) {
+    const first = spine[0], sy = y0 + H / 2, sx = PAD + 12;
+    svg.push(g('fwd', [first.id], `M${sx + 8},${sy} L${pos[first.id].x - 5},${sy}`, pos[first.id].x, sy, 0, `<circle class="term" cx="${sx}" cy="${sy}" r="5"/><text x="${sx}" y="${sy + 22}" text-anchor="middle">Start</text>`));
+  }
+  if (endMark) {
+    const ex = pos[last.id].x + W + 40, ey = y0 + H / 2;
+    svg.push(g('fwd', [last.id], `M${pos[last.id].x + W},${ey} L${ex - 14},${ey}`, ex - 9, ey, 0, `<circle class="ring" cx="${ex}" cy="${ey}" r="7.5"/><circle class="term" cx="${ex}" cy="${ey}" r="4"/><text x="${ex}" y="${ey + 24}" text-anchor="middle">Finished</text>`));
+  }
+
+  // Stage boxes and the status nodes.
+  const boxes = staged ? wf.stages.map(st => {
+    const ns = spine.filter(s => Workflow.stageOf(wf, s)?.id === st.id);
+    return ns.length ? { st, x1: pos[ns[0].id].x - 10, x2: pos[ns.at(-1).id].x + W + 10 } : null;
+  }).filter(Boolean) : [];
+  const node = s => {
+    const q = pos[s.id]; const n = Workflow.openIn(p, s.id).length;
+    const oc = s.autoClose && wf.outcomes.find(o => o.id === s.autoClose && !o.archived);
+    const any = m.anywhere.has(s.id), from = m.fromAnywhere.has(s.id);
+    const chips = [
+      m.warn[s.id] && `<span class="fchip warn">${m.warn[s.id]}</span>`,
+      oc && `<span class="fchip win">Closes as ${esc(oc.name)}</span>`,
+      s.rules.roles.length && `<span class="fchip">${ICON.lock}${esc(s.rules.roles.join(', '))}</span>`,
+      s.rules.assignee && `<span class="fchip">${ICON.user}Assignee</span>`,
+      s.wip && `<span class="fchip">Max ${s.wip}</span>`,
+      (any || from) && `<span class="fchip any" title="${any && from ? 'Can move to and from any status' : any ? 'Can move to any status' : 'Any status can move here'}">${any && from ? '↔ Any' : any ? 'Any →' : '← Any'}</span>`,
+    ].filter(Boolean);
+    const stage = q.row ? Workflow.stageOf(wf, s) : null;
+    return `<button class="fnode${s.category === 'waiting' ? ' waiting' : ''}" style="left:${rd(q.x)}px;top:${q.row ? y1 : y0}px;width:${W}px;height:${H}px;${cvar(s.colour)}" data-act="flow-node" data-status="${s.id}" title="${esc(flowTitle(p, m, s))}">
+      <span class="fnode-name"><span class="dot"></span><span class="nm">${esc(s.name)}</span></span>
+      <span class="fnode-meta"><span class="cat-tag">${catLabel(s.category)}${stage ? ` · ${esc(stage.name)}` : ''}</span><span class="fnode-n">${n} open</span></span>
+      <span class="fnode-chips">${chips.join('')}</span>
+    </button>`;
+  };
+
+  const key = (cls, text) => `<span class="key"><svg width="30" height="10" viewBox="0 0 30 10" aria-hidden="true"><g class="e ${cls}"><path d="M1,5 L23,5"/><path class="head" d="${arrowHead(29, 5, 0)}"/></g></svg>${text}</span>`;
+  const hasBack = edges.some(e => pos[e.from].row === pos[e.to].row && pos[e.to].i < pos[e.from].i);
+  const allFree = restricted && m.list.length >= 3 && m.list.every(s => m.anywhere.has(s.id));
+  const warned = Object.keys(m.warn).length;
+  const outcomes = wf.outcomes.filter(o => !o.archived).map(o => `<span class="outcome ${o.success ? 'win' : 'lose'}">${esc(o.name)}</span>`).join('');
+
+  return `
+  <section class="panel flow-panel ${S.focus === 'flow' ? 'focus' : ''}" id="ed-flow">
+    <div class="panel-head"><div><h2>Flow</h2><p>${restricted
+      ? 'Every move this workflow allows. Anything without an arrow is refused, on the board and in the card panel.'
+      : 'The path Advance takes through this workflow. Movement is free, so a card can also go straight to any status.'}</p></div>
+      <div class="right"><span class="ed-note">Hover a status to trace it. Click it to edit it.</span></div></div>
+    <div class="flow-scroll"><div class="flow" role="group" aria-label="Flow diagram of ${esc(wf.name)}" style="width:${Math.ceil(width)}px;height:${Math.ceil(height)}px">
+      ${boxes.map(b => `<div class="fstage" style="left:${rd(b.x1)}px;top:${y0 - STAGE_HEAD}px;width:${rd(b.x2 - b.x1)}px;height:${H + STAGE_HEAD + 10}px"></div>`).join('')}
+      <svg width="${Math.ceil(width)}" height="${Math.ceil(height)}" viewBox="0 0 ${Math.ceil(width)} ${Math.ceil(height)}" aria-hidden="true">${svg.join('')}</svg>
+      ${boxes.map(b => `<div class="fstage-name" style="left:${rd(b.x1 + 8)}px;top:${y0 - STAGE_HEAD + 5}px">${esc(b.st.name)}</div>`).join('')}
+      ${[...spine, ...waits].map(node).join('')}
+    </div></div>
+    <div class="flow-foot">
+      ${key('fwd', restricted ? 'Allowed move' : 'Advance')}
+      ${hasBack ? key('back', 'Sends back') : ''}
+      ${bracket ? key('pause', 'Pause and Resume') : ''}
+      ${allFree ? '<span class="key">Every move is allowed, which is the same as free movement.</span>' : ''}
+      ${warned ? `<span class="key" style="color:var(--no)">${warned} status${warned === 1 ? '' : 'es'} can’t be left or reached. Fix it in the movement grid.</span>` : ''}
+      <span class="key close-key">Close from any status as ${outcomes}</span>
+    </div>
+  </section>`;
+}
+
+let traced = null;
+function traceFlow(id) {
+  traced = id;
+  const f = document.querySelector('.flow');
+  if (!f) return;
+  const linked = new Set(id ? [id] : []);
+  f.querySelectorAll('.e').forEach(e => {
+    const ends = e.dataset.ends.split(' ');
+    const on = !!id && ends.includes(id);
+    e.classList.toggle('hl', on);
+    if (on) ends.forEach(x => linked.add(x));
+  });
+  f.querySelectorAll('.fnode').forEach(n => n.classList.toggle('hl', linked.has(n.dataset.status)));
+  f.classList.toggle('tracing', !!id);
+}
+
+function renderStatusesPanel(p) {
+  const wf = p.workflow; const ordered = Workflow.ordered(wf);
+  let body;
+  if (!wf.stagesEnabled) {
+    body = Workflow.CATEGORIES.map(cat => {
+      const rows = ordered.filter(s => s.category === cat.key);
+      return `<div class="band"><div class="band-head"><h3>${cat.label}</h3><p>${cat.hint}</p></div>
+        <div class="rows">${rows.map(s => renderStatusRow(p, s)).join('')}</div>
+        <button class="btn ghost sm add-row" data-act="add-status" data-cat="${cat.key}">+ Add ${cat.label.toLowerCase()} status</button></div>`;
+    }).join('');
+  } else {
+    const loose = ordered.filter(s => !Workflow.stageOf(wf, s));
+    body = wf.stages.map((g, i) => {
+      const rows = ordered.filter(s => s.stageId === g.id);
+      return `<div class="band"><div class="band-head"><input value="${esc(g.name)}" data-change="stage-name" data-stage="${g.id}" aria-label="Stage name">
+          <div class="tools"><button class="icon-btn" data-act="shift-stage" data-stage="${g.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move stage earlier">${ICON.up}</button><button class="icon-btn" data-act="shift-stage" data-stage="${g.id}" data-dir="1" ${i === wf.stages.length - 1 ? 'disabled' : ''} aria-label="Move stage later">${ICON.down}</button><button class="icon-btn" data-act="remove-stage" data-stage="${g.id}" aria-label="Remove stage" title="Remove the stage (its statuses stay)">${ICON.trash}</button></div></div>
+        <div class="rows">${rows.map(s => renderStatusRow(p, s)).join('')}</div>
+        <button class="btn ghost sm add-row" data-act="add-status" data-cat="started" data-stage="${g.id}">+ Add status to ${esc(g.name)}</button></div>`;
+    }).join('') + `<div class="band"><div class="band-head"><h3>Not in a stage</h3><p>Triage statuses show before the stages; the rest show after them.</p></div>
+        <div class="rows">${loose.map(s => renderStatusRow(p, s)).join('')}</div>
+        <div class="actions" style="margin-top:6px"><button class="btn ghost sm" data-act="add-status" data-cat="waiting">+ Add status</button><button class="btn sm" data-act="add-stage">+ Add stage</button></div></div>`;
+  }
+  return `
+  <section class="panel ${S.focus === 'statuses' ? 'focus' : ''}" id="ed-statuses">
+    <div class="panel-head"><div><h2>Statuses</h2><p>Name them however your team talks. Each one has a category, which tells Codaset what Advance, Pause and “finished” mean.</p></div>
+      <div class="right"><button class="switch" role="switch" aria-checked="${wf.stagesEnabled}" data-act="toggle-stages"><span class="track"></span>Group into stages</button></div></div>
+    <div class="panel-body">${body}</div>
+  </section>`;
+}
+
+function renderStatusRow(p, s) {
+  const wf = p.workflow; const count = p.cards.filter(c => c.statusId === s.id).length;
+  const tags = ruleTags(wf, s); const open = !!S.rulesOpen[s.id];
+  const row = `
+  <div class="row ${wf.stagesEnabled ? 'staged' : ''}" id="row-${s.id}">
+    <button class="swatch" style="${cvar(s.colour)}" data-act="swatch" data-status="${s.id}" aria-label="Colour for ${esc(s.name)}"></button>
+    <input type="text" value="${esc(s.name)}" data-change="status-name" data-status="${s.id}" aria-label="Status name">
+    <select data-change="status-cat" data-status="${s.id}" aria-label="Category">${Workflow.CATEGORIES.map(c => `<option value="${c.key}" ${c.key === s.category ? 'selected' : ''}>${c.label}</option>`).join('')}</select>
+    ${wf.stagesEnabled ? `<select data-change="status-stage" data-status="${s.id}" aria-label="Stage"><option value="">No stage</option>${wf.stages.map(g => `<option value="${g.id}" ${g.id === s.stageId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}
+    <label class="wip-in" title="Work-in-progress limit">Limit <input type="number" min="1" placeholder="—" value="${s.wip ?? ''}" data-change="status-wip" data-status="${s.id}"></label>
+    <span class="count">${count} card${count === 1 ? '' : 's'}</span>
+    <span class="tools">
+      <button class="rules-btn ${tags.length ? 'has' : ''}" data-act="rules" data-status="${s.id}" aria-expanded="${open}">${tags.length ? esc(tags.join(' · ')) : 'Rules'}</button>
+      <button class="icon-btn" data-act="shift" data-status="${s.id}" data-dir="-1" ${Workflow.canShift(wf, s.id, -1) ? '' : 'disabled'} aria-label="Move up">${ICON.up}</button>
+      <button class="icon-btn" data-act="shift" data-status="${s.id}" data-dir="1" ${Workflow.canShift(wf, s.id, 1) ? '' : 'disabled'} aria-label="Move down">${ICON.down}</button>
+      <button class="icon-btn" data-act="delete-status" data-status="${s.id}" aria-label="Delete ${esc(s.name)}">${ICON.trash}</button>
+    </span>
+  </div>`;
+  if (!open) return row;
+  return row + `
+  <div class="rules">
+    <div class="rule"><span>Who can move cards here</span><div class="chips">
+      <button class="chip" aria-pressed="${!s.rules.roles.length}" data-act="role" data-status="${s.id}" data-role="">Anyone</button>
+      ${ROLES.map(r => `<button class="chip" aria-pressed="${s.rules.roles.includes(r)}" data-act="role" data-status="${s.id}" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
+    <div class="rule"><span>Cards need an assignee first</span><button class="switch" role="switch" aria-checked="${s.rules.assignee}" data-act="rule-assignee" data-status="${s.id}"><span class="track"></span></button></div>
+    <div class="rule"><span>Close cards that arrive here as</span><select class="select" data-change="status-autoclose" data-status="${s.id}"><option value="">Don’t close them</option>${wf.outcomes.filter(o => !o.archived).map(o => `<option value="${o.id}" ${s.autoClose === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>
+  </div>`;
+}
+
+function renderMovementPanel(p) {
+  const wf = p.workflow; const list = Workflow.ordered(wf);
+  const restricted = wf.movement === 'restricted';
+  const matrix = `
+    <div class="preset-row">Quick set: <button class="btn sm" data-act="edge-preset" data-preset="all">Allow everything</button><button class="btn sm" data-act="edge-preset" data-preset="linear">Next step, or back to any earlier one</button><button class="btn sm" data-act="edge-preset" data-preset="none">Clear</button></div>
+    <div class="matrix-wrap"><table class="matrix">
+      <thead><tr><th class="corner">From ↓ &nbsp;To →</th>${list.map(t => `<th scope="col"><span class="v"><span class="dot" style="${cvar(t.colour)}"></span>${esc(Workflow.label(wf, t.id))}</span></th>`).join('')}</tr></thead>
+      <tbody>${list.map(f => `<tr><th scope="row"><span class="lbl"><span class="dot" style="${cvar(f.colour)}"></span>${esc(Workflow.label(wf, f.id))}</span></th>${list.map(t => {
+        if (t.id === f.id) return '<td class="self"></td>';
+        const on = (wf.allowed[f.id] || []).includes(t.id);
+        return `<td><button class="edge" aria-pressed="${on}" data-act="edge" data-from="${f.id}" data-to="${t.id}" aria-label="${esc(f.name)} to ${esc(t.name)}" title="${esc(f.name)} → ${esc(t.name)}"><span></span></button></td>`;
+      }).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  return `
+  <section class="panel ${S.focus === 'movement' ? 'focus' : ''}" id="ed-movement">
+    <div class="panel-head"><div><h2>Movement</h2><p>Most teams leave this free. Restrict it when the order matters, such as a legal check that can’t be skipped.</p></div>
+      <div class="right"><div class="seg" role="group" aria-label="Movement"><button aria-pressed="${!restricted}" data-act="movement" data-mode="free">Free</button><button aria-pressed="${restricted}" data-act="movement" data-mode="restricted">Restricted</button></div></div></div>
+    <div class="panel-body">${restricted ? matrix : `<div class="free-note">Cards can move from any status to any other. Rules on a status, such as roles and assignees, still apply.</div>`}</div>
+  </section>`;
+}
+
+function renderOutcomesPanel(p) {
+  const wf = p.workflow;
+  const rows = wf.outcomes.filter(o => !o.archived).map(o => {
+    const n = p.cards.filter(c => c.closed?.outcomeId === o.id).length;
+    return `<div class="row outcome-row">
+      <input type="text" value="${esc(o.name)}" data-change="outcome-name" data-outcome="${o.id}" aria-label="Outcome name">
+      <div class="seg" role="group" aria-label="Counts as"><button aria-pressed="${o.success}" data-act="outcome-success" data-outcome="${o.id}" data-val="1">Success</button><button aria-pressed="${!o.success}" data-act="outcome-success" data-outcome="${o.id}" data-val="0">Not a success</button></div>
+      <span class="count">${n} card${n === 1 ? '' : 's'}</span>
+      <span class="tools"><button class="icon-btn" data-act="remove-outcome" data-outcome="${o.id}" aria-label="Remove ${esc(o.name)}">${ICON.trash}</button></span>
+    </div>`;
+  }).join('');
+  return `
+  <section class="panel ${S.focus === 'outcomes' ? 'focus' : ''}" id="ed-outcomes">
+    <div class="panel-head"><div><h2>Outcomes</h2><p>The reasons a card can be closed for. Closing is separate from status, so a closed card keeps its place and reopening restores it.</p></div></div>
+    <div class="panel-body"><div class="rows" style="margin-top:8px">${rows}</div><button class="btn ghost sm add-row" data-act="add-outcome">+ Add outcome</button></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>What the categories do</h2><p>The five categories are fixed. They are how Codaset understands any workflow, whatever its statuses are called.</p></div></div>
+    <div class="legend">${Workflow.CATEGORIES.map(c => `<div><strong><span class="dot" style="${cvar(Workflow.DEFAULT_COLOUR[c.key])}"></span>${c.label}</strong>${{
+      triage: 'Where new cards wait to be sorted. Advance skips it.',
+      unstarted: 'Accepted work nobody has started yet.',
+      started: 'Work under way. Cards here can be paused.',
+      waiting: 'Pause moves cards here, and Resume takes them back to where they were. Advance skips it.',
+      done: 'Finished with. The last Done status on the board offers to close the card.',
+    }[c.key]}</div>`).join('')}</div>
+  </section>`;
+}
+
+// ── Modals & popover ─────────────────────────────────────────────────────────
+function renderModal(p) {
+  const m = S.modal; const wf = p.workflow;
+  if (m.type === 'delete') {
+    const s = Workflow.status(wf, m.statusId);
+    const n = p.cards.filter(c => c.statusId === s.id).length;
+    const others = Workflow.ordered(wf).filter(x => x.id !== s.id);
+    return `<div class="scrim top" data-act="modal-close"></div><div class="modal" role="dialog" aria-label="Delete status">
+      <div class="modal-head"><h2>Delete ${esc(s.name)}?</h2><p>${n} card${n === 1 ? ' is' : 's are'} in it. Choose where ${n === 1 ? 'it goes' : 'they go'}. Card history keeps the name ${esc(s.name)}.</p></div>
+      <div class="modal-body"><div class="field"><label class="section-label" for="del-target" style="margin:0">Move ${n === 1 ? 'it' : 'them'} to</label>
+        <select id="del-target" data-change="delete-target">${others.map(x => `<option value="${x.id}" ${x.id === m.target ? 'selected' : ''}>${esc(Workflow.label(wf, x.id))} (${catLabel(x.category)})</option>`).join('')}</select></div></div>
+      <div class="modal-foot"><button class="btn ghost" data-act="modal-close">Cancel</button><button class="btn primary" data-act="delete-confirm">Delete and move ${n} card${n === 1 ? '' : 's'}</button></div></div>`;
+  }
+  if (m.type === 'gallery') {
+    const sel = m.selected && TEMPLATES.find(t => t.key === m.selected);
+    const plan = sel ? Workflow.planSwitch(p, buildWorkflow(sel)) : [];
+    return `<div class="scrim top" data-act="modal-close"></div><div class="modal wide" role="dialog" aria-label="Templates">
+      <div class="modal-head"><h2>Switch ${esc(p.name)} to a template</h2><p>Pick a starting point. You can change anything about it afterwards.</p></div>
+      <div class="modal-body">
+        <div class="tpl-grid">${TEMPLATES.map(t => { const w = buildWorkflow(t); return `<button class="tpl" aria-pressed="${t.key === m.selected}" data-act="gallery-pick" data-key="${t.key}"><h3>${esc(t.name)}${t.key === wf.template ? '<span class="current-tag">Current</span>' : ''}</h3><p>${esc(t.blurb)}</p><div class="tpl-strip">${Workflow.ordered(w).slice(0, 8).map(s => `<span style="${cvar(s.colour)}">${esc(s.name)}</span>`).join('')}${w.statuses.length > 8 ? `<span style="${cvar('grey')}">+${w.statuses.length - 8}</span>` : ''}</div></button>`; }).join('')}</div>
+        ${sel ? `<div><div class="section-label" style="margin-top:6px">Where your ${p.cards.length} cards will go</div><table class="map-table"><tbody>${plan.map(r => `<tr><td><span class="lbl-dot"><span class="dot" style="${cvar(r.fromStatus.colour)}"></span>${esc(r.from)}</span></td><td class="arrow">→</td><td><span class="lbl-dot"><span class="dot" style="${cvar(r.toStatus.colour)}"></span>${esc(r.to)}</span></td><td class="cnt">${r.count}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      </div>
+      <div class="modal-foot"><button class="btn ghost" data-act="modal-close">Cancel</button><button class="btn primary" data-act="gallery-apply" ${sel ? '' : 'disabled'}>${sel ? `Switch to ${esc(sel.name)}` : 'Pick a template'}</button></div></div>`;
+  }
+  return '';
+}
+
+function renderPopover(p) {
+  const s = Workflow.status(p.workflow, S.popover.statusId);
+  return `<div class="popover" style="left:${S.popover.x}px;top:${S.popover.y}px" role="dialog" aria-label="Pick a colour">${Workflow.COLOURS.map(c => `<button style="${cvar(c)}" aria-pressed="${s.colour === c}" data-act="pick-colour" data-colour="${c}" aria-label="${c}"></button>`).join('')}</div>`;
+}
+
+// ── Guide ────────────────────────────────────────────────────────────────────
+function renderGuide() {
+  const def = PROJECTS.find(d => d.key === S.current);
+  const at = S.step[S.current];
+  const steps = def.guide.steps;
+  const entries = S.log.filter(l => l.project === S.current).slice(0, 12);
+  return `
+  <details class="about">
+    <summary>${ICON.chev}What this prototype tests</summary>
+    <p>Can one workflow model handle all nine of these projects? A workflow is a list of statuses you name yourself. Each status belongs to one of five fixed categories: Triage, Not started, In progress, Waiting and Done. The category is how Codaset knows what Advance, Pause and “finished” mean.</p>
+    <p>You can group statuses into stages, restrict which moves are allowed, and limit a status to certain roles. Closing is separate from status, with outcomes each workflow defines.</p>
+    <p>Nothing is saved. Reload the page to start again.</p>
+  </details>
+  <div class="scenario">
+    <div class="eyebrow">Scenario · ${esc(TEMPLATES.find(t => t.key === def.template).name)}</div>
+    <h2>${esc(def.name)}</h2>
+    <p>${esc(def.guide.summary)}</p>
+    <ol class="steps">${steps.map((st, i) => {
+      const cls = i < at ? 'done' : i === at ? 'current' : 'todo';
+      return `<li class="step ${cls}"><span class="num">${i < at ? '✓' : i + 1}</span><div><div class="step-label">${esc(st.label)}</div>${i === at ? `${st.watch ? `<div class="step-watch">${esc(st.watch)}</div>` : ''}<button class="btn primary sm" data-act="step">Do it</button>` : ''}</div></li>`;
+    }).join('')}</ol>
+    <div class="guide-tools">${at >= steps.length ? '<span class="ed-note">Scenario complete. Carry on exploring, or try another project.</span>' : ''}<button class="btn ghost sm" data-act="reset" style="margin-left:auto">Reset this project</button></div>
+  </div>
+  <div class="activity"><h3>Activity</h3>${entries.length ? `<ul class="log">${entries.map(l => `<li><time>${fmt(l.at)}</time><span class="${l.kind === 'no' ? 'no' : l.kind === 'warn' ? 'warn' : ''}">${esc(l.text)}</span></li>`).join('')}</ul>` : '<p class="log-empty">Nothing yet. Work through the steps, drag a card, or change the workflow settings.</p>'}</div>`;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Events
+   ════════════════════════════════════════════════════════════════════════════ */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (S.popover && !e.target.closest('.popover') && el?.dataset.act !== 'swatch') { S.popover = null; if (!el) { render(); return; } }
+  if (!el) return;
+  const d = el.dataset; const p = P(); const wf = p.workflow;
+  switch (d.act) {
+    case 'project': S.current = d.key; S.drawer = null; S.modal = null; S.view = 'board'; S.focus = null; render(); window.scrollTo(0, 0); break;
+    case 'view': S.view = d.view; S.focus = null; render(); break;
+    case 'open-card': if (!dragMoved) { S.drawer = d.card; render(); } break;
+    case 'close-drawer': S.drawer = null; render(); break;
+    case 'move-to': doMove(S.drawer, d.to); break;
+    case 'close-as': doClose(S.drawer, d.outcome); break;
+    case 'reopen': doReopen(S.drawer); break;
+    case 'collapse': S.collapsed[d.stage] = !S.collapsed[d.stage]; render(); break;
+    case 'toggle-closed': S.closedOpen[d.status] = !S.closedOpen[d.status]; render(); break;
+    case 'step': runStep(); break;
+    case 'reset': resetProject(); break;
+    case 'swatch': { const r = el.getBoundingClientRect(); S.popover = { statusId: d.status, x: Math.min(r.left, window.innerWidth - 180), y: r.bottom + 8 }; render(); break; }
+    case 'pick-colour': editWorkflow(w => Workflow.updateStatus(w, S.popover.statusId, { colour: d.colour })); S.popover = null; render(); break;
+    case 'add-status': { const { workflow, id } = Workflow.addStatus(wf, { category: d.cat, stageId: d.stage || null }); setProject({ ...p, workflow }); render(); const inp = document.querySelector(`input[data-status="${id}"][data-change="status-name"]`); inp?.focus(); inp?.select(); break; }
+    case 'shift': editWorkflow(w => Workflow.shiftStatus(w, d.status, Number(d.dir))); break;
+    case 'delete-status': openDelete(d.status); break;
+    case 'flow-node': {
+      const row = document.getElementById(`row-${d.status}`);
+      if (!row) break;
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+      row.querySelector('input[type="text"]')?.focus({ preventScroll: true });
+      break;
+    }
+    case 'rules': S.rulesOpen[d.status] = !S.rulesOpen[d.status]; render(); break;
+    case 'role': editWorkflow(w => { const s = Workflow.status(w, d.status); const roles = !d.role ? [] : s.rules.roles.includes(d.role) ? s.rules.roles.filter(r => r !== d.role) : [...s.rules.roles, d.role]; return Workflow.updateStatus(w, d.status, { rules: { ...s.rules, roles } }); }); break;
+    case 'rule-assignee': editWorkflow(w => { const s = Workflow.status(w, d.status); return Workflow.updateStatus(w, d.status, { rules: { ...s.rules, assignee: !s.rules.assignee } }); }); break;
+    case 'toggle-stages': editWorkflow(w => Workflow.setStages(w, !w.stagesEnabled)); break;
+    case 'add-stage': editWorkflow(Workflow.addStage); break;
+    case 'shift-stage': editWorkflow(w => Workflow.shiftStage(w, d.stage, Number(d.dir))); break;
+    case 'remove-stage': editWorkflow(w => Workflow.removeStage(w, d.stage)); break;
+    case 'movement': editWorkflow(w => Workflow.setMovement(w, d.mode)); break;
+    case 'edge': editWorkflow(w => Workflow.toggleEdge(w, d.from, d.to)); break;
+    case 'edge-preset': editWorkflow(w => ({ ...w, allowed: Workflow.edgesFor(w, d.preset) })); break;
+    case 'add-outcome': editWorkflow(Workflow.addOutcome); break;
+    case 'outcome-success': editWorkflow(w => Workflow.updateOutcome(w, d.outcome, { success: d.val === '1' })); break;
+    case 'remove-outcome': { const live = wf.outcomes.filter(o => !o.archived); if (live.length < 2) { toast('A workflow needs at least one outcome.', 'no'); break; } setProject(Workflow.removeOutcome(p, d.outcome)); render(); break; }
+    case 'gallery': S.modal = { type: 'gallery', selected: null }; render(); break;
+    case 'gallery-pick': S.modal = { ...S.modal, selected: d.key }; render(); break;
+    case 'gallery-apply': {
+      const t = TEMPLATES.find(x => x.key === S.modal.selected);
+      setProject(Workflow.applySwitch(p, buildWorkflow(t), actor(), tick()));
+      S.modal = null; S.view = 'board';
+      const text = `${actor().short} switched ${p.name} to ${t.name}`;
+      log(text); toast(`${text}. Every card kept its history.`, 'ok'); render(); break;
+    }
+    case 'modal-close': S.modal = null; render(); break;
+    case 'delete-confirm': deleteStatusNow(S.modal.statusId, S.modal.target); break;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (S.popover) S.popover = null; else if (S.modal) S.modal = null; else if (S.drawer) S.drawer = null; else return; render(); }
+  if (e.key === 'Enter' && e.target.matches('.card')) { S.drawer = e.target.dataset.card; render(); }
+  if (e.key === 'Enter' && e.target.matches('input[type="text"], input.ed-name, .band-head input')) e.target.blur();
+});
+
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-change]');
+  if (!el) return;
+  const d = el.dataset; const v = el.value; const p = P();
+  switch (d.change) {
+    case 'actor': api.as(v); toast(`Now acting as ${person(v).name}`, 'info'); render(); break;
+    case 'move-select': doMove(S.drawer, v); break;
+    case 'assign': doAssign(S.drawer, v); break;
+    case 'wf-name': editWorkflow(w => ({ ...w, name: v.trim() || w.name })); break;
+    case 'status-name': editWorkflow(w => Workflow.updateStatus(w, d.status, { name: v.trim() || Workflow.status(w, d.status).name })); break;
+    case 'status-cat': editWorkflow(w => Workflow.updateStatus(w, d.status, { category: v })); { const n = p.cards.filter(c => c.statusId === d.status).length; if (n) toast(`Changed the category. ${n} card${n === 1 ? '' : 's'} in this status now count as ${catLabel(v)}.`, 'info'); } break;
+    case 'status-stage': editWorkflow(w => Workflow.updateStatus(w, d.status, { stageId: v || null })); break;
+    case 'status-wip': editWorkflow(w => Workflow.updateStatus(w, d.status, { wip: Number(v) > 0 ? Number(v) : null })); break;
+    case 'status-autoclose': editWorkflow(w => Workflow.updateStatus(w, d.status, { autoClose: v || null })); break;
+    case 'stage-name': editWorkflow(w => Workflow.renameStage(w, d.stage, v.trim() || 'Stage')); break;
+    case 'outcome-name': editWorkflow(w => Workflow.updateOutcome(w, d.outcome, { name: v.trim() || 'Outcome' })); break;
+    case 'delete-target': S.modal = { ...S.modal, target: v }; break;
+  }
+});
+
+// Hovering or focusing a status in the flow diagram traces the moves in and out of it.
+document.addEventListener('mouseover', e => { const id = e.target.closest?.('.fnode')?.dataset.status ?? null; if (id !== traced) traceFlow(id); });
+document.addEventListener('focusin', e => { const id = e.target.closest?.('.fnode')?.dataset.status ?? null; if (id !== traced) traceFlow(id); });
+
+// ── Drag and drop ────────────────────────────────────────────────────────────
+let drag = null; let dragMoved = false;
+function clearDrag() {
+  document.body.classList.remove('is-dragging');
+  document.querySelectorAll('.col').forEach(c => { c.classList.remove('hover'); delete c.dataset.drop; });
+  document.querySelectorAll('.insert-before, .insert-end').forEach(x => x.classList.remove('insert-before', 'insert-end'));
+  document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+}
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest?.('.card[draggable="true"]');
+  if (!el) return;
+  drag = { cardId: el.dataset.card, before: null, col: null };
+  dragMoved = true;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', drag.cardId);
+  const p = P(); const card = p.cards.find(c => c.id === drag.cardId);
+  requestAnimationFrame(() => {
+    el.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+    document.querySelectorAll('.col[data-status]').forEach(col => {
+      const id = col.dataset.status;
+      if (id === card.statusId) { col.dataset.drop = 'self'; return; }
+      const r = Workflow.check(p, card, id, actor());
+      col.dataset.drop = r.ok ? 'ok' : 'no';
+      if (!r.ok) col.querySelector('.refusal').textContent = r.reason;
+    });
+  });
+});
+document.addEventListener('dragover', e => {
+  if (!drag) return;
+  const col = e.target.closest?.('.col');
+  document.querySelectorAll('.col.hover').forEach(c => c !== col && c.classList.remove('hover'));
+  document.querySelectorAll('.insert-before, .insert-end').forEach(x => x.classList.remove('insert-before', 'insert-end'));
+  if (!col) return;
+  col.classList.add('hover');
+  if (col.dataset.drop === 'no') { e.dataTransfer.dropEffect = 'none'; return; }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const list = col.querySelector('[data-list]');
+  const cards = [...list.querySelectorAll('.card')].filter(c => c.dataset.card !== drag.cardId);
+  const before = cards.find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  drag.before = before?.dataset.card || null;
+  drag.col = col.dataset.status;
+  if (before) before.classList.add('insert-before'); else list.classList.add('insert-end');
+});
+document.addEventListener('drop', e => {
+  if (!drag) return;
+  e.preventDefault();
+  const col = e.target.closest?.('.col');
+  const d = drag; drag = null; clearDrag();
+  if (col && col.dataset.drop !== 'no') doMove(d.cardId, col.dataset.status, d.before);
+});
+document.addEventListener('dragend', () => { drag = null; clearDrag(); setTimeout(() => { dragMoved = false; }, 0); });
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+const fromHash = location.hash.slice(1);
+if (S.projects[fromHash]) S.current = fromHash;
+window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if (S.projects[k] && k !== S.current) { S.current = k; S.drawer = null; S.modal = null; render(); } });
+render();
+</script>
