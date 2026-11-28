@@ -27,6 +27,9 @@ class WorkflowsController < ApplicationController
     @projects = Project.where(default_workflow: @workflow).order(:name).to_a
     @events = @workflow.events.includes(:actor).limit(HISTORY_LIMIT).to_a
     @allowed = allowed_moves
+    @roles = @workflow.roles.active.in_order.to_a
+    @admitted = StatusRole.where(status: @statuses, role: @roles).pluck(:status_id, :role_id)
+                          .group_by(&:first).transform_values { it.map(&:last) }
   end
 
   private

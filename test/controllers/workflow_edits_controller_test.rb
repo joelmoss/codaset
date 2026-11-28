@@ -70,6 +70,32 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
     assert_not editorial.allowed_moves.exists?(from_status: from, to_status: to)
   end
 
+  test 'a blank card limit clears it, and role ids arrive as a list' do
+    editorial = workflows(:acme_editorial)
+    status = statuses(:editorial_drafting)
+    status.update!(card_limit: 3)
+
+    post workflow_edits_path(editorial),
+         params: { command: 'set_status_card_limit', status_id: status.id, card_limit: '',
+                   blocks: '1' }
+    post workflow_edits_path(editorial),
+         params: { command: 'set_status_roles', status_id: status.id,
+                   role_ids: [roles(:editorial_legal).id] }
+
+    assert_nil status.reload.card_limit
+    assert_equal [roles(:editorial_legal)], status.roles.to_a
+  end
+
+  test 'no role ids lets anybody in' do
+    editorial = workflows(:acme_editorial)
+    status = statuses(:editorial_scheduled)
+
+    post workflow_edits_path(editorial),
+         params: { command: 'set_status_roles', status_id: status.id }
+
+    assert_empty status.reload.roles
+  end
+
   test 'an unknown command is refused' do
     post workflow_edits_path(@workflow), params: { command: 'destroy_everything' },
                                          headers: { 'Accept' => 'application/json' }

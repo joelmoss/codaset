@@ -152,8 +152,10 @@ en:
       movement_invalid: "Movement is either free or restricted."
       move_to_itself: "A card can't move to the status it's already in."
       preset_invalid: "That isn't one of the quick sets."
+      role_missing: "That role no longer exists."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
+      status_admits_anybody: "%{status} now lets anybody move cards in."
       category_changed_with_cards:
         one: "%{status} holds 1 card, which now counts as its new category."
         other: "%{status} holds %{count} cards, which now count as its new category."
@@ -202,3 +204,16 @@ en:
       all: "set the allowed moves to allow everything"
       linear: "set the allowed moves to next step, or back to any earlier one"
       none: "cleared the allowed moves"
+    set_status_card_limit:
+      warns: "set a card limit of %{limit} on %{status}, which warns"
+      blocks: "set a card limit of %{limit} on %{status}, which blocks"
+      "off": "removed the card limit on %{status}"
+    set_status_requires_assignee:
+      "on": "made %{status} need an assignee first"
+      "off": "stopped %{status} needing an assignee"
+    set_status_roles:
+      "on": "let only %{roles} move cards into %{status}"
+      "off": "let anybody move cards into %{status}"
+    add_role: "added the role %{role}"
+    rename_role: "renamed the role %{from} to %{to}"
+    remove_role: "removed the role %{role}"

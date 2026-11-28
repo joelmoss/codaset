@@ -38,10 +38,20 @@ class WorkflowEditsController < ApplicationController
     'set_movement' => [Workflows::SetMovement, { movement: :string }],
     'set_allowed_move' => [Workflows::SetAllowedMove,
                            { from_status_id: :string, to_status_id: :string, allowed: :boolean }],
-    'set_move_preset' => [Workflows::SetMovePreset, { preset: :string }]
+    'set_move_preset' => [Workflows::SetMovePreset, { preset: :string }],
+    'set_status_card_limit' => [Workflows::SetStatusCardLimit,
+                                { status_id: :string, card_limit: :optional_integer,
+                                  blocks: :boolean }],
+    'set_status_requires_assignee' => [Workflows::SetStatusRequiresAssignee,
+                                       { status_id: :string, required: :boolean }],
+    'set_status_roles' => [Workflows::SetStatusRoles, { status_id: :string, role_ids: :ids }],
+    'add_role' => [Workflows::AddRole, { name: :string }],
+    'rename_role' => [Workflows::RenameRole, { role_id: :string, name: :string }],
+    'remove_role' => [Workflows::RemoveRole, { role_id: :string }]
   }.freeze
 
   MOVEMENT_COMMANDS = %w[set_movement set_allowed_move set_move_preset].freeze
+  ROLE_COMMANDS = %w[add_role rename_role remove_role].freeze
 
   def create
     workflow = Workflow.where(organisation_id: Current.user.organisation_ids)
@@ -64,6 +74,8 @@ class WorkflowEditsController < ApplicationController
         value = params[name]
         [name, case type
                when :integer then value.to_i
+               when :optional_integer then value.presence&.to_i
+               when :ids then Array(value).compact_blank.map(&:to_s)
                when :boolean then ActiveModel::Type::Boolean.new.cast(value) || false
                when :id then value.presence
                else value.to_s
@@ -94,6 +106,7 @@ class WorkflowEditsController < ApplicationController
     # Back to what was edited, so a full reload lands where the person was working.
     def anchor
       return 'movement' if MOVEMENT_COMMANDS.include?(params[:command])
+      return 'roles' if ROLE_COMMANDS.include?(params[:command])
 
       if params[:status_id].present? && params[:command] != 'delete_status'
         "status-#{params[:status_id]}"

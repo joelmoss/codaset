@@ -44,6 +44,22 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body.css('[data-flow-node]').map(&:text).join, 'No way out'
   end
 
+  test "each status row shows its entry rules and card limit, and the workflow's roles" do
+    statuses(:editorial_drafting).update!(card_limit: 4, card_limit_blocks: true,
+                                          requires_assignee: true)
+
+    get workflow_path(workflows(:acme_editorial))
+
+    page = response.parsed_body
+    scheduled = page.at_css("#status-#{statuses(:editorial_scheduled).id}")
+    assert_equal %w[Legal], scheduled.css('[data-role-chip][aria-pressed=true]').map(&:text)
+    drafting = page.at_css("#status-#{statuses(:editorial_drafting).id}")
+    assert_equal '4', drafting.at_css('input[name=card_limit]')['value']
+    assert_equal '1', drafting.at_css('select[name=blocks] option[selected]')['value']
+    assert_equal 'true', drafting.at_css('[data-rule=assignee]')['aria-checked']
+    assert_equal %w[Legal], page.css('#roles li input[name=name]').pluck('value')
+  end
+
   test 'a free workflow shows no grid' do
     get workflow_path(@workflow)
 

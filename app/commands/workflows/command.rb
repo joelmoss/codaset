@@ -42,6 +42,8 @@ module Workflows
         @workflow.outcomes.active.find_by(id:) || refuse!(:outcome_missing)
       end
 
+      def find_role(id) = @workflow.roles.active.find_by(id:) || refuse!(:role_missing)
+
       # Saves, or refuses with the record's first error as the reason's text.
       def save!(record)
         return record if record.save

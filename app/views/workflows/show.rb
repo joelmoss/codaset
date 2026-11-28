@@ -9,7 +9,7 @@ module Views
   # refreshes it in place.
   class Workflows::Show < Application
     controller_variable :workflow, :statuses, :outcomes, :card_counts, :open_counts,
-                        :outcome_counts, :projects, :events, :allowed
+                        :outcome_counts, :projects, :events, :allowed, :roles, :admitted
 
     def page_title = "#{@workflow.name} · Workflow"
 
@@ -49,6 +49,7 @@ module Views
             render_flow
             render_statuses
             render_movement
+            render_roles
             render_stages if @workflow.stages.any?
             render_outcomes
             render_categories
@@ -266,6 +267,64 @@ module Views
               end
             end
           end
+          render_card_limit(status)
+          render_assignee_rule(status)
+          render_role_chips(status)
+        end
+      end
+
+      # How many of one project's open cards the status holds before a move in warns, or blocks.
+      # Blank means no limit, which also leaves nothing to warn or block.
+      def render_card_limit(status)
+        command_form('set_status_card_limit', klass: :@rule, status_id: status.id) do
+          label(for: "limit-#{status.id}") { 'Card limit' }
+          input(id: "limit-#{status.id}", type: 'number', name: 'card_limit', min: 1, step: 1,
+                value: status.card_limit, placeholder: 'None', inputmode: 'numeric',
+                class: %i[@inline_input @limit_input], data: { autosubmit: true })
+          select(name: 'blocks', class: :@inline_select, disabled: status.card_limit.nil?,
+                 aria: { label: "What happens past #{status.name}'s limit" },
+                 data: { autosubmit: true }) do
+            option(value: '0', selected: !status.card_limit_blocks) { 'warns past it' }
+            option(value: '1', selected: status.card_limit_blocks) { 'blocks moves past it' }
+          end
+        end
+      end
+
+      def render_assignee_rule(status)
+        required = status.requires_assignee
+        command_form('set_status_requires_assignee', status_id: status.id,
+                                                     required: required ? '0' : '1') do
+          button(type: 'submit', class: :@switch, role: 'switch', aria: { checked: required.to_s },
+                 data: { rule: 'assignee' }) do
+            span(class: :@track)
+            plain 'Cards need an assignee first'
+          end
+        end
+      end
+
+      # Who may move cards in: Anyone, or any of the workflow's roles. Each chip is a form posting
+      # the set of roles clicking it would leave, so it works without the script.
+      def render_role_chips(status)
+        admitted = @admitted.fetch(status.id, [])
+        div(class: :@rule, role: 'group',
+            aria: { label: "Who can move cards into #{status.name}" }) do
+          span(class: :@rule_label) { 'Who can move cards here' }
+          div(class: :@chips) do
+            role_chip(status, 'Anyone', [], pressed: admitted.empty?)
+            @roles.each do |role|
+              on = admitted.include?(role.id)
+              role_chip(status, role.name, on ? admitted - [role.id] : admitted + [role.id],
+                        pressed: on)
+            end
+          end
+        end
+      end
+
+      def role_chip(status, text, role_ids, pressed:)
+        command_form('set_status_roles', status_id: status.id) do
+          role_ids.each { input(type: 'hidden', name: 'role_ids[]', value: it) }
+          button(type: 'submit', class: :@chip, aria: { pressed: pressed.to_s },
+                 data: { role_chip: true }) { text }
         end
       end
 
@@ -417,6 +476,48 @@ module Views
         span(class: :@grid_label) do
           span(class: :@legend_dot, data: { colour: status.colour })
           plain status.label
+        end
+      end
+
+      # ── Roles ──────────────────────────────────────────────────────────────────────────────
+
+      # The workflow's own roles, which a status's entry rules name. Who holds each one is the
+      # organisation's business, set elsewhere (#88).
+      def render_roles
+        section(class: :@panel, id: 'roles', aria: { labelledby: 'roles-title' }) do
+          panel_head('roles-title', 'Roles', <<~TEXT.squish)
+            The responsibilities this workflow names, such as Legal or Approver. A status can let
+            only people holding one of them move cards in.
+          TEXT
+          if @roles.empty?
+            p(class: :@empty) { 'No roles yet. Without any, anybody can move cards anywhere.' }
+          else
+            ol(class: :@rows) { @roles.each { render_role_row(it) } }
+          end
+          command_form('add_role', klass: :@add_form) do
+            input(type: 'text', name: 'name', required: true, placeholder: 'New role',
+                  class: :@input, aria: { label: 'New role name' })
+            button(type: 'submit', class: :@button) { 'Add role' }
+          end
+        end
+      end
+
+      def render_role_row(role)
+        count = @admitted.count { |_, role_ids| role_ids.include?(role.id) }
+        li(class: :@row, id: "role-#{role.id}") do
+          div(class: :@row_main) do
+            command_form('rename_role', klass: :@grow, role_id: role.id) do
+              input(type: 'text', name: 'name', value: role.name, required: true,
+                    class: :@inline_input, aria: { label: 'Role name' },
+                    data: { autosubmit: true })
+            end
+            span(class: :@count) { "#{count} #{'status'.pluralize(count)}" }
+            div(class: :@tools) do
+              command_form('remove_role', role_id: role.id) do
+                icon_button("Remove #{role.name}", :trash)
+              end
+            end
+          end
         end
       end
 
