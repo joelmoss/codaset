@@ -1,17 +1,22 @@
 # frozen_string_literal: true
 
-# Kanban board with four columns (todo / doing / paused / done) for one pipeline.
-# Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
+# Kanban board for one workflow: one column per status, in board order, grouped under their
+# stages. Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 #
-# A drag changes the lane and order, keeping the pipeline. The PATCH carries `card[state]` and
-# a destination anchor. `Card#pipeline_id` reads through to its current transition when nothing
-# was assigned, so the column does not need to know a pipeline id.
+# A drag changes the status and order. The PATCH carries `card[state]` (the destination status id)
+# and a destination anchor.
 #
-# `data-lane-graph` is Card::LANE_GRAPH, so the client can refuse a drop the server would refuse
-# anyway — see ns.js#onDragOver. It rides on the BOARD rather than on each card because ns.js
-# updates `data-card-state` optimistically on drop: a per-card copy of that card's row would then
-# describe the lane the card just left, and the very next drag would consult the wrong row.
-# Card markup is inlined here per plan decision D1 — single caller, no extraction yet.
+# Movement is free for now, so every column accepts every card and the board carries no rules.
+# Restricted movement and entry rules will render each card's refused statuses into the page, per
+# ADR 0003, and the client will read them from there.
+#
+# ## Stages
+#
+# A stage only groups. A staged board has two rows: above each column sits a stage cell, which
+# names the stage over the first column of a run of consecutive statuses in it and continues its
+# rule over the rest. The board's `grid-auto-flow: column` places each cell above the column after
+# it, so nothing is positioned by an inline style — the app's CSP refuses those. A workflow with no
+# stages renders no stage row at all.
 #
 # ## Why every node carries an `id`
 #
@@ -20,42 +25,68 @@
 # drag state lost, running transitions killed, and a view transition that animates nothing because
 # the "same" card is a different element on both sides. The ids are what make a morph a move.
 #
-# Lane names are plain words, so they need no slugging. Ids are additive — `ns.js` selects on the
-# `data-*` attributes.
+# Columns are keyed on the status id, never its name, so a rename relabels a column rather than
+# replacing it. Ids are additive — `ns.js` selects on the `data-*` attributes.
 module Components
   class Kanban::Board < Application
     include Phlex::Rails::Helpers::Routes
+    include ViewConcerns::StateTones
 
     register_element :kanban_board
     register_element :kanban_column
 
-    prop :pipeline, _Nilable(::Pipeline)
+    prop :workflow, ::Workflow
     prop :columns, _Array(::CardsController::KanbanColumn)
 
     def view_template
-      kanban_board(id: "kanban-#{@pipeline&.id}", class: :@base,
-                   data: { pipeline_id: @pipeline&.id, update_url: '/cards',
-                           lane_graph: ::Card::LANE_GRAPH.to_json }) do
-        @columns.each { |column| render_column(column) }
+      staged = @columns.any? { it.status.stage_id }
+
+      kanban_board(id: "kanban-#{@workflow.id}", class: :@base,
+                   data: { workflow_id: @workflow.id, update_url: '/cards', staged: }) do
+        statuses = @columns.map(&:status)
+        @columns.each_with_index do |column, index|
+          if staged
+            previous = statuses[index - 1] if index.positive?
+            render_stage_cell(column.status, previous, statuses[index + 1])
+          end
+          render_column(column)
+        end
       end
     end
 
     private
 
-      def render_column(column)
-        lane = column.lane
+      # The cell above one column. Names the stage over the first column of a run, and draws the
+      # stage's rule on to the next column when that one is in the same stage too.
+      def render_stage_cell(status, previous, following)
+        stage = status.stage
+        first = stage && previous&.stage_id != stage.id
+        continues = stage && following && following.stage_id == stage.id
 
-        kanban_column(id: "column-#{lane}", class: :@column, data: { state: lane },
+        div(id: "stage-cell-#{status.id}", class: :@stage,
+            data: { stage: stage&.id, continues: continues || nil }) do
+          h2(class: :@stage_title) { stage.name } if first
+        end
+      end
+
+      def render_column(column)
+        status = column.status
+
+        kanban_column(id: "column-#{status.id}", class: :@column, data: { state: status.id },
                       'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
-            h2(class: :@column_title) { lane }
-            span(id: "count-#{lane}", class: :@count) { count_label_for(column) }
+            h3(class: :@column_title) do
+              span(class: :@swatch, data: { tone: tone_for(status.category) },
+                   aria: { hidden: true })
+              plain status.name
+            end
+            span(id: "count-#{status.id}", class: :@count) { count_label_for(column) }
           end
 
-          # `data-sync-scroll` because the lane scrolls its own cards now: a morph that rebuilds
-          # the column would otherwise drop whoever is reading it back to the top. It is the
-          # `id` alongside it that lets the scroll be restored — see morph.js#captureScroll.
-          div(id: "dropzone-#{lane}", class: :@dropzone,
+          # `data-sync-scroll` because the column scrolls its own cards: a morph that rebuilds it
+          # would otherwise drop whoever is reading it back to the top. It is the `id` alongside it
+          # that lets the scroll be restored — see morph.js#captureScroll.
+          div(id: "dropzone-#{status.id}", class: :@dropzone,
               data: { target: 'dropzone', sync_scroll: true }) do
             column.cards.each { |card| render_card(card) }
           end
@@ -76,7 +107,7 @@ module Components
               span(class: :@card_type_icon, data: { type: card.type },
                    aria: { label: "Type: #{card.type}" }, title: card.type)
             end
-            h3(class: :@card_title) do
+            h4(class: :@card_title) do
               a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
             end
           end

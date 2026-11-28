@@ -6,7 +6,7 @@ class Organisation < ApplicationRecord
   strip_attributes collapse_spaces: true
 
   # Every user's own tenant, created with them. It is what "a personal card" means now that a card
-  # always has an organisation, so it takes projects, pipelines and boards like any other — the
+  # always has an organisation, so it takes projects, workflows and boards like any other — the
   # only difference is that it cannot be renamed or deleted, because a user who lost theirs would
   # have nowhere for a card to live.
   PERSONAL_NAME = 'Personal'
@@ -18,9 +18,22 @@ class Organisation < ApplicationRecord
   has_many :projects, dependent: :destroy
   has_many :cards, dependent: :destroy
 
+  # After projects and cards, which both point into these: destroying an organisation removes its
+  # cards and projects first, then the workflows nothing references any more.
+  has_many :workflows, dependent: :destroy
+
+  # The workflow a card with no project starts on. Exactly one per organisation, enforced by a
+  # partial unique index.
+  has_one :default_workflow, -> { where(organisation_default: true) },
+          class_name: 'Workflow', inverse_of: :organisation, dependent: nil
+
   validates :name, presence: true
   validate :personal_flag_is_fixed, on: :update
   validate :personal_name_is_fixed, on: :update
+  # Every organisation has a workflow from the moment it exists, so a card filed in it always has
+  # somewhere to start. Simple to-do for a personal one and Team kanban otherwise, until the
+  # gallery lets a new organisation choose (ADR 0004).
+  after_create :create_default_workflow!
   before_destroy :refuse_to_destroy_personal, prepend: true
 
   def to_s = name
@@ -31,7 +44,7 @@ class Organisation < ApplicationRecord
   #
   # Destroying needs nothing extra: `has_many :cards, dependent: :destroy` destroys each card
   # through the model, so every one signals for itself.
-  # Guarded like Pipeline's: a blank id would name the stream `org:`, which nobody subscribes to,
+  # Guarded like Project's: a blank id would name the stream `org:`, which nobody subscribes to,
   # and it would be appended and broadcast with no error and no log.
   def sync_streams(snapshot)
     id = snapshot[:id]
@@ -41,6 +54,11 @@ class Organisation < ApplicationRecord
   end
 
   private
+
+    def create_default_workflow!
+      template = personal? ? :simple_todo : :team_kanban
+      Workflow.create_from_template!(template, organisation: self, organisation_default: true)
+    end
 
     # The flag itself is the lock, so the lock cannot be picked. Without this, `personal: false`
     # unlocks the row in the same breath that the guards below check it — and the row is then an

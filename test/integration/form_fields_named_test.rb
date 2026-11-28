@@ -34,7 +34,6 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # than spelled-out paths, so a renamed route fails here by name instead of as a 404.
   def visited
     org = organisations(:acme)
-    pipeline = @project.pipelines.first
     {
       '/' => [root_path],
       '/cards' => [cards_path, cards_path(project_id: @project.id)],
@@ -49,12 +48,6 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:id/edit' =>
         [edit_organisation_project_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines' =>
-        [organisation_project_pipelines_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines/new' =>
-        [new_organisation_project_pipeline_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines/:id/edit' =>
-        [edit_organisation_project_pipeline_path(org, @project, pipeline)],
       '/workroom' => [workroom_path],
       '/workroom/docs' => [workroom_docs_path],
       '/workroom/docs/*page' => [workroom_doc_path('guides/first')]

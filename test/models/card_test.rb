@@ -107,7 +107,7 @@ class CardTest < ActiveSupport::TestCase
     assert_equal two, card.reload.project
   end
 
-  # --- Position: pipeline x lane ------------------------------------------------------------------
+  # --- Position: one status in a workflow -------------------------------------------------------
 
   # No organisation given, so it lands in users(:one)'s personal one — which is what a card
   # belonging to nobody but its author means now. See Organisation.
@@ -115,338 +115,199 @@ class CardTest < ActiveSupport::TestCase
     Card.create!({ title: 'A card', type: :bug, creator: users(:one) }.merge(attrs))
   end
 
-  test 'a new card starts in triage with no pipeline' do
+  def acme_card(**attrs)
+    personal_card(organisation: organisations(:acme), **attrs)
+  end
+
+  test 'a card with no project starts on its organisation default workflow, in its entry status' do
     card = personal_card
 
-    assert_equal 'triage', card.current_state
-    assert_nil card.pipeline
+    assert_equal workflows(:personal_one_todo), card.workflow
+    assert_equal statuses(:personal_one_todo), card.status
   end
 
-  test 'a card with no project is offered the system pipelines' do
-    assert_equal Pipeline::DEFAULT_NAMES, personal_card.available_pipelines.map(&:name)
+  test 'a card in a project starts on the project default workflow' do
+    other = Workflow.create_from_template!(:team_kanban, organisation: organisations(:acme))
+    project = Project.create!(name: 'Kanban', organisation: organisations(:acme),
+                              default_workflow: other)
+
+    card = acme_card(project:)
+
+    assert_equal other, card.workflow
+    assert_equal 'Backlog', card.status.name
   end
 
-  # The memo key and project_id are both nil here, so a guard comparing them would report a hit on
-  # the first call and hand back an uninitialised ivar — and every `.first` would raise on nil.
-  test 'available_pipelines is a list, not nil, on a projectless card first call' do
-    assert_kind_of Pipeline, Card.new(title: 'x', creator: users(:one)).available_pipelines.first
+  test 'a workflow with a Triage status starts its cards there' do
+    assert_equal statuses(:acme_triage), acme_card.status
   end
 
-  test 'a project is offered its own pipelines, not the system set' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = personal_card(organisation: organisations(:acme), project:)
-
-    assert_equal Pipeline::DEFAULT_NAMES, card.available_pipelines.map(&:name)
-    assert_equal [project.id], card.available_pipelines.map(&:project_id).uniq
-  end
-
-  test 'card type no longer gates which pipelines a card may enter' do
-    bug = personal_card(type: :bug)
-    bug.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
-
-    assert_equal 'plan', bug.pipeline.name
-  end
-
-  # The self-edges in LANE_GRAPH are what make this work: transition_to! re-checks the graph, so
-  # without 'todo' => [... 'todo' ...] a move that keeps the lane raises InvalidTransition.
-  test 'a pipeline move that restates its lane records a transition' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
-
-    assert_difference -> { card.transitions.count }, 1 do
-      card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
-    end
-
-    assert_equal 'dev', card.pipeline.name
-    assert_equal 'todo', card.current_state
-  end
-
-  # The one above names the lane it is already in, so it never exercises the pipeline-only path.
-  # This one omits `state:` entirely, which is the case `pipeline_id=` has to queue the lane for:
-  # Stateful keys its pending machinery off `@pending_state`, so with nothing queued the move is
-  # dropped as "no change" — no transition, no error, and the card simply does not move.
-  test 'a pipeline move with no lane named keeps the lane and records a transition' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
-
-    assert_difference -> { card.transitions.count }, 1 do
-      card.update!(pipeline_id: pipelines(:system_dev).id)
-    end
-
-    assert_equal 'dev', card.pipeline.name
-    assert_equal 'todo', card.current_state
-  end
-
-  test 'a card hands back where it sits as one value' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-
-    assert_equal Card::Position.new(pipeline: pipelines(:system_dev), lane: 'doing'), card.position
-  end
-
-  test 'a card that has never moved is at triage' do
-    assert_equal Card::Position.triage, personal_card.position
-  end
-
-  # `position` loads the pipeline; `position_label` renders the same thing off the alias, so a list
-  # pays one query rather than one per row. Both must agree, or the card page and the list would
-  # disagree about the same card.
-  test 'the label matches the position it describes' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-
-    assert_equal card.position.to_s, card.position_label
-    assert_equal 'dev · doing', card.position_label
-  end
-
-  test 'the label reads bare triage, with no pipeline' do
-    assert_equal 'triage', personal_card.position_label
-  end
-
-  test 'a list renders its labels without a query per row' do
-    3.times { personal_card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing') }
-    cards = Card.with_current_position.to_a
-
-    assert_queries_count(0) { cards.each(&:position_label) }
-  end
-
-  test 'assigning the same pipeline and lane again records nothing' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
-
-    assert_no_difference -> { card.transitions.count } do
-      card.update!(pipeline_id: pipelines(:system_plan).id, state: 'todo')
-    end
-  end
-
-  test 'triage requires no pipeline, and every other lane requires one' do
+  test 'creating a card records where it started as its first transition' do
     card = personal_card
 
-    card.assign_attributes(pipeline_id: pipelines(:system_dev).id, state: 'triage')
-    assert_not_predicate card, :valid?
-    assert card.errors.added?(:state, :triage_requires_no_pipeline)
-
-    card = personal_card
-    card.state = 'todo'
-    assert_not_predicate card, :valid?
-    assert card.errors.added?(:state, :lane_requires_pipeline)
+    assert_equal [statuses(:personal_one_todo).id], card.transitions.map(&:to_state)
   end
 
-  test 'a card can be sent back to triage, which clears its pipeline' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.update!(pipeline_id: nil, state: 'triage')
+  test 'a card created straight into a status records one transition, naming it' do
+    card = acme_card(state: statuses(:acme_build_doing).id)
 
-    assert_equal 'triage', card.current_state
-    assert_nil card.pipeline
+    assert_equal statuses(:acme_build_doing), card.status
+    assert_equal [statuses(:acme_build_doing).id], card.transitions.map(&:to_state)
   end
 
-  test 'a pipeline outside the card available set is rejected' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    foreign = project.pipelines.in_order.first
-    card = personal_card # no project, so only the system set is available
+  test 'moving a card writes a transition naming the status' do
+    card = acme_card
 
-    card.assign_attributes(pipeline_id: foreign.id, state: 'todo')
+    card.update!(state: statuses(:acme_plan_doing).id)
 
-    assert_not_predicate card, :valid?
-    assert card.errors.added?(:pipeline_id, :unavailable)
+    assert_equal statuses(:acme_plan_doing), card.reload.status
+    assert_equal statuses(:acme_plan_doing).id, card.current_transition.to_state
   end
 
-  test 'an archived pipeline cannot be entered' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    dev = project.pipelines.find_by!(name: 'dev')
-    dev.update!(archived_at: Time.current)
-    card = personal_card(organisation: organisations(:acme), project:)
+  test 'movement is free: any status of the workflow reaches any other' do
+    card = acme_card(state: statuses(:acme_build_done).id)
 
-    card.assign_attributes(pipeline_id: dev.id, state: 'todo')
-
-    assert_not_predicate card, :valid?
-    assert card.errors.added?(:pipeline_id, :unavailable)
+    assert card.update(state: statuses(:acme_triage).id)
+    assert card.update(state: statuses(:acme_on_hold).id)
+    assert card.update(state: statuses(:acme_plan_todo).id)
+    assert_equal statuses(:acme_plan_todo), card.reload.status
   end
 
-  test 'a card already in an archived pipeline can still change lane and leave' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    dev = project.pipelines.find_by!(name: 'dev')
-    card = personal_card(organisation: organisations(:acme), project:)
-    card.update!(pipeline_id: dev.id, state: 'todo')
-    dev.update!(archived_at: Time.current)
+  test 'a status from another workflow is refused' do
+    card = acme_card
 
-    card.update!(state: 'doing')
-    assert_equal 'doing', card.current_state
-
-    card.update!(pipeline_id: nil, state: 'triage')
-    assert_nil card.pipeline
+    assert_not card.update(state: statuses(:globex_done).id)
+    assert card.errors.added?(:state, :unreachable, from: statuses(:acme_triage).id,
+                                                    to: statuses(:globex_done).id)
   end
 
-  # --- Pausing --------------------------------------------------------------------------------
+  test 'an archived status cannot be entered, and a card already in one can leave' do
+    card = acme_card(state: statuses(:acme_plan_doing).id)
+    statuses(:acme_plan_doing).update!(archived_at: Time.current)
+    statuses(:acme_build_doing).update!(archived_at: Time.current)
 
-  test 'pausing works from doing in any pipeline' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_qa).id, state: 'doing')
-
-    assert_predicate card, :pausable?
-    card.update!(state: 'paused')
-    assert_equal 'paused', card.current_state
-    assert_equal 'qa', card.pipeline.name
+    assert_not card.update(state: statuses(:acme_build_doing).id)
+    assert card.reload.update(state: statuses(:acme_build_todo).id)
   end
 
-  test 'pausing is rejected from any lane but doing' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'todo')
+  test 'history names each status, even after it is archived' do
+    card = acme_card
+    card.update!(state: statuses(:acme_plan_doing).id)
+    card.update!(state: statuses(:acme_build_todo).id)
+    statuses(:acme_plan_doing).update!(archived_at: Time.current, name: 'Renamed then archived')
 
-    assert_not_predicate card, :pausable?
-    card.state = 'paused'
-    assert_not_predicate card, :valid?
+    assert_equal(['Triage', 'Renamed then archived', 'To do'],
+                 card.reload.transitions.map { it.status.name })
   end
 
-  test 'a paused card resumes to doing in the same pipeline' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.update!(state: 'paused')
+  test 'a list reads every card status without a query per row' do
+    acme_card(state: statuses(:acme_plan_doing).id)
+    acme_card(state: statuses(:acme_build_doing).id)
 
-    assert_equal Card::Position.new(pipeline: card.pipeline, lane: 'doing'),
-                 card.recommended_next_position
+    cards = Card.with_current_status.where(organisation: organisations(:acme)).to_a
+    assert_no_queries { cards.each(&:status_label) }
+    assert_equal ['Build · Doing', 'Plan · Doing'], cards.map(&:status_label).sort
   end
 
-  test 'pausing cannot change pipeline at the same time' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+  # --- Advance, Pause, Resume ------------------------------------------------------------------
 
-    card.assign_attributes(pipeline_id: pipelines(:system_qa).id, state: 'paused')
+  test 'advance skips Triage and Waiting statuses and walks board order' do
+    card = acme_card
 
-    assert_not_predicate card, :valid?
-    assert card.errors.added?(:state, :pause_changes_pipeline)
+    assert_equal statuses(:acme_plan_todo), card.advance_status
+    card.update!(state: statuses(:acme_build_done).id)
+    assert_nil card.advance_status
   end
 
-  # --- Advance --------------------------------------------------------------------------------
+  test 'pause moves an In progress card to a Waiting status, and resume returns it' do
+    card = acme_card(state: statuses(:acme_build_doing).id)
 
-  test 'recommended_next_position walks lanes then crosses to the next pipeline' do
-    card = personal_card
-    plan, dev = Pipeline.system.in_order.first(2)
+    assert_equal statuses(:acme_on_hold), card.pause_status
+    card.update!(state: card.pause_status.id)
 
-    assert_equal Card::Position.new(pipeline: plan, lane: 'todo'), card.recommended_next_position
-
-    card.update!(pipeline_id: plan.id, state: 'todo')
-    assert_equal Card::Position.new(pipeline: plan, lane: 'doing'), card.recommended_next_position
-
-    card.update!(state: 'doing')
-    assert_equal Card::Position.new(pipeline: plan, lane: 'done'), card.recommended_next_position
-
-    card.update!(state: 'done')
-    assert_equal Card::Position.new(pipeline: dev, lane: 'todo'), card.recommended_next_position
+    assert_nil card.pause_status
+    assert_equal statuses(:acme_build_doing), card.resume_status
   end
 
-  # Nothing is terminal: closure, not position, is what finishes a card.
-  test 'done in the last pipeline has no next step but is still movable' do
-    card = personal_card
-    last = Pipeline.system.in_order.last
-    card.update!(pipeline_id: last.id, state: 'done')
-
-    assert_nil card.recommended_next_position
-    card.update!(state: 'todo')
-    assert_equal 'todo', card.current_state
+  test 'a card that is not In progress cannot be paused' do
+    assert_nil acme_card(state: statuses(:acme_plan_todo).id).pause_status
   end
 
-  test 'only done in the last pipeline counts as a finished workflow' do
-    card = personal_card
-    first, *, last = Pipeline.system.in_order.to_a
-
-    card.update!(pipeline_id: first.id, state: 'done')
+  test 'a card in the last Done status has finished its workflow' do
+    card = acme_card(state: statuses(:acme_plan_done).id)
     assert_not_predicate card, :finished_workflow?
 
-    card.update!(pipeline_id: last.id, state: 'doing')
-    assert_not_predicate card, :finished_workflow?
-
-    card.update!(state: 'done')
+    card.update!(state: statuses(:acme_build_done).id)
     assert_predicate card, :finished_workflow?
-
-    card.close!(reason: :complete, by: users(:one))
-    assert_not_predicate card, :finished_workflow?
-  end
-
-  test 'done in an archived pipeline is not a finished workflow' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    first = project.pipelines.in_order.first
-    card = personal_card(organisation: organisations(:acme), project:)
-    card.update!(pipeline_id: first.id, state: 'done')
-    first.update!(archived_at: Time.current)
-    card = Card.find(card.id)
-
-    assert_equal [first, 'done'], [card.pipeline, card.current_state]
-    assert_nil card.next_pipeline
-    assert_not_predicate card, :finished_workflow?
-  end
-
-  test 'recommended_next_position is nil when the project has no active pipelines' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    project.pipelines.each { it.update!(archived_at: Time.current) }
-    card = personal_card(organisation: organisations(:acme), project:)
-
-    assert_nil card.recommended_next_position
   end
 
   # --- Closure ---------------------------------------------------------------------------------
 
-  test 'closing preserves position and reopening restores it' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
+  test 'closing records an outcome and keeps the status; reopening changes nothing else' do
+    card = acme_card(state: statuses(:acme_build_doing).id)
 
-    card.close!(reason: :duplicate, by: users(:one))
-    assert_predicate card, :closed?
-    assert_equal 'doing', card.current_state
-    assert_equal 'dev', card.pipeline.name
+    card.close!(outcome: outcomes(:acme_duplicate), by: users(:one))
+    assert_predicate card.reload, :closed?
+    assert_equal outcomes(:acme_duplicate), card.outcome
+    assert_equal statuses(:acme_build_doing), card.status
 
-    card.reopen!
-    assert_not_predicate card, :closed?
-    assert_equal 'doing', card.current_state
-    assert_equal 'dev', card.pipeline.name
+    assert_no_difference -> { card.transitions.count } do
+      card.reopen!
+    end
+    assert_not_predicate card.reload, :closed?
+    assert_nil card.outcome
+    assert_equal statuses(:acme_build_doing), card.status
   end
 
-  test 'a closed card rejects position changes' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.close!(reason: :complete, by: users(:one))
+  test 'an outcome from another workflow is refused' do
+    card = acme_card
 
-    card.state = 'done'
+    assert_not card.update(outcome: outcomes(:globex_shipped))
+    assert card.errors.added?(:outcome, :not_in_workflow)
+  end
+
+  test 'a closed card rejects moves' do
+    card = acme_card
+    card.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+
+    card.state = statuses(:acme_plan_doing).id
     assert_not_predicate card, :valid?
     assert card.errors.added?(:state, :closed)
   end
 
-  test 'a closed card has no recommended next position' do
-    card = personal_card
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.close!(reason: :unplanned, by: users(:one))
+  test 'a closed card has nowhere to advance' do
+    card = acme_card
+    card.close!(outcome: outcomes(:acme_shipped), by: users(:one))
 
-    assert_nil card.recommended_next_position
+    assert_nil card.advance_status
   end
 
   # --- Project reassignment --------------------------------------------------------------------
 
-  # Written through record_transition! rather than the attributes API, because the graph would
-  # refuse paused -> triage and the closed guard would refuse it outright — yet neither may leave
-  # the card pointing at a pipeline its new project does not own.
-  test 'changing project resets a paused card to triage' do
+  test 'a card stays put when its new project uses the same workflow' do
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = personal_card(organisation: organisations(:acme))
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.update!(state: 'paused')
+    card = acme_card(state: statuses(:acme_build_doing).id)
 
     card.update!(project:)
 
-    assert_equal 'triage', card.reload.current_state
-    assert_nil card.pipeline
+    assert_equal statuses(:acme_build_doing), card.reload.status
   end
 
-  test 'changing project resets a closed card to triage' do
-    project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
-    card = personal_card(organisation: organisations(:acme))
-    card.update!(pipeline_id: pipelines(:system_dev).id, state: 'doing')
-    card.close!(reason: :duplicate, by: users(:one))
+  # Through record_transition!, so a closed card is moved too: it may not be left on a workflow its
+  # project does not use.
+  test 'a card moving to a project on another workflow lands in its category, else the start' do
+    kanban = Workflow.create_from_template!(:team_kanban, organisation: organisations(:acme))
+    project = Project.create!(name: 'Kanban', organisation: organisations(:acme),
+                              default_workflow: kanban)
+    doing = acme_card(state: statuses(:acme_build_doing).id)
+    held = acme_card(state: statuses(:acme_on_hold).id)
+    held.close!(outcome: outcomes(:acme_shipped), by: users(:one))
 
-    card.update!(project:)
+    doing.update!(project:)
+    held.update!(project:)
 
-    assert_equal 'triage', card.reload.current_state
-    assert_nil card.pipeline
+    assert_equal 'In progress', doing.reload.status.name
+    assert_equal kanban, held.reload.workflow
+    assert_equal 'Backlog', held.status.name
   end
 
   # --- Ownership --------------------------------------------------------------------------------

@@ -44,14 +44,5 @@ class Sync::SnapshotTest < ActiveSupport::TestCase
     assert_equal [Sync::Streams.for_project('new')], Project.new.sync_streams(moved['id'])
     assert_equal [Sync::Streams.for_organisation('new')],
                  Organisation.new.sync_streams(moved['id'])
-    assert_equal [Sync::Streams.for_project('new')],
-                 Pipeline.new.sync_streams(moved['project_id'])
-  end
-
-  # A pipeline with no project has no project stream to bump, and must not name `project:`.
-  test 'a pipeline with no project names no stream' do
-    snapshot = Sync::Snapshot.new(before: { 'project_id' => nil }, after: { 'project_id' => nil })
-
-    assert_empty Pipeline.new.sync_streams(snapshot)
   end
 end

@@ -1,4 +1,4 @@
-/* The board is an app screen rather than a document: the page itself never scrolls, and each lane
+/* The board is an app screen rather than a document: the page itself never scrolls, and each column
    scrolls its own cards. Scoped with `:has` so this is the only page that changes — the `main`
    rule in lib/themes/elements.css is shared by every other one. */
 body:has([data-board-page]) {
@@ -17,7 +17,7 @@ body:has([data-board-page]) {
 }
 
 /* `<sync-stream>` has no layout of its own, so it has to pass the height through: without this the
-   board is sized by its content and the lanes have nothing to scroll inside. */
+   board is sized by its content and the columns have nothing to scroll inside. */
 [data-board-page] sync-stream {
   display: flex;
   flex-direction: column;

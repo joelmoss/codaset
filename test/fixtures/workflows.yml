@@ -1,0 +1,22 @@
+# Fixtures bypass Organisation's after_create, so every fixture organisation's default workflow is
+# declared here. Acme's is staged and has a Triage status, so tests can reach stages, triage and
+# waiting; the others mirror what Organisation#create_default_workflow! builds.
+acme_delivery:
+  organisation: acme
+  name: Staged delivery
+  organisation_default: true
+
+globex_kanban:
+  organisation: globex
+  name: Team kanban
+  organisation_default: true
+
+personal_one_todo:
+  organisation: personal_one
+  name: Simple to-do
+  organisation_default: true
+
+personal_two_todo:
+  organisation: personal_two
+  name: Simple to-do
+  organisation_default: true

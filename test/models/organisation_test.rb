@@ -9,6 +9,29 @@ class OrganisationTest < ActiveSupport::TestCase
     assert_includes(org.errors[:creator], 'must exist')
   end
 
+  test 'a new organisation starts on Team kanban as its default workflow' do
+    org = Organisation.create!(name: 'Initech', creator: users(:one))
+
+    workflow = org.default_workflow
+    assert_equal 'Team kanban', workflow.name
+    assert_equal ['Backlog', 'Ready', 'In progress', 'Review', 'Done'],
+                 workflow.statuses.in_board_order.map(&:name)
+    assert_equal %w[not_started not_started in_progress in_progress done],
+                 workflow.statuses.in_board_order.map(&:category)
+    assert_equal([['Shipped', true], ["Won't do", false], ['Duplicate', false]],
+                 workflow.outcomes.in_order.map { [it.name, it.success] })
+  end
+
+  test 'a personal organisation starts on Simple to-do' do
+    user = User.create!(email_address: 'new@example.com')
+
+    workflow = user.personal_organisation.default_workflow
+    assert_equal 'Simple to-do', workflow.name
+    assert_equal ['To do', 'Done'], workflow.statuses.in_board_order.map(&:name)
+    assert_equal([['Done', true], ['Dropped', false]],
+                 workflow.outcomes.in_order.map { [it.name, it.success] })
+  end
+
   test 'lists members through memberships' do
     acme = organisations(:acme)
     assert_includes(acme.members, users(:one))

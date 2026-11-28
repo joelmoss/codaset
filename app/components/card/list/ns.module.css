@@ -180,7 +180,7 @@
   border-radius: var(--radius);
 }
 
-/* Beside the position badge, not instead of it: a closed card still has a pipeline and a lane. */
+/* Beside the position badge, not instead of it: a closed card still has a status. */
 .closed {
   margin-left: 0.35rem;
   text-transform: uppercase;

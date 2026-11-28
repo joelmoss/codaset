@@ -1,0 +1,112 @@
+# Board order is `position` — see Status.in_board_order.
+
+acme_triage:
+  workflow: acme_delivery
+  name: Triage
+  category: triage
+  colour: grey
+  position: 1
+
+acme_plan_todo:
+  workflow: acme_delivery
+  stage: acme_plan
+  name: To do
+  category: not_started
+  colour: blue
+  position: 2
+
+acme_plan_doing:
+  workflow: acme_delivery
+  stage: acme_plan
+  name: Doing
+  category: in_progress
+  colour: amber
+  position: 3
+
+acme_plan_done:
+  workflow: acme_delivery
+  stage: acme_plan
+  name: Done
+  category: done
+  colour: green
+  position: 4
+
+acme_build_todo:
+  workflow: acme_delivery
+  stage: acme_build
+  name: To do
+  category: not_started
+  colour: blue
+  position: 5
+
+acme_build_doing:
+  workflow: acme_delivery
+  stage: acme_build
+  name: Doing
+  category: in_progress
+  colour: amber
+  position: 6
+
+acme_build_done:
+  workflow: acme_delivery
+  stage: acme_build
+  name: Done
+  category: done
+  colour: green
+  position: 7
+
+acme_on_hold:
+  workflow: acme_delivery
+  name: On hold
+  category: waiting
+  colour: slate
+  position: 8
+
+globex_backlog:
+  workflow: globex_kanban
+  name: Backlog
+  category: not_started
+  colour: grey
+  position: 1
+
+globex_in_progress:
+  workflow: globex_kanban
+  name: In progress
+  category: in_progress
+  colour: amber
+  position: 2
+
+globex_done:
+  workflow: globex_kanban
+  name: Done
+  category: done
+  colour: green
+  position: 3
+
+personal_one_todo:
+  workflow: personal_one_todo
+  name: To do
+  category: not_started
+  colour: blue
+  position: 1
+
+personal_one_done:
+  workflow: personal_one_todo
+  name: Done
+  category: done
+  colour: green
+  position: 2
+
+personal_two_todo:
+  workflow: personal_two_todo
+  name: To do
+  category: not_started
+  colour: blue
+  position: 1
+
+personal_two_done:
+  workflow: personal_two_todo
+  name: Done
+  category: done
+  colour: green
+  position: 2

@@ -1,21 +1,10 @@
 import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
 import '/app/components/kanban/board/ns.js'
 
-// Card::LANE_GRAPH verbatim. Bare lanes, not `pipeline:lane` — the pipeline is the board's, not
-// the card's, so it appears nowhere in these attributes. A fixture in a shape the server cannot
-// render passes while proving nothing; cards_controller_test asserts the real attribute against
-// the real constant, and this has to agree with it.
-const LANE_GRAPH = JSON.stringify({
-  triage: ['triage', 'todo', 'doing', 'done'],
-  todo: ['triage', 'todo', 'doing', 'done'],
-  doing: ['triage', 'todo', 'doing', 'done', 'paused'],
-  done: ['triage', 'todo', 'doing', 'done'],
-  paused: ['doing', 'paused']
-})
-
+// Column states are status ids on the server; any opaque string stands in for one here.
 const renderBoard = () => {
   document.body.innerHTML = `
-    <kanban-board data-lane-graph='${LANE_GRAPH}'>
+    <kanban-board>
       <kanban-column data-state="todo" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>todo</h2><span>1</span></header>
         <div data-target="dropzone">
@@ -169,58 +158,16 @@ describe('kanban-board', () => {
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
   })
 
-  // The graph (Card::LANE_GRAPH) refuses todo -> paused. Without the gate the drop was offered,
-  // the card moved optimistically, the PATCH came back a bodiless 422 and it snapped back
-  // silently. Refusing preventDefault is what makes the browser say "not allowed" instead.
-  test('a column outside the card lane graph is not a drop target', async () => {
-    const fetchMock = mock(async () => ({ ok: true, status: 204 }))
-    globalThis.fetch = fetchMock
-
-    const { todoCol, pausedCol, cardA } = renderBoard()
-    const dt = makeDataTransfer()
-    fireEvent(cardA, 'dragstart', dt)
-    const over = fireEvent(pausedCol, 'dragover', dt)
-
-    expect(over.defaultPrevented).toBe(false)
-    expect(pausedCol.dataset.over).toBeUndefined()
-    expect(pausedCol.querySelector('[data-insert]')).toBeFalsy()
-
-    // drop cannot fire without preventDefault, so the card never leaves its column.
-    fireEvent(cardA, 'dragend', dt)
-    expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
-    expect(cardA.dataset.cardState).toBe('todo')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  // Leaving a legal column for a forbidden one must not strand the indicator behind.
-  test('moving onto a forbidden column clears the previous column indicator', async () => {
+  // Movement is free, so the board carries no rules and every column is a drop target. A column
+  // refusing a card arrives with restricted movement, from data the server renders per card.
+  test('every column accepts the dragged card', async () => {
     const { doingCol, pausedCol, cardA } = renderBoard()
     const dt = makeDataTransfer()
     fireEvent(cardA, 'dragstart', dt)
-    fireEvent(doingCol, 'dragover', dt)
-    expect(doingCol.dataset.over).toBe('true')
 
-    fireEvent(pausedCol, 'dragover', dt)
+    expect(fireEvent(doingCol, 'dragover', dt).defaultPrevented).toBe(true)
+    expect(fireEvent(pausedCol, 'dragover', dt).defaultPrevented).toBe(true)
     expect(doingCol.dataset.over).toBeUndefined()
-    expect(pausedCol.dataset.over).toBeUndefined()
-  })
-
-  // The gate reads the graph off the BOARD and keys it on `data-card-state`, which onDrop moves
-  // optimistically. A per-card copy of the card's own row would still describe `todo` here, and
-  // this legal todo -> doing -> paused sequence would be refused on its second leg.
-  test('the gate follows an optimistic move rather than the lane left behind', async () => {
-    globalThis.fetch = mock(async () => ({ ok: true, status: 204 }))
-
-    const { doingCol, pausedCol, cardA } = renderBoard()
-    performDrag(cardA, doingCol)
-    await flushPromises()
-    expect(cardA.dataset.cardState).toBe('doing')
-
-    const dt = makeDataTransfer()
-    fireEvent(cardA, 'dragstart', dt)
-    const over = fireEvent(pausedCol, 'dragover', dt)
-
-    expect(over.defaultPrevented).toBe(true)
     expect(pausedCol.dataset.over).toBe('true')
   })
 
@@ -239,11 +186,11 @@ describe('kanban-board', () => {
   })
 })
 
-for (const sameLane of [true, false]) {
+for (const sameColumn of [true, false]) {
   for (const y of [5, 25, 50]) {
-    test(`insert at ${y} in ${sameLane ? 'same' : 'another'} lane`, async () => {
+    test(`insert at ${y} in ${sameColumn ? 'same' : 'another'} column`, async () => {
       const { todoCol, doingCol, cardA } = renderBoard()
-      const column = sameLane ? todoCol : doingCol
+      const column = sameColumn ? todoCol : doingCol
       const zone = column.querySelector('[data-target="dropzone"]')
       for (const [index, id] of ['B', 'C'].entries()) {
         const card = cardA.cloneNode(true)
@@ -261,7 +208,7 @@ for (const sameLane of [true, false]) {
       await flushPromises()
       const expected = y === 5 ? ['A', 'B', 'C'] : y === 25 ? ['B', 'A', 'C'] : ['B', 'C', 'A']
       expect([...zone.children].map((card) => card.dataset.cardId)).toEqual(expected)
-      if (!sameLane || y !== 5) {
+      if (!sameColumn || y !== 5) {
         const body = new URLSearchParams(globalThis.fetch.mock.calls[0][1].body)
         expect(body.get('before_card_id')).toBe(y === 5 ? 'B' : y === 25 ? 'C' : '')
         expect(body.get('after_card_id')).toBe(y === 50 ? 'C' : null)

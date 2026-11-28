@@ -1,13 +1,57 @@
 .base {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+
+  /* A workflow can have a dozen statuses. Past what the page fits, the board scrolls sideways
+     rather than squeezing every column to a sliver. */
+  grid-auto-columns: minmax(15rem, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space);
   margin-top: var(--space);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 
-  /* Fill whatever the page has left, so the lanes are bounded by the viewport. */
+  /* Fill whatever the page has left, so the columns are bounded by the viewport. */
   flex: 1;
   min-height: 0;
+
+  /* Stage cells take a row of their own. With two rows and column flow, each stage cell lands
+     above the column rendered after it. */
+  &[data-staged] {
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: calc(var(--space) / 2);
+  }
+}
+
+/* Above one column. In a stage it carries the stage's rule, named over the stage's first column. */
+.stage {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  min-width: 0;
+  min-height: 1.25rem;
+
+  &[data-stage]::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line-2);
+  }
+
+  /* Bridge the gap to the next column in the same stage, so a stage reads as one rule across all
+     of its columns rather than a dash over each. */
+  &[data-continues] {
+    margin-inline-end: calc(var(--space) * -1);
+  }
+}
+
+.stage_title {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  margin: 0;
 }
 
 .column {
@@ -21,9 +65,9 @@
   border-radius: var(--radius);
   padding: calc(var(--space) / 1.5);
 
-  /* The lane is as tall as the board and no taller; its cards scroll inside it. `min-height: 0`
+  /* The column is as tall as the board and no taller; its cards scroll inside it. `min-height: 0`
      rather than the default `auto` is what lets it stop at that height instead of growing to fit
-     200 cards and pushing the other lanes off the fold. */
+     200 cards and pushing the other columns off the fold. */
   min-height: 0;
   transition: background 120ms ease, border-color 120ms ease;
 
@@ -43,12 +87,41 @@
 }
 
 .column_title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-2);
   margin: 0;
+}
+
+/* The status's category at a glance, in the same tones its badges use elsewhere. */
+.swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--text-3);
+
+  &[data-tone="blue"] {
+    background: var(--st-review);
+  }
+
+  &[data-tone="amber"] {
+    background: var(--st-doing);
+  }
+
+  &[data-tone="slate"] {
+    background: var(--st-paused);
+  }
+
+  &[data-tone="green"] {
+    background: var(--st-done);
+  }
 }
 
 .count {
@@ -65,7 +138,7 @@
 
   /* An explicit min-height is what makes the scroll work: a flex item defaults to
      `min-height: auto`, refuses to shrink below its content, and `overflow-y` never fires. The
-     value also keeps an empty lane droppable. */
+     value also keeps an empty column droppable. */
   min-height: calc(var(--space) * 2);
   overflow-y: auto;
 }

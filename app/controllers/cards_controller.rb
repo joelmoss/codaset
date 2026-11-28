@@ -9,12 +9,10 @@ class CardsController < ApplicationController
 
   PER_COLUMN_LIMIT = 50
 
-  KanbanColumn = Data.define(:lane, :cards, :total)
+  KanbanColumn = Data.define(:status, :cards, :total)
 
-  # The board shows one project's workflow, because that is the only scope a set of pipelines
-  # exists in. A pipeline is a row owned by a project and its name is editable, so a board keyed
-  # on the name across projects would move cards between boards on a rename and merge two
-  # projects' unrelated `review` pipelines into one column.
+  # The board shows one workflow's statuses, for one project: the project's default workflow, the
+  # only one a project uses for now. Boards across every project using a workflow come later.
   #
   # Landing with no project picks up where the viewer left off, and only asks when it genuinely
   # cannot know — see `resolve_board_project`.
@@ -24,9 +22,8 @@ class CardsController < ApplicationController
     return render_project_picker if @project.nil?
 
     session[:board_project_id] = @project.id
-    @pipelines = @project.pipelines.active.in_order.to_a
-    @pipeline  = resolve_board_pipeline
-    @kanban_columns = @pipeline ? kanban_columns_for(@pipeline) : []
+    @workflow = @project.default_workflow
+    @kanban_columns = kanban_columns_for(@workflow)
   end
 
   # A sync client refetches its own fragment off the broadcast, so it has no use for a response
@@ -72,7 +69,7 @@ class CardsController < ApplicationController
       return resource_for_edit if sync_write? && board_move?
 
       card = resource_for_edit
-      @before_update = { position: card.position_label, closed: card.closed? }
+      @before_update = { status_id: card.current_state, closed: card.closed? }
       card.tap { it.assign_attributes updatable_params }
     end
 
@@ -95,14 +92,12 @@ class CardsController < ApplicationController
       if @resource.closed? != @before_update[:closed]
         return t('flash.cards.reopened') if !@resource.closed?
 
-        return t('flash.cards.closed', reason: @resource.closed_reason.humanize(capitalize: false))
+        return t('flash.cards.closed', outcome: @resource.outcome.name)
       end
 
-      position = @resource.position_label
-      return if position == @before_update[:position]
+      return if @resource.current_state == @before_update[:status_id]
 
-      key = @resource.current_state == 'paused' ? 'paused' : 'moved'
-      t("flash.cards.#{key}", position:)
+      t('flash.cards.moved', status: @resource.status_label)
     end
 
     def resource_for_new = collection.new(new_card_defaults)
@@ -139,17 +134,17 @@ class CardsController < ApplicationController
 
     def location_after_save = @resource
 
-    # One column per lane, for one pipeline. Each carries up to PER_COLUMN_LIMIT cards plus a
-    # total for the badge.
+    # One column per live status of the workflow, in board order. Each carries up to
+    # PER_COLUMN_LIMIT cards plus a total for the badge.
     #
-    # Filtered on `pipeline_id`, not on a pipeline name: the row is the identity, so renaming a
-    # pipeline relabels the board rather than emptying it.
+    # Filtered on the status id, not its name: the row is the identity, so renaming a status
+    # relabels the board rather than emptying it.
     #
-    # Closed cards are excluded. They keep a position so reopening can restore it, but they are
+    # Closed cards are excluded. They keep their status so reopening changes nothing, but they are
     # not work in progress and a board is a list of work in progress.
-    def kanban_columns_for(pipeline)
-      Card::BOARD_LANES.map do |lane|
-        scope = board_scope.at(Card::Position.new(pipeline:, lane:))
+    def kanban_columns_for(workflow)
+      workflow.statuses.active.in_board_order.includes(:stage).map do |status|
+        scope = board_scope.at_status(status)
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
@@ -157,7 +152,7 @@ class CardsController < ApplicationController
 
         total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
-        KanbanColumn.new(lane:, cards:, total:)
+        KanbanColumn.new(status:, cards:, total:)
       end
     end
 
@@ -187,12 +182,6 @@ class CardsController < ApplicationController
 
     def find_selectable(id) = id.presence && selectable_projects.find { it.id == id }
 
-    # Which of the project's pipelines the board is showing. Defaults to the first by position.
-    def resolve_board_pipeline
-      id = params[:pipeline_id].presence
-      (id && @pipelines.find { it.id == id }) || @pipelines.first
-    end
-
     def render_project_picker = render_plex_view(action: 'choose_project')
 
     # Memoised: the picker renders this and `resolve_board_project` validates against it, and they
@@ -218,9 +207,8 @@ class CardsController < ApplicationController
       end
     end
 
-    # The board's own streams, plus the scoped project's. The project stream carries pipeline
-    # renames as well as its own — see Pipeline#sync_streams — and the board now renders pipeline
-    # names as column headings, so a rename really does make this page stale.
+    # The board's own streams, plus the scoped project's, whose name the board renders. Workflow
+    # edits get a stream of their own when the editor arrives.
     def board_stream_names
       names = Sync::Streams.for_user(Current.user)
       project = resolve_board_project
@@ -249,12 +237,11 @@ class CardsController < ApplicationController
     # Filtered against the values the form was rendered with, so submitting an untouched field is
     # not an instruction to write it. Without this, two people with the same card open overwrite
     # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
-    # `state` and `pipeline_id` are the two halves of a position, and `closed_reason` drives
-    # close/reopen. None are on the card form — the show page's affordances own them — which is
-    # why they are update-only and why `BASELINE_ATTRIBUTES` deliberately excludes them.
+    # `state` is the card's status, and `outcome_id` drives close/reopen. Neither is on the card
+    # form — the show page's affordances own them — which is why they are update-only and why
+    # `BASELINE_ATTRIBUTES` deliberately excludes them.
     def updatable_params
-      baseline_filtered(params.expect(card: [*writable_attrs, :state, :pipeline_id,
-                                             :closed_reason]))
+      baseline_filtered(params.expect(card: [*writable_attrs, :state, :outcome_id]))
     end
 
     def writable_attrs = ::Card::EDITABLE_ATTRIBUTES

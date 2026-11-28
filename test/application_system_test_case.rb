@@ -44,10 +44,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     Transition.delete_all
     Card.delete_all
-    # Project-owned pipelines only. The system set (`project_id IS NULL`) is fixture data every
-    # test needs, and a project cannot be deleted while its copies still point at it.
-    Pipeline.where.not(project_id: nil).delete_all
     Project.delete_all
+    # Workflows hang off organisations, and projects and cards point into them, so they go after
+    # both and before the organisations.
+    Outcome.delete_all
+    Status.delete_all
+    Stage.delete_all
+    Workflow.delete_all
     OrganisationMembership.delete_all
     Organisation.delete_all
     Session.delete_all

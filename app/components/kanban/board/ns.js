@@ -37,41 +37,13 @@ WebComponent.register(
       this.$$('[data-insert]').forEach((c) => delete c.dataset.insert)
     }
 
-    // The lane graph is the server's — Card::LANE_GRAPH, rendered onto the board as
-    // `data-lane-graph`. A column this card cannot legally reach gets NO preventDefault, so the
-    // browser draws the not-allowed cursor and `drop` never fires. That is the explanation a
-    // bodiless 422 could never give: the graph refuses paused → todo, the drag used to be offered
-    // anyway, and the card snapped back saying nothing.
-    //
-    // Keyed on `data-card-state`, which onDrop moves optimistically — so a second drag straight
-    // after a first consults the row the card is now in, not the one it came from.
-    //
-    // Indicators are cleared BEFORE the gate, so dragging off a legal column onto a forbidden one
-    // leaves no insertion line lit behind on the column just left.
+    // Movement is free, so every column accepts every card. When workflows can restrict it, the
+    // server renders each card's refused statuses into the page (ADR 0003) and this is where a
+    // refused column skips `preventDefault()`, so the browser draws the not-allowed cursor and
+    // `drop` never fires.
     onDragOver(event, column) {
       if (!this.draggedCard || this.saving) return
       this.clearIndicators()
-
-      // Parsed once, and a failure is cached as null rather than retried: `??=` would re-throw on
-      // every dragover, ~60 a second while the pointer moves.
-      //
-      // **Fails open.** This gate only duplicates a check the server already enforces, so a
-      // missing or malformed attribute must fall through to the drop, the 422 and the snap-back —
-      // the behaviour that existed before the gate. Throwing here would skip `preventDefault()`,
-      // and a column accepts a drop ONLY when that runs, so one bad attribute would silently kill
-      // dragging on the whole board. Reachable: a morph pulls a fragment rendered by an older
-      // server, with no `data-lane-graph` on it, into this bundle mid-deploy.
-      if (this.laneGraph === undefined) {
-        try {
-          this.laneGraph = JSON.parse(this.dataset.laneGraph)
-        } catch {
-          this.laneGraph = null
-        }
-      }
-      if (this.laneGraph &&
-          !this.laneGraph[this.draggedCard.dataset.cardState]?.includes(column.dataset.state)) {
-        return
-      }
 
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
@@ -107,7 +79,7 @@ WebComponent.register(
       const originalParent = card.parentElement
       const originalNextId = card.nextElementSibling?.dataset.cardId
       if (originalParent === dropzone && card.nextElementSibling === before) return
-      // Anchor the visible bottom, not the end of a lane that may have hidden cards.
+      // Anchor the visible bottom, not the end of a column that may have hidden cards.
       const after = before ? null : [...dropzone.querySelectorAll('[data-card-id]')]
         .filter((candidate) => candidate !== card).at(-1)
 
@@ -164,7 +136,7 @@ WebComponent.register(
       card.dataset.cardState = fromState
     }
 
-    // A drop can move a card by very little — a reorder inside one lane, or into a column the eye
+    // A drop can move a card by very little — a reorder inside one column, or into one the eye
     // was not on — and the cursor is the last place anyone looks afterwards. So the card says where
     // it landed itself.
     //

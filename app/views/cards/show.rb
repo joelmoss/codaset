@@ -53,84 +53,82 @@ module Views
         end
       end
 
-      # A one-click move along the card's recommended progression ("Resume" for a paused card).
-      # Hidden when there is no next step: a closed card, or a project whose pipelines have all
-      # been archived and so has nowhere to send a triage card.
-      #
-      # These affordances own position now — the card form renders no state control at all — so
-      # they post BOTH halves of it, which is also what keeps the triage/pipeline pair coherent.
+      # A one-click move to the next status in board order that is not Triage or Waiting — or, for
+      # a Waiting card, back to the In progress status it was paused from. Hidden when there is no
+      # such status, or the card is closed.
       def render_advance_control
-        target = @card.recommended_next_position
+        if (target = @card.resume_status)
+          render_state_action(target, "Resume → #{target.label}", form_class: :@advance_form)
+        elsif (target = @card.advance_status)
+          render_state_action(target, "Advance → #{target.label}", form_class: :@advance_form)
+        end
+      end
+
+      # A one-click "Pause" for an In progress card, to the workflow's first Waiting status. Sits
+      # beside Advance; hidden when the card is not In progress or the workflow has no Waiting one.
+      def render_pause_control
+        target = @card.pause_status
         return if target.nil?
 
-        verb = @card.current_state == 'paused' ? 'Resume' : 'Advance'
-        render_state_action(target, "#{verb} → #{target}", form_class: :@advance_form)
+        render_state_action(target, 'Pause', form_class: :@pause_form, variant: 'quiet')
       end
 
-      # A one-click "Pause" for a card actively in a pipeline's doing lane. Sits beside Advance;
-      # hidden everywhere else. Pausing never changes pipeline, so it posts the current one.
-      def render_pause_control
-        return if !@card.pausable?
-
-        render_state_action(Card::Position.new(pipeline: @card.pipeline, lane: 'paused'), 'Pause',
-                            form_class: :@pause_form, variant: 'quiet')
-      end
-
-      # Renders a method-override PATCH form that moves the card to a Position. Shared by
-      # Advance/Resume and Pause; both reuse CardsController#update. The buttons take the shared
-      # element styles (DESIGN.md: variants are attributes), so Advance is the one filled button.
-      #
-      # Both halves go on the wire because both halves are the position — a Position cannot be half
-      # submitted, which is the rule it exists to hold.
-      def render_state_action(position, label, form_class:, variant: nil)
+      # Renders a method-override PATCH form that moves the card to a status. Shared by Advance,
+      # Resume and Pause; all reuse CardsController#update. The buttons take the shared element
+      # styles (DESIGN.md: variants are attributes), so Advance is the one filled button.
+      def render_state_action(status, label, form_class:, variant: nil)
         form(action: card_path(@card), method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[pipeline_id]', value: position.pipeline_id)
-          input(type: 'hidden', name: 'card[state]', value: position.lane)
+          input(type: 'hidden', name: 'card[state]', value: status.id)
           button(type: 'submit', data: { variant: }) { label }
         end
       end
 
-      # Closing is orthogonal to position: the card keeps its pipeline and lane, and reopening
-      # restores them. So this sits apart from Advance and Pause, and stays available even on a
-      # card that has reached the end of the last pipeline.
+      # Closing is orthogonal to position: the card keeps its status, and reopening changes
+      # nothing else. So this sits apart from Advance and Pause, and stays available wherever the
+      # card is. The outcomes are the card's workflow's own.
       def render_closure_control
         return render_reopen_control if @card.closed?
+
+        outcomes = @card.workflow.outcomes.active.in_order.to_a
+        return if outcomes.empty?
 
         form(action: card_path(@card), method: 'post', class: :@close_form) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          # Preselects `complete`, the usual reason. The enum's first key is `duplicate`, so a
-          # bare Close used to file finished work as a duplicate.
-          select(name: 'card[closed_reason]', class: :@close_reason,
-                 aria: { label: 'Close reason' }) do
-            ::Card.closed_reasons.each_key do |reason|
-              option(value: reason, selected: reason == 'complete') { reason.humanize }
+          # Preselects the first successful outcome, the usual reason for closing.
+          preselected = outcomes.find(&:success) || outcomes.first
+          select(name: 'card[outcome_id]', class: :@close_reason, aria: { label: 'Outcome' }) do
+            outcomes.each do |outcome|
+              option(value: outcome.id, selected: outcome == preselected) { outcome.name }
             end
           end
           button(type: 'submit', data: { variant: 'quiet' }) { 'Close' }
         end
       end
 
-      # At the end of the workflow Advance has nothing left to offer, and closing as complete is
-      # almost always the next step. So the page asks, rather than closing on its own — see
-      # Card#finished_workflow? for why that stays a choice.
+      # In a Done status with nowhere left to advance, closing is almost always the next step. So
+      # the page asks, rather than closing on its own — see Card#finished_workflow? for why that
+      # stays a choice. Offers the workflow's first successful outcome.
       def render_finish_prompt
         return if !@card.finished_workflow?
+
+        outcome = @card.workflow.outcomes.active.in_order.find_by(success: true)
+        return if outcome.nil?
 
         form(action: card_path(@card), method: 'post', class: :@finish_prompt) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[closed_reason]', value: 'complete')
+          input(type: 'hidden', name: 'card[outcome_id]', value: outcome.id)
           p(class: :@finish_text) do
-            strong { 'Done in the last pipeline.' }
-            plain ' Close it as complete?'
+            strong { "#{@card.status.name}, at the end of the workflow." }
+            plain " Close it as #{outcome.name}?"
           end
-          button(type: 'submit') { 'Close as complete' }
+          button(type: 'submit') { "Close as #{outcome.name}" }
         end
       end
 
@@ -139,7 +137,7 @@ module Views
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[closed_reason]', value: '')
+          input(type: 'hidden', name: 'card[outcome_id]', value: '')
           button(type: 'submit', data: { variant: 'quiet' }) { 'Reopen' }
         end
       end
@@ -155,7 +153,7 @@ module Views
               span(class: :@type_icon, data: { type: @card.type }, role: 'img',
                    aria: { label: "Type: #{@card.type}" }, title: @card.type)
             end
-            render_state_badge(@card.current_state, label: @card.position_label)
+            render_state_badge(@card.status_category, label: @card.status_label)
             span(class: :@closed_badge) { 'closed' } if @card.closed?
           end
         end
@@ -195,18 +193,9 @@ module Views
         section(class: :@section) do
           h2(class: :@section_title) { 'Activity' }
           history = transitions_newest_first
-          if history.empty?
-            p(class: :@history_empty) do
-              # The badge goes last: the paragraph is a flex row with a gap, so any punctuation
-              # after it would sit a gap's width away.
-              plain 'Not moved since it was created in'
-              render_state_badge(::Card.initial_state, inline: true)
-            end
-          else
-            ol(class: :@timeline) do
-              # Newest first, so the move before each row is the row after it.
-              history.each_with_index { |t, i| render_timeline_item(t, history[i + 1]) }
-            end
+          ol(class: :@timeline) do
+            # Newest first, so the move before each row is the row after it.
+            history.each_with_index { |t, i| render_timeline_item(t, history[i + 1]) }
           end
         end
       end
@@ -215,7 +204,7 @@ module Views
         li(class: :@timeline_item) do
           div(class: :@timeline_state) do
             span(class: :@timeline_verb) { timeline_verb(transition, previous) }
-            render_state_badge(transition.to_state, label: timeline_label(transition))
+            render_state_badge(transition.status&.category, label: timeline_label(transition))
           end
           div(class: :@timeline_meta) do
             span(class: :@timeline_actor) { actor_for(transition) }
@@ -229,18 +218,16 @@ module Views
         end
       end
 
-      # `state` picks the tone, `label` is what is shown — they differ because the tone is keyed on
-      # the lane alone while the label carries the pipeline too.
-      def render_state_badge(state, label: nil, inline: false)
-        classes = inline ? %i[@badge @badge_inline] : :@badge
-        span(class: classes, data: { tone: tone_for(state) }) { label || state }
+      # `category` picks the tone, `label` is what is shown.
+      def render_state_badge(category, label:)
+        span(class: :@badge, data: { tone: tone_for(category) }) { label }
       end
 
       # Why and by whom, in the page itself: a tooltip on the badge reached neither touch nor
       # keyboard. A card closed with no session (a job, the console) has no closer to name.
       def render_closure_note
         p(class: :@closure_note) do
-          plain "Closed as #{@card.closed_reason.humanize(capitalize: false)}"
+          plain "Closed as #{@card.outcome&.name || 'closed'}"
           plain " by #{person_label(@card.closed_by)}" if @card.closed_by
           plain ', '
           time(datetime: @card.closed_at.iso8601, title: @card.closed_at.to_fs(:long)) do
@@ -250,21 +237,19 @@ module Views
       end
 
       # What the move was, so a row reads as a sentence rather than a badge and a name. Pausing
-      # and resuming are moves to and from the paused lane, but nobody thinks of them that way.
+      # and resuming are moves into and out of a Waiting status, but nobody thinks of them that
+      # way. The oldest row is where the card started.
       def timeline_verb(transition, previous)
-        return 'Paused in' if transition.to_state == 'paused'
-        return 'Resumed in' if previous&.to_state == 'paused'
+        return 'Created in' if previous.nil?
+        return 'Paused in' if transition.status&.waiting?
+        return 'Resumed in' if previous.status&.waiting?
 
         'Moved to'
       end
 
-      # History rows name the pipeline they were in. A pipeline deleted since reads as "(removed)"
-      # — the FK nullifies on the one path that destroys a pipeline, Project#destroy.
-      def timeline_label(transition)
-        return transition.to_state if transition.pipeline_id.nil?
-
-        "#{transition.pipeline&.name || '(removed)'} · #{transition.to_state}"
-      end
+      # Statuses are archived rather than destroyed, so a row can always name the one it moved to,
+      # however long ago it stopped being used.
+      def timeline_label(transition) = transition.status&.label || 'a removed status'
 
       def user_label(user) = user&.email_address || 'Unassigned'
 
@@ -282,7 +267,7 @@ module Views
       end
 
       def transitions_newest_first
-        @transitions_newest_first ||= @card.transitions.reverse_order.to_a
+        @transitions_newest_first ||= @card.transitions.includes(status: :stage).reverse_order.to_a
       end
 
       def actors_by_id

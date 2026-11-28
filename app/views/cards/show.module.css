@@ -49,7 +49,7 @@
 }
 
 /* Flex rather than a two-column grid, so the badges drop under the title when the two no longer
-   fit side by side, instead of squeezing the title to make room for a long pipeline name. */
+   fit side by side, instead of squeezing the title to make room for a long status label. */
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -224,7 +224,7 @@
   min-width: 0;
   max-width: 100%;
 
-  /* Only the header's position badge can carry an arbitrarily long pipeline name. Past the full
+  /* Only the header's position badge can carry an arbitrarily long status label. Past the full
      width it wraps onto a second line rather than running off the page. */
   & .badge {
     white-space: normal;
@@ -275,7 +275,7 @@
   border-radius: var(--radius);
 }
 
-/* Flex, so the who-and-when drops under the move once "Moved to" and a long pipeline name fill
+/* Flex, so the who-and-when drops under the move once "Moved to" and a long status label fill
    the row on a phone, rather than pushing the page wider than the screen. */
 .timeline_item {
   display: flex;
@@ -296,7 +296,7 @@
   min-width: 0;
 
   /* The row wraps, but a child wider than the screen cannot be split by its parent: a long
-     pipeline name has to be allowed to break inside the badge itself, as the header's can. */
+     status label has to be allowed to break inside the badge itself, as the header's can. */
   & .badge {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -331,20 +331,6 @@
 
 .timeline_time {
   color: var(--text-2);
-}
-
-.history_empty {
-  font-size: 0.875rem;
-  color: var(--text-2);
-  margin: 0;
-  padding: var(--space);
-  background: var(--bg-2);
-  border: 1px dashed var(--line-2);
-  border-radius: var(--radius);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
 }
 
 .badge {
@@ -399,11 +385,6 @@
     color: color-mix(in oklab, var(--st-done) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
   }
-}
-
-.badge_inline {
-  font-size: 0.7rem;
-  padding: 0.1rem 0.5rem;
 }
 
 /* Closing is orthogonal to position, so it sits apart from Advance and Pause: a reason and a

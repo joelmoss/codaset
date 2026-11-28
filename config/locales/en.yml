@@ -44,12 +44,9 @@ en:
               organisation_mismatch: "must belong to the selected organisation"
             state:
               moved_by_someone_else: "was changed by someone else while you had this open"
-              triage_requires_no_pipeline: "is triage, which cannot be in a pipeline"
-              lane_requires_pipeline: "needs a pipeline — only triage has none"
-              pause_changes_pipeline: "can only be paused within its current pipeline"
               closed: "cannot be changed while the card is closed"
-            pipeline_id:
-              unavailable: "is not one of this card's available pipelines"
+            outcome:
+              not_in_workflow: "must be one of the outcomes of the card's workflow"
             assignee:
               not_a_member: "must be a member of the card's organisation"
         organisation:
@@ -58,10 +55,10 @@ en:
               personal_immutable: "your personal organisation cannot be renamed or deleted"
             personal:
               immutable: "cannot be changed once the organisation exists"
-        pipeline:
+        project:
           attributes:
-            base:
-              system_pipeline_immutable: "the built-in pipelines cannot be changed"
+            default_workflow:
+              organisation_mismatch: "must belong to the project's organisation"
 
   workroom:
     account:
@@ -81,9 +78,8 @@ en:
 
   flash:
     cards:
-      moved: "Moved to %{position}."
-      paused: "Paused in %{position}."
-      closed: "Closed as %{reason}."
+      moved: "Moved to %{status}."
+      closed: "Closed as %{outcome}."
       reopened: "Reopened."
     organisations:
       create:

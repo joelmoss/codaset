@@ -44,11 +44,7 @@ Rails.application.routes.draw do
     resources :one_time_passcodes, only: :create
 
     resources :organisations, only: %i[index new create show edit update destroy] do
-      resources :projects, only: %i[new create show edit update destroy] do
-        # A project owns its workflow. No `show` — `edit` is the management page, and `destroy`
-        # drains the pipeline's cards to triage and archives it rather than deleting the row.
-        resources :pipelines, only: %i[index new create edit update destroy]
-      end
+      resources :projects, only: %i[new create show edit update destroy]
     end
 
     resources :cards

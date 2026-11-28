@@ -1,0 +1,47 @@
+acme_shipped:
+  workflow: acme_delivery
+  name: Shipped
+  success: true
+  position: 1
+
+acme_wont_do:
+  workflow: acme_delivery
+  name: Won't do
+  success: false
+  position: 2
+
+acme_duplicate:
+  workflow: acme_delivery
+  name: Duplicate
+  success: false
+  position: 3
+
+globex_shipped:
+  workflow: globex_kanban
+  name: Shipped
+  success: true
+  position: 1
+
+personal_one_done:
+  workflow: personal_one_todo
+  name: Done
+  success: true
+  position: 1
+
+personal_one_dropped:
+  workflow: personal_one_todo
+  name: Dropped
+  success: false
+  position: 2
+
+personal_two_done:
+  workflow: personal_two_todo
+  name: Done
+  success: true
+  position: 1
+
+personal_two_dropped:
+  workflow: personal_two_todo
+  name: Dropped
+  success: false
+  position: 2
