@@ -69,8 +69,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     # A second browser, for the other person. Capybara's own session, so it has its own cookie jar
     # and its own Action Cable connection — which is the entire point.
+    #
+    # Named, so it lives in Capybara's session pool. The pool is what `Capybara.reset_sessions!`
+    # resets after every test, and Rails runs that *before* the `teardown` above deletes the data.
+    # A bare `Capybara::Session.new` is never reset: its board stayed open into every later test,
+    # kept refetching while the teardown was halfway through, and the server error it hit was
+    # raised in whichever test happened to run next. Pooled, the browser is reused rather than
+    # launched afresh each test, and a server error it causes fails the test that caused it.
     def second_session
-      @second_session ||= Capybara::Session.new(:playwright, Capybara.app)
+      @second_session ||= Capybara.using_session(:second_browser) { |session| session }
     end
 
     # Signs a browser in without going through the mailer. The magic-link token is the app's own
