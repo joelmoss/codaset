@@ -99,7 +99,8 @@ class CardsController < ApplicationController
   end
 
   # Moves the card to a status (Card::Move), from the board's drop or the card panel's Advance,
-  # Pause, Resume and Move to. The board sends a destination anchor too.
+  # Pause, Resume and Move to. The board sends a destination anchor too. A reorder within the
+  # card's own status is not a move, so it offers no undo.
   def move
     from = @resource.current_state
     was_closed = @resource.closed?
@@ -108,6 +109,8 @@ class CardsController < ApplicationController
 
     respond_to_command(result) do
       @resource.reload
+      next if from == @resource.current_state
+
       closed_on_arrival = !was_closed && @resource.closed?
       message = if closed_on_arrival
                   t('flash.cards.moved_and_closed', status: @resource.status_label,
@@ -173,16 +176,23 @@ class CardsController < ApplicationController
       @resource = collection.find(params[:id])
     end
 
-    # A command's answer, for whichever client asked. The board's sync write gets 204, or a 422
-    # whose body is the reason, which it shows as it puts the card back. A form gets the card page
-    # again, with an alert saying why not, or with what happened (and any warning, such as a card
-    # limit passed). The block answers the message, or the message and what Card::Undo needs to
-    # take it back, in which case the page shows it with an Undo rather than as a toast.
+    # A command's answer, for whichever client asked. The block answers the message, or the
+    # message and what Card::Undo needs to take it back, or nothing when there is nothing to say.
+    #
+    # A form gets the card page again, with an alert saying why not, or with what happened (and
+    # any warning, such as a card limit passed) — shown with an Undo when the block named one.
+    #
+    # The board's sync write gets a 422 whose body is the reason, which it shows as it puts the
+    # card back; else the undo bar itself, rendered bare for it to show outside its <sync-stream>
+    # (there is no page to carry a flash), or 204 when there is nothing to undo.
     def respond_to_command(result)
       if sync_write?
-        return head :no_content if result.ok?
+        return render plain: result.message, status: :unprocessable_content if result.refused?
 
-        return render plain: result.message, status: :unprocessable_content
+        message, undo = yield
+        return head :no_content if undo.nil?
+
+        return render_undo_bar(undo:, message: [message, *result.warning_messages].join(' '))
       end
 
       if result.ok?
@@ -197,6 +207,11 @@ class CardsController < ApplicationController
         flash[:alert] = result.message
       end
       redirect_to card_path(@resource), status: :see_other
+    end
+
+    def render_undo_bar(undo:, message:)
+      undo = { **undo, message: }.stringify_keys
+      render Components::Card::UndoBar.new(card: @resource, undo:, remote: true), layout: false
     end
 
     # Expose the card's org and project so SiteHeader (which reads them as

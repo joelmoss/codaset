@@ -1,5 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
+import '/app/components/card/undo_bar/ns.js'
 
 const SAVE_TIMEOUT_MS = 15_000
 
@@ -60,6 +61,20 @@ WebComponent.register(
       if (!flash || !reason) return
       flash.removeAttribute('data-flash-alert')
       flash.dataset.flashAlert = reason
+    }
+
+    // The bar the move answered with (Components::Card::UndoBar), the same one the card page shows
+    // after a move. Outside the board's <sync-stream>, which the refetch this move signals morphs,
+    // and in place of any earlier bar, whose Undo this move may already have made stale.
+    showUndo(html) {
+      const template = document.createElement('template')
+      template.innerHTML = html.trim()
+      const bar = template.content.querySelector('card-undo')
+      if (!bar) return
+
+      document.querySelectorAll('card-undo').forEach((earlier) => earlier.remove())
+      const stream = this.closest('sync-stream')
+      ;(stream?.parentElement ?? document.body).append(bar)
     }
 
     insertionTarget(column, y, card) {
@@ -154,6 +169,7 @@ WebComponent.register(
         ok = result.ok
         // Somebody else's change got there first: the server's reason, from the same rules.
         if (!ok) this.showReason(result.reason)
+        else if (result.undoBar) this.showUndo(result.undoBar)
       } catch {
         ok = false
       } finally {
@@ -240,8 +256,13 @@ WebComponent.register(
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           signal: controller.signal
         })
-        const refused = response.status === 422 && typeof response.text === 'function'
-        return { ok: response.ok, reason: refused ? await response.text() : null }
+        const hasBody = typeof response.text === 'function'
+        const refused = response.status === 422 && hasBody
+        // A move answers with its undo bar; a reorder, which there is nothing to undo, with 204.
+        const undoBar = response.ok && response.status !== 204 && hasBody
+          ? await response.text()
+          : null
+        return { ok: response.ok, reason: refused ? await response.text() : null, undoBar }
       } finally {
         clearTimeout(timeout)
       }

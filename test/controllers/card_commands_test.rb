@@ -19,20 +19,80 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
   def drafting = statuses(:editorial_drafting)
   def editing = statuses(:editorial_editing)
 
-  test 'a board move answers 204 with no body and no head, and moves the card before its anchor' do
+  # What the undo bar in the last response would post back.
+  def rendered_undo_fields
+    css_select('card-undo input[name^="undo["]').to_h do |input|
+      [input['name'][/undo\[(\w+)\]/, 1], input['value']]
+    end
+  end
+
+  test 'a board move answers its undo bar, and moves the card before its anchor' do
     anchor = Card.create!(title: 'Anchor', type: :feature, creator: users(:one), project: @project,
                           organisation: organisations(:acme), state: editing.id)
 
     patch move_card_path(@card), params: { status_id: editing.id, before_card_id: anchor.id },
                                  headers: SYNC
 
-    assert_response :no_content
-    assert_empty response.body
+    assert_response :success
     # The client adopts a head only from a fragment it rendered — see docs/realtime-sync-plan.md.
     assert_nil response.headers['X-Sync-Heads']
-    assert_nil flash[:notice], 'a 204 has no page to show a notice on'
+    assert_nil flash[:undo], 'the bar is the response, not a flash for a page nobody loads'
+    assert_select 'card-undo[data-remote] p', text: I18n.t('flash.cards.moved', status: 'Editing')
+    assert_match(/\A<card-undo/, response.body, 'the bar alone, with no layout around it')
     assert_equal [@card.id, anchor.id], Card.where(id: [@card, anchor]).in_board_order.pluck(:id)
     assert_equal editing, @card.reload.status
+  end
+
+  test 'a board reorder answers 204 with no body: there is no move to undo' do
+    other = Card.create!(title: 'Other', type: :feature, creator: users(:one), project: @project,
+                         organisation: organisations(:acme), state: drafting.id)
+
+    patch move_card_path(@card), params: { status_id: drafting.id, after_card_id: other.id },
+                                 headers: SYNC
+
+    assert_response :no_content
+    assert_empty response.body
+  end
+
+  test 'the undo bar a board move answers moves the card back, answering 204' do
+    patch move_card_path(@card), params: { status_id: editing.id }, headers: SYNC
+
+    patch undo_card_path(@card), params: { undo: rendered_undo_fields }, headers: SYNC
+
+    assert_response :no_content
+    assert_equal drafting, @card.reload.status
+  end
+
+  test 'the undo bar of a drop that closed the card reopens it and moves it back' do
+    editing.update!(closes_with_outcome: outcomes(:editorial_spiked))
+    patch move_card_path(@card), params: { status_id: editing.id }, headers: SYNC
+    assert_predicate @card.reload, :closed?
+
+    patch undo_card_path(@card), params: { undo: rendered_undo_fields }, headers: SYNC
+
+    assert_response :no_content
+    assert_not_predicate @card.reload, :closed?
+    assert_equal drafting, @card.status
+  end
+
+  test 'an undo from a board that the rules now refuse answers 422 with the reason' do
+    patch move_card_path(@card), params: { status_id: editing.id }, headers: SYNC
+    AllowedMove.where(workflow: workflows(:acme_editorial), from_status: editing,
+                      to_status: drafting).delete_all
+
+    patch undo_card_path(@card), params: { undo: rendered_undo_fields }, headers: SYNC
+
+    assert_response :unprocessable_content
+    assert_equal I18n.t('commands.refused.not_allowed', from: 'Editing', to: 'Drafting'),
+                 response.body
+  end
+
+  test 'the board page loads the undo bar its drops will answer with' do
+    get cards_path(project_id: @project.id)
+
+    assert_response :success
+    assert_select 'card-undo', count: 0
+    assert_match %r{card/undo_bar/ns\.(js|module\.css)}, response.body
   end
 
   test 'a board move naming no status is refused, not an error' do

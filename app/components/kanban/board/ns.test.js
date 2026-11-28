@@ -222,6 +222,22 @@ describe('kanban-board', () => {
     expect(document.querySelector('pui-flash').dataset.flashAlert).toBe('Someone got there first.')
   })
 
+  test('a move the server answers with its undo bar shows the bar outside the board', async () => {
+    const bar = '<card-undo data-remote="true"><p>Moved to doing.</p></card-undo>'
+    globalThis.fetch = mock(async () => ({ ok: true, status: 200, text: async () => bar }))
+    const { board, doingCol, cardA } = renderBoard()
+    document.body.insertAdjacentHTML('beforeend', '<card-undo><p>An earlier one.</p></card-undo>')
+
+    performDrag(cardA, doingCol)
+    await flushPromises()
+
+    const bars = document.querySelectorAll('card-undo')
+    expect(bars.length).toBe(1)
+    expect(bars[0].textContent).toBe('Moved to doing.')
+    expect(board.contains(bars[0])).toBe(false)
+    expect(doingCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+  })
+
   test('dragend clears dragging and over data attributes', async () => {
     const { doingCol, cardA } = renderBoard()
     const dt = makeDataTransfer()

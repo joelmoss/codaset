@@ -27,6 +27,8 @@ module Views
         render_project_filter if !@organisation_wide
         render_switcher
         render_board
+        # A drop answers with its undo bar, which needs its stylesheet and script on the page.
+        render Components::Card::UndoBar.new
       end
     end
 

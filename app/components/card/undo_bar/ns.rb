@@ -13,6 +13,11 @@ module Components
   # Rendered outside the page's <sync-stream>: the move it offers to undo signals that stream, and
   # the refetch that follows has no flash to render it from, so inside it the morph would remove
   # the bar the moment it appeared.
+  #
+  # A board's drop gets the bar as the answer to its write, `remote`, and shows it outside the
+  # board's <sync-stream>; its Undo is then a sync write too, so the board stays where it is and
+  # every open board refetches the card back. The board page renders the bar with no card, which
+  # renders nothing but loads its stylesheet and script for the drops to come.
   class Card::UndoBar < Application
     include Phlex::Rails::Helpers::Routes
 
@@ -22,11 +27,15 @@ module Components
     # Card::Undo reads as nil: for `project_id` and `moved_project_id`, no project.
     FIELDS = %w[action transition_id status_id reopen outcome_id project_id moved_project_id].freeze
 
-    prop :card, ::Card
-    prop :undo, Hash
+    prop :card, _Nilable(::Card)
+    prop :undo, Hash, default: -> { {} }
+    prop :remote, _Boolean, default: false
 
     def view_template
-      card_undo(class: :@base, role: 'status') do
+      return if @card.nil?
+
+      data = @remote ? { remote: true, undone: I18n.t('flash.cards.undone') } : {}
+      card_undo(class: :@base, role: 'status', data:) do
         p(class: :@message) { @undo['message'] }
         form(action: undo_card_path(@card), method: 'post', class: :@form) do
           input(type: 'hidden', name: '_method', value: 'patch')

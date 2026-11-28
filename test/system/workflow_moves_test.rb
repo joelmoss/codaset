@@ -147,6 +147,43 @@ class WorkflowMovesTest < ApplicationSystemTestCase
     assert_equal status('Legal review'), reviewed.reload.status
   end
 
+  test 'a drop offers Undo, and Undo moves the card back on both open boards' do
+    draft = story('Second thoughts', 'Drafting')
+    open_board(page, ada)
+    open_board(second_session, grace)
+
+    drag(page, draft, to: 'Editing')
+    second_session.assert_selector "#{column('Editing')} #card-#{draft.id}"
+
+    bar = find('card-undo', text: I18n.t('flash.cards.moved', status: 'Editing'))
+    # The bar's own stylesheet came with the board, and it sits outside the synced board.
+    assert_equal 'fixed', bar.evaluate_script('getComputedStyle(this).position')
+    assert_selector 'sync-stream card-undo', count: 0
+    bar.click_on I18n.t('cards.panel.undo')
+
+    assert_text I18n.t('flash.cards.undone')
+    assert_no_selector 'card-undo'
+    assert_current_path board_path
+    assert_selector "#{column('Drafting')} #card-#{draft.id}"
+    second_session.assert_selector "#{column('Drafting')} #card-#{draft.id}"
+    assert_equal status('Drafting'), draft.reload.status
+  end
+
+  test 'an Undo from the board that the rules now refuse says why, and the card stays' do
+    draft = story('Too late', 'Drafting')
+    open_board(page, ada)
+    drag(page, draft, to: 'Editing')
+    bar = find('card-undo')
+    AllowedMove.where(workflow: @workflow, from_status: status('Editing'),
+                      to_status: status('Drafting')).delete_all
+
+    bar.click_on I18n.t('cards.panel.undo')
+
+    assert_text reason(:not_allowed, from: 'Editing', to: 'Drafting')
+    assert_no_selector 'card-undo'
+    assert_selector "#{column('Editing')} #card-#{draft.id}"
+  end
+
   test 'a move made through the command directly, as the API will, reaches both open boards' do
     draft = story('Via the API', 'Drafting')
     open_board(page, ada)
