@@ -51,7 +51,10 @@ class WorkflowEditsController < ApplicationController
     'rename_role' => [Workflows::RenameRole, { role_id: :string, name: :string }],
     'remove_role' => [Workflows::RemoveRole, { role_id: :string }],
     'set_role_holder' => [Workflows::SetRoleHolder,
-                          { role_id: :string, user_id: :string, held: :boolean }]
+                          { role_id: :string, user_id: :string, held: :boolean }],
+    'set_sharing' => [Workflows::SetSharing, { sharing: :string }],
+    'detach' => [Workflows::Detach, {}],
+    'accept_update' => [Workflows::AcceptUpdate, { version: :integer }]
   }.freeze
 
   MOVEMENT_COMMANDS = %w[set_movement set_allowed_move set_move_preset].freeze

@@ -792,3 +792,88 @@
     gap: 2px;
   }
 }
+
+/* ── Sharing and linked copies ────────────────────────────────────────────────────────── */
+
+.sharing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.sharing_label {
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+/* A linked copy: where it came from, an offered update and Detach. */
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--accent-soft);
+
+  & form {
+    margin: 0;
+  }
+}
+
+.link_text {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.link_title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.link_detail {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.link_actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.link_update {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--on-accent-button);
+  background: var(--accent-button);
+  text-decoration: none;
+}
+
+/* A form a linked copy may not post: disabled by its own fieldset, which lays out as if it were
+   not there. */
+.locked {
+  display: contents;
+}
+
+.editable[data-linked] {
+  .add_form,
+  .tools {
+    display: none;
+  }
+
+  .locked input,
+  .locked select,
+  .locked button {
+    cursor: default;
+  }
+}

@@ -4,7 +4,8 @@
 // reload. Without this script every form still works as a plain POST and redirect.
 //
 // Text inputs and selects marked `data-autosubmit` submit on change. A category change that
-// would change what cards mean asks first (`data-confirm`), and puts the old value back if not.
+// would change what cards mean asks first (`data-confirm`), and puts the old value back if not; so
+// does a form marked `data-confirm`, such as Detach.
 
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
@@ -43,6 +44,8 @@ WebComponent.register(
       if (!form.matches('form[data-edit]')) return
 
       event.preventDefault()
+      if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return
+
       const body = new FormData(form)
       if (event.submitter?.name) body.set(event.submitter.name, event.submitter.value)
 

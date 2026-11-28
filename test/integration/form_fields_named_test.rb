@@ -57,11 +57,23 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/workflows/:workflow_id/archive/new' =>
         [new_workflow_archive_path(workflows(:acme_delivery))],
       '/workflows' => [workflows_path],
+      '/workflows/:workflow_id/update' => [workflow_update_path(linked_copy_with_update)],
+      '/linked_copies/new' => [new_linked_copy_path(organisation_id: org.id)],
       '/workflows/:id' => [workflow_path(workflows(:acme_delivery))],
       '/workroom' => [workroom_path],
       '/workroom/docs' => [workroom_docs_path],
       '/workroom/docs/*page' => [workroom_doc_path('guides/first')]
     }
+  end
+
+  # A linked copy in Acme of user one's personal workflow, whose source has changed since.
+  def linked_copy_with_update
+    source = workflows(:personal_one_todo)
+    Workflows::SetSharing.call(workflow: source, actor: users(:one), sharing: 'organisations')
+    copy = Workflows::LinkCopy.call(workflow: source, organisation: organisations(:acme),
+                                    actor: users(:one)).value
+    Workflows::RenameWorkflow.call(workflow: source, actor: users(:one), name: 'Mine')
+    copy
   end
 
   setup do

@@ -81,7 +81,11 @@ Rails.application.routes.draw do
       resources :edits, only: :create, controller: 'workflow_edits'
       # Archiving moves its cards to another workflow first, with a preview.
       resource :archive, only: %i[new create], controller: 'workflow_archives'
+      # An update offered to a linked copy, previewed; accepting it is an edit like any other.
+      resource :update, only: :show, controller: 'workflow_updates'
     end
+    # The gallery: templates and shared workflows, linked into one of your organisations.
+    resources :linked_copies, only: %i[new create]
 
     # Defines the root path route ("/")
     root 'home#show'

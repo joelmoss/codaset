@@ -15,7 +15,7 @@ class WorkflowsController < ApplicationController
   HISTORY_LIMIT = 50
 
   def index
-    @workflows = workflows.active.includes(:organisation).order(:name)
+    @workflows = workflows.active.includes(:organisation, source: :organisation).order(:name)
     @managed = @workflows.map(&:organisation).uniq
                          .select { it.manages_workflows?(Current.user) }.to_set(&:id)
   end

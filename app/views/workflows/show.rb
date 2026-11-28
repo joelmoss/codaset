@@ -31,6 +31,18 @@ module Views
 
     register_element :workflow_editor
 
+    # What a linked copy may still change (ADR 0004): what is naturally per organisation, and
+    # the link itself. Every other form is locked, by the same means as the read-only editor.
+    LINKED_COMMANDS = %w[recolour_status set_role_holder set_sharing detach
+                         accept_update].freeze
+
+    DETACH_CONFIRM = 'Detach this workflow? It becomes yours to edit, and is no longer ' \
+                     'offered updates. This cannot be undone.'
+
+    SHARING = { 'private' => 'Private to this organisation',
+                'organisations' => "Shared with its members' organisations",
+                'public' => 'Public, in the gallery' }.freeze
+
     MOVE_PRESETS = { 'all' => 'Allow everything',
                      'linear' => 'Next step, or back to any earlier one',
                      'none' => 'Clear' }.freeze
@@ -47,6 +59,7 @@ module Views
                                             heads: controller.sync_heads) do
           div(id: "workflow-#{@workflow.id}", class: :@editor) do
             render_read_only_notice if !@manageable
+            render_link if @workflow.linked?
             editable do
               render_head
               render_flow
@@ -69,11 +82,62 @@ module Views
       # workflows, and the stylesheet hides the controls that only add or remove. The commands
       # refuse them regardless; this only stops offering what would be refused.
       def editable(&)
-        fieldset(class: :@editable, disabled: !@manageable, data: { editable: true }, &)
+        fieldset(class: :@editable, disabled: !@manageable,
+                 data: { editable: true, linked: @workflow.linked? || nil }, &)
       end
+
+      def locked?(command) = @workflow.linked? && LINKED_COMMANDS.exclude?(command)
 
       def render_read_only_notice
         p(class: :@read_only, data: { read_only: true }) { t('workflows.read_only') }
+      end
+
+      # ── Linked copy ────────────────────────────────────────────────────────────────────────
+
+      # Where a linked copy came from, whether an update is waiting, and Detach (ADR 0004).
+      def render_link
+        source = @workflow.source
+        section(class: :@link, data: { linked: true }, aria: { label: 'Linked copy' }) do
+          div(class: :@link_text) do
+            p(class: :@link_title) { link_title(source) }
+            p(class: :@link_detail) { link_detail(source) }
+          end
+          div(class: :@link_actions) do
+            if @workflow.update_offered?
+              a(href: workflow_update_path(@workflow), class: :@link_update) do
+                "Review version #{source.version}"
+              end
+            end
+            render_detach if @manageable
+          end
+        end
+      end
+
+      def link_title(source)
+        return 'Linked to a workflow that no longer exists' if source.nil?
+
+        "Linked to #{source.name} from #{source.organisation.name}"
+      end
+
+      def link_detail(source)
+        locked = 'Only its colours and who holds each role are yours to change while it is linked.'
+        if source.nil? || !source.offers_updates?
+          "It works as it is, but won't be offered updates any more. #{locked}"
+        elsif @workflow.update_offered?
+          "#{source.name} has changed since version #{@workflow.source_version}. #{locked}"
+        else
+          "Up to date at version #{@workflow.source_version}. #{locked}"
+        end
+      end
+
+      def render_detach
+        form(action: workflow_edits_path(@workflow), method: 'post',
+             data: { edit: 'detach', confirm: DETACH_CONFIRM }) do
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          input(type: 'hidden', name: 'command', value: 'detach')
+          button(type: 'submit', class: :@button) { 'Detach…' }
+        end
       end
 
       # ── Forms ──────────────────────────────────────────────────────────────────────────────
@@ -87,7 +151,11 @@ module Views
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'command', value: command)
           hidden.each { |name, value| input(type: 'hidden', name: name.to_s, value:) }
-          yield
+          if locked?(command)
+            fieldset(class: :@locked, disabled: true, &)
+          else
+            yield
+          end
         end
       end
 
@@ -122,6 +190,20 @@ module Views
                 a(href: cards_path(project_id: project.id)) { project.name }
               end
               plain '. Changes apply to all of them at once.'
+            end
+          end
+          render_sharing
+        end
+      end
+
+      # Who may make a linked copy (ADR 0004). Per organisation, so a linked copy sets it too.
+      def render_sharing
+        command_form('set_sharing', klass: :@sharing) do
+          label(for: 'workflow-sharing', class: :@sharing_label) { 'Sharing' }
+          select(id: 'workflow-sharing', name: 'sharing', class: :@inline_select,
+                 data: { autosubmit: true }) do
+            SHARING.each do |value, text|
+              option(value:, selected: @workflow.sharing == value) { text }
             end
           end
         end
@@ -500,8 +582,8 @@ module Views
       # ── Roles ──────────────────────────────────────────────────────────────────────────────
 
       # The workflow's own roles, which a status's entry rules name, and who holds each one in the
-      # organisation that owns the workflow (ADR 0004). A linked copy in another organisation will
-      # choose its own holders (#89).
+      # organisation that owns the workflow (ADR 0004). A linked copy takes its roles from its
+      # source, but who holds them is its own organisation's choice.
       def render_roles
         section(class: :@panel, id: 'roles', aria: { labelledby: 'roles-title' }) do
           panel_head('roles-title', 'Roles', <<~TEXT.squish)
