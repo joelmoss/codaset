@@ -30,7 +30,6 @@
 module Components
   class Kanban::Board < Application
     include Phlex::Rails::Helpers::Routes
-    include ViewConcerns::StateTones
 
     register_element :kanban_board
     register_element :kanban_column
@@ -76,7 +75,7 @@ module Components
                       'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
             h3(class: :@column_title) do
-              span(class: :@swatch, data: { tone: tone_for(status.category) },
+              span(class: :@swatch, data: { colour: status.colour },
                    aria: { hidden: true })
               plain status.name
             end

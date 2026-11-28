@@ -63,7 +63,8 @@ class Card < ApplicationRecord
   STATUS_ALIASES = {
     name: 'preloaded_status_name',
     stage_name: 'preloaded_stage_name',
-    category: 'preloaded_status_category'
+    category: 'preloaded_status_category',
+    colour: 'preloaded_status_colour'
   }.freeze
 
   # `with_current_state` folds the status id into the row; this adds what a list renders of the
@@ -78,7 +79,8 @@ class Card < ApplicationRecord
       .joins('LEFT OUTER JOIN stages ON stages.id = statuses.stage_id')
       .select("statuses.name AS #{STATUS_ALIASES[:name]}",
               "stages.name AS #{STATUS_ALIASES[:stage_name]}",
-              "statuses.category AS #{STATUS_ALIASES[:category]}")
+              "statuses.category AS #{STATUS_ALIASES[:category]}",
+              "statuses.colour AS #{STATUS_ALIASES[:colour]}")
   }
 
   # Cards the given user may read and write: anything in an organisation they belong to. That is
@@ -238,7 +240,7 @@ class Card < ApplicationRecord
     status&.label
   end
 
-  # The status's category, which is what a badge's tone is keyed on. Aliased like `status_label`.
+  # The status's category. Aliased like `status_label`.
   def status_category
     if has_attribute?(STATUS_ALIASES[:category])
       value = self[STATUS_ALIASES[:category]]
@@ -246,6 +248,13 @@ class Card < ApplicationRecord
     end
 
     status&.category
+  end
+
+  # The status's own colour, which its badges wear. Aliased like `status_label`.
+  def status_colour
+    return self[STATUS_ALIASES[:colour]] if has_attribute?(STATUS_ALIASES[:colour])
+
+    status&.colour
   end
 
   def closed? = closed_at.present?

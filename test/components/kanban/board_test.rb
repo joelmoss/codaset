@@ -28,10 +28,11 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
     assert_equal(%w[Triage Doing], html.css('kanban-column h3').map { it.text.strip })
   end
 
-  test 'a column header shows its category tone' do
+  test 'a column header shows its status colour' do
+    @doing.update!(colour: 'pink')
     html = render_module(board(column(@doing)))
 
-    assert_equal 'amber', html.at_css('kanban-column h3 [data-tone]')['data-tone']
+    assert_equal 'pink', html.at_css('kanban-column h3 [data-colour]')['data-colour']
   end
 
   # A stage cell above every column, naming the stage over the first column of each run and

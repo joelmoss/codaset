@@ -113,6 +113,19 @@
   --st-deploy: light-dark(#0d8599, #45c4d4);
   --st-paused: light-dark(#5b6b86, #98a6c0);
 
+  /* The ten colours a workflow status can take (Status::COLOURS). Element CSS reads them through
+     `--status-colour`, which `[data-colour]` sets below; nothing names a status colour by hand. */
+  --status-grey: light-dark(#8b8678, #8d8f99);
+  --status-slate: light-dark(#5b6b86, #98a6c0);
+  --status-blue: light-dark(#2e6cd1, #6ca8ff);
+  --status-teal: light-dark(#0d8599, #45c4d4);
+  --status-green: light-dark(#2f8a47, #5fc97a);
+  --status-amber: light-dark(#c87a1c, #f0a13a);
+  --status-orange: light-dark(#d4622a, #f08a4b);
+  --status-red: light-dark(#c43c3c, #f06464);
+  --status-pink: light-dark(#c2417c, #f07ab0);
+  --status-purple: light-dark(#7b52c7, #b394f5);
+
   --danger: light-dark(#b91c1c, #f06464);
   /* Text on --danger: white in light mode (about 6.5:1), near-black in dark mode, where white on
      #f06464 is only about 3.1:1. */
@@ -156,3 +169,16 @@
   --shadow-card: var(--shadow-card-dark);
   --shadow-dropdown: var(--shadow-dropdown-dark);
 }
+
+/* A status's own colour, for whatever element carries `data-colour`. An attribute rather than an
+   inline `--status-colour`, because the CSP refuses inline styles. */
+[data-colour="grey"] { --status-colour: var(--status-grey); }
+[data-colour="slate"] { --status-colour: var(--status-slate); }
+[data-colour="blue"] { --status-colour: var(--status-blue); }
+[data-colour="teal"] { --status-colour: var(--status-teal); }
+[data-colour="green"] { --status-colour: var(--status-green); }
+[data-colour="amber"] { --status-colour: var(--status-amber); }
+[data-colour="orange"] { --status-colour: var(--status-orange); }
+[data-colour="red"] { --status-colour: var(--status-red); }
+[data-colour="pink"] { --status-colour: var(--status-pink); }
+[data-colour="purple"] { --status-colour: var(--status-purple); }

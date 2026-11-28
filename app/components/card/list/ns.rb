@@ -5,7 +5,6 @@ module Components
     include Phlex::Rails::Helpers::Routes
     include Phlex::Rails::Helpers::TimeAgoInWords
     include Phlexible::Rails::ControllerVariables
-    include ViewConcerns::StateTones
 
     controller_variable organisation: { allow_undefined: true },
                         project: { allow_undefined: true }
@@ -65,9 +64,9 @@ module Components
       end
 
       # Reads the aliased columns `with_current_status` selected, so this costs no query per row.
-      # Closed is a separate marker rather than a tone, because a card is closed *and* somewhere.
+      # Closed is a separate marker rather than a colour, because a card is closed *and* somewhere.
       def render_state_badge(card)
-        span(class: :@badge, data: { tone: tone_for(card.status_category) }) { card.status_label }
+        span(class: :@badge, data: { colour: card.status_colour }) { card.status_label }
         span(class: :@closed, title: 'Closed') { 'closed' } if card.closed?
       end
 

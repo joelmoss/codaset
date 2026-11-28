@@ -3,7 +3,6 @@
 module Views
   class Cards::Show < Application
     include Phlex::Rails::Helpers::TimeAgoInWords
-    include ViewConcerns::StateTones
 
     controller_variable resource: :card
 
@@ -153,7 +152,7 @@ module Views
               span(class: :@type_icon, data: { type: @card.type }, role: 'img',
                    aria: { label: "Type: #{@card.type}" }, title: @card.type)
             end
-            render_state_badge(@card.status_category, label: @card.status_label)
+            render_state_badge(@card.status_colour, label: @card.status_label)
             span(class: :@closed_badge) { 'closed' } if @card.closed?
           end
         end
@@ -204,7 +203,7 @@ module Views
         li(class: :@timeline_item) do
           div(class: :@timeline_state) do
             span(class: :@timeline_verb) { timeline_verb(transition, previous) }
-            render_state_badge(transition.status&.category, label: timeline_label(transition))
+            render_state_badge(transition.status&.colour, label: timeline_label(transition))
           end
           div(class: :@timeline_meta) do
             span(class: :@timeline_actor) { actor_for(transition) }
@@ -218,9 +217,9 @@ module Views
         end
       end
 
-      # `category` picks the tone, `label` is what is shown.
-      def render_state_badge(category, label:)
-        span(class: :@badge, data: { tone: tone_for(category) }) { label }
+      # The status's own colour, and its label.
+      def render_state_badge(colour, label:)
+        span(class: :@badge, data: { colour: }) { label }
       end
 
       # Why and by whom, in the page itself: a tooltip on the badge reached neither touch nor
