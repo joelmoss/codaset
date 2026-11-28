@@ -166,6 +166,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @card.reload.assignee
   end
 
+  test 'update refuses an assignee who is not there, beside the field, and saves nothing' do
+    patch card_path(@card),
+          params: { card: { title: 'Renamed', assignee_id: SecureRandom.uuid } }
+
+    assert_response :unprocessable_entity
+    assert controller.instance_variable_get(:@resource).errors.added?(:assignee, :not_a_member)
+    assert_not_equal 'Renamed', @card.reload.title
+  end
+
   # Position is owned by the show page's affordances and the board, not the form.
   test 'edit form renders no status control at all' do
     @card.update!(state: todo.id)

@@ -141,10 +141,10 @@ class CardsController < ApplicationController
     respond_to_command(result) { t('flash.cards.undone') }
   end
 
-  # The card form's edit. Title, type, description and project are written by the form's own
-  # save, filtered to the fields that actually changed (FieldLevelWrites); a changed assignee goes
-  # through Card::Assign in the same transaction. Status and closure are not on the form and not
-  # writable here at all — they have commands of their own (ADR 0003).
+  # The card form's edit, through Card::Edit: title, type, description and assignee, filtered to
+  # the fields that actually changed (FieldLevelWrites). Project, status and closure are not
+  # writable here at all — they have commands of their own (ADR 0003). Crud's `update` only
+  # answers; nothing is written by assigning params to the card.
   #
   # A sync client refetches its own fragment off the broadcast, so it has no use for a response
   # body: 204, or a bare 422 it reverts on. Nothing is returned about stream heads — the client
@@ -212,36 +212,28 @@ class CardsController < ApplicationController
       @project = @resource.project
     end
 
-    # The form's own fields save as Crud saves them; a changed assignee is then Card::Assign's
-    # write, in the same transaction, so a refused assignee leaves the rest unsaved too.
-    def save_resource_on_update(...)
-      saved = false
-      Card.transaction do
-        saved = super
-        if saved && !assigned_from_form?
-          saved = false
-          raise ActiveRecord::Rollback
-        end
-      end
-      saved
-    end
+    # The card as it is; Card::Edit writes the form's fields.
+    def resource_for_update = resource_for_edit
 
-    def assigned_from_form?
-      attributes = baseline_filtered(params.expect(card: writable_attrs))
-      return true if !attributes.key?(:assignee_id)
-
-      id = attributes[:assignee_id].presence
-      return true if id == @resource.assignee_id
-
-      assignee = id && User.find_by(id:)
-      if id && assignee.nil?
-        @resource.errors.add(:assignee, I18n.t('commands.refused.not_a_member', person: id))
+    # Crud's hook, answering whether the save went through. A card's organisation is fixed at
+    # creation and no command writes it, so a form naming another one is refused, not ignored.
+    def save_resource_on_update # rubocop:disable Naming/PredicateMethod
+      if organisation_changed_by_form?
+        @resource.errors.add(:organisation_id, :immutable)
         return false
       end
 
-      result = Card::Assign.call(card: @resource, assignee:, actor: Current.user)
-      @resource.errors.add(:assignee, result.message) if result.refused?
-      result.ok?
+      Card::Edit.call(card: @resource, actor: Current.user, **edit_params).ok?
+    end
+
+    def organisation_changed_by_form?
+      fields = baseline_filtered(params.expect(card: writable_attrs))
+      fields.key?(:organisation_id) && fields[:organisation_id].to_s != @resource.organisation_id
+    end
+
+    def validate_resource_on_update
+      @resource.assign_attributes(edit_params.except(:assignee))
+      @resource.validate
     end
 
     def resource_for_new = collection.new(new_card_defaults)
@@ -435,17 +427,20 @@ class CardsController < ApplicationController
     # project uses.
     def creatable_params = params.expect card: [*writable_attrs, :starting_workflow_id]
 
-    # Filtered against the values the form was rendered with, so submitting an untouched field is
-    # not an instruction to write it. Without this, two people with the same card open overwrite
-    # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
+    # What Card::Edit writes, filtered against the values the form was rendered with, so
+    # submitting an untouched field is not an instruction to write it. Without this, two people with
+    # the same card open overwrite each other without touching the same field — see
+    # ControllerConcerns::FieldLevelWrites.
     #
-    # Without the assignee, which Card::Assign writes (see `assigned_from_form?`), and without the
-    # project, which Card::Relocate writes from the relocation page, because a project that does
-    # not use the card's workflow means picking one of its workflows and a status (ADR 0004).
-    # Status and closure are not permitted at all: Card::Move, Card::Close and Card::Reopen own
-    # them.
-    def updatable_params
-      baseline_filtered(params.expect(card: writable_attrs)).except(:assignee_id, :project_id)
+    # Without the project, which Card::Relocate writes from the relocation page, because a project
+    # that does not use the card's workflow means picking one of its workflows and a status (ADR
+    # 0004), and without the organisation, which is fixed at creation. Status and closure are not
+    # permitted at all: Card::Move, Card::Close and Card::Reopen own them.
+    def edit_params
+      fields = baseline_filtered(params.expect(card: writable_attrs))
+               .slice(:title, :type, :description, :assignee_id).to_h.symbolize_keys
+      fields[:assignee] = fields.delete(:assignee_id).presence if fields.key?(:assignee_id)
+      fields
     end
 
     def writable_attrs = ::Card::EDITABLE_ATTRIBUTES

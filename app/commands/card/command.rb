@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Every command that writes a card's status, closure or assignee (ADR 0003): Card::Move,
-# Card::Close, Card::Reopen and Card::Assign. Nothing else in the app writes those fields.
+# Every command that writes a saved card (ADR 0003): Card::Move, Card::Relocate, Card::Close,
+# Card::Reopen, Card::Assign and Card::Edit. Nothing else in the app writes those fields.
 #
 # Each takes the card and the actor it acts for explicitly — the API will call these with no
 # session, so nothing here reads `Current` — and refuses an actor who cannot see the card, which
