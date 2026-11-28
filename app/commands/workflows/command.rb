@@ -7,8 +7,8 @@
 # - records a WorkflowEvent naming the actor, the command and its `details`, so "every change to a
 #   workflow is recorded, with who and when" holds by construction rather than by each command
 #   remembering to;
-# - signals the organisation's board stream, so every board, card page and editor showing the
-#   workflow refetches its own render (docs/realtime-sync-plan.md).
+# - signals the organisation's board and organisation streams, so every board, card page and
+#   editor showing the workflow refetches its own render (docs/realtime-sync-plan.md).
 #
 # A subclass names its parameters as props, implements `perform`, and calls `record(**details)`
 # with what its history entry reads with (see config/locales/en.yml `workflow_events`).

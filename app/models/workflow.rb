@@ -36,14 +36,17 @@ class Workflow < ApplicationRecord
 
   def to_s = name
 
-  # Every board in the organisation renders from its workflows, as do card pages and the editor,
-  # and all of them listen to the organisation's board stream. A workflow edit signals that one
-  # stream (see Workflows::Command) rather than a stream of its own nobody subscribes to.
+  # Every board in the organisation renders from its workflows, and the editor too, and both
+  # listen to the organisation's board stream. Card pages render what the workflow allows in
+  # their panel (Card::Actions) but deliberately do not listen to the board stream, which every
+  # drop bumps; they listen to the organisation's own stream, so an edit signals that as well.
+  # Edits are rare, so the card pages refetching on one costs little.
   def sync_streams(snapshot)
     organisation_id = snapshot[:organisation_id]
     return [] if organisation_id.blank?
 
-    [Sync::Streams.for_organisation_board(organisation_id)]
+    [Sync::Streams.for_organisation_board(organisation_id),
+     Sync::Streams.for_organisation(organisation_id)]
   end
 
   # Where a new card on this workflow starts: the first live status in board order. With a Triage
