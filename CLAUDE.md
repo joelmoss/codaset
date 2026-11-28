@@ -114,27 +114,25 @@ row**. Every transition is appended to the polymorphic `transitions` table; the 
 exist. Read its module-level docs before using or extending it — the design intent (audit trail,
 frozen graph, `:any` wildcard, opaque `metadata` jsonb) is documented inline.
 
-A host whose state has **more than one dimension** overrides `transition_attributes` with the
-extra columns; they are written on the transition row and compared against the current one, so a
-change to any of them counts as a move even when `to_state` is unchanged. `clear_pending_transition_state`
-is the matching seam for clearing whatever bookkeeping that reads from. `record_transition!` writes
-a row *without* consulting the graph, for system actions that must succeed regardless — draining a
-deleted pipeline, resetting a card whose project changed.
-
-**Every lane in a multi-dimensional graph must reach itself.** `transition_to!` re-checks the graph,
-so without the self-edges a move that changes only the second dimension raises `InvalidTransition`.
+A host whose graph or starting state depends on the record overrides `resolved_state_graph` and
+`initial_state` (Card builds both from its workflow). `record_transition!` writes a row *without*
+consulting the graph, for system actions that must succeed regardless — moving a card whose project
+changed onto a workflow it can be on. `record_initial_transition!` writes a record's first row from
+its own `after_create`, without the lock that would reload it mid-save.
 
 ### Card workflow
 
-See `WORKFLOW.md`. A card's position is a **pipeline** (a row owned by a Project, editable) plus a
-**lane** (fixed: `triage`, `todo`, `doing`, `done`, `paused`), stored as `transitions.pipeline_id` +
-`transitions.to_state`. `triage` means no pipeline, both ways. Nothing is terminal — closing is what
-finishes a card, and it is orthogonal to position: a closed card keeps its pipeline and lane, and
-reopening restores them. Card type gates nothing.
+ADR 0004 and the Workflows section of `CONTEXT.md` (`WORKFLOW.md` is rewritten later). A card's
+position is one **status** of a **workflow** owned by its organisation, stored as the status id in
+`transitions.to_state`; every card records its starting status when created. Each status has one of
+five fixed **categories** (`triage`, `not_started`, `in_progress`, `waiting`, `done`) and may sit
+in a **stage**, which only groups. Movement is free for now. Closing is orthogonal to position: a
+closed card keeps its status and records an **outcome** of its workflow, and reopening changes
+nothing else. Card type gates nothing.
 
-The board shows **one project's** workflow, because a set of pipelines only exists in that scope.
-Deleting a pipeline drains its cards to `triage` and archives it; rows are never destroyed, because
-history references them.
+A project uses one workflow for now (`default_workflow`); a card with no project starts on its
+organisation's default. The board shows that workflow's statuses, one column each. Statuses,
+outcomes and workflows are archived, never destroyed, because history references them.
 
 ### CRUD controllers
 
