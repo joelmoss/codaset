@@ -85,6 +85,8 @@ en:
       moved: "Moved to %{status}."
       closed: "Closed as %{outcome}."
       reopened: "Reopened."
+      moved_and_closed: "Moved to %{status}, which closed it as %{outcome}."
+      undone: "Undone."
     organisations:
       create:
         notice: "Organisation created."
@@ -99,6 +101,23 @@ en:
         notice: "Project renamed."
       destroy:
         notice: "Project deleted."
+
+  cards:
+    panel:
+      title: "Workflow"
+      advance: "Advance to %{status}"
+      resume: "Resume in %{status}"
+      pause: "Pause in %{status}"
+      move_to: "Move to…"
+      here: "Here now"
+      close_as: "Close as"
+      closed: "Closed. It keeps its place in %{status}; reopening changes nothing else."
+      reopen: "Reopen"
+      finished: "This card has finished the workflow."
+      finished_detail: "%{status} is a final status."
+      finish: "Close as %{outcome}"
+      undo: "Undo"
+      undo_label: "Undo: %{message}"
 
   statuses:
     categories:
@@ -153,6 +172,8 @@ en:
       move_to_itself: "A card can't move to the status it's already in."
       preset_invalid: "That isn't one of the quick sets."
       role_missing: "That role no longer exists."
+      undo_stale: "It has changed since, so there's nothing to undo."
+      undo_unknown: "That isn't something Codaset can undo."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       status_admits_anybody: "%{status} now lets anybody move cards in."

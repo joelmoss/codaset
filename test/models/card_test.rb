@@ -208,28 +208,14 @@ class CardTest < ActiveSupport::TestCase
     assert_equal ['Build · Doing', 'Plan · Doing'], cards.map(&:status_label).sort
   end
 
-  # --- Advance, Pause, Resume ------------------------------------------------------------------
+  # --- Resume and finishing ------------------------------------------------------------------
 
-  test 'advance skips Triage and Waiting statuses and walks board order' do
-    card = acme_card
-
-    assert_equal statuses(:acme_plan_todo), card.advance_status
-    card.update!(state: statuses(:acme_build_done).id)
-    assert_nil card.advance_status
-  end
-
-  test 'pause moves an In progress card to a Waiting status, and resume returns it' do
+  test 'resume names the In progress status a paused card came from' do
     card = acme_card(state: statuses(:acme_build_doing).id)
+    assert_nil card.resume_status
 
-    assert_equal statuses(:acme_on_hold), card.pause_status
-    card.update!(state: card.pause_status.id)
-
-    assert_nil card.pause_status
+    card.update!(state: statuses(:acme_on_hold).id)
     assert_equal statuses(:acme_build_doing), card.resume_status
-  end
-
-  test 'a card that is not In progress cannot be paused' do
-    assert_nil acme_card(state: statuses(:acme_plan_todo).id).pause_status
   end
 
   test 'a card in a final Done status has finished its workflow' do
@@ -287,13 +273,6 @@ class CardTest < ActiveSupport::TestCase
     card.state = statuses(:acme_plan_doing).id
     assert_not_predicate card, :valid?
     assert card.errors.added?(:state, :closed)
-  end
-
-  test 'a closed card has nowhere to advance' do
-    card = acme_card
-    Card::Close.call(card:, outcome: outcomes(:acme_shipped), actor: users(:one))
-
-    assert_nil card.advance_status
   end
 
   # --- Project reassignment --------------------------------------------------------------------

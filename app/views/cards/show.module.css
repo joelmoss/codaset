@@ -40,14 +40,6 @@
   }
 }
 
-.advance_form {
-  margin: 0;
-}
-
-.pause_form {
-  margin: 0;
-}
-
 /* Flex rather than a two-column grid, so the badges drop under the title when the two no longer
    fit side by side, instead of squeezing the title to make room for a long status label. */
 .header {
@@ -169,6 +161,23 @@
   }
 }
 
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+
+  /* One column on a phone. The workflow panel (the aside's first child) comes first, above the
+     description, and Details keeps its place at the end; `contents` lets the layout's grid order
+     the two separately. */
+  @media (max-width: 760px) {
+    display: contents;
+
+    & > :first-child {
+      order: -1;
+    }
+  }
+}
+
 .meta_card {
   background: var(--bg-2);
   border: 1px solid var(--line-2);
@@ -177,8 +186,6 @@
   display: flex;
   flex-direction: column;
   gap: calc(var(--space) / 1.5);
-  position: sticky;
-  top: var(--space);
   box-shadow: var(--shadow-card);
 }
 
@@ -355,29 +362,6 @@
     color: color-mix(in oklab, var(--status-colour) 62%, var(--text-1));
     border-color: color-mix(in oklab, var(--status-colour) 30%, transparent);
   }
-}
-
-/* Closing is orthogonal to position, so it sits apart from Advance and Pause: a reason and a
-   verb, rather than a target. */
-.close_form {
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  margin: 0;
-}
-
-/* Sized like the buttons beside it (elements.css): their font size, line height, vertical
-   padding, border and corner radius, so the toolbar reads as one row of controls. */
-.close_reason {
-  width: auto;
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.4;
-  color: var(--text-2);
-  background: var(--bg-2);
-  border: 1px solid var(--line-3);
-  border-radius: 7px;
-  padding: 4px 8px;
 }
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than

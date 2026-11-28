@@ -17,6 +17,8 @@ class Card::Move < Card::Command
   prop :to, _Union(String, ::Status)
   prop :before, _Nilable(String), default: nil
   prop :after, _Nilable(String), default: nil
+  # Recorded on the transition beside the actor — Card::Undo names the move it undoes.
+  prop :metadata, Hash, default: -> { {} }
 
   def perform
     before = @before.presence
@@ -52,7 +54,9 @@ class Card::Move < Card::Command
 
       siblings.insert(index, @card)
       @card.update!(board_position: index + 1, updated_at: Time.current)
-      @card.transition_to!(destination.id, metadata: { actor_id: @actor.id }) if !reorder
+      if !reorder
+        @card.transition_to!(destination.id, metadata: { **@metadata, actor_id: @actor.id })
+      end
       renumber(siblings)
     end
 
@@ -66,9 +70,7 @@ class Card::Move < Card::Command
     # out — including any beyond what a board displays, so an anchor resolves against the whole
     # column.
     def column(destination)
-      Card.where(project_id: @card.project_id, organisation_id: @card.organisation_id,
-                 closed_at: nil)
-          .at_status(destination).where.not(id: @card.id).in_board_order
+      Card.counted_with(@card).at_status(destination).where.not(id: @card.id).in_board_order
     end
 
     def anchor_index(siblings, before:, after:)

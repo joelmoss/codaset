@@ -7,7 +7,7 @@ class CardsController < ApplicationController
 
   syncs :index, :show
 
-  before_action :set_command_resource, only: %i[move close reopen]
+  before_action :set_command_resource, only: %i[move close reopen undo]
 
   PER_COLUMN_LIMIT = 50
 
@@ -30,24 +30,52 @@ class CardsController < ApplicationController
     @rules = Workflow::Rules.new(@workflow, actor: Current.user)
   end
 
-  # Moves the card to a status (Card::Move), from the board's drop or the card page's Advance,
-  # Pause and Resume. The board sends a destination anchor too.
+  # Moves the card to a status (Card::Move), from the board's drop or the card panel's Advance,
+  # Pause, Resume and Move to. The board sends a destination anchor too.
   def move
+    from = @resource.current_state
+    was_closed = @resource.closed?
     result = Card::Move.call(card: @resource, to: params[:status_id].to_s, actor: Current.user,
                              before: params[:before_card_id], after: params[:after_card_id])
-    respond_to_command(result) { t('flash.cards.moved', status: @resource.reload.status_label) }
+
+    respond_to_command(result) do
+      @resource.reload
+      closed_on_arrival = !was_closed && @resource.closed?
+      message = if closed_on_arrival
+                  t('flash.cards.moved_and_closed', status: @resource.status_label,
+                                                    outcome: @resource.outcome.name)
+                else
+                  t('flash.cards.moved', status: @resource.status_label)
+                end
+      [message, { action: 'move', status_id: from, reopen: closed_on_arrival,
+                  transition_id: @resource.current_transition.id }]
+    end
   end
 
   def close
     outcome = Outcome.find_by(id: params[:outcome_id])
     result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
-    respond_to_command(result) { t('flash.cards.closed', outcome: outcome.name) }
+    respond_to_command(result) do
+      [t('flash.cards.closed', outcome: outcome.name), { action: 'close' }]
+    end
   end
 
   def reopen
+    outcome_id = @resource.outcome_id
     respond_to_command(Card::Reopen.call(card: @resource, actor: Current.user)) do
-      t('flash.cards.reopened')
+      [t('flash.cards.reopened'), { action: 'reopen', outcome_id: }]
     end
+  end
+
+  # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
+  # leaves behind is a plain notice.
+  def undo
+    undo = params.expect(undo: %i[action transition_id status_id reopen outcome_id])
+    result = Card::Undo.call(card: @resource, actor: Current.user,
+                             action: undo[:action].to_s, transition_id: undo[:transition_id],
+                             status_id: undo[:status_id], outcome_id: undo[:outcome_id],
+                             reopen: ActiveModel::Type::Boolean.new.cast(undo[:reopen]) || false)
+    respond_to_command(result) { t('flash.cards.undone') }
   end
 
   # The card form's edit. Title, type, description and project are written by the form's own
@@ -77,8 +105,9 @@ class CardsController < ApplicationController
 
     # A command's answer, for whichever client asked. The board's sync write gets 204, or a 422
     # whose body is the reason, which it shows as it puts the card back. A form gets the card page
-    # again, with a notice saying what happened (and any warning, such as a card limit passed) or
-    # an alert saying why not.
+    # again, with an alert saying why not, or with what happened (and any warning, such as a card
+    # limit passed). The block answers the message, or the message and what Card::Undo needs to
+    # take it back, in which case the page shows it with an Undo rather than as a toast.
     def respond_to_command(result)
       if sync_write?
         return head :no_content if result.ok?
@@ -87,7 +116,13 @@ class CardsController < ApplicationController
       end
 
       if result.ok?
-        flash[:notice] = [yield, *result.warning_messages].join(' ')
+        message, undo = yield
+        message = [message, *result.warning_messages].join(' ')
+        if undo
+          flash[:undo] = { **undo, message: }.stringify_keys
+        else
+          flash[:notice] = message
+        end
       else
         flash[:alert] = result.message
       end

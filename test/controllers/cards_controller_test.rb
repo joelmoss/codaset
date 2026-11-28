@@ -607,9 +607,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test 'the close control offers the outcomes of the card workflow' do
     get card_path(@card)
 
-    assert_select 'select[name="outcome_id"] option' do |options|
-      assert_equal ['Shipped', "Won't do", 'Duplicate'], options.map(&:text)
-      assert_equal outcomes(:acme_shipped).id, options.find { it['selected'] }['value']
+    assert_select 'button[name="outcome_id"]' do |buttons|
+      assert_equal ['Shipped', "Won't do", 'Duplicate'], buttons.map(&:text)
+      assert_equal outcomes(:acme_shipped).id, buttons.first['value']
     end
   end
 
@@ -682,52 +682,50 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "No description yet. #{link}"
   end
 
-  test 'show renders the Advance control targeting the next status' do
+  # Which status each action picks is Card::ActionsTest's; these check the panel draws it.
+  test 'the panel advances to the next status, and pauses an In progress card' do
     @card.update!(state: todo.id)
-
     get card_path(@card)
+    assert_select 'button[data-verb="advance"]', text: 'Advance to Plan · Doing'
+    assert_select 'button[data-verb="pause"]', count: 0
 
-    assert_response :success
-    assert_match(/name="status_id"[^>]+value="#{doing.id}"/, response.body)
-    assert_match(/Advance → Plan · Doing/, response.body)
-  end
-
-  test 'show omits the Advance control at the end of the workflow' do
-    @card.update!(state: statuses(:acme_build_done).id)
-
-    get card_path(@card)
-
-    assert_response :success
-    assert_no_match(/Advance/, response.body)
-  end
-
-  test 'show renders a Pause control for an In progress card' do
     @card.update!(state: doing.id)
-
     get card_path(@card)
-
-    assert_response :success
-    assert_match(/name="status_id"[^>]+value="#{on_hold.id}"/, response.body)
-    assert_match(/Pause/, response.body)
+    assert_select 'button[data-verb="pause"]', text: 'Pause in On hold'
   end
 
-  test 'show omits the Pause control for a card that is not In progress' do
-    @card.update!(state: todo.id)
-
-    get card_path(@card)
-
-    assert_response :success
-    assert_no_match(/Pause/, response.body)
-  end
-
-  test 'a paused card offers to resume to where it was paused from' do
+  test 'the panel offers to resume a paused card' do
     @card.update!(state: doing.id)
     @card.update!(state: on_hold.id)
 
     get card_path(@card)
 
-    assert_match(/name="status_id"[^>]+value="#{doing.id}"/, response.body)
-    assert_match(/Resume → Plan · Doing/, response.body)
+    assert_select 'button[data-verb="resume"]', text: 'Resume in Plan · Doing'
+  end
+
+  test 'a move the viewer may not make is disabled, with the reason beside it' do
+    @card.update!(state: todo.id)
+    doing.update!(requires_assignee: true)
+    done.update!(requires_assignee: true)
+    statuses(:acme_build_todo).update!(requires_assignee: true)
+    statuses(:acme_build_doing).update!(requires_assignee: true)
+    statuses(:acme_build_done).update!(requires_assignee: true)
+
+    get card_path(@card)
+
+    reason = I18n.t('commands.refused.assignee_required', status: 'Doing')
+    button = css_select('button[data-verb="advance"][disabled]').first
+    assert_select "##{button['aria-describedby']}", text: reason
+    assert_select "button[name='status_id'][value='#{doing.id}'][disabled]"
+  end
+
+  test 'Move to lists every status, the current one marked' do
+    @card.update!(state: todo.id)
+
+    get card_path(@card)
+
+    assert_select 'details button[name="status_id"]', count: 8
+    assert_select "details button[aria-current='true'][value='#{todo.id}'][disabled]"
   end
 
   private

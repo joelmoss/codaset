@@ -53,6 +53,7 @@ Rails.application.routes.draw do
         patch :move
         patch :close
         patch :reopen
+        patch :undo
       end
     end
 

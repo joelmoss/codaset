@@ -97,6 +97,13 @@ class Card < ApplicationRecord
     joins(:transitions).merge(Transition.most_recent.where(to_state: status.id))
   }
 
+  # The cards a card limit counts this one against: its project's open cards, or, for a card with
+  # no project, its organisation's other unfiled ones (ADR 0004). Card::Move judges a limit
+  # against this under its locks, and Card::Actions renders the same count into the card panel.
+  scope :counted_with, lambda { |card|
+    where(project_id: card.project_id, organisation_id: card.organisation_id, closed_at: nil)
+  }
+
   # Cards whose current status is in this category, whatever workflow they are on — the Triage tab.
   # A subquery rather than a join, so a list can still add `with_current_status`, which joins the
   # same two tables for its own reasons.
@@ -201,26 +208,8 @@ class Card < ApplicationRecord
 
   def closed? = closed_at.present?
 
-  # The status "Advance" moves to: the next one in board order that is not Triage or Waiting. nil
-  # when there is none, or the card is closed, and the affordance is hidden.
-  def advance_status
-    return if closed? || status.nil?
-
-    ordered = board_statuses
-    index = ordered.index(status)
-    return if index.nil?
-
-    ordered.drop(index + 1).find { !it.triage? && !it.waiting? }
-  end
-
-  # The Waiting status "Pause" moves an In progress card to: the first in board order.
-  def pause_status
-    return if closed? || !status&.in_progress?
-
-    board_statuses.find(&:waiting?)
-  end
-
-  # The In progress status a Waiting card was paused from, which "Resume" returns it to. nil when
+  # The In progress status a Waiting card was paused from, which "Resume" returns it to (see
+  # Card::Actions, which offers it with Advance and Pause). nil when
   # it did not come from one, or that status has since been archived.
   def resume_status
     return if closed? || !status&.waiting?
@@ -266,9 +255,6 @@ class Card < ApplicationRecord
     # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
     # session is active — the concern persists whatever this returns without inspecting it.
     def transition_metadata = { actor_id: Current.user&.id }
-
-    # The board's ordering of the card's workflow, which Advance and Pause walk.
-    def board_statuses = workflow.statuses.active.in_board_order.includes(:stage).to_a
 
     # An outcome is one of the card's own workflow's, checked only when it changes: a closed card
     # that later moves to another workflow keeps the outcome it was closed with.

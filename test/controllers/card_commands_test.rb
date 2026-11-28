@@ -56,7 +56,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     patch move_card_path(@card), params: { status_id: editing.id }
 
     assert_redirected_to card_path(@card)
-    assert_equal I18n.t('flash.cards.moved', status: 'Editing'), flash[:notice]
+    assert_equal I18n.t('flash.cards.moved', status: 'Editing'), flash[:undo]['message']
 
     patch move_card_path(@card), params: { status_id: statuses(:editorial_published).id }
 
@@ -69,13 +69,77 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     patch close_card_path(@card), params: { outcome_id: outcomes(:editorial_spiked).id }
 
     assert_redirected_to card_path(@card)
-    assert_equal I18n.t('flash.cards.closed', outcome: 'Spiked'), flash[:notice]
+    assert_equal I18n.t('flash.cards.closed', outcome: 'Spiked'), flash[:undo]['message']
     assert_predicate @card.reload, :closed?
 
     patch reopen_card_path(@card)
 
-    assert_equal I18n.t('flash.cards.reopened'), flash[:notice]
+    assert_equal I18n.t('flash.cards.reopened'), flash[:undo]['message']
     assert_not_predicate @card.reload, :closed?
+  end
+
+  # --- Undo -------------------------------------------------------------------------------------
+
+  test 'a move from a form offers its undo, which moves the card back' do
+    patch move_card_path(@card), params: { status_id: editing.id }
+    undo = flash[:undo]
+    assert_equal({ 'action' => 'move', 'status_id' => drafting.id,
+                   'transition_id' => @card.reload.current_transition.id, 'reopen' => false },
+                 undo.except('message'))
+
+    patch undo_card_path(@card), params: { undo: undo.except('message') }
+
+    assert_redirected_to card_path(@card)
+    assert_equal I18n.t('flash.cards.undone'), flash[:notice]
+    assert_equal drafting, @card.reload.status
+  end
+
+  test 'the rendered undo of a move that closed the card reopens it and moves it back' do
+    editing.update!(closes_with_outcome: outcomes(:editorial_spiked))
+    patch move_card_path(@card), params: { status_id: editing.id }
+    follow_redirect!
+    assert_predicate @card.reload, :closed?
+
+    fields = css_select('card-undo input[name^="undo["]').to_h do |input|
+      [input['name'][/undo\[(\w+)\]/, 1], input['value']]
+    end
+    patch undo_card_path(@card), params: { undo: fields }
+
+    assert_not_predicate @card.reload, :closed?
+    assert_equal drafting, @card.status
+  end
+
+  test 'the undo of a reopen closes the card with the outcome it had' do
+    Card::Close.call(card: @card, outcome: outcomes(:editorial_spiked), actor: users(:two))
+
+    patch reopen_card_path(@card)
+    patch undo_card_path(@card), params: { undo: flash[:undo].except('message') }
+
+    assert_equal outcomes(:editorial_spiked), @card.reload.outcome
+  end
+
+  test 'an undo the rules now refuse says why' do
+    patch move_card_path(@card), params: { status_id: editing.id }
+    undo = flash[:undo].except('message')
+    AllowedMove.where(workflow: workflows(:acme_editorial), from_status: editing,
+                      to_status: drafting).delete_all
+
+    patch undo_card_path(@card), params: { undo: }
+
+    assert_equal I18n.t('commands.refused.not_allowed', from: 'Editing', to: 'Drafting'),
+                 flash[:alert]
+    assert_equal editing, @card.reload.status
+  end
+
+  test 'the card page renders the undo outside the synced region, and a refetch leaves it out' do
+    patch move_card_path(@card), params: { status_id: editing.id }
+    follow_redirect!
+
+    assert_select 'main > card-undo button', text: I18n.t('cards.panel.undo')
+    assert_select 'sync-stream card-undo', count: 0
+
+    get card_path(@card, sync_fragment: 1)
+    assert_select 'card-undo', count: 0
   end
 
   test 'an outcome of another workflow is refused with the reason' do

@@ -11,13 +11,17 @@ module Views
       # morphed in is by construction what a full page load would have shown.
       return render_synced if controller.sync_fragment?
 
-      main { render_synced }
+      main do
+        render_synced
+        render_undo
+      end
     end
 
     private
 
-      # Everything inside is viewer-dependent in at least two ways — `person_label` renders "you",
-      # and `render_state_action` embeds a per-session CSRF token — which is exactly why the server
+      # Everything inside is viewer-dependent in at least three ways — `person_label` renders
+      # "you", the panel's moves are the rules' answer for this viewer, and its forms embed a
+      # per-session CSRF token — which is exactly why the server
       # broadcasts a signal and each client fetches its own render. Broadcasting HTML would ship
       # one viewer's page, and one viewer's token, to everybody.
       def render_synced
@@ -43,99 +47,41 @@ module Views
       def render_toolbar
         nav(class: :@toolbar) do
           a(href: root_path, class: :@back_link) { '← Your cards' }
-          render_advance_control
-          render_pause_control
-          render_closure_control
           a(href: edit_card_path(@card), data: { variant_button: true, variant: 'quiet' }) do
             'Edit card'
           end
         end
       end
 
-      # A one-click move to the next status in board order that is not Triage or Waiting — or, for
-      # a Waiting card, back to the In progress status it was paused from. Hidden when there is no
-      # such status, or the card is closed.
-      def render_advance_control
-        if (target = @card.resume_status)
-          render_state_action(target, "Resume → #{target.label}", form_class: :@advance_form)
-        elsif (target = @card.advance_status)
-          render_state_action(target, "Advance → #{target.label}", form_class: :@advance_form)
-        end
-      end
-
-      # A one-click "Pause" for an In progress card, to the workflow's first Waiting status. Sits
-      # beside Advance; hidden when the card is not In progress or the workflow has no Waiting one.
-      def render_pause_control
-        target = @card.pause_status
-        return if target.nil?
-
-        render_state_action(target, 'Pause', form_class: :@pause_form, variant: 'quiet')
-      end
-
-      # Renders a form that moves the card to a status through the move command. Shared by
-      # Advance, Resume and Pause. The buttons take the shared element styles (DESIGN.md: variants
-      # are attributes), so Advance is the one filled button.
-      def render_state_action(status, label, form_class:, variant: nil)
-        command_form(move_card_path(@card), form_class:) do
-          input(type: 'hidden', name: 'status_id', value: status.id)
-          button(type: 'submit', data: { variant: }) { label }
-        end
-      end
-
-      # A method-override PATCH form posting to one of the card's command endpoints.
-      def command_form(action, form_class:)
-        form(action:, method: 'post', class: form_class) do
-          input(type: 'hidden', name: '_method', value: 'patch')
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
-          yield
-        end
-      end
-
-      # Closing is orthogonal to position: the card keeps its status, and reopening changes
-      # nothing else. So this sits apart from Advance and Pause, and stays available wherever the
-      # card is. The outcomes are the card's workflow's own.
-      def render_closure_control
-        return render_reopen_control if @card.closed?
-
-        outcomes = @card.workflow.outcomes.active.in_order.to_a
-        return if outcomes.empty?
-
-        command_form(close_card_path(@card), form_class: :@close_form) do
-          # Preselects the first successful outcome, the usual reason for closing.
-          preselected = outcomes.find(&:success) || outcomes.first
-          select(name: 'outcome_id', class: :@close_reason, aria: { label: 'Outcome' }) do
-            outcomes.each do |outcome|
-              option(value: outcome.id, selected: outcome == preselected) { outcome.name }
-            end
-          end
-          button(type: 'submit', data: { variant: 'quiet' }) { 'Close' }
-        end
-      end
-
-      # In a Done status with nowhere left to advance, closing is almost always the next step. So
-      # the page asks, rather than closing on its own — see Card#finished_workflow? for why that
-      # stays a choice. Offers the workflow's first successful outcome.
+      # In a final status and still open, closing is almost always the next step. So the page
+      # asks, rather than closing on its own — see Card#finished_workflow? for why that stays a
+      # choice. Offers the workflow's first successful outcome.
       def render_finish_prompt
         return if !@card.finished_workflow?
 
         outcome = @card.workflow.outcomes.active.in_order.find_by(success: true)
         return if outcome.nil?
 
-        command_form(close_card_path(@card), form_class: :@finish_prompt) do
+        form(action: close_card_path(@card), method: 'post', class: :@finish_prompt) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'outcome_id', value: outcome.id)
           p(class: :@finish_text) do
-            strong { "#{@card.status.name}, at the end of the workflow." }
-            plain " Close it as #{outcome.name}?"
+            strong { I18n.t('cards.panel.finished') }
+            plain " #{I18n.t('cards.panel.finished_detail', status: @card.status.name)}"
           end
-          button(type: 'submit') { "Close as #{outcome.name}" }
+          button(type: 'submit') { I18n.t('cards.panel.finish', outcome: outcome.name) }
         end
       end
 
-      def render_reopen_control
-        command_form(reopen_card_path(@card), form_class: :@close_form) do
-          button(type: 'submit', data: { variant: 'quiet' }) { 'Reopen' }
-        end
+      # What just happened, with an Undo — only on the page a move, close or reopen redirected to.
+      # Outside the <sync-stream>: see Components::Card::UndoBar.
+      def render_undo
+        undo = view_context.flash[:undo]
+        return if !undo.is_a?(Hash)
+
+        render Components::Card::UndoBar.new(card: @card, undo: undo.to_h.stringify_keys)
       end
 
       def render_header
@@ -171,7 +117,15 @@ module Views
       end
 
       def render_meta_aside
-        aside(class: :@meta_card) do
+        aside(class: :@aside) do
+          render Components::Card::Panel.new(card: @card,
+                                             actions: Card::Actions.new(@card, actor: Current.user))
+          render_details
+        end
+      end
+
+      def render_details
+        div(class: :@meta_card) do
           h2(class: :@section_title) { 'Details' }
           dl(class: :@meta_list) do
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
@@ -237,6 +191,7 @@ module Views
       # way. The oldest row is where the card started.
       def timeline_verb(transition, previous)
         return 'Created in' if previous.nil?
+        return 'Undone, back to' if transition.metadata['undo_of']
         return 'Paused in' if transition.status&.waiting?
         return 'Resumed in' if previous.status&.waiting?
 
