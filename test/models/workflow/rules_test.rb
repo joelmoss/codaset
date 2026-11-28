@@ -34,8 +34,8 @@ class Workflow::RulesTest < ActiveSupport::TestCase
   test 'a restricted workflow refuses a move it does not list, naming both statuses' do
     result = check(card_in(:editorial_drafting), :editorial_scheduled)
 
-    assert_equal :not_allowed, result.reason.key
-    assert_equal({ from: 'Drafting', to: 'Scheduled' }, result.reason.args)
+    assert_equal :not_allowed, result.reason
+    assert_equal({ from: 'Drafting', to: 'Scheduled' }, result.interpolations)
   end
 
   test 'a free workflow allows any move the other rules do not refuse' do
@@ -48,12 +48,12 @@ class Workflow::RulesTest < ActiveSupport::TestCase
     card = card_in(:editorial_drafting)
     statuses(:editorial_editing).update!(archived_at: Time.current)
 
-    assert_equal :status_unavailable, check(card, :editorial_editing).reason.key
-    assert_equal :status_unavailable, check(card, :acme_plan_todo).reason.key
+    assert_equal :status_missing, check(card, :editorial_editing).reason
+    assert_equal :status_missing, check(card, :acme_plan_todo).reason
   end
 
   test 'a card is never moved to where it already is' do
-    assert_equal :already_there, check(card_in(:editorial_drafting), :editorial_drafting).reason.key
+    assert_equal :already_there, check(card_in(:editorial_drafting), :editorial_drafting).reason
   end
 
   test 'a closed card is refused before any other rule' do
@@ -61,29 +61,29 @@ class Workflow::RulesTest < ActiveSupport::TestCase
     card.update!(closed_at: Time.current, outcome: outcomes(:editorial_spiked))
 
     # Not allowed by movement either, but closed is the first thing to say.
-    assert_equal :closed, check(card, :editorial_scheduled).reason.key
+    assert_equal :closed, check(card, :editorial_scheduled).reason
   end
 
   test 'a status that names roles admits only their holders, in the card organisation' do
     card = card_in(:editorial_legal_review)
 
     refused = check(card, :editorial_scheduled, users(:two))
-    assert_equal :role_required, refused.reason.key
-    assert_equal({ roles: 'Legal', status: 'Scheduled' }, refused.reason.args)
+    assert_equal :role_required, refused.reason
+    assert_equal({ roles: 'Legal', status: 'Scheduled' }, refused.interpolations)
 
     assert_predicate check(card, :editorial_scheduled, users(:one)), :ok?
   end
 
   test 'movement is checked before roles' do
     assert_equal :not_allowed,
-                 check(card_in(:editorial_drafting), :editorial_scheduled, users(:two)).reason.key
+                 check(card_in(:editorial_drafting), :editorial_scheduled, users(:two)).reason
   end
 
   test 'a status that requires an assignee refuses an unassigned card' do
     statuses(:editorial_editing).update!(requires_assignee: true)
 
     refused = check(card_in(:editorial_drafting), :editorial_editing)
-    assert_equal :assignee_required, refused.reason.key
+    assert_equal :assignee_required, refused.reason
 
     assigned = card_in(:editorial_drafting, assignee: users(:two))
     assert_predicate check(assigned, :editorial_editing), :ok?
@@ -97,15 +97,15 @@ class Workflow::RulesTest < ActiveSupport::TestCase
 
     result = check(card, :editorial_editing, occupancy: 2)
     assert_predicate result, :ok?
-    assert_equal [:over_limit], result.warnings.map(&:key)
+    assert_equal [:over_limit], result.warnings.map(&:first)
   end
 
   test 'a blocking card limit refuses the move instead' do
     statuses(:editorial_editing).update!(card_limit: 2, card_limit_blocks: true)
 
     result = check(card_in(:editorial_drafting), :editorial_editing, occupancy: 2)
-    assert_equal :limit_reached, result.reason.key
-    assert_equal({ status: 'Editing', limit: 2 }, result.reason.args)
+    assert_equal :limit_reached, result.reason
+    assert_equal({ status: 'Editing', limit: 2 }, result.interpolations)
   end
 
   test 'refusals list only the statuses a card may not move to, each with its reason' do
@@ -116,7 +116,7 @@ class Workflow::RulesTest < ActiveSupport::TestCase
     assert_equal %i[editorial_pitches editorial_commissioned editorial_drafting
                     editorial_scheduled editorial_published].map { statuses(it).id }.sort,
                  refusals.keys.sort
-    assert_equal :role_required, refusals[statuses(:editorial_scheduled).id].key
+    assert_equal :role_required, refusals[statuses(:editorial_scheduled).id].reason
     assert_not refusals.key?(card.current_state), 'its own status is a reorder, never refused'
   end
 
@@ -133,7 +133,7 @@ class Workflow::RulesTest < ActiveSupport::TestCase
   test 'every reason reads as a sentence from the locale file' do
     result = check(card_in(:editorial_drafting), :editorial_scheduled)
 
-    assert_equal I18n.t('commands.messages.not_allowed', from: 'Drafting', to: 'Scheduled'),
-                 result.reason.to_s
+    assert_equal I18n.t('commands.refused.not_allowed', from: 'Drafting', to: 'Scheduled'),
+                 result.message
   end
 end

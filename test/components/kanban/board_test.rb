@@ -211,9 +211,9 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
 
     reasons = JSON.parse(html.at_css('kanban-board')['data-reasons'])
     refused = JSON.parse(html.at_css("#card-#{story.id}")['data-refused'])
-    expected = rules.refusals(story).transform_values(&:to_s)
+    expected = rules.refusals(story).transform_values(&:message)
     assert_equal expected, refused.transform_values { reasons[it] }.to_h
-    role = I18n.t('commands.messages.role_required', roles: 'Legal', status: 'Scheduled')
+    role = I18n.t('commands.refused.role_required', roles: 'Legal', status: 'Scheduled')
     assert_includes reasons, role
   end
 
@@ -240,7 +240,7 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
     assert_equal '4', column_el['data-total']
     assert_equal '3', column_el['data-card-limit']
     assert_equal 'true', column_el['data-limit-blocks']
-    assert_equal I18n.t('commands.messages.limit_reached', status: 'Doing', limit: 3),
+    assert_equal I18n.t('commands.refused.limit_reached', status: 'Doing', limit: 3),
                  column_el['data-limit-reason']
     assert_equal 'true', html.at_css("#count-#{@doing.id}")['data-over-limit']
     assert_equal '4 / 3', html.at_css("#count-#{@doing.id}").text

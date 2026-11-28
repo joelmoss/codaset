@@ -82,13 +82,13 @@ class CardsController < ApplicationController
       if sync_write?
         return head :no_content if result.ok?
 
-        return render plain: result.reason.to_s, status: :unprocessable_content
+        return render plain: result.message, status: :unprocessable_content
       end
 
       if result.ok?
-        flash[:notice] = [yield, *result.warnings.map(&:to_s)].join(' ')
+        flash[:notice] = [yield, *result.warning_messages].join(' ')
       else
-        flash[:alert] = result.reason.to_s
+        flash[:alert] = result.message
       end
       redirect_to card_path(@resource), status: :see_other
     end
@@ -123,12 +123,13 @@ class CardsController < ApplicationController
       return true if id == @resource.assignee_id
 
       assignee = id && User.find_by(id:)
-      result = if id && assignee.nil?
-                 Command::Result.refused(:not_a_member, person: id)
-               else
-                 Card::Assign.call(card: @resource, assignee:, actor: Current.user)
-               end
-      @resource.errors.add(:assignee, result.reason.to_s) if result.refused?
+      if id && assignee.nil?
+        @resource.errors.add(:assignee, I18n.t('commands.refused.not_a_member', person: id))
+        return false
+      end
+
+      result = Card::Assign.call(card: @resource, assignee:, actor: Current.user)
+      @resource.errors.add(:assignee, result.message) if result.refused?
       result.ok?
     end
 

@@ -46,7 +46,7 @@ class WorkflowMovesTest < ApplicationSystemTestCase
                  project: @project, state: status(status_name).id)
   end
 
-  def reason(key, **) = I18n.t(key, scope: 'commands.messages', **)
+  def reason(key, **) = I18n.t(key, scope: 'commands.refused', **)
 
   def open_board(session, user)
     sign_in(session, user)

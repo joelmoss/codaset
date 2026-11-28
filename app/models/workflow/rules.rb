@@ -21,6 +21,8 @@
 # project's open cards). Without it the limit is not checked: the board leaves limits to the
 # client, which counts its own columns.
 class Workflow::Rules
+  Result = ApplicationCommand::Result
+
   def initialize(workflow, actor:)
     @workflow = workflow
     @statuses = workflow.statuses.includes(:stage).index_by(&:id)
@@ -30,7 +32,8 @@ class Workflow::Rules
     @held_role_ids = held_role_ids(actor)
   end
 
-  # A Command::Result: ok, with any warnings, or refused with the first rule the move breaks.
+  # An ApplicationCommand::Result: ok, with any warnings, or refused with the first rule the
+  # move breaks. Card::Move adopts it as its own answer.
   def check(card, status, occupancy: nil)
     to = @statuses[status.is_a?(Status) ? status.id : status]
     reason = refusal(card, to)
@@ -39,7 +42,7 @@ class Workflow::Rules
     limit_result(to, occupancy)
   end
 
-  # Every live status this card may not move to, as `{ status_id => Command::Message }`, leaving
+  # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
   # out limits and its own status — which is a reorder, never a move. Refusals rather than
   # permissions because they are the minority on most boards, and they are what the page carries.
   def refusals(card)
@@ -47,14 +50,14 @@ class Workflow::Rules
       next if status.id == card.current_state
 
       result = refusal(card, status)
-      refused[status.id] = result.reason if result
+      refused[status.id] = result if result
     end
   end
 
   private
 
     def refusal(card, to)
-      return refused(:status_unavailable) if to.nil? || to.archived?
+      return refused(:status_missing) if to.nil? || to.archived?
       return refused(:already_there, status: to.name) if to.id == card.current_state
       return refused(:closed) if card.closed?
 
@@ -71,17 +74,19 @@ class Workflow::Rules
     end
 
     def limit_result(to, occupancy)
-      return Command::Result.ok if occupancy.nil? || to.card_limit.nil?
-      return Command::Result.ok if occupancy < to.card_limit
+      return ok if occupancy.nil? || to.card_limit.nil? || occupancy < to.card_limit
 
-      return refused(:limit_reached, status: to.name, limit: to.card_limit) if to.card_limit_blocks
+      args = { status: to.name, limit: to.card_limit }
+      return refused(:limit_reached, **args) if to.card_limit_blocks
 
-      Command::Result.ok(warnings: [Command::Message.new(key: :over_limit,
-                                                         args: { status: to.name,
-                                                                 limit: to.card_limit })])
+      ok(warnings: [[:over_limit, args]])
     end
 
-    def refused(...) = Command::Result.refused(...)
+    def ok(warnings: []) = Result.new(reason: nil, interpolations: {}, warnings:, value: nil)
+
+    def refused(reason, **interpolations)
+      Result.new(reason:, interpolations:, warnings: [], value: nil)
+    end
 
     def label_of(status_id) = @statuses[status_id]&.label || I18n.t('commands.removed_status')
 

@@ -143,7 +143,7 @@ module Components
         refused = @rules.refusals(card)
         return if refused.empty?
 
-        refused.transform_values { @reasons[it.to_s] ||= @reasons.size }.to_json
+        refused.transform_values { @reasons[it.message] ||= @reasons.size }.to_json
       end
 
       def limit_data(column)
@@ -153,8 +153,8 @@ module Components
         args = { status: status.name, limit: status.card_limit }
         { total: column.total, card_limit: status.card_limit,
           limit_blocks: status.card_limit_blocks ? 'true' : nil,
-          limit_reason: I18n.t('commands.messages.limit_reached', **args),
-          limit_warning: I18n.t('commands.messages.over_limit', **args) }
+          limit_reason: I18n.t('commands.refused.limit_reached', **args),
+          limit_warning: I18n.t('commands.warnings.over_limit', **args) }
       end
 
       def over_limit?(column)

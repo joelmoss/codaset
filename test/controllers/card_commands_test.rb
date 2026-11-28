@@ -40,7 +40,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
                                  headers: SYNC
 
     assert_response :unprocessable_content
-    assert_equal I18n.t('commands.messages.not_allowed', from: 'Drafting', to: 'Scheduled'),
+    assert_equal I18n.t('commands.refused.not_allowed', from: 'Drafting', to: 'Scheduled'),
                  response.body
     assert_equal drafting, @card.reload.status
   end
@@ -54,7 +54,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     patch move_card_path(@card), params: { status_id: statuses(:editorial_published).id }
 
     assert_redirected_to card_path(@card)
-    assert_equal I18n.t('commands.messages.not_allowed', from: 'Editing', to: 'Published'),
+    assert_equal I18n.t('commands.refused.not_allowed', from: 'Editing', to: 'Published'),
                  flash[:alert]
   end
 
@@ -74,7 +74,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
   test 'an outcome of another workflow is refused with the reason' do
     patch close_card_path(@card), params: { outcome_id: outcomes(:acme_shipped).id }
 
-    assert_equal I18n.t('commands.messages.outcome_unavailable'), flash[:alert]
+    assert_equal I18n.t('commands.refused.outcome_unavailable'), flash[:alert]
     assert_not_predicate @card.reload, :closed?
   end
 
@@ -115,7 +115,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     reasons = JSON.parse(css_select('kanban-board').first['data-reasons'])
     refused = JSON.parse(css_select("#card-#{@card.id}").first['data-refused'])
     scheduled = refused.fetch(statuses(:editorial_scheduled).id)
-    assert_equal I18n.t('commands.messages.role_required', roles: 'Legal', status: 'Scheduled'),
+    assert_equal I18n.t('commands.refused.role_required', roles: 'Legal', status: 'Scheduled'),
                  reasons[scheduled]
   end
 

@@ -25,11 +25,11 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
 
   test 'close refuses a closed card, and an outcome of another workflow' do
     foreign = Card::Close.call(card: @card, outcome: outcomes(:globex_shipped), actor: users(:one))
-    assert_equal :outcome_unavailable, foreign.reason.key
+    assert_equal :outcome_unavailable, foreign.reason
 
     Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
     again = Card::Close.call(card: @card, outcome: outcomes(:acme_wont_do), actor: users(:one))
-    assert_equal :already_closed, again.reason.key
+    assert_equal :already_closed, again.reason
     assert_equal outcomes(:acme_shipped), @card.reload.outcome
   end
 
@@ -43,7 +43,7 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
     assert_nil @card.closed_by
     assert_equal statuses(:acme_plan_doing), @card.status
 
-    assert_equal :not_closed, Card::Reopen.call(card: @card, actor: users(:one)).reason.key
+    assert_equal :not_closed, Card::Reopen.call(card: @card, actor: users(:one)).reason
   end
 
   test 'assign sets and clears the assignee' do
@@ -57,7 +57,7 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
   test 'assign refuses somebody outside the card organisation' do
     result = Card::Assign.call(card: @card, assignee: stranger, actor: users(:one))
 
-    assert_equal :not_a_member, result.reason.key
+    assert_equal :not_a_member, result.reason
     assert_nil @card.reload.assignee
   end
 
@@ -65,10 +65,10 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
     outsider = stranger
 
     assert_equal :not_visible, Card::Close.call(card: @card, outcome: outcomes(:acme_shipped),
-                                                actor: outsider).reason.key
-    assert_equal :not_visible, Card::Reopen.call(card: @card, actor: outsider).reason.key
+                                                actor: outsider).reason
+    assert_equal :not_visible, Card::Reopen.call(card: @card, actor: outsider).reason
     assert_equal :not_visible, Card::Assign.call(card: @card, assignee: nil, actor: outsider)
-                                           .reason.key
+                                           .reason
   end
 
   test 'a command writes only its own fields over a stale copy of the card' do

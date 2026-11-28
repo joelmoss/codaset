@@ -234,27 +234,28 @@ class Card < ApplicationRecord
   # cards that arrive in it (see `transition_to!`).
   def finished_workflow? = !closed? && status&.final? == true
 
-  # A move a person makes, through any path: the board's `move_on_board`, the `state=` attribute
-  # and a command calling this directly all arrive here. A status that closes the cards arriving in
-  # it does so now, with its outcome, in the same transaction as the move.
+  # A move a person makes, through any path: Card::Move, the `state=` attribute and anything else
+  # calling this directly all arrive here. A status that closes the cards arriving in it does so
+  # now, with its outcome, in the same transaction as the move — closed by the actor the move's
+  # metadata names, else the signed-in user.
   #
   # System moves (`record_transition!`: a deleted status draining, a project change) never close a
   # card — nobody chose to put it there.
-  def transition_to!(...)
+  def transition_to!(to_state, metadata: {})
     transaction do
-      super.tap { close_on_arrival }
+      super.tap { close_on_arrival(by_id: metadata[:actor_id] || Current.user&.id) }
     end
   end
 
   private
 
-    def close_on_arrival
+    def close_on_arrival(by_id:)
       return if closed?
 
       outcome = status&.closes_with_outcome
       return if outcome.nil? || outcome.archived_at
 
-      update!(outcome:, closed_at: Time.current, closed_by: Current.user)
+      update!(outcome:, closed_at: Time.current, closed_by_id: by_id)
     end
 
     def default_to_personal_organisation

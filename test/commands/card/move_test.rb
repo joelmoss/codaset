@@ -63,7 +63,7 @@ class Card::MoveTest < ActiveSupport::TestCase
 
     result = move(moving, doing)
 
-    assert_equal :closed, result.reason.key
+    assert_equal :closed, result.reason
     assert_equal todo, moving.reload.status
   end
 
@@ -71,8 +71,8 @@ class Card::MoveTest < ActiveSupport::TestCase
     anchor = card('Anchor', done)
     moving = card
 
-    assert_equal :anchor_moved, move(moving, doing, after: anchor.id).reason.key
-    assert_equal :anchor_moved, move(moving, doing, before: anchor.id, after: anchor.id).reason.key
+    assert_equal :anchor_moved, move(moving, doing, after: anchor.id).reason
+    assert_equal :anchor_moved, move(moving, doing, before: anchor.id, after: anchor.id).reason
     assert_equal todo, moving.reload.status
   end
 
@@ -82,7 +82,7 @@ class Card::MoveTest < ActiveSupport::TestCase
     card('Closed', doing).update!(closed_at: Time.current, outcome: outcomes(:acme_shipped))
 
     assert_predicate move(card('First'), doing), :ok?
-    assert_equal :limit_reached, move(card('Second'), doing).reason.key
+    assert_equal :limit_reached, move(card('Second'), doing).reason
   end
 
   test 'a warning limit lets the move through and says so' do
@@ -92,7 +92,7 @@ class Card::MoveTest < ActiveSupport::TestCase
     result = move(card, doing)
 
     assert_predicate result, :ok?
-    assert_equal [:over_limit], result.warnings.map(&:key)
+    assert_equal [:over_limit], result.warnings.map(&:first)
   end
 
   test 'the rules are asked as the actor' do
@@ -101,14 +101,25 @@ class Card::MoveTest < ActiveSupport::TestCase
     story = card('Story', statuses(:editorial_legal_review), project:)
 
     assert_equal :role_required, move(story, statuses(:editorial_scheduled), actor: users(:two))
-      .reason.key
+      .reason
     assert_predicate move(story, statuses(:editorial_scheduled), actor: users(:one)), :ok?
+  end
+
+  # Close-on-arrival is Card#transition_to!'s; this proves the command moves through it.
+  test 'a move into a status that closes its cards closes the card, as the actor' do
+    done.update!(closes_with_outcome: outcomes(:acme_shipped))
+    moving = card('Finishing', doing)
+
+    assert_predicate move(moving, done, actor: users(:two)), :ok?
+    moving.reload
+    assert_equal outcomes(:acme_shipped), moving.outcome
+    assert_equal users(:two), moving.closed_by
   end
 
   test 'a card the actor cannot see is refused' do
     stranger = User.create!(email_address: 'stranger@example.com')
 
-    assert_equal :not_visible, move(card, doing, actor: stranger).reason.key
+    assert_equal :not_visible, move(card, doing, actor: stranger).reason
   end
 
   test 'a committed move signals the board and the card' do
