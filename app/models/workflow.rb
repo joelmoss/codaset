@@ -17,6 +17,13 @@ class Workflow < ApplicationRecord
 
   belongs_to :organisation
 
+  # A linked copy's source: the workflow in another organisation it was copied from, whose changes
+  # are offered to it as updates (ADR 0004). Nullified if the source is destroyed with its
+  # organisation; the copy stays linked, because `source_version` is what says so.
+  belongs_to :source, class_name: 'Workflow', optional: true, inverse_of: :linked_copies
+  has_many :linked_copies, class_name: 'Workflow', foreign_key: :source_id, inverse_of: :source,
+                           dependent: :nullify
+
   # Allowed moves and roles before statuses: both point into them, and `dependent:` runs in
   # declaration order.
   has_many :allowed_moves, dependent: :destroy, inverse_of: :workflow
@@ -32,11 +39,42 @@ class Workflow < ApplicationRecord
   # Free: any status reaches any other. Restricted: only the moves in `allowed_moves`.
   enum :movement, { free: 0, restricted: 1 }, validate: true
 
+  # Who may make a linked copy: nobody outside the organisation, the organisations its members
+  # belong to, or anyone (ADR 0004).
+  enum :sharing, { private: 0, organisations: 1, public: 2 }, prefix: true, validate: true
+
   scope :active, -> { where(archived_at: nil) }
+
+  # The workflows `user` may link into an organisation other than their own: public ones, and those
+  # shared with the organisations of their members when the user is one of those members.
+  scope :copyable_by, lambda { |user|
+    active.where(sharing: :public)
+          .or(active.where(sharing: :organisations, organisation_id: user.organisation_ids))
+  }
 
   validates :name, presence: true
 
   def to_s = name
+
+  # A linked copy can't be edited, except for what is per organisation (ADR 0004).
+  def linked? = !source_version.nil?
+
+  # Is a newer version of the source waiting for this copy? Only while the source is still live
+  # and shared: a linked copy outlives its source, but stops being offered its changes.
+  def update_offered?
+    linked? && source.present? && source.offers_updates? && source.version > source_version
+  end
+
+  def offers_updates? = archived_at.nil? && !sharing_private?
+
+  # May `user` make a linked copy of this workflow (into an organisation they belong to)? A nil
+  # user is Codaset itself, which links public workflows — the templates — into new organisations.
+  def copyable_by?(user)
+    return false if archived_at
+    return sharing_public? if user.nil?
+
+    sharing_public? || (sharing_organisations? && organisation.members.exists?(user.id))
+  end
 
   # Every board in the organisation renders from its workflows, and the editor too, and both
   # listen to the organisation's board stream. Card pages render what the workflow allows in

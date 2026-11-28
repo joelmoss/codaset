@@ -213,6 +213,13 @@ en:
       personal_organisation: "A personal organisation has no other members, and you're always its admin."
       not_workflow_manager: "Only an admin of this organisation can change its workflows."
       not_project_workflow_manager: "Only an admin of this organisation can change which workflows its projects use."
+      linked_copy: "This is a linked copy of %{source}, so only its colours and role holders are yours to change. Detach it to edit the rest."
+      workflow_not_shared: "That workflow isn't shared with you."
+      same_organisation: "That workflow is already this organisation's own."
+      sharing_invalid: "Sharing is private, with your organisations, or public."
+      not_linked: "This workflow isn't a linked copy."
+      no_update: "There's no update to accept."
+      update_moved_on: "Its source has changed again since you looked. Review the latest update."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       status_admits_anybody: "%{status} now lets anybody move cards in."
@@ -224,6 +231,16 @@ en:
   # every value is the name as it was when the edit was made.
   workflow_events:
     rename_workflow: "renamed the workflow from %{from} to %{to}"
+    link_copy: "linked a copy of %{source} from %{organisation}"
+    detach: "detached it from %{source}"
+    accept_update:
+      zero: "accepted version %{version} of %{source}"
+      one: "accepted version %{version} of %{source}, moving its card"
+      other: "accepted version %{version} of %{source}, moving its %{count} cards"
+    set_sharing:
+      private: "made it private"
+      organisations: "shared it with its members' organisations"
+      public: "made it public"
     archive_workflow:
       zero: "archived the workflow"
       one: "archived the workflow and moved its card to %{replacement}"

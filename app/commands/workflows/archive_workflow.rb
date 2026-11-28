@@ -8,6 +8,10 @@ module Workflows
   class ArchiveWorkflow < Command
     prop :replacement_id, _Nilable(String), default: nil
 
+    # A linked copy is the organisation's own to stop using.
+    def self.allowed_on_linked_copy? = true
+    def self.changes_definition? = false
+
     def self.plan(workflow:, replacement:)
       Workflow::Switch.new(cards: cards(workflow), from: workflow, to: replacement)
     end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_215925) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -92,11 +92,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
 
   create_table "organisations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "creator_id", null: false
+    t.uuid "creator_id"
     t.string "name"
     t.datetime "updated_at", null: false
     t.boolean "personal", default: false, null: false
     t.boolean "members_manage_workflows", default: false, null: false
+    t.boolean "codaset", default: false, null: false
+    t.index ["codaset"], name: "index_organisations_on_codaset", unique: true, where: "codaset"
     t.index ["creator_id"], name: "index_organisations_on_creator_id"
     t.index ["creator_id"], name: "index_organisations_on_one_personal_per_creator", unique: true, where: "personal"
   end
@@ -109,6 +111,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "source_id"
     t.index ["workflow_id"], name: "index_outcomes_on_workflow_id"
   end
 
@@ -147,6 +150,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "source_id"
     t.index ["workflow_id"], name: "index_roles_on_workflow_id"
   end
 
@@ -176,6 +180,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.integer "position", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "source_id"
     t.index ["workflow_id"], name: "index_stages_on_workflow_id"
   end
 
@@ -203,6 +208,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.boolean "requires_assignee", default: false, null: false
     t.integer "card_limit"
     t.boolean "card_limit_blocks", default: false, null: false
+    t.uuid "source_id"
+    t.boolean "own_colour", default: false, null: false
     t.index ["closes_with_outcome_id"], name: "index_statuses_on_closes_with_outcome_id"
     t.index ["stage_id"], name: "index_statuses_on_stage_id"
     t.index ["workflow_id"], name: "index_statuses_on_workflow_id"
@@ -235,6 +242,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.string "action", null: false
     t.jsonb "details", default: {}, null: false
     t.datetime "created_at", null: false
+    t.integer "version"
     t.index ["actor_id"], name: "index_workflow_events_on_actor_id"
     t.index ["workflow_id"], name: "index_workflow_events_on_workflow_id"
   end
@@ -247,8 +255,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "movement", default: 0, null: false
+    t.integer "sharing", default: 0, null: false
+    t.integer "version", default: 0, null: false
+    t.integer "source_version"
+    t.string "template_key"
+    t.uuid "source_id"
     t.index ["organisation_id"], name: "index_workflows_on_one_default_per_organisation", unique: true, where: "organisation_default"
     t.index ["organisation_id"], name: "index_workflows_on_organisation_id"
+    t.index ["source_id"], name: "index_workflows_on_source_id"
+    t.index ["template_key"], name: "index_workflows_on_template_key", unique: true, where: "(template_key IS NOT NULL)"
   end
 
   add_foreign_key "allowed_moves", "statuses", column: "from_status_id"
@@ -281,4 +296,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213809) do
   add_foreign_key "workflow_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "workflow_events", "workflows"
   add_foreign_key "workflows", "organisations"
+  add_foreign_key "workflows", "workflows", column: "source_id", on_delete: :nullify
 end

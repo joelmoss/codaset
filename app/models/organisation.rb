@@ -11,7 +11,11 @@ class Organisation < ApplicationRecord
   # have nowhere for a card to live.
   PERSONAL_NAME = 'Personal'
 
-  belongs_to :creator, class_name: 'User', inverse_of: :created_organisations
+  # Codaset's own organisation owns the templates (ADR 0004). Nobody created it, so it alone has
+  # no creator, and nobody is a member of it.
+  CODASET_NAME = 'Codaset'
+
+  belongs_to :creator, class_name: 'User', inverse_of: :created_organisations, optional: true
 
   has_many :organisation_memberships, dependent: :destroy
   has_many :members, through: :organisation_memberships, source: :user
@@ -28,15 +32,26 @@ class Organisation < ApplicationRecord
           class_name: 'Workflow', inverse_of: :organisation, dependent: nil
 
   validates :name, presence: true
+  validates :creator, presence: true, if: -> { !codaset? }
+  validates :starting_template, inclusion: { in: -> { Workflow::Template.keys.map(&:to_s) } },
+                                allow_nil: true
   validate :personal_flag_is_fixed, on: :update
   validate :personal_name_is_fixed, on: :update
   # Every organisation has a workflow from the moment it exists, so a card filed in it always has
-  # somewhere to start. Simple to-do for a personal one and Team kanban otherwise, until the
-  # gallery lets a new organisation choose (ADR 0004).
-  after_create :create_default_workflow!
+  # somewhere to start: a linked copy of a template (ADR 0004). Simple to-do for a personal one;
+  # a new organisation picks one from the gallery as `starting_template`, Team kanban if not.
+  attribute :starting_template, :string
+  after_create :create_default_workflow!, if: -> { !codaset? }
   before_destroy :refuse_to_destroy_personal, prepend: true
 
   def to_s = name
+
+  # Codaset's organisation, made the first time a template is needed.
+  def self.codaset
+    find_by(codaset: true) || create!(name: CODASET_NAME, codaset: true)
+  rescue ActiveRecord::RecordNotUnique
+    find_by!(codaset: true)
+  end
 
   # Is this user one of the organisation's admins (ADR 0004)? In a personal organisation the user
   # is always the admin, so that is derived rather than stored.
@@ -71,8 +86,10 @@ class Organisation < ApplicationRecord
     def membership_of(user) = user && organisation_memberships.find_by(user:)
 
     def create_default_workflow!
-      template = personal? ? :simple_todo : :team_kanban
-      Workflow.create_from_template!(template, organisation: self, organisation_default: true)
+      key = personal? ? :simple_todo : (starting_template.presence || :team_kanban)
+      result = Workflows::LinkCopy.call(workflow: Workflow::Template.fetch(key).workflow,
+                                        organisation: self, actor: nil, organisation_default: true)
+      raise ActiveRecord::RecordNotSaved.new(result.message, self) if result.refused?
     end
 
     # The flag itself is the lock, so the lock cannot be picked. Without this, `personal: false`

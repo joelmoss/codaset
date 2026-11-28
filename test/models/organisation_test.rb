@@ -6,7 +6,31 @@ class OrganisationTest < ActiveSupport::TestCase
   test 'requires a creator' do
     org = Organisation.new(name: 'Initech')
     assert_not(org.valid?)
-    assert_includes(org.errors[:creator], 'must exist')
+    assert_includes(org.errors[:creator], "can't be blank")
+  end
+
+  test "Codaset's organisation owns the templates, and nobody created it" do
+    template = Workflow::Template.fetch(:hiring).workflow
+
+    assert_predicate template.organisation, :codaset?
+    assert_nil template.organisation.creator
+    assert_predicate template, :sharing_public?
+    assert_empty template.organisation.workflows.where(organisation_default: true)
+  end
+
+  test 'a new organisation starts on a linked copy of the template it picked' do
+    org = Organisation.create!(name: 'Initech', creator: users(:one), starting_template: 'hiring')
+
+    workflow = org.default_workflow
+    assert_equal Workflow::Template.fetch(:hiring).workflow, workflow.source
+    assert_predicate workflow, :linked?
+  end
+
+  test 'a starting template must be one of the templates' do
+    org = Organisation.new(name: 'Initech', creator: users(:one), starting_template: 'nope')
+
+    assert_not org.valid?
+    assert_predicate org.errors[:starting_template], :any?
   end
 
   test 'a new organisation starts on Team kanban as its default workflow' do
@@ -27,6 +51,7 @@ class OrganisationTest < ActiveSupport::TestCase
 
     workflow = user.personal_organisation.default_workflow
     assert_equal 'Simple to-do', workflow.name
+    assert_equal Workflow::Template.fetch(:simple_todo).workflow, workflow.source
     assert_equal ['To do', 'Done'], workflow.statuses.in_board_order.map(&:name)
     assert_equal([['Done', true], ['Dropped', false]],
                  workflow.outcomes.in_order.map { [it.name, it.success] })
