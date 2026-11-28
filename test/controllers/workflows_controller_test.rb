@@ -22,6 +22,13 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'renamed On hold to Parked', page.at_css('[data-history]').text
   end
 
+  test "each form posts its command's parameters by their own names" do
+    get workflow_path(@workflow)
+
+    form = response.parsed_body.at_css('form[data-edit=rename_status]')
+    assert_equal statuses(:acme_triage).id, form.at_css('input[name=status_id]')&.[]('value')
+  end
+
   test 'a restricted workflow shows its allowed moves in the grid and the flow' do
     editorial = workflows(:acme_editorial)
 

@@ -68,7 +68,7 @@ module Views
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'command', value: command)
-          hidden.each { |name, value| input(type: 'hidden', name:, value:) }
+          hidden.each { |name, value| input(type: 'hidden', name: name.to_s, value:) }
           yield
         end
       end
