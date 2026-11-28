@@ -6,9 +6,6 @@ workflow behaves; this file says what the words mean.
 
 ## Workflows
 
-Decided in ADR 0004 and not yet built. These terms replace **Lane** and **Pipeline** below, which
-stay until the code changes.
-
 **Workflow**:
 A named set of statuses a card moves through, with the outcomes it can be closed with. Owned by one
 organisation; a personal workflow is one owned by a user's personal organisation.
@@ -112,70 +109,37 @@ _Avoid_: owner, manager
 
 ## Position
 
-Retiring: under ADR 0004 a card's position is its **Status**. Until then:
+A card's place in the workflow: its **status**, and nothing else. It is stored on the card's most
+recent `transitions` row, never on the card row itself — see `ModelConcerns::Stateful`.
 
-A card's place in the workflow: a **pipeline** plus a **lane**, or **triage**. Nothing else. It is
-stored on the card's most recent `transitions` row as `pipeline_id` + `to_state`, never on the
-card row itself — see `ModelConcerns::Stateful`.
-
-A Position is always whole. There is no such thing as a position with a pipeline and no lane, or a
-lane and no pipeline: `triage` is the one lane that has no pipeline, and it has no pipeline in both
-directions. A card in any other lane always has a pipeline.
-
-Not to be confused with **board position** or a **pipeline's position**, both below. When the word
-"position" appears alone in this codebase it means this one.
-
-## Lane
-
-Retiring: replaced by **Status** and **Category** (ADR 0004). Until then:
-
-One of five fixed states a card can be in: `triage`, `todo`, `doing`, `done`, `paused`. Not
-customisable, so `doing` means the same thing in every project. Four of them (`todo`, `doing`,
-`paused`, `done`) render as board columns; `triage` has its own tab, because a triage card is by
-definition not in the pipeline the board is showing.
-
-## Pipeline
-
-Retiring: the grouping idea becomes **Stage** (ADR 0004). Until then:
-
-A named stage a project owns, ordered within that project. Pipelines are rows, not code, so each
-project shapes its own sequence. Half of a [Position](#position).
+A position is always whole, because a card is in exactly one status. Not to be confused with
+**board position**, below. When the word "position" appears alone in this codebase it means this
+one.
 
 ## Triage
 
-Changing: under ADR 0004 triage is an ordinary status in the Triage category. Until then:
-
-The absence of a pipeline, expressed as a lane. A card is in triage when it has no transition row
-at all (it has never moved) or when its most recent transition names no pipeline. Both shapes mean
-the same thing, which is why querying for triage cards is an anti-join rather than an ordinary one.
+An ordinary status in the Triage category, where a card waits to be looked at. Triage is a category
+rather than the absence of a status, so the Triage tab lists every card in any Triage status,
+whatever workflow it is on.
 
 ## Board position
 
-A card's *ordinal within its lane* — the `cards.board_position` integer that decides what order
-cards stack in a board column. Unrelated to [Position](#position) despite the name, and written to
-the card row rather than to a transition.
-
-## Pipeline position
-
-Retiring with **Pipeline**. Until then:
-
-A pipeline's *ordinal within its project* — the `pipelines.position` integer that decides the order
-pipelines appear in. Also unrelated to [Position](#position).
+A card's *ordinal within its status* — the `cards.board_position` integer that decides what order
+cards stack in a board column, shared by every board that shows the status. Unrelated to
+[Position](#position) despite the name, and written to the card row rather than to a transition.
 
 ## Transition
 
-One row recording a move: the lane moved to, the pipeline moved into, when, and by whom. The row
-flagged `most_recent: true` defines where a card is now. Rows are appended, never updated, so the
-table is the audit trail. Superseded rows are marked `most_recent: NULL` rather than `false` —
-which matters when writing queries, because `where(most_recent: true)` silently excludes cards that
-have never transitioned at all.
+One row recording a move: the status moved to, when, and by whom. Every card records one when it is
+created. The row flagged `most_recent: true` defines where a card is now. Rows are appended, never
+updated, so the table is the audit trail. Superseded rows are marked `most_recent: NULL` rather than
+`false`, which matters when writing queries.
 
 ## Closing
 
-Finishing a card. Orthogonal to [Position](#position): a closed card keeps its pipeline and lane,
-and reopening restores them exactly. Under ADR 0004 a closed card keeps its status, and the reason
-it was closed is an **Outcome**. Nothing in the workflow is terminal — closing is what says a
-card is done, not reaching a particular lane.
+Finishing a card. Orthogonal to [Position](#position): a closed card keeps its status, the reason
+it was closed is an **Outcome**, and reopening restores it exactly. Nothing in the workflow is
+terminal — closing is what says a card is done, not reaching a particular status.
 
 ## Signal
 

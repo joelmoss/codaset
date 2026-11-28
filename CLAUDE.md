@@ -92,7 +92,7 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
 * **Every user owns an organisation** — `User` creates a `personal` `Organisation` and its
   membership on create, so there is no such thing as a user with no organisation, and no such
   thing as a card without one (`cards.organisation_id` is `NOT NULL`). A personal organisation
-  takes projects, pipelines and a board like any other; what it cannot do is be renamed, be
+  takes projects, workflows and a board like any other; what it cannot do is be renamed, be
   destroyed, or have its `personal` flag changed. A card's organisation is fixed at creation —
   cards move between the projects of their own organisation, never between organisations.
 * **Tests** — minitest + maxitest, parallelized at the worker count. `with_model` for throwaway
@@ -122,17 +122,25 @@ its own `after_create`, without the lock that would reload it mid-save.
 
 ### Card workflow
 
-ADR 0004 and the Workflows section of `CONTEXT.md` (`WORKFLOW.md` is rewritten later). A card's
-position is one **status** of a **workflow** owned by its organisation, stored as the status id in
+See `WORKFLOW.md` for behaviour, `CONTEXT.md` for the words, and ADR 0004 for why. A card's position
+is one **status** of a **workflow** owned by its organisation, stored as the status id in
 `transitions.to_state`; every card records its starting status when created. Each status has one of
-five fixed **categories** (`triage`, `not_started`, `in_progress`, `waiting`, `done`) and may sit
-in a **stage**, which only groups. Movement is free for now. Closing is orthogonal to position: a
-closed card keeps its status and records an **outcome** of its workflow, and reopening changes
-nothing else. Card type gates nothing.
+five fixed **categories** (`triage`, `not_started`, `in_progress`, `waiting`, `done`) and may sit in
+a **stage**, which only groups. Closing is orthogonal to position: a closed card keeps its status
+and records an **outcome** of its workflow, and reopening changes nothing else. Card type gates
+nothing.
 
-A project uses one workflow for now (`default_workflow`); a card with no project starts on its
-organisation's default. The board shows that workflow's statuses, one column each. Statuses,
-outcomes and workflows are archived, never destroyed, because history references them.
+A project uses one or more workflows and a card is on exactly one of them; a card with no project
+is on one of its organisation's. A board shows one workflow; the project Overview shows its open
+cards in five columns, one per category.
+
+**Whether a move is allowed is `Workflow::Rules`' to say, and nothing else decides it.** Restricted
+movement, entry rules (roles, an assignee) and card limits are judged there, on the server, and
+every move, close, reopen, relocation, assignment and undo goes through a command in
+`app/commands/` that asks (ADR 0003). Stateful's own graph only checks "a live status of this
+card's workflow", so never write a position with `state=` or `transition_to!` from a controller.
+Statuses, outcomes, roles and workflows are archived, never destroyed, because history references
+them.
 
 ### CRUD controllers
 
