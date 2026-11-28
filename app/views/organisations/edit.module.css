@@ -108,9 +108,9 @@
   font-size: 0.75rem;
 }
 
-.member_form {
-  display: inline;
-  margin: 0 0 0 auto;
+/* `.setting form` zeroes every form's margin, so the push to the row's end names the row too. */
+.member > .member_form {
+  margin-left: auto;
 
   & button {
     margin: 0;
