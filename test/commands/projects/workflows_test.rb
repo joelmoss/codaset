@@ -48,6 +48,25 @@ class Projects::WorkflowsTest < ActiveSupport::TestCase
                                             workflow_id: workflows(:acme_editorial).id).reason
   end
 
+  def as_member(command, **)
+    command.call(project: @platform, actor: users(:two), **)
+  end
+
+  test 'only those who manage workflows change a project\'s, until the setting opens it to all' do
+    editorial = workflows(:acme_editorial).id
+    reasons = [as_member(Projects::AddWorkflow, workflow_id: editorial),
+               as_member(Projects::SetDefaultWorkflow, workflow_id: @delivery.id),
+               as_member(Projects::RemoveWorkflow, workflow_id: @delivery.id)].map(&:reason)
+
+    assert_equal %i[not_project_workflow_manager] * 3, reasons
+    assert_equal ['Bug triage', 'Delivery'], names(@platform)
+
+    organisations(:acme).update!(members_manage_workflows: true)
+
+    assert_predicate as_member(Projects::AddWorkflow, workflow_id: editorial), :ok?
+    assert_predicate as_member(Projects::SetDefaultWorkflow, workflow_id: @delivery.id), :ok?
+  end
+
   test 'makes another of its workflows the default, moving nothing' do
     fixing = card(status_named(@triage, 'Fixing'))
 

@@ -48,7 +48,12 @@ module Views
       # The workflows the project uses (ADR 0004): one or more, a default among them. Each change is
       # a command (ProjectWorkflowsController). Stopping using one goes through a preview of where
       # its cards land, which is also how a project switches its only workflow for another.
+      #
+      # Only someone who manages the organisation's workflows may change them, so the list sits in
+      # a fieldset disabled for anybody else, as the workflow editor does, with a notice saying
+      # why, and offers them none of the controls. The commands refuse them regardless.
       def render_workflows
+        manageable = @organisation.manages_workflows?(Current.user)
         used = @project.workflows.active.order(:name).to_a
         others = Workflow.active.where(organisation_id: @project.organisation_id)
                          .where.not(id: used.map(&:id)).order(:name).to_a
@@ -58,24 +63,35 @@ module Views
           p(class: :@hint) do
             'Cards in this project are each on one of these. New cards start on the default.'
           end
-          ul(class: :@workflow_list) { used.each { render_used(it, last: used.one?) } }
-          render_add(others) if others.any?
+          if !manageable
+            p(class: :@read_only, data: { read_only: true }) do
+              I18n.t('projects.workflows_read_only')
+            end
+          end
+          fieldset(class: :@editable, disabled: !manageable) do
+            ul(class: :@workflow_list) do
+              used.each { render_used(it, last: used.one?, manageable:) }
+            end
+            render_add(others) if manageable && others.any?
+          end
         end
       end
 
-      def render_used(workflow, last:)
+      def render_used(workflow, last:, manageable:)
         li(class: :@workflow_row) do
           a(href: cards_path(project_id: @project.id, workflow_id: workflow.id),
             class: :@workflow_name) { workflow.name }
           if workflow.id == @project.default_workflow_id
             span(class: :@default_tag) { 'Default' }
-          else
+          elsif manageable
             command_button(default_organisation_project_workflow_path(@organisation, @project,
                                                                       workflow),
                            'Make default')
           end
-          a(href: removal_organisation_project_workflow_path(@organisation, @project, workflow),
-            class: :@remove) { last ? 'Switch to another…' : 'Stop using…' }
+          if manageable
+            a(href: removal_organisation_project_workflow_path(@organisation, @project, workflow),
+              class: :@remove) { last ? 'Switch to another…' : 'Stop using…' }
+          end
         end
       end
 

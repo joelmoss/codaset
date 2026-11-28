@@ -2,7 +2,9 @@
 
 # Every change to which workflows a project uses (ADR 0004). Each one, in its transaction:
 #
-# - refuses an actor outside the project's organisation;
+# - refuses an actor outside the project's organisation, and one inside it who does not manage its
+#   workflows (Organisation#manages_workflows?): an admin, or every member once the organisation
+#   opens it to them. A nil actor is Codaset itself, as in Workflows::Command;
 # - locks the project, so two people changing its workflows take turns;
 # - signals the project's stream and its organisation's board stream, because the boards, the
 #   switcher and the Overview all render from the project's workflows — and a ProjectWorkflow row
@@ -16,6 +18,7 @@ module Projects
 
       def run
         refuse!(:not_visible) if @actor&.organisation_ids&.exclude?(@project.organisation_id)
+        refuse!(:not_project_workflow_manager) if !manageable?
 
         @project.lock!
         value = perform
@@ -23,6 +26,8 @@ module Projects
         @project.workflows.each { Sync::Buffer.add(it, operation: :update) }
         value
       end
+
+      def manageable? = @actor.nil? || @project.organisation.manages_workflows?(@actor)
 
       # A live workflow of the project's organisation.
       def find_workflow(id)

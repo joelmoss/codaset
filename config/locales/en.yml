@@ -155,6 +155,9 @@ en:
     new_outcome: "New outcome"
     read_only: "Only an admin of this organisation can change this workflow and who holds its roles."
 
+  projects:
+    workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
+
   commands:
     removed_status: "a removed status"
     refused:
@@ -202,6 +205,7 @@ en:
       holder_not_a_member: "Only members of this organisation can hold its roles."
       not_admin: "Only an admin of this organisation can change that."
       not_workflow_manager: "Only an admin of this organisation can change its workflows."
+      not_project_workflow_manager: "Only an admin of this organisation can change which workflows its projects use."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       status_admits_anybody: "%{status} now lets anybody move cards in."

@@ -200,6 +200,33 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert @platform.reload.uses?(workflows(:acme_editorial))
   end
 
+  test 'project settings show its workflows read-only, with why, to a member who is not an admin' do
+    sign_in_as(users(:two))
+    get edit_organisation_project_path(@org, @platform)
+
+    section = response.parsed_body.at_css('section[aria-labelledby=project-workflows]')
+    assert section.at_css('fieldset[disabled]')
+    assert_equal I18n.t('projects.workflows_read_only'), section.at_css('[data-read-only]').text
+    assert_match(/Bug triage.*Default/m, section.text)
+    assert_empty section.css('form, a[href*=removal]')
+
+    get removal_organisation_project_workflow_path(@org, @platform, @delivery)
+    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
+
+    patch default_organisation_project_workflow_path(@org, @platform, @delivery)
+    assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
+  end
+
+  test 'an admin gets working controls for the project workflows' do
+    get edit_organisation_project_path(@org, @platform)
+
+    section = response.parsed_body.at_css('section[aria-labelledby=project-workflows]')
+    assert_nil section.at_css('fieldset[disabled]')
+    assert_nil section.at_css('[data-read-only]')
+    assert section.at_css('a[href*=removal]')
+  end
+
   test 'makes another workflow the default' do
     patch default_organisation_project_workflow_path(@org, @platform, @delivery)
 

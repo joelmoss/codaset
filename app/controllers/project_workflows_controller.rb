@@ -6,6 +6,7 @@
 # Every answer goes back to the project's settings, with a notice or the refusal.
 class ProjectWorkflowsController < ApplicationController
   before_action :set_project
+  before_action :refuse_unless_manager, only: :removal
 
   def create
     result = Projects::AddWorkflow.call(project: @project, actor: Current.user,
@@ -46,6 +47,15 @@ class ProjectWorkflowsController < ApplicationController
     def set_project
       @organisation = Current.user.organisations.find(params[:organisation_id])
       @project = @organisation.projects.find(params[:project_id])
+    end
+
+    # The preview is of a change only someone who manages the organisation's workflows can make,
+    # so anyone else goes back to the project's settings with the reason the command would give.
+    def refuse_unless_manager
+      return if @organisation.manages_workflows?(Current.user)
+
+      redirect_to edit_organisation_project_path(@organisation, @project),
+                  alert: t('commands.refused.not_project_workflow_manager')
     end
 
     def respond_to_command(result)
