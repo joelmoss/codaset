@@ -16,6 +16,8 @@ class WorkflowsController < ApplicationController
 
   def index
     @workflows = workflows.active.includes(:organisation).order(:name)
+    @managed = @workflows.map(&:organisation).uniq
+                         .select { it.manages_workflows?(Current.user) }.to_set(&:id)
   end
 
   def show

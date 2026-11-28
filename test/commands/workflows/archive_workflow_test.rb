@@ -17,8 +17,10 @@ class Workflows::ArchiveWorkflowTest < ActiveSupport::TestCase
                  starting_workflow_id: status.workflow_id)
   end
 
+  # As the workflow's organisation's creator, who is its admin.
   def archive(workflow, replacement = nil)
-    Workflows::ArchiveWorkflow.call(workflow:, actor: users(:one), replacement_id: replacement&.id)
+    Workflows::ArchiveWorkflow.call(workflow:, actor: workflow.organisation.creator,
+                                    replacement_id: replacement&.id)
   end
 
   test 'moves every card on it, in every project and none, then archives it' do

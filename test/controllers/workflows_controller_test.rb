@@ -91,6 +91,21 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t('workflows.read_only'), page.at_css('[data-read-only]').text
   end
 
+  test 'the list offers archiving only for workflows you manage, and the preview refuses others' do
+    sign_in_as(users(:two))
+    get workflows_path
+
+    archive = new_workflow_archive_path(@workflow)
+    assert_empty response.parsed_body.css("a[href='#{archive}']")
+    assert response.parsed_body.at_css("a[href='#{new_workflow_archive_path(
+      workflows(:globex_kanban)
+    )}']")
+
+    get archive
+    assert_redirected_to workflow_path(@workflow)
+    assert_equal I18n.t('commands.refused.not_workflow_manager'), flash[:alert]
+  end
+
   test 'a free workflow shows no grid' do
     get workflow_path(@workflow)
 

@@ -7,6 +7,12 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:one))
   end
 
+  test 'whoever creates an organisation is its admin' do
+    post organisations_path, params: { organisation: { name: 'Initech' } }
+
+    assert Organisation.find_by!(name: 'Initech').admin?(users(:one))
+  end
+
   test 'edit renders for a member of the organisation' do
     get edit_organisation_path(organisations(:acme))
 

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 # Archiving a workflow (ADR 0004): `new` previews where every card on it lands on the replacement
-# picked, and `create` runs Workflows::ArchiveWorkflow with that replacement. Any member of the
-# workflow's organisation may, like every other workflow edit until admins arrive (#88).
+# picked, and `create` runs Workflows::ArchiveWorkflow with that replacement. Only someone who
+# manages the organisation's workflows may: the command refuses anyone else, and `new` sends them
+# back to the workflow rather than preview a change they cannot make.
 class WorkflowArchivesController < ApplicationController
   before_action :set_workflow
+  before_action :refuse_unless_manager, only: :new
 
   def new
     @replacements = Workflow.active.where(organisation_id: @workflow.organisation_id)
@@ -31,6 +33,12 @@ class WorkflowArchivesController < ApplicationController
   end
 
   private
+
+    def refuse_unless_manager
+      return if @workflow.organisation.manages_workflows?(Current.user)
+
+      redirect_to workflow_path(@workflow), alert: t('commands.refused.not_workflow_manager')
+    end
 
     def set_workflow
       @workflow = Workflow.active.where(organisation_id: Current.user.organisation_ids)
