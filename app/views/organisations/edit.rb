@@ -28,6 +28,7 @@ module Views
           end
         end
 
+        render_members if !@organisation.personal?
         render_workflow_setting
 
         section(class: :@danger) do
@@ -44,6 +45,66 @@ module Views
     end
 
     private
+
+      # Everyone in the organisation, and which of them are its admins (ADR 0004). An admin may
+      # make any member an admin or stop them being one (Organisations::SetAdmin); everyone else
+      # sees the list as it stands. A personal organisation has nobody else, so it shows none.
+      #
+      # The organisation must keep one admin, so the only admin's own button is disabled with why,
+      # rather than offered and refused.
+      def render_members
+        memberships = @organisation.organisation_memberships.includes(:user)
+                                   .order('users.email_address').references(:user).to_a
+        admin = @organisation.admin?(Current.user)
+        only_admin = memberships.one?(&:admin?)
+
+        section(id: 'members', class: :@setting, aria: { labelledby: 'members-title' }) do
+          h2(id: 'members-title') { 'Members' }
+          p do
+            <<~TEXT.squish
+              Admins manage this organisation's workflows and who holds their roles, and choose
+              who else is an admin.
+            TEXT
+          end
+          ul(class: :@members) do
+            memberships.each do |membership|
+              render_member(membership, admin:, last: only_admin && membership.admin?)
+            end
+          end
+        end
+      end
+
+      def render_member(membership, admin:, last:)
+        user = membership.user
+        you = user == Current.user
+        li(class: :@member, data: { member: user.id }) do
+          span(class: :@member_name) do
+            plain user.email_address
+            span(class: :@you) { ' (you)' } if you
+          end
+          span(class: :@admin_tag) { 'Admin' } if membership.admin?
+          render_admin_button(membership, last:) if admin
+        end
+      end
+
+      def render_admin_button(membership, last:)
+        hint = "member-#{membership.user_id}-hint"
+        form(action: organisation_member_path(@organisation, membership.user_id), method: 'post',
+             class: :@member_form) do
+          input(type: 'hidden', name: '_method', value: 'patch')
+          input(type: 'hidden', name: 'authenticity_token',
+                value: view_context.form_authenticity_token)
+          input(type: 'hidden', name: 'admin', value: membership.admin? ? '0' : '1')
+          button(type: 'submit', data: { variant: 'quiet' }, disabled: last,
+                 aria: { describedby: last ? hint : nil }) do
+            membership.admin? ? 'Remove admin' : 'Make admin'
+          end
+        end
+        return if !last
+
+        # Only an admin sees the buttons, so the only admin's row is always the viewer's own.
+        p(id: hint, class: :@member_hint) { I18n.t('commands.refused.last_admin') }
+      end
 
       # Who manages the organisation's workflows: its admins, or every member. Only an admin may
       # change it, so anybody else sees it as it stands, switched off.

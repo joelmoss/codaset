@@ -59,6 +59,8 @@ Rails.application.routes.draw do
       end
       # Whether every member may manage the organisation's workflows. A command, like every write.
       resource :workflow_setting, only: :update, controller: 'organisation_workflow_settings'
+      # Making a member an admin, or not (Organisations::SetAdmin). `:id` is the member's user id.
+      resources :members, only: :update, controller: 'organisation_members'
     end
 
     # Status and closure change only through commands (ADR 0003), each its own endpoint.
