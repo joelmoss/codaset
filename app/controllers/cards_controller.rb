@@ -32,7 +32,7 @@ class CardsController < ApplicationController
   # Moves the card to a status (Card::Move), from the board's drop or the card page's Advance,
   # Pause and Resume. The board sends a destination anchor too.
   def move
-    result = Card::Move.call(card: @resource, to: params[:status_id], actor: Current.user,
+    result = Card::Move.call(card: @resource, to: params[:status_id].to_s, actor: Current.user,
                              before: params[:before_card_id], after: params[:after_card_id])
     respond_to_command(result) { t('flash.cards.moved', status: @resource.reload.status_label) }
   end

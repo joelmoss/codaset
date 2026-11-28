@@ -153,8 +153,7 @@ module Components
         args = { status: status.name, limit: status.card_limit }
         { total: column.total, card_limit: status.card_limit,
           limit_blocks: status.card_limit_blocks ? 'true' : nil,
-          limit_reason: I18n.t('commands.refused.limit_reached', **args),
-          limit_warning: I18n.t('commands.warnings.over_limit', **args) }
+          limit_reason: I18n.t('commands.refused.limit_reached', **args) }
       end
 
       def over_limit?(column)

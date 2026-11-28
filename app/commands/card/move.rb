@@ -29,8 +29,13 @@ class Card::Move < Card::Command
     adopt(rules.check(@card, to_id)) if destination.nil?
 
     destination.lock!('FOR NO KEY UPDATE')
+    refuse!(:status_missing) if destination.archived?
     @card.lock!
     write(destination, rules, before:, after:)
+  rescue ModelConcerns::Stateful::InvalidTransition
+    # The card's project changed under it between reading the destination and the graph check
+    # under the card lock. Somebody got there first; nothing is broken.
+    refuse!(:status_missing)
   end
 
   private

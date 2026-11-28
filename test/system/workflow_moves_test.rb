@@ -132,11 +132,12 @@ class WorkflowMovesTest < ApplicationSystemTestCase
     reviewed = story('Late change', 'Legal review')
     open_board(page, ada)
 
-    # Sever the socket, so the page keeps the moves it rendered while Ada loses the role.
+    # Sever the socket, so the page keeps the moves it rendered while Ada loses the role — through a
+    # bare DELETE, which signals nothing, so the page cannot learn of it even if it reconnects.
     page.execute_script(<<~JS)
       globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket.close()
     JS
-    @ada_legal.destroy!
+    RoleHolder.where(id: @ada_legal.id).delete_all
 
     drag(page, reviewed, to: 'Scheduled')
 

@@ -231,7 +231,7 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
 
   # The client derives the limit from the column's true total, which a truncated column does not
   # show, and says what the server would say.
-  test 'a limited column carries its limit, its total and both of its sentences' do
+  test 'a limited column carries its limit, its total and the server sentence' do
     @doing.update!(card_limit: 3, card_limit_blocks: true)
 
     html = render_module(board(column(@doing, total: 4)))

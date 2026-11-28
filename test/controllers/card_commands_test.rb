@@ -35,6 +35,13 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     assert_equal editing, @card.reload.status
   end
 
+  test 'a board move naming no status is refused, not an error' do
+    patch move_card_path(@card), headers: SYNC
+
+    assert_response :unprocessable_content
+    assert_equal I18n.t('commands.refused.status_missing'), response.body
+  end
+
   test 'a refused board move answers 422 with the reason, and writes nothing' do
     patch move_card_path(@card), params: { status_id: statuses(:editorial_scheduled).id },
                                  headers: SYNC

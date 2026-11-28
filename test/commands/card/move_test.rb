@@ -116,6 +116,26 @@ class Card::MoveTest < ActiveSupport::TestCase
     assert_equal users(:two), moving.closed_by
   end
 
+  # Somebody archives the destination, or moves the card's project, between the command reading
+  # the status and Stateful's graph check under the card lock. Nothing is broken, so it is a
+  # refusal rather than an exception — and the board answers 422, not 500.
+  test 'a destination that stops being reachable mid-move is refused, not raised' do
+    raiser = Module.new do
+      def transition_to!(...) = raise(ModelConcerns::Stateful::InvalidTransition, 'too late')
+    end
+    Card.prepend(raiser)
+    moving = card
+
+    begin
+      result = move(moving, doing)
+    ensure
+      raiser.module_eval { remove_method :transition_to! }
+    end
+
+    assert_equal :status_missing, result.reason
+    assert_equal todo, moving.reload.status
+  end
+
   test 'a card the actor cannot see is refused' do
     stranger = User.create!(email_address: 'stranger@example.com')
 
