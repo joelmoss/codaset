@@ -50,4 +50,24 @@ class Workflows::CommandTest < ActiveSupport::TestCase
 
     assert_not_nil Sync::Stream.head([stream])[stream]
   end
+
+  test 'a member who is not an admin is refused, and nothing changes or is recorded' do
+    result = nil
+    assert_no_difference -> { WorkflowEvent.count } do
+      result = Workflows::RenameWorkflow.call(workflow: @workflow, actor: users(:two),
+                                              name: 'Delivery')
+    end
+
+    assert_equal :not_workflow_manager, result.reason
+    assert_equal 'Staged delivery', @workflow.reload.name
+  end
+
+  test 'the organisation setting lets every member edit its workflows' do
+    organisations(:acme).update!(members_manage_workflows: true)
+
+    result = Workflows::RenameWorkflow.call(workflow: @workflow, actor: users(:two),
+                                            name: 'Delivery')
+
+    assert_predicate result, :ok?
+  end
 end

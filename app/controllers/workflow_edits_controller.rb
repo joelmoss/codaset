@@ -8,7 +8,9 @@
 # `{ ok, message, warnings }`: it then refetches its own render, so the page morphs rather than
 # reloads.
 #
-# Any member of the workflow's organisation may edit it until admins arrive (#88).
+# Any member of the workflow's organisation may reach this; whether they may edit is the command's
+# call (Workflows::Command refuses anyone who does not manage the organisation's workflows), so the
+# API, MCP server and CLI get the same answer.
 class WorkflowEditsController < ApplicationController
   # The commands the editor may run, each with its parameters and their types. Strings unless
   # named otherwise; a blank optional id arrives as nil.
@@ -47,11 +49,13 @@ class WorkflowEditsController < ApplicationController
     'set_status_roles' => [Workflows::SetStatusRoles, { status_id: :string, role_ids: :ids }],
     'add_role' => [Workflows::AddRole, { name: :string }],
     'rename_role' => [Workflows::RenameRole, { role_id: :string, name: :string }],
-    'remove_role' => [Workflows::RemoveRole, { role_id: :string }]
+    'remove_role' => [Workflows::RemoveRole, { role_id: :string }],
+    'set_role_holder' => [Workflows::SetRoleHolder,
+                          { role_id: :string, user_id: :string, held: :boolean }]
   }.freeze
 
   MOVEMENT_COMMANDS = %w[set_movement set_allowed_move set_move_preset].freeze
-  ROLE_COMMANDS = %w[add_role rename_role remove_role].freeze
+  ROLE_COMMANDS = %w[add_role rename_role remove_role set_role_holder].freeze
 
   def create
     workflow = Workflow.where(organisation_id: Current.user.organisation_ids)

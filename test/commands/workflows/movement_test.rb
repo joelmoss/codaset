@@ -10,8 +10,11 @@ class Workflows::MovementTest < ActiveSupport::TestCase
     @globex = workflows(:globex_kanban)
   end
 
+  # Each organisation's creator, who is its admin.
+  def admin_of(workflow) = workflow.organisation.creator
+
   def run_command(klass, workflow, **)
-    klass.call(workflow:, actor: @actor, **).tap do |result|
+    klass.call(workflow:, actor: admin_of(workflow), **).tap do |result|
       assert_predicate result, :ok?, -> { "#{klass} refused: #{result.message}" }
     end
   end
@@ -42,7 +45,8 @@ class Workflows::MovementTest < ActiveSupport::TestCase
   end
 
   test 'a movement that is neither free nor restricted is refused' do
-    result = Workflows::SetMovement.call(workflow: @globex, actor: @actor, movement: 'chaotic')
+    result = Workflows::SetMovement.call(workflow: @globex, actor: admin_of(@globex),
+                                         movement: 'chaotic')
 
     assert_equal :movement_invalid, result.reason
   end
@@ -99,7 +103,8 @@ class Workflows::MovementTest < ActiveSupport::TestCase
   end
 
   test 'an unknown preset is refused' do
-    result = Workflows::SetMovePreset.call(workflow: @globex, actor: @actor, preset: 'random')
+    result = Workflows::SetMovePreset.call(workflow: @globex, actor: admin_of(@globex),
+                                           preset: 'random')
 
     assert_equal :preset_invalid, result.reason
   end

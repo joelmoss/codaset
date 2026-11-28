@@ -33,6 +33,28 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'Choose where its cards go.', response.parsed_body['message']
   end
 
+  test "a member who doesn't manage the organisation's workflows is refused" do
+    sign_in_as(users(:two))
+
+    post workflow_edits_path(@workflow),
+         params: { command: 'rename_status', status_id: @status.id, name: 'Building' },
+         headers: { 'Accept' => 'application/json' }
+
+    assert_response :unprocessable_content
+    assert_equal I18n.t('commands.refused.not_workflow_manager'),
+                 response.parsed_body['message']
+  end
+
+  test 'an admin gives a role to a member, back on the roles panel' do
+    post workflow_edits_path(workflows(:acme_editorial)),
+         params: { command: 'set_role_holder', role_id: roles(:editorial_legal).id,
+                   user_id: users(:two).id, held: '1' }
+
+    assert_redirected_to workflow_path(workflows(:acme_editorial), anchor: 'roles')
+    assert_includes roles(:editorial_legal).role_holders.map(&:organisation_membership),
+                    organisation_memberships(:two_acme)
+  end
+
   test 'warnings come back with an accepted edit' do
     Card.create!(title: 'Busy', type: :bug, creator: users(:one),
                  organisation: organisations(:acme), state: @status.id)
