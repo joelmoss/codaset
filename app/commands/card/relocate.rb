@@ -20,14 +20,20 @@
 # An arrival from another workflow is written with Card#arrive!, because Stateful's graph only
 # knows the card's current workflow; the rules above are what a person's move answers to. It is
 # still a person's move, so a status that closes the cards arriving in it closes this one.
+#
+# The project and status may be given as records or as ids, so a caller holding only what a person
+# submitted (a form, the API) gets the same refusals: an id that is named but is not there is
+# `project_missing` or `status_missing`, never "no project" or "keep its status" — that would
+# quietly detach the card from its project. A blank id is none.
 class Card::Relocate < Card::Command
-  prop :project, _Nilable(::Project)
-  prop :status, _Nilable(::Status), default: nil
+  prop :project, _Nilable(_Union(::Project, String))
+  prop :status, _Nilable(_Union(::Status, String)), default: nil
   # Recorded on the transition beside the actor — Card::Undo names the relocation it undoes.
   prop :metadata, Hash, default: -> { {} }
 
   def perform
-    refuse!(:project_missing) if @project && @project.organisation_id != @card.organisation_id
+    @project = find_project
+    @status = find_status
 
     @card.lock!
     workflows = @project ? @project.workflows.active : @card.organisation.workflows.active
@@ -46,6 +52,21 @@ class Card::Relocate < Card::Command
   end
 
   private
+
+    def find_project
+      return nil if @project.blank?
+
+      project = @project.is_a?(String) ? ::Project.find_by(id: @project) : @project
+      refuse!(:project_missing) if project.nil? || project.organisation_id != @card.organisation_id
+      project
+    end
+
+    def find_status
+      return @status if !@status.is_a?(String)
+      return nil if @status.blank?
+
+      ::Status.active.find_by(id: @status) || refuse!(:status_missing)
+    end
 
     # Only the project changes, if it does — an arrival in the destination project at the card's
     # own status.

@@ -67,27 +67,17 @@ class CardsController < ApplicationController
   # Moves the card to another project or workflow (Card::Relocate), after the relocation page
   # showed where it lands, and offers to put it back where it was (Card::Undo).
   def relocate
-    project = params[:project_id].presence &&
-              Project.find_by(id: params[:project_id], organisation_id: @resource.organisation_id)
-    status = params[:status_id].presence && Status.active.find_by(id: params[:status_id])
-    # A project or status that was named but is not there is a refusal, never "no project" or
-    # "keep its status" — that would quietly detach the card from its project.
     from = { project_id: @resource.project_id, status_id: @resource.current_state }
     was_closed = @resource.closed?
-    result = if params[:project_id].present? && project.nil?
-               ApplicationCommand::Result.new(reason: :project_missing, interpolations: {},
-                                              warnings: [], value: nil)
-             elsif params[:status_id].present? && status.nil?
-               ApplicationCommand::Result.new(reason: :status_missing, interpolations: {},
-                                              warnings: [], value: nil)
-             else
-               Card::Relocate.call(card: @resource, actor: Current.user, project:, status:)
-             end
+    result = Card::Relocate.call(card: @resource, actor: Current.user,
+                                 project: params[:project_id].to_s,
+                                 status: params[:status_id].to_s)
     if result.ok?
       @resource.reload
       message = [t('flash.cards.relocated', status: @resource.status_label),
                  *result.warning_messages].join(' ')
-      flash[:undo] = { action: 'relocate', **from, message:, moved_project_id: project&.id,
+      flash[:undo] = { action: 'relocate', **from, message:,
+                       moved_project_id: @resource.project_id,
                        transition_id: @resource.current_transition.id,
                        reopen: !was_closed && @resource.closed? }.stringify_keys
       redirect_to card_path(@resource), status: :see_other

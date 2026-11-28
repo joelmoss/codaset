@@ -145,4 +145,34 @@ class Card::RelocateTest < ActiveSupport::TestCase
     assert_predicate result, :ok?
     assert_equal [:over_limit], result.warnings.map(&:first)
   end
+
+  # Callers with ids rather than records — a form, later the API — get the same refusals: a
+  # project or status named but not there is never read as "no project" or "keep its status".
+  test 'a project id that is not there is refused, never read as no project' do
+    card = card()
+
+    assert_equal :project_missing, relocate(card, project: SecureRandom.uuid).reason
+    assert_equal @platform, card.reload.project
+  end
+
+  test 'a status id that is not there is refused, never read as keep its status' do
+    assert_equal :status_missing,
+                 relocate(card, project: @platform.id, status: SecureRandom.uuid).reason
+  end
+
+  test 'takes the project and status by id' do
+    card = card()
+
+    result = relocate(card, project: @platform.id, status: status_named(@delivery, 'Shipped').id)
+
+    assert_predicate result, :ok?
+    assert_equal 'Shipped', card.reload.status.name
+  end
+
+  test 'a blank project id means no project' do
+    card = card(project: nil)
+
+    assert_predicate relocate(card, project: '', status: statuses(:editorial_pitches).id), :ok?
+    assert_nil card.reload.project
+  end
 end
