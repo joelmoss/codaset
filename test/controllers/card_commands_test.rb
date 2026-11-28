@@ -107,6 +107,18 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     assert_not_predicate @card, :closed?
   end
 
+  test 'the board renders on each card the moves its viewer may not make' do
+    @card.update!(state: statuses(:editorial_legal_review).id)
+
+    get cards_path(project_id: @project.id)
+
+    reasons = JSON.parse(css_select('kanban-board').first['data-reasons'])
+    refused = JSON.parse(css_select("#card-#{@card.id}").first['data-refused'])
+    scheduled = refused.fetch(statuses(:editorial_scheduled).id)
+    assert_equal I18n.t('commands.messages.role_required', roles: 'Legal', status: 'Scheduled'),
+                 reasons[scheduled]
+  end
+
   test 'a card the viewer cannot see is not found' do
     personal = Card.create!(title: 'Mine', type: :bug, creator: users(:two))
     sign_in_as(users(:one))

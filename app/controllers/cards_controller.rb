@@ -26,6 +26,7 @@ class CardsController < ApplicationController
     session[:board_project_id] = @project.id
     @workflow = @project.default_workflow
     @kanban_columns = kanban_columns_for(@workflow)
+    @rules = Workflow::Rules.new(@workflow, actor: Current.user)
   end
 
   # Moves the card to a status (Card::Move), from the board's drop or the card page's Advance,

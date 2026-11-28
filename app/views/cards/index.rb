@@ -2,7 +2,7 @@
 
 module Views
   class Cards::Index < Application
-    controller_variable :workflow, :kanban_columns, :project, :projects
+    controller_variable :workflow, :kanban_columns, :rules, :project, :projects
 
     def view_template
       # A refetch asks for the live region alone: no chrome, no nav, no layout (the controller
@@ -42,7 +42,8 @@ module Views
           subscription: { channel: 'Sync::BoardChannel' },
           heads: controller.sync_heads
         ) do
-          render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns)
+          render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns,
+                                               rules: @rules)
         end
       end
   end

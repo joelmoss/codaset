@@ -1,14 +1,26 @@
 # frozen_string_literal: true
 
 # Kanban board for one workflow: one column per status, in board order, grouped under their
-# stages. Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
+# stages. Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id/move.
 #
 # A drag changes the status and order through the move command: a PATCH to `/cards/:id/move`
 # carrying `status_id` (the destination) and a destination anchor. See Card::Move.
 #
-# Movement is free for now, so every column accepts every card and the board carries no rules.
-# Restricted movement and entry rules will render each card's refused statuses into the page, per
-# ADR 0003, and the client will read them from there.
+# ## Rendered moves
+#
+# The rules live only on the server (ADR 0003), so the board renders their answers: each open card
+# carries `data-refused`, the statuses its viewer may not move it to, and the board carries
+# `data-reasons`, the distinct sentences saying why. A card names a reason by its index, because
+# a whole board's refusals mostly say the same few things and the page should not repeat them.
+# Refusals, not permissions: they are the minority on most boards.
+#
+# Card limits are the one rule the client applies itself, because a limit depends on what is in
+# the column at the moment of the drag rather than on the card. Each limited column carries its
+# true total (a column truncated for display still counts everything), its limit, whether the limit
+# blocks, and the sentence the server would answer with. The server checks again either way.
+#
+# Anything that changes these answers — a move, an assignee, a role — signals the board, and the
+# viewer's refetched fragment brings fresh ones.
 #
 # ## Stages
 #
@@ -36,12 +48,18 @@ module Components
 
     prop :workflow, ::Workflow
     prop :columns, _Array(::CardsController::KanbanColumn)
+    # The viewer's rules. Without them (a board rendered for nobody), nothing is refused.
+    prop :rules, _Nilable(::Workflow::Rules)
 
     def view_template
       staged = @columns.any? { it.status.stage_id }
+      @reasons = {}
+      cards = @columns.flat_map { |column| column.cards.map { [it, refusals_for(it)] } }.to_h
 
       kanban_board(id: "kanban-#{@workflow.id}", class: :@base,
-                   data: { workflow_id: @workflow.id, update_url: '/cards', staged: }) do
+                   data: { workflow_id: @workflow.id, update_url: '/cards', staged:,
+                           reasons: @reasons.keys.to_json }) do
+        @refusals = cards
         statuses = @columns.map(&:status)
         @columns.each_with_index do |column, index|
           if staged
@@ -71,7 +89,8 @@ module Components
       def render_column(column)
         status = column.status
 
-        kanban_column(id: "column-#{status.id}", class: :@column, data: { state: status.id },
+        kanban_column(id: "column-#{status.id}", class: :@column,
+                      data: { state: status.id, **limit_data(column) },
                       'on-dragover': 'onDragOver', 'on-drop': 'onDrop') do
           header(class: :@column_header) do
             h3(class: :@column_title) do
@@ -79,7 +98,10 @@ module Components
                    aria: { hidden: true })
               plain status.name
             end
-            span(id: "count-#{status.id}", class: :@count) { count_label_for(column) }
+            over_limit = over_limit?(column) ? 'true' : nil
+            span(id: "count-#{status.id}", class: :@count, data: { over_limit: }) do
+              count_label_for(column)
+            end
           end
 
           # `data-sync-scroll` because the column scrolls its own cards: a morph that rebuilds it
@@ -97,7 +119,7 @@ module Components
           id: "card-#{card.id}",
           class: :@card,
           draggable: 'true',
-          data: { card_id: card.id, card_state: card.current_state },
+          data: { card_id: card.id, card_state: card.current_state, refused: @refusals[card] },
           'on-dragstart': 'onDragStart',
           'on-dragend': 'onDragEnd'
         ) do
@@ -113,7 +135,35 @@ module Components
         end
       end
 
+      # `{ status_id => reason index }` as JSON, or nil when nothing is refused, so an
+      # unconstrained card carries no attribute at all.
+      def refusals_for(card)
+        return if @rules.nil?
+
+        refused = @rules.refusals(card)
+        return if refused.empty?
+
+        refused.transform_values { @reasons[it.to_s] ||= @reasons.size }.to_json
+      end
+
+      def limit_data(column)
+        status = column.status
+        return { total: column.total } if status.card_limit.nil?
+
+        args = { status: status.name, limit: status.card_limit }
+        { total: column.total, card_limit: status.card_limit,
+          limit_blocks: status.card_limit_blocks ? 'true' : nil,
+          limit_reason: I18n.t('commands.messages.limit_reached', **args),
+          limit_warning: I18n.t('commands.messages.over_limit', **args) }
+      end
+
+      def over_limit?(column)
+        column.status.card_limit && column.total > column.status.card_limit
+      end
+
       def count_label_for(column)
+        return "#{column.total} / #{column.status.card_limit}" if column.status.card_limit
+
         if column.total > column.cards.size
           "#{column.cards.size} of #{column.total}"
         else

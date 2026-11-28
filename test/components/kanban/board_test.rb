@@ -194,6 +194,58 @@ class Components::Kanban::BoardTest < ActiveSupport::TestCase
     assert_equal "column_#{digest}_#{suffix}", html.at_css('kanban-column')['class']
   end
 
+  # --- Rendered moves (ADR 0003) -------------------------------------------------------------
+
+  test 'each card carries the statuses its viewer may not move it to, by index into the reasons' do
+    editorial = workflows(:acme_editorial)
+    legal = statuses(:editorial_legal_review)
+    story = card('Story', project: Project.create!(name: 'Mag', organisation: organisations(:acme),
+                                                   default_workflow: editorial),
+                          state: legal.id)
+    rules = Workflow::Rules.new(editorial, actor: users(:two))
+
+    html = render_module(Components::Kanban::Board.new(
+                           workflow: editorial, rules:,
+                           columns: [column(legal, cards: [story])]
+                         ))
+
+    reasons = JSON.parse(html.at_css('kanban-board')['data-reasons'])
+    refused = JSON.parse(html.at_css("#card-#{story.id}")['data-refused'])
+    expected = rules.refusals(story).transform_values(&:to_s)
+    assert_equal expected, refused.transform_values { reasons[it] }.to_h
+    role = I18n.t('commands.messages.role_required', roles: 'Legal', status: 'Scheduled')
+    assert_includes reasons, role
+  end
+
+  test 'a card with nothing refused carries no refusals at all' do
+    rules = Workflow::Rules.new(workflows(:acme_delivery), actor: users(:one))
+    free = card('Free', state: @todo.id)
+
+    html = render_module(Components::Kanban::Board.new(
+                           workflow: workflows(:acme_delivery), rules:,
+                           columns: [column(@todo, cards: [free])]
+                         ))
+
+    assert_nil html.at_css("#card-#{free.id}")['data-refused']
+  end
+
+  # The client derives the limit from the column's true total, which a truncated column does not
+  # show, and says what the server would say.
+  test 'a limited column carries its limit, its total and both of its sentences' do
+    @doing.update!(card_limit: 3, card_limit_blocks: true)
+
+    html = render_module(board(column(@doing, total: 4)))
+    column_el = html.at_css("#column-#{@doing.id}")
+
+    assert_equal '4', column_el['data-total']
+    assert_equal '3', column_el['data-card-limit']
+    assert_equal 'true', column_el['data-limit-blocks']
+    assert_equal I18n.t('commands.messages.limit_reached', status: 'Doing', limit: 3),
+                 column_el['data-limit-reason']
+    assert_equal 'true', html.at_css("#count-#{@doing.id}")['data-over-limit']
+    assert_equal '4 / 3', html.at_css("#count-#{@doing.id}").text
+  end
+
   private
 
     def board(*columns)

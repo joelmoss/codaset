@@ -4,17 +4,17 @@ import '/app/components/kanban/board/ns.js'
 // Column states are status ids on the server; any opaque string stands in for one here.
 const renderBoard = () => {
   document.body.innerHTML = `
-    <kanban-board>
+    <kanban-board data-reasons='["Not from here.","Assign someone first."]'>
       <kanban-column data-state="todo" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>todo</h2><span>1</span></header>
         <div data-target="dropzone">
-          <article data-card-id="A" data-card-state="todo" draggable="true"
+          <article data-card-id="A" data-card-state="todo" data-refused='{"paused":0}' draggable="true"
                    on-dragstart="onDragStart" on-dragend="onDragEnd">
             <h3>Card A</h3>
           </article>
         </div>
       </kanban-column>
-      <kanban-column data-state="doing" on-dragover="onDragOver" on-drop="onDrop">
+      <kanban-column data-state="doing" data-total="0" on-dragover="onDragOver" on-drop="onDrop">
         <header><h2>doing</h2><span>0</span></header>
         <div data-target="dropzone"></div>
       </kanban-column>
@@ -23,6 +23,7 @@ const renderBoard = () => {
         <div data-target="dropzone"></div>
       </kanban-column>
     </kanban-board>
+    <pui-flash></pui-flash>
   `
   return {
     board: document.querySelector('kanban-board'),
@@ -158,17 +159,67 @@ describe('kanban-board', () => {
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
   })
 
-  // Movement is free, so the board carries no rules and every column is a drop target. A column
-  // refusing a card arrives with restricted movement, from data the server renders per card.
-  test('every column accepts the dragged card', async () => {
+  // The server renders each card's refused statuses (ADR 0003); the board only reads them.
+  test('dragging a card greys out the columns it may not enter, each with its reason', () => {
+    const { todoCol, doingCol, pausedCol, cardA } = renderBoard()
+    fireEvent(cardA, 'dragstart', makeDataTransfer())
+
+    expect(pausedCol.dataset.refused).toBe('Not from here.')
+    expect(doingCol.dataset.refused).toBeUndefined()
+    expect(todoCol.dataset.refused).toBeUndefined()
+  })
+
+  test('a refused column is no drop target, and says why while the card is over it', () => {
     const { doingCol, pausedCol, cardA } = renderBoard()
     const dt = makeDataTransfer()
     fireEvent(cardA, 'dragstart', dt)
 
     expect(fireEvent(doingCol, 'dragover', dt).defaultPrevented).toBe(true)
-    expect(fireEvent(pausedCol, 'dragover', dt).defaultPrevented).toBe(true)
+    expect(doingCol.dataset.over).toBe('true')
+
+    expect(fireEvent(pausedCol, 'dragover', dt).defaultPrevented).toBe(false)
+    expect(pausedCol.dataset.over).toBe('refused')
     expect(doingCol.dataset.over).toBeUndefined()
-    expect(pausedCol.dataset.over).toBe('true')
+  })
+
+  test('releasing over a refused column sends nothing and shows the reason', async () => {
+    const fetchMock = mock(async () => ({ ok: true, status: 204 }))
+    globalThis.fetch = fetchMock
+    const { todoCol, pausedCol, cardA } = renderBoard()
+
+    // A drop event cannot normally reach a refused column; one that does is refused all the same.
+    performDrag(cardA, pausedCol)
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledTimes(0)
+    expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+    expect(document.querySelector('pui-flash').dataset.flashAlert).toBe('Not from here.')
+    expect(pausedCol.dataset.refused).toBeUndefined()
+  })
+
+  test('a full column whose limit blocks refuses with the limit reason; one that warns does not', () => {
+    const { doingCol, pausedCol, cardA } = renderBoard()
+    Object.assign(doingCol.dataset, { total: '2', cardLimit: '2', limitBlocks: 'true',
+                                      limitReason: 'Doing is at its limit of 2.' })
+    Object.assign(pausedCol.dataset, { total: '2', cardLimit: '2', limitReason: 'Unused.' })
+    cardA.dataset.refused = '{}'
+    fireEvent(cardA, 'dragstart', makeDataTransfer())
+
+    expect(doingCol.dataset.refused).toBe('Doing is at its limit of 2.')
+    expect(pausedCol.dataset.refused).toBeUndefined()
+  })
+
+  test('a move the server refuses goes back, and the server reason shows', async () => {
+    globalThis.fetch = mock(async () => ({
+      ok: false, status: 422, text: async () => 'Someone got there first.'
+    }))
+    const { todoCol, doingCol, cardA } = renderBoard()
+
+    performDrag(cardA, doingCol)
+    await flushPromises()
+
+    expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+    expect(document.querySelector('pui-flash').dataset.flashAlert).toBe('Someone got there first.')
   })
 
   test('dragend clears dragging and over data attributes', async () => {
@@ -183,6 +234,7 @@ describe('kanban-board', () => {
     fireEvent(cardA, 'dragend', dt)
     expect(cardA.dataset.dragging).toBeUndefined()
     expect(doingCol.dataset.over).toBeUndefined()
+    expect(document.querySelector('[data-refused]:not(article)')).toBeNull()
   })
 })
 

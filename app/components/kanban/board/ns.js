@@ -22,6 +22,44 @@ WebComponent.register(
       event.dataTransfer.setData('text/plain', card.dataset.cardId)
       event.dataTransfer.effectAllowed = 'move'
       card.dataset.dragging = 'true'
+      this.markRefused(card)
+    }
+
+    // The moves this card may not make, as the server rendered them for this viewer (ADR 0003):
+    // the card names refused statuses by an index into the board's reasons. A card limit is the
+    // one rule read off the column instead, because it depends on what the column holds now —
+    // its true total, which a truncated column still carries. The card's own column is a reorder
+    // and never refused. Each refused column carries its reason, which greys it out and is what
+    // it says while the card is over it.
+    markRefused(card) {
+      const reasons = JSON.parse(this.dataset.reasons || '[]')
+      const refused = JSON.parse(card.dataset.refused || '{}')
+      for (const column of this.$$('kanban-column')) {
+        if (column.dataset.state === card.dataset.cardState) continue
+        const index = refused[column.dataset.state]
+        const reason = index === undefined ? this.limitRefusal(column) : reasons[index]
+        if (reason) column.dataset.refused = reason
+      }
+    }
+
+    limitRefusal(column) {
+      const limit = Number(column.dataset.cardLimit)
+      if (!limit || column.dataset.limitBlocks !== 'true') return null
+      return Number(column.dataset.total) >= limit ? column.dataset.limitReason : null
+    }
+
+    clearRefused() {
+      this.$$('kanban-column[data-refused]').forEach((column) => delete column.dataset.refused)
+      this.refusedOver = null
+    }
+
+    // Through the app's own toast: <pui-flash> shows an alert whenever its attribute is set, so it
+    // is cleared first to show the same reason twice in a row.
+    showReason(reason) {
+      const flash = document.querySelector('pui-flash')
+      if (!flash || !reason) return
+      flash.removeAttribute('data-flash-alert')
+      flash.dataset.flashAlert = reason
     }
 
     insertionTarget(column, y, card) {
@@ -37,13 +75,18 @@ WebComponent.register(
       this.$$('[data-insert]').forEach((c) => delete c.dataset.insert)
     }
 
-    // Movement is free, so every column accepts every card. When workflows can restrict it, the
-    // server renders each card's refused statuses into the page (ADR 0003) and this is where a
-    // refused column skips `preventDefault()`, so the browser draws the not-allowed cursor and
-    // `drop` never fires.
+    // A refused column skips `preventDefault()`, so the browser draws the not-allowed cursor and
+    // `drop` never fires: the refusal costs no request. Releasing there shows the reason.
     onDragOver(event, column) {
       if (!this.draggedCard || this.saving) return
       this.clearIndicators()
+
+      if (column.dataset.refused) {
+        column.dataset.over = 'refused'
+        this.refusedOver = column
+        return
+      }
+      this.refusedOver = null
 
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
@@ -62,6 +105,8 @@ WebComponent.register(
       delete card.dataset.dragging
       this.draggedCard = null
       this.clearIndicators()
+      this.showReason(this.refusedOver?.dataset.refused)
+      this.clearRefused()
     }
 
     async onDrop(event, column) {
@@ -69,6 +114,13 @@ WebComponent.register(
       const cardId = event.dataTransfer.getData('text/plain')
       const card = this.$(`[data-card-id="${cardId}"]`)
       if (!card || card !== this.draggedCard || this.saving) return
+      if (column.dataset.refused) {
+        this.showReason(column.dataset.refused)
+        this.clearIndicators()
+        this.clearRefused()
+        return
+      }
+      this.clearRefused()
 
       const fromState = card.dataset.cardState
       const toState = column.dataset.state
@@ -97,7 +149,11 @@ WebComponent.register(
         dropzone.insertBefore(card, before)
         card.dataset.cardState = toState
         this.markLanded(card)
-        ok = await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
+        const result =
+          await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
+        ok = result.ok
+        // Somebody else's change got there first: the server's reason, from the same rules.
+        if (!ok) this.showReason(result.reason)
       } catch {
         ok = false
       } finally {
@@ -184,7 +240,8 @@ WebComponent.register(
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           signal: controller.signal
         })
-        return response.ok
+        const refused = response.status === 422 && typeof response.text === 'function'
+        return { ok: response.ok, reason: refused ? await response.text() : null }
       } finally {
         clearTimeout(timeout)
       }

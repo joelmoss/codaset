@@ -75,6 +75,48 @@
     background: var(--bg-3);
     border-color: var(--accent-line);
   }
+
+  /* A status the dragged card may not enter, as the server rendered it (ADR 0003). Greyed while
+     the drag lasts; the reason appears over the column once the card is over it, so the refusal
+     explains itself before anyone lets go. Native drags fire no :hover and draw no `title`, which
+     is why this keys on the attribute the drag handler sets rather than on either. */
+  &[data-refused] {
+    position: relative;
+    border-style: dashed;
+    background: var(--bg-1);
+
+    & > * {
+      opacity: 0.45;
+      transition: opacity 120ms ease;
+    }
+
+    &::after {
+      content: attr(data-refused);
+      position: absolute;
+      inset: auto calc(var(--space) / 1.5) calc(var(--space) / 1.5);
+      padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
+      border: 1px solid var(--error-border);
+      border-radius: var(--radius);
+      background: var(--error-bg);
+      color: var(--error-text);
+      font-size: 0.8rem;
+      line-height: 1.35;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      pointer-events: none;
+    }
+  }
+
+  &[data-over="refused"] {
+    background: var(--bg-1);
+    border-color: var(--error-border);
+
+    &::after {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 .column_header {
@@ -112,6 +154,11 @@
   font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--text-3);
+
+  /* Past a card limit that only warns: the move went through, and the count says so. */
+  &[data-over-limit] {
+    color: var(--warning-text);
+  }
 }
 
 .dropzone {
