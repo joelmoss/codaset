@@ -49,6 +49,11 @@ Rails.application.routes.draw do
 
     resources :cards
 
+    # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
+    resources :workflows, only: %i[index show] do
+      resources :edits, only: :create, controller: 'workflow_edits'
+    end
+
     # Defines the root path route ("/")
     root 'home#show'
   else

@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# The editor's one write path: a command by name. The commands themselves are tested in
+# test/commands; this covers the wiring — params in, a command run as the signed-in user, its result
+# out.
+class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in_as(users(:one))
+    @workflow = workflows(:acme_delivery)
+    @status = statuses(:acme_build_doing)
+  end
+
+  test 'runs the named command as the signed-in user and returns to the editor' do
+    post workflow_edits_path(@workflow),
+         params: { command: 'rename_status', status_id: @status.id, name: 'Building' }
+
+    assert_redirected_to workflow_path(@workflow, anchor: "status-#{@status.id}")
+    assert_equal 'Building', @status.reload.name
+    assert_equal users(:one), @workflow.events.first.actor
+  end
+
+  test 'a refusal comes back as the reason' do
+    Card.create!(title: 'Held', type: :bug, creator: users(:one),
+                 organisation: organisations(:acme), state: statuses(:acme_on_hold).id)
+
+    post workflow_edits_path(@workflow),
+         params: { command: 'delete_status', status_id: statuses(:acme_on_hold).id },
+         headers: { 'Accept' => 'application/json' }
+
+    assert_response :unprocessable_content
+    assert_equal 'Choose where its cards go.', response.parsed_body['message']
+  end
+
+  test 'warnings come back with an accepted edit' do
+    Card.create!(title: 'Busy', type: :bug, creator: users(:one),
+                 organisation: organisations(:acme), state: @status.id)
+
+    post workflow_edits_path(@workflow),
+         params: { command: 'change_status_category', status_id: @status.id, category: 'waiting' },
+         headers: { 'Accept' => 'application/json' }
+
+    assert_response :success
+    assert_equal ['Doing holds 1 card, which now counts as its new category.'],
+                 response.parsed_body['warnings']
+  end
+
+  test 'typed parameters are coerced from the form' do
+    post workflow_edits_path(@workflow),
+         params: { command: 'set_status_final', status_id: statuses(:acme_plan_done).id,
+                   final: '1' }
+    post workflow_edits_path(@workflow),
+         params: { command: 'move_status', status_id: @status.id, offset: '-1' }
+
+    assert_predicate statuses(:acme_plan_done).reload, :final?
+    assert_equal 5, @status.reload.position
+  end
+
+  test 'an unknown command is refused' do
+    post workflow_edits_path(@workflow), params: { command: 'destroy_everything' },
+                                         headers: { 'Accept' => 'application/json' }
+
+    assert_response :unprocessable_content
+  end
+
+  test "you can't edit a workflow of an organisation you don't belong to" do
+    post workflow_edits_path(workflows(:globex_kanban)),
+         params: { command: 'rename_workflow', name: 'Mine' }
+
+    assert_response :not_found
+    assert_equal 'Team kanban', workflows(:globex_kanban).reload.name
+  end
+end

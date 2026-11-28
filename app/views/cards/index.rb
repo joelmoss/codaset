@@ -11,7 +11,10 @@ module Views
       return render_board if controller.sync_fragment?
 
       main(data: { board_page: true }) do
-        header { h1 { "#{@project.name} — #{@workflow.name}" } }
+        header(class: :@header) do
+          h1 { "#{@project.name} — #{@workflow.name}" }
+          a(href: workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
+        end
 
         render_project_filter
         render_board

@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+# The workflow editor (ADR 0004): a workflow's flow diagram, statuses, stages and outcomes, and its
+# history. Edits go to WorkflowEditsController as commands; this only reads.
+#
+# Synced like the board: the page listens to its organisation's board stream, which every workflow
+# edit signals, so two people editing one workflow see each other's changes, and the editor's own
+# script refetches this action's fragment after each edit rather than reloading.
+class WorkflowsController < ApplicationController
+  include ControllerConcerns::SyncFragment
+
+  syncs :show
+
+  HISTORY_LIMIT = 50
+
+  def index
+    @workflows = workflows.active.includes(:organisation).order(:name)
+  end
+
+  def show
+    @workflow = workflows.find(params[:id])
+    @statuses = @workflow.statuses.active.in_board_order.includes(:stage, :closes_with_outcome).to_a
+    @outcomes = @workflow.outcomes.active.in_order.to_a
+    @card_counts = counts_by_status
+    @open_counts = counts_by_status(closed_at: nil)
+    @outcome_counts = Card.where(outcome: @outcomes).group(:outcome_id).count
+    @projects = Project.where(default_workflow: @workflow).order(:name).to_a
+    @events = @workflow.events.includes(:actor).limit(HISTORY_LIMIT).to_a
+  end
+
+  private
+
+    def workflows = Workflow.where(organisation_id: Current.user.organisation_ids)
+
+    def counts_by_status(**conditions)
+      Card.where(conditions).joins(:transitions)
+          .merge(Transition.most_recent.where(to_state: @statuses.map(&:id)))
+          .group('transitions.to_state').count
+    end
+
+    # Named before the workflow is loaded (the head-before-data rule): one `pick` of its
+    # organisation, whose board stream every edit to the workflow signals.
+    def sync_stream_names
+      organisation_id = workflows.where(id: params[:id]).pick(:organisation_id)
+      organisation_id ? [Sync::Streams.for_organisation_board(organisation_id)] : []
+    end
+end

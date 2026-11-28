@@ -35,3 +35,14 @@ body:has([data-board-page]) {
     font-weight: 600;
   }
 }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.edit_workflow {
+  font-size: 0.85rem;
+}

@@ -48,6 +48,8 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:id/edit' =>
         [edit_organisation_project_path(org, @project)],
+      '/workflows' => [workflows_path],
+      '/workflows/:id' => [workflow_path(workflows(:acme_delivery))],
       '/workroom' => [workroom_path],
       '/workroom/docs' => [workroom_docs_path],
       '/workroom/docs/*page' => [workroom_doc_path('guides/first')]
