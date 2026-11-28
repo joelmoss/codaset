@@ -93,4 +93,28 @@ class WorkflowHiringTest < ApplicationSystemTestCase
     within(role_row) { click_on ana.email_address }
     assert_selector "#{role_row} [data-holder-chip][aria-pressed=true]", text: ana.email_address
   end
+
+  test 'Priya makes Ana an admin and Ana can edit the workflow, until Priya takes it away again' do
+    sign_in(page, ana)
+    visit workflow_path(@workflow)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_selector 'fieldset[data-editable][disabled]'
+
+    sign_in(second_session, priya)
+    second_session.visit edit_organisation_path(@organisation)
+    second_session.within("[data-member='#{ana.id}']") { second_session.click_on 'Make admin' }
+    second_session.assert_text I18n.t('flash.organisation_members.update.on',
+                                      person: ana.email_address)
+
+    # Ana's open editor hears of it and unlocks, without a reload.
+    assert_no_selector '[data-read-only]'
+    assert_selector 'fieldset[data-editable]:not([disabled])'
+
+    second_session.within("[data-member='#{ana.id}']") { second_session.click_on 'Remove admin' }
+    second_session.assert_text I18n.t('flash.organisation_members.update.off',
+                                      person: ana.email_address)
+
+    assert_selector '[data-read-only]', text: I18n.t('workflows.read_only')
+    assert_selector 'fieldset[data-editable][disabled]'
+  end
 end
