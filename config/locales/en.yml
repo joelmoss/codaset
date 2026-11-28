@@ -153,6 +153,7 @@ en:
     new_status: "New status"
     new_stage: "New stage"
     new_outcome: "New outcome"
+    read_only: "Only an admin of this organisation can change this workflow and who holds its roles."
 
   commands:
     removed_status: "a removed status"

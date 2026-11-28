@@ -33,6 +33,46 @@
   gap: 18px;
 }
 
+/* Every control sits in this fieldset, disabled for anyone who doesn't manage the workflow. It
+   lays out its panels as the editor would, and when disabled hides what only adds or removes, so
+   a read-only editor reads as a description of the workflow rather than a wall of dead buttons. */
+.editable {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &:disabled {
+    .add_form,
+    .tools {
+      display: none;
+    }
+
+    .chip:not([aria-pressed="true"]) {
+      display: none;
+    }
+
+    input,
+    select,
+    button {
+      cursor: default;
+    }
+  }
+}
+
+.read_only {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: var(--text-2);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+}
+
 .notice {
   position: sticky;
   top: 8px;

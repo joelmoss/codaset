@@ -15,6 +15,8 @@
 }
 
 .switch {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
   padding: 0;
   font-size: 0.9rem;
@@ -30,6 +32,7 @@
 }
 
 .track {
+  display: block;
   position: relative;
   flex: none;
   width: 30px;

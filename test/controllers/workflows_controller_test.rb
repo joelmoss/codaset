@@ -67,6 +67,30 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[Legal], page.css('#roles li input[name=name]').pluck('value')
   end
 
+  test "each role lists the organisation's members, pressed for those who hold it" do
+    get workflow_path(workflows(:acme_editorial))
+
+    role = response.parsed_body.at_css("#role-#{roles(:editorial_legal).id}")
+    chips = role.css('[data-holder-chip]').to_h { [it.text, it['aria-pressed']] }
+    assert_equal({ 'one@example.com' => 'true', 'two@example.com' => 'false' }, chips)
+    form = role.css('form[data-edit=set_role_holder]').last
+    assert_equal [users(:two).id, '1'],
+                 [form.at_css('input[name=user_id]')['value'],
+                  form.at_css('input[name=held]')['value']]
+  end
+
+  test "someone who doesn't manage the workflow sees it with every control disabled" do
+    get workflow_path(workflows(:acme_editorial))
+    assert_nil response.parsed_body.at_css('fieldset[data-editable][disabled]')
+
+    sign_in_as(users(:two))
+    get workflow_path(workflows(:acme_editorial))
+
+    page = response.parsed_body
+    assert page.at_css('fieldset[data-editable][disabled]')
+    assert_equal I18n.t('workflows.read_only'), page.at_css('[data-read-only]').text
+  end
+
   test 'a free workflow shows no grid' do
     get workflow_path(@workflow)
 

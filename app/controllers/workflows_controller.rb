@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # The workflow editor (ADR 0004): a workflow's flow diagram, statuses, stages and outcomes, and its
-# history. Edits go to WorkflowEditsController as commands; this only reads.
+# history. Edits go to WorkflowEditsController as commands; this only reads. Every member of the
+# organisation can see it; only those who manage its workflows get working controls.
 #
 # Synced like the board: the page listens to its organisation's board stream, which every workflow
 # edit signals, so two people editing one workflow see each other's changes, and the editor's own
@@ -30,6 +31,9 @@ class WorkflowsController < ApplicationController
     @roles = @workflow.roles.active.in_order.to_a
     @admitted = StatusRole.where(status: @statuses, role: @roles).pluck(:status_id, :role_id)
                           .group_by(&:first).transform_values { it.map(&:last) }
+    @manageable = @workflow.organisation.manages_workflows?(Current.user)
+    @members = @workflow.organisation.members.order(:email_address).to_a
+    @holders = role_holders
   end
 
   private
@@ -44,6 +48,13 @@ class WorkflowsController < ApplicationController
 
       @workflow.allowed_moves.pluck(:from_status_id, :to_status_id)
                .group_by(&:first).transform_values { it.map(&:last) }
+    end
+
+    # `{ role_id => [user_id, ...] }`: who holds each role in the workflow's organisation.
+    def role_holders
+      RoleHolder.where(role: @roles).joins(:organisation_membership)
+                .pluck(:role_id, 'organisation_memberships.user_id')
+                .group_by(&:first).transform_values { it.map(&:last) }
     end
 
     def counts_by_status(**conditions)

@@ -9,7 +9,8 @@ module Views
   # refreshes it in place.
   class Workflows::Show < Application
     controller_variable :workflow, :statuses, :outcomes, :card_counts, :open_counts,
-                        :outcome_counts, :projects, :events, :allowed, :roles, :admitted
+                        :outcome_counts, :projects, :events, :allowed, :roles, :admitted,
+                        :manageable, :members, :holders
 
     def page_title = "#{@workflow.name} · Workflow"
 
@@ -45,17 +46,34 @@ module Views
         render Components::Sync::Stream.new(subscription: { channel: 'Sync::BoardChannel' },
                                             heads: controller.sync_heads) do
           div(id: "workflow-#{@workflow.id}", class: :@editor) do
-            render_head
-            render_flow
-            render_statuses
-            render_movement
-            render_roles
-            render_stages if @workflow.stages.any?
-            render_outcomes
-            render_categories
-            render_history
+            render_read_only_notice if !@manageable
+            editable do
+              render_head
+              render_flow
+              render_statuses
+              render_movement
+              render_roles
+              render_stages if @workflow.stages.any?
+              render_outcomes
+              render_categories
+              render_history
+            end
           end
         end
+      end
+
+      # ── Permission ─────────────────────────────────────────────────────────────────────────
+
+      # The one place the editor answers who may edit (ADR 0004): every control sits in this
+      # fieldset, which disables them all for someone who doesn't manage the organisation's
+      # workflows, and the stylesheet hides the controls that only add or remove. The commands
+      # refuse them regardless; this only stops offering what would be refused.
+      def editable(&)
+        fieldset(class: :@editable, disabled: !@manageable, data: { editable: true }, &)
+      end
+
+      def render_read_only_notice
+        p(class: :@read_only, data: { read_only: true }) { t('workflows.read_only') }
       end
 
       # ── Forms ──────────────────────────────────────────────────────────────────────────────
@@ -481,13 +499,15 @@ module Views
 
       # ── Roles ──────────────────────────────────────────────────────────────────────────────
 
-      # The workflow's own roles, which a status's entry rules name. Who holds each one is the
-      # organisation's business, set elsewhere (#88).
+      # The workflow's own roles, which a status's entry rules name, and who holds each one in the
+      # organisation that owns the workflow (ADR 0004). A linked copy in another organisation will
+      # choose its own holders (#89).
       def render_roles
         section(class: :@panel, id: 'roles', aria: { labelledby: 'roles-title' }) do
           panel_head('roles-title', 'Roles', <<~TEXT.squish)
-            The responsibilities this workflow names, such as Legal or Approver. A status can let
-            only people holding one of them move cards in.
+            The responsibilities this workflow names, such as Legal or Approver, and who in
+            #{@workflow.organisation.name} holds each one. A status can let only people holding
+            one of them move cards in.
           TEXT
           if @roles.empty?
             p(class: :@empty) { 'No roles yet. Without any, anybody can move cards anywhere.' }
@@ -517,6 +537,29 @@ module Views
                 icon_button("Remove #{role.name}", :trash)
               end
             end
+          end
+          render_role_holders(role)
+        end
+      end
+
+      # Every member of the organisation as a chip, pressed for those holding the role. Each chip
+      # is a form posting what clicking it would do, so it works without the script.
+      def render_role_holders(role)
+        holders = @holders.fetch(role.id, [])
+        div(class: :@rules) do
+          div(class: :@rule, role: 'group', aria: { label: "Who holds #{role.name}" }) do
+            span(class: :@rule_label) { 'Held by' }
+            div(class: :@chips) do
+              @members.each do |user|
+                held = holders.include?(user.id)
+                command_form('set_role_holder', role_id: role.id, user_id: user.id,
+                                                held: held ? '0' : '1') do
+                  button(type: 'submit', class: :@chip, aria: { pressed: held.to_s },
+                         data: { holder_chip: true }) { user.email_address }
+                end
+              end
+            end
+            span(class: :@rule_label) { 'Nobody yet' } if holders.empty? && !@manageable
           end
         end
       end
