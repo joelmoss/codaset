@@ -54,7 +54,7 @@ module Views
       # rather than offered and refused.
       def render_members
         memberships = @organisation.organisation_memberships.includes(:user)
-                                   .order('users.email_address').references(:user).to_a
+                                   .order('users.email_address').references(:users).to_a
         admin = @organisation.admin?(Current.user)
         only_admin = memberships.one?(&:admin?)
 
