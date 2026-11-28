@@ -3,8 +3,8 @@
 # Kanban board for one workflow: one column per status, in board order, grouped under their
 # stages. Cards are draggable; the WebComponent (ns.js) handles drop → PATCH /cards/:id.
 #
-# A drag changes the status and order. The PATCH carries `card[state]` (the destination status id)
-# and a destination anchor.
+# A drag changes the status and order through the move command: a PATCH to `/cards/:id/move`
+# carrying `status_id` (the destination) and a destination anchor. See Card::Move.
 #
 # Movement is free for now, so every column accepts every card and the board carries no rules.
 # Restricted movement and entry rules will render each card's refused statuses into the page, per

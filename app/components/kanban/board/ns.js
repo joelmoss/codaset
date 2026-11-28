@@ -167,7 +167,7 @@ WebComponent.register(
 
     async patchCard(id, state, beforeId, afterId) {
       const body = new URLSearchParams()
-      body.set('card[state]', state)
+      body.set('status_id', state)
       body.set('before_card_id', beforeId ?? '')
       if (afterId) body.set('after_card_id', afterId)
 
@@ -178,7 +178,7 @@ WebComponent.register(
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
       try {
-        const response = await syncFetch(`/cards/${id}`, {
+        const response = await syncFetch(`/cards/${id}/move`, {
           method: 'PATCH',
           body: body.toString(),
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

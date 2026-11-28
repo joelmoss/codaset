@@ -7,6 +7,8 @@ class CardsController < ApplicationController
 
   syncs :index, :show
 
+  before_action :set_command_resource, only: %i[move close reopen]
+
   PER_COLUMN_LIMIT = 50
 
   KanbanColumn = Data.define(:status, :cards, :total)
@@ -26,26 +28,38 @@ class CardsController < ApplicationController
     @kanban_columns = kanban_columns_for(@workflow)
   end
 
+  # Moves the card to a status (Card::Move), from the board's drop or the card page's Advance,
+  # Pause and Resume. The board sends a destination anchor too.
+  def move
+    result = Card::Move.call(card: @resource, to: params[:status_id], actor: Current.user,
+                             before: params[:before_card_id], after: params[:after_card_id])
+    respond_to_command(result) { t('flash.cards.moved', status: @resource.reload.status_label) }
+  end
+
+  def close
+    outcome = Outcome.find_by(id: params[:outcome_id])
+    result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
+    respond_to_command(result) { t('flash.cards.closed', outcome: outcome.name) }
+  end
+
+  def reopen
+    respond_to_command(Card::Reopen.call(card: @resource, actor: Current.user)) do
+      t('flash.cards.reopened')
+    end
+  end
+
+  # The card form's edit. Title, type, description and project are written by the form's own
+  # save, filtered to the fields that actually changed (FieldLevelWrites); a changed assignee goes
+  # through Card::Assign in the same transaction. Status and closure are not on the form and not
+  # writable here at all — they have commands of their own (ADR 0003).
+  #
   # A sync client refetches its own fragment off the broadcast, so it has no use for a response
-  # body. Without this the drag PATCH answers 303 and the browser follows it, silently downloading
-  # the entire cards#show page on every drop and throwing it away.
-  #
-  # The 422 loses only the re-rendered edit form, which this caller discards too — it reverts on
-  # any non-ok status.
-  #
-  # Nothing is returned about stream heads. The client adopts a head only from a rendered fragment;
-  # taking one from a write response is the same "holding an id newer than my own DOM" failure in
-  # different clothing. It learns the new head the ordinary way, from the signal it is about to
-  # receive.
+  # body: 204, or a bare 422 it reverts on. Nothing is returned about stream heads — the client
+  # adopts a head only from a rendered fragment, and learns the new one from the signal.
   def update
     return super if !sync_write?
 
-    if board_move?
-      @resource.move_on_board(state: params.require(:card).permit(:state)[:state],
-                              before_id: params[:before_card_id], after_id: params[:after_card_id])
-    else
-      save_resource_on_update
-    end
+    save_resource_on_update
     return head :unprocessable_content if @resource.errors.any?
 
     head :no_content
@@ -53,9 +67,30 @@ class CardsController < ApplicationController
 
   private
 
-    def board_move? = params.key?(:before_card_id) || params.key?(:after_card_id)
-
     def sync_write? = request.headers.key?('X-Sync-Request')
+
+    def set_command_resource
+      @resource = collection.find(params[:id])
+    end
+
+    # A command's answer, for whichever client asked. The board's sync write gets 204, or a 422
+    # whose body is the reason, which it shows as it puts the card back. A form gets the card page
+    # again, with a notice saying what happened (and any warning, such as a card limit passed) or
+    # an alert saying why not.
+    def respond_to_command(result)
+      if sync_write?
+        return head :no_content if result.ok?
+
+        return render plain: result.reason.to_s, status: :unprocessable_content
+      end
+
+      if result.ok?
+        flash[:notice] = [yield, *result.warnings.map(&:to_s)].join(' ')
+      else
+        flash[:alert] = result.reason.to_s
+      end
+      redirect_to card_path(@resource), status: :see_other
+    end
 
     # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.
@@ -65,39 +100,35 @@ class CardsController < ApplicationController
       @project = @resource.project
     end
 
-    def resource_for_update
-      return resource_for_edit if sync_write? && board_move?
-
-      card = resource_for_edit
-      @before_update = { status_id: card.current_state, closed: card.closed? }
-      card.tap { it.assign_attributes updatable_params }
-    end
-
-    # A move, a close or a reopen says what happened, where the generic "Card was successfully
-    # updated." told the viewer nothing they could not already guess. Responders keeps a notice
-    # that is already set, so every other edit still falls through to the generic one.
-    #
-    # Not on a sync write: that answers 204 with no page to show it on, so the notice would sit
-    # in the session and surface on whatever the viewer opens next.
+    # The form's own fields save as Crud saves them; a changed assignee is then Card::Assign's
+    # write, in the same transaction, so a refused assignee leaves the rest unsaved too.
     def save_resource_on_update(...)
-      saved = super
-      notice = saved && !sync_write? && update_notice
-      flash[:notice] = notice if notice
+      saved = false
+      Card.transaction do
+        saved = super
+        if saved && !assigned_from_form?
+          saved = false
+          raise ActiveRecord::Rollback
+        end
+      end
       saved
     end
 
-    def update_notice
-      return if @before_update.nil?
+    def assigned_from_form?
+      attributes = baseline_filtered(params.expect(card: writable_attrs))
+      return true if !attributes.key?(:assignee_id)
 
-      if @resource.closed? != @before_update[:closed]
-        return t('flash.cards.reopened') if !@resource.closed?
+      id = attributes[:assignee_id].presence
+      return true if id == @resource.assignee_id
 
-        return t('flash.cards.closed', outcome: @resource.outcome.name)
-      end
-
-      return if @resource.current_state == @before_update[:status_id]
-
-      t('flash.cards.moved', status: @resource.status_label)
+      assignee = id && User.find_by(id:)
+      result = if id && assignee.nil?
+                 Command::Result.refused(:not_a_member, person: id)
+               else
+                 Card::Assign.call(card: @resource, assignee:, actor: Current.user)
+               end
+      @resource.errors.add(:assignee, result.reason.to_s) if result.refused?
+      result.ok?
     end
 
     def resource_for_new = collection.new(new_card_defaults)
@@ -237,11 +268,11 @@ class CardsController < ApplicationController
     # Filtered against the values the form was rendered with, so submitting an untouched field is
     # not an instruction to write it. Without this, two people with the same card open overwrite
     # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
-    # `state` is the card's status, and `outcome_id` drives close/reopen. Neither is on the card
-    # form — the show page's affordances own them — which is why they are update-only and why
-    # `BASELINE_ATTRIBUTES` deliberately excludes them.
+    #
+    # Without the assignee, which Card::Assign writes (see `assigned_from_form?`). Status and
+    # closure are not permitted at all: Card::Move, Card::Close and Card::Reopen own them.
     def updatable_params
-      baseline_filtered(params.expect(card: [*writable_attrs, :state, :outcome_id]))
+      baseline_filtered(params.expect(card: writable_attrs)).except(:assignee_id)
     end
 
     def writable_attrs = ::Card::EDITABLE_ATTRIBUTES

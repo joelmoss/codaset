@@ -27,7 +27,7 @@ class CardBoardConcurrencyTest < ActiveSupport::TestCase
   test 'a reorder waiting for a card lets its ordinary transition finish' do
     @card.with_lock do
       start_worker do
-        Card.find(@card.id).move_on_board(state: @doing.id, before_id: nil)
+        Card::Move.call(card: Card.find(@card.id), to: @doing, actor: users(:one)).ok?
       end
 
       # The reorder now holds the destination status and waits for our card. An ordinary

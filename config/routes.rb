@@ -47,7 +47,14 @@ Rails.application.routes.draw do
       resources :projects, only: %i[new create show edit update destroy]
     end
 
-    resources :cards
+    # Status and closure change only through commands (ADR 0003), each its own endpoint.
+    resources :cards do
+      member do
+        patch :move
+        patch :close
+        patch :reopen
+      end
+    end
 
     # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
     resources :workflows, only: %i[index show] do

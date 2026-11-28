@@ -72,16 +72,23 @@ module Views
         render_state_action(target, 'Pause', form_class: :@pause_form, variant: 'quiet')
       end
 
-      # Renders a method-override PATCH form that moves the card to a status. Shared by Advance,
-      # Resume and Pause; all reuse CardsController#update. The buttons take the shared element
-      # styles (DESIGN.md: variants are attributes), so Advance is the one filled button.
+      # Renders a form that moves the card to a status through the move command. Shared by
+      # Advance, Resume and Pause. The buttons take the shared element styles (DESIGN.md: variants
+      # are attributes), so Advance is the one filled button.
       def render_state_action(status, label, form_class:, variant: nil)
-        form(action: card_path(@card), method: 'post', class: form_class) do
+        command_form(move_card_path(@card), form_class:) do
+          input(type: 'hidden', name: 'status_id', value: status.id)
+          button(type: 'submit', data: { variant: }) { label }
+        end
+      end
+
+      # A method-override PATCH form posting to one of the card's command endpoints.
+      def command_form(action, form_class:)
+        form(action:, method: 'post', class: form_class) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[state]', value: status.id)
-          button(type: 'submit', data: { variant: }) { label }
+          yield
         end
       end
 
@@ -94,13 +101,10 @@ module Views
         outcomes = @card.workflow.outcomes.active.in_order.to_a
         return if outcomes.empty?
 
-        form(action: card_path(@card), method: 'post', class: :@close_form) do
-          input(type: 'hidden', name: '_method', value: 'patch')
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
+        command_form(close_card_path(@card), form_class: :@close_form) do
           # Preselects the first successful outcome, the usual reason for closing.
           preselected = outcomes.find(&:success) || outcomes.first
-          select(name: 'card[outcome_id]', class: :@close_reason, aria: { label: 'Outcome' }) do
+          select(name: 'outcome_id', class: :@close_reason, aria: { label: 'Outcome' }) do
             outcomes.each do |outcome|
               option(value: outcome.id, selected: outcome == preselected) { outcome.name }
             end
@@ -118,11 +122,8 @@ module Views
         outcome = @card.workflow.outcomes.active.in_order.find_by(success: true)
         return if outcome.nil?
 
-        form(action: card_path(@card), method: 'post', class: :@finish_prompt) do
-          input(type: 'hidden', name: '_method', value: 'patch')
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[outcome_id]', value: outcome.id)
+        command_form(close_card_path(@card), form_class: :@finish_prompt) do
+          input(type: 'hidden', name: 'outcome_id', value: outcome.id)
           p(class: :@finish_text) do
             strong { "#{@card.status.name}, at the end of the workflow." }
             plain " Close it as #{outcome.name}?"
@@ -132,11 +133,7 @@ module Views
       end
 
       def render_reopen_control
-        form(action: card_path(@card), method: 'post', class: :@close_form) do
-          input(type: 'hidden', name: '_method', value: 'patch')
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'card[outcome_id]', value: '')
+        command_form(reopen_card_path(@card), form_class: :@close_form) do
           button(type: 'submit', data: { variant: 'quiet' }) { 'Reopen' }
         end
       end

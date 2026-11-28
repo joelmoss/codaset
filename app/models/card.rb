@@ -26,9 +26,11 @@ class Card < ApplicationRecord
   # records in `transitions.to_state`, so the history of a card is the list of statuses it moved
   # through, and the workflow it is on is the one its status belongs to.
   #
-  # Movement is free for now: every live status of the card's workflow reaches every other, itself
-  # included — see `resolved_state_graph`. Restricted movement and entry rules come later, and live
-  # on the server only (ADR 0003).
+  # The graph Stateful checks is only "a live status of the card's workflow" — see
+  # `resolved_state_graph`. Whether a person may make a move (restricted movement, entry rules,
+  # card limits) is Workflow::Rules' to say, and every move, close, reopen and assignment the app
+  # makes goes through a command that asks it: Card::Move, Card::Close, Card::Reopen and
+  # Card::Assign (ADR 0003). The validations below are the last line, not the rules.
   #
   # Closing is orthogonal to position: a closed card keeps its status, and reopening changes
   # nothing else. A card in a Done status is not closed; closing, with an outcome, is what says a
@@ -126,73 +128,12 @@ class Card < ApplicationRecord
   validate :outcome_belongs_to_workflow
   validate :closed_card_cannot_move
 
-  # Closing through the attributes API: the show page posts an outcome, or a blank one to reopen,
-  # and the timestamp and actor follow from it. `close!`/`reopen!` are the direct equivalents.
-  #
-  # Runs on save rather than on assignment so `closed_card_cannot_move` still sees the card as it
-  # was — otherwise closing a card would trip the guard that stops a closed card moving.
-  before_save :sync_closure_stamp, if: :outcome_id_changed?
-
   # Before Stateful's after_save, which would otherwise try to apply a state given at creation as a
   # move from nowhere. See `enter_workflow`.
   after_create :enter_workflow
   after_save :keep_on_a_project_workflow
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
-
-  # Serialize board reorders per status. Resolve the anchor against the full destination column,
-  # including cards beyond the board's display limit, and commit status and order together.
-  def move_on_board(state:, before_id: nil, after_id: nil)
-    if before_id.present? && after_id.present?
-      errors.add(:base, 'Choose one destination anchor')
-      return false
-    end
-
-    destination = project_id && workflow.statuses.active.find_by(id: state)
-    if destination.nil?
-      errors.add(:base, 'Card is no longer on this board')
-      return false
-    end
-
-    # Ordinary state changes lock the card before inserting a transition, so the status is locked
-    # first and the card second, the same order every board move takes. NO KEY UPDATE serializes
-    # board reorders into one column without blocking anything that merely references the status.
-    destination.with_lock('FOR NO KEY UPDATE') do
-      with_lock do
-        if destination.workflow_id != workflow.id || closed?
-          errors.add(:base, 'Card is no longer on this board')
-          return false
-        end
-
-        siblings = self.class.where(project_id:, organisation_id:, closed_at: nil)
-                       .at_status(destination).where.not(id:).in_board_order.to_a
-        index = if before_id.present?
-                  siblings.index { it.id == before_id }
-                elsif after_id.present?
-                  siblings.index { it.id == after_id }&.+(1)
-                else
-                  siblings.size
-                end
-        if index.nil?
-          errors.add(:base, 'The target card has moved; try again')
-          return false
-        end
-
-        siblings.insert(index, self)
-        update!(state: destination.id, board_position: index + 1, updated_at: Time.current)
-        siblings.each_with_index do |card, offset|
-          next if card.id == id || card.board_position == offset + 1
-
-          # The moving card's commit broadcasts the new board after the whole transaction.
-          card.update_columns(board_position: offset + 1) # rubocop:disable Rails/SkipsModelValidations
-        end
-      end
-    end
-    true
-  rescue ActiveRecord::RecordInvalid, ModelConcerns::Stateful::InvalidTransition
-    errors.add(:base, 'Card could not be moved') if errors.empty?
-    false
-  end
 
   def to_s = title
 
@@ -220,7 +161,8 @@ class Card < ApplicationRecord
   # its starting status when it is created.
   def initial_state = starting_workflow&.entry_status&.id
 
-  # Free movement: every live status of the card's workflow reaches every other, and itself. The
+  # Stateful's graph: every live status of the card's workflow reaches every other, and itself —
+  # restricted movement is a rule, judged by Workflow::Rules before a command writes. The
   # current status is a key even when archived, so a card left in one can still leave it. A status
   # of any other workflow is not a key at all, so Stateful refuses it.
   def resolved_state_graph
@@ -304,14 +246,6 @@ class Card < ApplicationRecord
     end
   end
 
-  # ── Closure ─────────────────────────────────────────────────────────────────────────────────
-
-  def close!(outcome:, by: Current.user)
-    update!(closed_at: Time.current, outcome:, closed_by: by)
-  end
-
-  def reopen! = update!(closed_at: nil, outcome: nil, closed_by: nil)
-
   private
 
     def close_on_arrival
@@ -331,16 +265,6 @@ class Card < ApplicationRecord
     # trail can answer "who moved this card?". Falls back to nil for jobs/console flows where no
     # session is active — the concern persists whatever this returns without inspecting it.
     def transition_metadata = { actor_id: Current.user&.id }
-
-    def sync_closure_stamp
-      if outcome_id.present?
-        self.closed_at ||= Time.current
-        self.closed_by ||= Current.user
-      else
-        self.closed_at = nil
-        self.closed_by = nil
-      end
-    end
 
     # The board's ordering of the card's workflow, which Advance and Pause walk.
     def board_statuses = workflow.statuses.active.in_board_order.includes(:stage).to_a

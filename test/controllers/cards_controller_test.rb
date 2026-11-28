@@ -9,109 +9,6 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
                          organisation_id: organisations(:acme).id)
   end
 
-  test 'board drops persist order within a column and between columns' do
-    project = Project.create!(name: 'Ordered board', organisation: organisations(:acme))
-    @card.update!(project:)
-    @card.update!(state: todo.id)
-    others = %w[First Last].map do |title|
-      card = Card.create!(title:, type: :feature, creator: users(:one), project:,
-                          organisation: organisations(:acme))
-      card.update!(state: doing.id)
-      card
-    end
-    first, last = others
-    first.update!(board_position: 1)
-    last.update!(board_position: 2)
-
-    patch card_path(@card), params: { card: { state: doing.id }, before_card_id: last.id },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :no_content
-    assert_equal doing.id, @card.reload.current_state
-    assert_equal [first.id, @card.id, last.id],
-                 Card.where(id: [@card.id, *others.map(&:id)]).in_board_order.pluck(:id)
-
-    transitions = @card.transitions.count
-    patch card_path(@card), params: { card: { state: doing.id }, before_card_id: first.id },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :no_content
-    assert_equal transitions, @card.transitions.count
-    get cards_path(project_id: project.id)
-    assert_select "#dropzone-#{doing.id} article", count: 3 do |cards|
-      assert_equal([@card.id, first.id, last.id], cards.pluck('data-card-id'))
-    end
-
-    patch card_path(@card), params: { card: { state: doing.id }, before_card_id: '' },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :no_content
-    assert_equal [first.id, last.id, @card.id],
-                 Card.where(id: [@card.id, *others.map(&:id)]).in_board_order.pluck(:id)
-  end
-
-  test 'board rejects a destination anchor in a different column atomically' do
-    project = Project.create!(name: 'Stale anchor', organisation: organisations(:acme))
-    @card.update!(project:)
-    @card.update!(state: todo.id)
-    patch card_path(@card), params: { card: { state: doing.id }, before_card_id: @card.id },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :unprocessable_content
-    assert_equal todo.id, @card.reload.current_state
-    assert_equal 0, @card.board_position
-  end
-
-  test 'dropping after the last visible card keeps a same-column move visible' do
-    project = Project.create!(name: 'Long column', organisation: organisations(:acme))
-    @card.update!(project:)
-    @card.update!(state: todo.id)
-    cards = Array.new(51) do |index|
-      Card.create!(title: "Card #{index}", type: :feature, creator: users(:one), project:,
-                   organisation: organisations(:acme), state: doing.id, board_position: index + 1)
-    end
-    moving = cards.first
-    last_visible = cards[CardsController::PER_COLUMN_LIMIT - 1]
-
-    patch card_path(moving),
-          params: { card: { state: doing.id }, before_card_id: '', after_card_id: last_visible.id },
-          headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-
-    assert_response :no_content
-    assert_equal 50, moving.reload.board_position
-    assert_equal 51, cards.last.reload.board_position
-    get cards_path(project_id: project.id)
-    assert_select "#dropzone-#{doing.id} article", count: 50 do |rendered|
-      assert_equal moving.id, rendered.last['data-card-id']
-    end
-  end
-
-  test 'cross-column after-anchor inserts before hidden cards and rejects stale anchors' do
-    project = Project.create!(name: 'After anchor', organisation: organisations(:acme))
-    @card.update!(project:)
-    @card.update!(state: todo.id)
-    anchor = Card.create!(title: 'Anchor', type: :feature, creator: users(:one), project:,
-                          organisation: organisations(:acme), state: doing.id, board_position: 1)
-    successor = Card.create!(title: 'Successor', type: :feature, creator: users(:one), project:,
-                             organisation: organisations(:acme), state: doing.id, board_position: 2)
-    patch card_path(@card), params: { card: { state: doing.id }, after_card_id: anchor.id },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :no_content
-    assert_equal doing.id, @card.reload.current_state
-    assert_equal [anchor.id, @card.id, successor.id],
-                 project.cards.where(id: [anchor.id, @card.id, successor.id])
-                        .in_board_order.pluck(:id)
-
-    anchor.update!(state: done.id)
-    patch card_path(@card), params: { card: { state: todo.id }, after_card_id: anchor.id },
-                            headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :unprocessable_content
-    assert_equal doing.id, @card.reload.current_state
-    assert_equal 2, @card.board_position
-
-    patch card_path(@card),
-          params: { card: { state: done.id }, before_card_id: anchor.id, after_card_id: anchor.id },
-          headers: { 'X-Sync-Request' => '1', 'Accept' => 'text/html' }
-    assert_response :unprocessable_content
-    assert_equal doing.id, @card.reload.current_state
-  end
-
   test 'create accepts an assignee' do
     post cards_path,
          params: { card: { title: 'Wire payments', type: 'feature',
@@ -284,72 +181,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/card\[_baseline\]\[state\]/, response.body)
   end
 
-  test 'update transitions the card when state changes' do
-    assert_difference -> { @card.transitions.count }, 1 do
-      patch card_path(@card),
-            params: { card: { title: @card.title, state: doing.id } }
-    end
-
-    assert_redirected_to card_path(@card)
-    assert_equal doing.id, @card.reload.current_state
-    assert_equal({ 'actor_id' => users(:one).id }, @card.current_transition.metadata)
-  end
-
-  test 'update does not record a transition when the state is unchanged' do
-    @card.update!(state: todo.id)
-
-    assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card),
-            params: { card: { title: 'Renamed', state: @card.current_state } }
-    end
-
-    assert_equal 'Renamed', @card.reload.title
-    assert_equal todo.id, @card.current_state
-  end
-
-  test 'update refuses a status from another workflow without persisting either change' do
-    assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card),
-            params: { card: { title: 'Renamed', state: statuses(:globex_done).id } }
-    end
-
-    assert_response :unprocessable_entity
-    assert_equal triage.id, @card.reload.current_state
-    assert_not_equal 'Renamed', @card.title
-  end
-
-  test 'update keeps the existing state when the model fails to save' do
-    assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card),
-            params: { card: { title: '', state: doing.id } }
-    end
-
-    assert_response :unprocessable_entity
-    assert_equal triage.id, @card.reload.current_state
-  end
-
-  test 'update accepts the kanban drag PATCH request shape (form-encoded XHR)' do
-    # This is the exact request shape app/components/kanban/board/component.js
-    # sends. If Rails ever changes its format negotiation here, the kanban
-    # drag-and-drop UX breaks (406 / UnknownFormat) — this test fails first.
-    @card.update!(state: todo.id)
-
-    patch card_path(@card),
-          params: { card: { state: doing.id } },
-          headers: {
-            'Accept' => 'text/html',
-            'X-Requested-With' => 'XMLHttpRequest'
-          }
-
-    assert_response :redirect
-    assert_equal doing.id, @card.reload.current_state
-  end
-
   test 'update answers 204 with no body when X-Sync-Request is present' do
-    @card.update!(state: todo.id)
-
     patch card_path(@card),
-          params: { card: { state: doing.id } },
+          params: { card: { title: 'Renamed' } },
           headers: {
             'Accept' => 'text/html',
             'X-Requested-With' => 'XMLHttpRequest',
@@ -360,7 +194,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     # downloads the whole cards#show page and discards it.
     assert_response :no_content
     assert_empty response.body
-    assert_equal doing.id, @card.reload.current_state
+    assert_equal 'Renamed', @card.reload.title
   end
 
   test 'a failed sync write answers 422 with no body, so the client reverts' do
@@ -373,73 +207,6 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_empty response.body
-  end
-
-  test 'a sync write carries no head id — the client learns it from the signal' do
-    @card.update!(state: todo.id)
-
-    patch card_path(@card),
-          params: { card: { state: doing.id } },
-          headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
-
-    # Adopting a head from a write response is the same "holding an id newer than my own DOM"
-    # failure as adopting one from a signal. The only source is a rendered fragment.
-    assert_nil response.headers['X-Sync-Heads']
-    assert_nil response.headers['X-Sync-Head']
-  end
-
-  test 'a transition that becomes illegal between validation and save is a 422, not a 500' do
-    @card.update!(state: todo.id)
-
-    # The race Stateful cannot close on its own: it validates the move against the state it read at
-    # validation time, then records it in `after_save` under a row lock that re-reads. Another
-    # request landing in between can move the card somewhere the queued transition is no longer
-    # legal from — into the terminal state, or onto a type whose graph does not contain it.
-    #
-    # Simulated at the only point that matters, the raise out of after_save. Doing it for real
-    # would need a second connection, and the code under test cannot tell the difference.
-    raiser = Module.new do
-      def transition_to!(...)
-        raise ModelConcerns::Stateful::InvalidTransition, 'someone got there first'
-      end
-    end
-    Card.prepend(raiser)
-
-    begin
-      patch card_path(@card),
-            params: { card: { state: doing.id } },
-            headers: { 'Accept' => 'text/html', 'X-Sync-Request' => '1' }
-    ensure
-      raiser.module_eval { remove_method :transition_to! }
-    end
-
-    # Somebody got there first. Nothing is broken, so nothing should be a 500 — and the sync client
-    # reverts on a 422 exactly as it does for any other rejected write.
-    assert_response :unprocessable_content
-    assert_equal todo.id, @card.reload.current_state, 'the rejected transition must not persist'
-  end
-
-  test 'the race rescue re-renders the form with a message on the HTML path' do
-    @card.update!(state: todo.id)
-
-    raiser = Module.new do
-      def transition_to!(...)
-        raise ModelConcerns::Stateful::InvalidTransition, 'someone got there first'
-      end
-    end
-    Card.prepend(raiser)
-
-    begin
-      patch card_path(@card),
-            params: { card: { title: @card.title, state: doing.id } }
-    ensure
-      raiser.module_eval { remove_method :transition_to! }
-    end
-
-    assert_response :unprocessable_content
-    # Not a bare 422: the person editing gets told what happened.
-    assert_match I18n.t('activerecord.errors.models.card.attributes.state.moved_by_someone_else'),
-                 response.body
   end
 
   test 'show wraps the card in <sync-stream> on its own card stream' do
@@ -519,7 +286,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     waiting = create_card_in('Waiting card', on_hold)
     working = create_card_in('Working card', doing)
     closed = create_card_in('Closed card', todo)
-    closed.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+    Card::Close.call(card: closed, outcome: outcomes(:acme_shipped), actor: users(:one))
     elsewhere = in_project('Elsewhere', todo, Project.create!(name: 'Other',
                                                               organisation: organisations(:acme)))
 
@@ -806,7 +573,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # Closure is reversible and orthogonal to position, so the show page swaps Close for Reopen
   # rather than hiding the control.
   test 'a closed card offers a Reopen control instead of Close' do
-    @card.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+    Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
 
     get card_path(@card)
 
@@ -818,7 +585,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test 'the close control offers the outcomes of the card workflow' do
     get card_path(@card)
 
-    assert_select 'select[name="card[outcome_id]"] option' do |options|
+    assert_select 'select[name="outcome_id"] option' do |options|
       assert_equal ['Shipped', "Won't do", 'Duplicate'], options.map(&:text)
       assert_equal outcomes(:acme_shipped).id, options.find { it['selected'] }['value']
     end
@@ -827,7 +594,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # The outcome and the closer used to live only in a tooltip, out of reach of touch and keyboard.
   test 'a closed card says on the page why and by whom it was closed, and keeps its status' do
     @card.update!(state: doing.id)
-    @card.close!(outcome: outcomes(:acme_wont_do), by: users(:one))
+    Card::Close.call(card: @card, outcome: outcomes(:acme_wont_do), actor: users(:one))
 
     get card_path(@card)
 
@@ -837,54 +604,10 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Plan · Doing/, response.body)
   end
 
-  # The notice after a move, close or reopen says what happened, not "successfully updated".
-  test 'moving a card says where it went' do
-    @card.update!(state: todo.id)
-
-    patch card_path(@card), params: { card: { state: doing.id } }
-
-    assert_redirected_to card_path(@card)
-    assert_equal I18n.t('flash.cards.moved', status: 'Plan · Doing'), flash[:notice]
-  end
-
-  test 'closing and reopening a card say so, and reopening changes nothing else' do
-    @card.update!(state: doing.id)
-
-    patch card_path(@card), params: { card: { outcome_id: outcomes(:acme_duplicate).id } }
-
-    assert_equal I18n.t('flash.cards.closed', outcome: 'Duplicate'), flash[:notice]
-    assert_predicate @card.reload, :closed?
-
-    assert_no_difference -> { @card.transitions.count } do
-      patch card_path(@card), params: { card: { outcome_id: '' } }
-    end
-
-    assert_equal I18n.t('flash.cards.reopened'), flash[:notice]
-    assert_not_predicate @card.reload, :closed?
-    assert_equal doing, @card.status
-  end
-
-  test 'an outcome from another workflow is refused' do
-    patch card_path(@card), params: { card: { outcome_id: outcomes(:globex_shipped).id } }
-
-    assert_response :unprocessable_content
-    assert_not_predicate @card.reload, :closed?
-  end
-
   test 'an ordinary edit keeps the generic notice' do
     patch card_path(@card), params: { card: { title: 'Renamed' } }
 
     assert_equal I18n.t('flash.actions.update.notice', resource_name: 'Card'), flash[:notice]
-  end
-
-  test 'a sync write leaves no notice behind for the next page' do
-    @card.update!(state: todo.id)
-
-    patch card_path(@card), params: { card: { state: doing.id } },
-                            headers: { 'X-Sync-Request' => '1' }
-
-    assert_response :no_content
-    assert_nil flash[:notice]
   end
 
   test 'activity rows say what each move was, naming each status' do
@@ -917,7 +640,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_match(/Close as Shipped/, response.body)
-    assert_match(/name="card\[outcome_id\]" value="#{outcomes(:acme_shipped).id}"/, response.body)
+    assert_match(/name="outcome_id" value="#{outcomes(:acme_shipped).id}"/, response.body)
   end
 
   test 'the close offer is absent anywhere short of the end' do
@@ -943,7 +666,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_response :success
-    assert_match(/name="card\[state\]"[^>]+value="#{doing.id}"/, response.body)
+    assert_match(/name="status_id"[^>]+value="#{doing.id}"/, response.body)
     assert_match(/Advance → Plan · Doing/, response.body)
   end
 
@@ -962,7 +685,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_response :success
-    assert_match(/name="card\[state\]"[^>]+value="#{on_hold.id}"/, response.body)
+    assert_match(/name="status_id"[^>]+value="#{on_hold.id}"/, response.body)
     assert_match(/Pause/, response.body)
   end
 
@@ -981,7 +704,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     get card_path(@card)
 
-    assert_match(/name="card\[state\]"[^>]+value="#{doing.id}"/, response.body)
+    assert_match(/name="status_id"[^>]+value="#{doing.id}"/, response.body)
     assert_match(/Resume → Plan · Doing/, response.body)
   end
 

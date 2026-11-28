@@ -217,7 +217,7 @@ needed.times do
 
   # Closure is orthogonal to position, so a closed card keeps the status it had — and it closes
   # LAST, because `closed_card_cannot_move` refuses a move on an already-closed card. `closed_by`
-  # is set explicitly: `close!` would default it to `Current.user`, which is nil in a seed run, and
+  # is set explicitly, to a member, the way Card::Close sets it from its actor — and
   # the show page renders "Closed as … by …" from it.
   next if rng.rand >= 0.12
 
@@ -283,7 +283,7 @@ end
 
 # Every card above lands with `board_position` at its default of 0, so `in_board_order` falls back
 # to created_at for all of them and a drag has no existing order to slot into. Number each board
-# column 1..n instead, matching what `Card#move_on_board` maintains: same group (project + status,
+# column 1..n instead, matching what `Card::Move` maintains: same group (project + status,
 # open cards only), same order, so a seeded board and a dragged one are indistinguishable.
 Project.includes(:default_workflow).find_each do |project|
   project.default_workflow.statuses.each do |status|

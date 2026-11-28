@@ -119,8 +119,7 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
       description: 'Changed body',
       type: 'chore',
       assignee_id: users(:two).id,
-      project_id: other_project.id,
-      state: statuses(:acme_plan_doing).id
+      project_id: other_project.id
     }
 
     stale_submit(changes)
@@ -132,7 +131,6 @@ class FieldLevelWritesTest < ActionDispatch::IntegrationTest
     assert_predicate @card, :chore?
     assert_equal users(:two), @card.assignee
     assert_equal other_project.id, @card.project_id
-    assert_equal statuses(:acme_plan_doing), @card.status
   end
 
   test 'clearing a field to blank is a change, not an untouched field' do

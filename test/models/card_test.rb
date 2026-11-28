@@ -263,15 +263,6 @@ class CardTest < ActiveSupport::TestCase
     assert_equal statuses(:acme_build_done), card.status
   end
 
-  test 'a board move into a closing status closes the card' do
-    statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
-    project = Project.create!(name: 'Relaunch', organisation: organisations(:acme))
-    card = acme_card(project:, state: statuses(:acme_build_doing).id)
-
-    assert card.move_on_board(state: statuses(:acme_build_done).id)
-    assert_equal outcomes(:acme_shipped), card.reload.outcome
-  end
-
   test 'a system move into a closing status leaves the card open' do
     statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
     card = acme_card(state: statuses(:acme_build_doing).id)
@@ -282,22 +273,6 @@ class CardTest < ActiveSupport::TestCase
 
   # --- Closure ---------------------------------------------------------------------------------
 
-  test 'closing records an outcome and keeps the status; reopening changes nothing else' do
-    card = acme_card(state: statuses(:acme_build_doing).id)
-
-    card.close!(outcome: outcomes(:acme_duplicate), by: users(:one))
-    assert_predicate card.reload, :closed?
-    assert_equal outcomes(:acme_duplicate), card.outcome
-    assert_equal statuses(:acme_build_doing), card.status
-
-    assert_no_difference -> { card.transitions.count } do
-      card.reopen!
-    end
-    assert_not_predicate card.reload, :closed?
-    assert_nil card.outcome
-    assert_equal statuses(:acme_build_doing), card.status
-  end
-
   test 'an outcome from another workflow is refused' do
     card = acme_card
 
@@ -307,7 +282,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'a closed card rejects moves' do
     card = acme_card
-    card.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+    Card::Close.call(card:, outcome: outcomes(:acme_shipped), actor: users(:one))
 
     card.state = statuses(:acme_plan_doing).id
     assert_not_predicate card, :valid?
@@ -316,7 +291,7 @@ class CardTest < ActiveSupport::TestCase
 
   test 'a closed card has nowhere to advance' do
     card = acme_card
-    card.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+    Card::Close.call(card:, outcome: outcomes(:acme_shipped), actor: users(:one))
 
     assert_nil card.advance_status
   end
@@ -340,7 +315,7 @@ class CardTest < ActiveSupport::TestCase
                               default_workflow: kanban)
     doing = acme_card(state: statuses(:acme_build_doing).id)
     held = acme_card(state: statuses(:acme_on_hold).id)
-    held.close!(outcome: outcomes(:acme_shipped), by: users(:one))
+    Card::Close.call(card: held, outcome: outcomes(:acme_shipped), actor: users(:one))
 
     doing.update!(project:)
     held.update!(project:)

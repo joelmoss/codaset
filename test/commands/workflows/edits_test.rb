@@ -145,7 +145,7 @@ class Workflows::EditsTest < ActiveSupport::TestCase
     on_hold = statuses(:acme_on_hold)
     open_card = acme_card(on_hold)
     closed_card = acme_card(on_hold)
-    closed_card.close!(outcome: outcomes(:acme_wont_do), by: @actor)
+    Card::Close.call(card: closed_card, outcome: outcomes(:acme_wont_do), actor: @actor)
 
     run_command(Workflows::DeleteStatus, status_id: on_hold.id,
                                          destination_id: statuses(:acme_build_doing).id)
@@ -203,7 +203,7 @@ class Workflows::EditsTest < ActiveSupport::TestCase
 
   test 'an outcome a card was closed with is archived; an unused one is deleted' do
     used = outcomes(:acme_wont_do)
-    acme_card(statuses(:acme_build_doing)).close!(outcome: used, by: @actor)
+    Card::Close.call(card: acme_card(statuses(:acme_build_doing)), outcome: used, actor: @actor)
 
     run_command(Workflows::RemoveOutcome, outcome_id: used.id)
     run_command(Workflows::RemoveOutcome, outcome_id: outcomes(:acme_duplicate).id)

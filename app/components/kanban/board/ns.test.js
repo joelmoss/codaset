@@ -70,7 +70,7 @@ describe('kanban-board', () => {
     renderBoard()
   })
 
-  test('drop into a different column moves the card and PATCHes the new state', async () => {
+  test('drop into a different column moves the card and calls the move command', async () => {
     const fetchMock = mock(async () => ({ ok: true, status: 204 }))
     globalThis.fetch = fetchMock
 
@@ -84,7 +84,7 @@ describe('kanban-board', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, opts] = fetchMock.mock.calls[0]
-    expect(url).toBe('/cards/A')
+    expect(url).toBe('/cards/A/move')
     expect(opts.method).toBe('PATCH')
     expect(opts.headers['X-CSRF-Token']).toBe('TEST_TOKEN')
     expect(opts.headers['Content-Type']).toBe('application/x-www-form-urlencoded')
@@ -95,8 +95,8 @@ describe('kanban-board', () => {
     expect(opts.headers['X-Sync-Request']).toBe('1')
     // Nothing to follow any more, and following was what paid for that download.
     expect(opts.redirect).toBeUndefined()
-    // Body is URL-encoded form data (Rails CRUD path expects form params, not JSON)
-    expect(opts.body).toBe('card%5Bstate%5D=doing&before_card_id=')
+    // Body is URL-encoded form data: the move command's parameters, not JSON
+    expect(opts.body).toBe('status_id=doing&before_card_id=')
   })
 
   test('a landed card is marked so the eye can find it', async () => {
