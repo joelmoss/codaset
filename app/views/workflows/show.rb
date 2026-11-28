@@ -33,8 +33,7 @@ module Views
 
     # What a linked copy may still change (ADR 0004): what is naturally per organisation, and
     # the link itself. Every other form is locked, by the same means as the read-only editor.
-    LINKED_COMMANDS = %w[recolour_status set_role_holder set_sharing detach
-                         accept_update].freeze
+    LINKED_COMMANDS = %w[recolour_status set_role_holder detach accept_update].freeze
 
     DETACH_CONFIRM = 'Detach this workflow? It becomes yours to edit, and is no longer ' \
                      'offered updates. This cannot be undone.'
@@ -192,11 +191,11 @@ module Views
               plain '. Changes apply to all of them at once.'
             end
           end
-          render_sharing
+          render_sharing if !@workflow.linked?
         end
       end
 
-      # Who may make a linked copy (ADR 0004). Per organisation, so a linked copy sets it too.
+      # Who may make a linked copy (ADR 0004). Not shown on a linked copy, which may not set it.
       def render_sharing
         command_form('set_sharing', klass: :@sharing) do
           label(for: 'workflow-sharing', class: :@sharing_label) { 'Sharing' }

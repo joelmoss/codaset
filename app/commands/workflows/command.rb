@@ -7,9 +7,10 @@
 #   Codaset itself, which history already shows as "Codaset"; no request can make one, because
 #   every controller runs a command as the signed-in user;
 # - refuses any edit to a linked copy but what is per organisation — who holds its roles, its
-#   status colours, its sharing — and accepting an update or detaching (`allowed_on_linked_copy?`);
+#   status colours — and accepting an update or detaching (`allowed_on_linked_copy?`);
 # - counts a new version of the workflow, unless the command changes only what is per
-#   organisation (`changes_definition?`), so a linked copy can tell its source has moved on;
+#   organisation (`changes_definition?`), so a linked copy can tell its source has moved on. A
+#   copy's own colours and role holders are never a version of it;
 # - locks the workflow row, so two people editing at once take turns rather than interleaving
 #   reorders;
 # - records a WorkflowEvent naming the actor, the command and its `details`, so "every change to a
@@ -34,6 +35,9 @@ module Workflows
     # organisation.
     def self.changes_definition? = true
 
+    # The instance's answer, for a command whose answer depends on the workflow it edits.
+    delegate :changes_definition?, to: :class
+
     private
 
       def run
@@ -46,7 +50,7 @@ module Workflows
         value = perform
         # Only a change to the definition is a version, and only a version is what a linked copy
         # is shown as "what changed": never who holds a role, or anything else per organisation.
-        version = (@workflow.version + 1 if self.class.changes_definition?)
+        version = (@workflow.version + 1 if changes_definition?)
         @workflow.update!(version:) if version
         @workflow.events.create!(actor: @actor, action: self.class.action, details: @details,
                                  version:)

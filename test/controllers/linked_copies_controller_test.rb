@@ -62,6 +62,7 @@ class LinkedCopiesControllerTest < ActionDispatch::IntegrationTest
     assert page.at_css('[data-linked] form[data-edit=detach]')
     assert page.at_css('form[data-edit=rename_status] fieldset[disabled]')
     assert_nil page.at_css('form[data-edit=recolour_status] fieldset[disabled]')
+    assert_nil page.at_css('form[data-edit=set_sharing]')
   end
 
   test 'an offered update links from the editor to its preview, which accepts it' do

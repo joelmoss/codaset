@@ -9,6 +9,11 @@ module Workflows
     # then leave alone.
     def self.allowed_on_linked_copy? = true
 
+    # A linked copy's own colour is its own business, so it is never a version of the copy. A
+    # source's colour is part of its definition: an update brings its copies' colours level unless
+    # they chose their own, so recolouring it is a version they are offered, like any other edit.
+    def changes_definition? = !@workflow.linked?
+
     def perform
       status = find_status(@status_id)
       record(status: status.name, from: status.colour, to: @colour)

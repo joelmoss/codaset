@@ -2,12 +2,11 @@
 
 module Workflows
   # Who may make a linked copy of the workflow: nobody outside its organisation, the organisations
-  # its members belong to, or anyone (ADR 0004). Per organisation, so a linked copy may set it too:
-  # a copy of it links to its original source.
+  # its members belong to, or anyone (ADR 0004). A linked copy may not set it while linked: it may
+  # change only who holds its roles and its status colours, so it detaches first.
   class SetSharing < Command
     prop :sharing, String
 
-    def self.allowed_on_linked_copy? = true
     def self.changes_definition? = false
 
     def perform

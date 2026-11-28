@@ -188,6 +188,41 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     assert_equal :linked_copy, role.reason
   end
 
+  test 'a linked copy cannot change its sharing while linked' do
+    share
+    copy = link.value
+
+    refused = Workflows::SetSharing.call(workflow: copy, actor: @joel, sharing: 'public')
+
+    assert_equal :linked_copy, refused.reason
+    assert_predicate copy.reload, :sharing_private?
+  end
+
+  test "a linked copy's colours and role holders are its own, and never count a version" do
+    editorial = workflows(:acme_editorial)
+    share(editorial)
+    copy = link(editorial, into: organisations(:personal_one)).value
+    version = copy.version
+
+    Workflows::RecolourStatus.call(workflow: copy, actor: @joel, colour: 'red',
+                                   status_id: copy.statuses.find_by!(name: 'Drafting').id)
+    Workflows::SetRoleHolder.call(workflow: copy, actor: @joel, user_id: @joel.id, held: true,
+                                  role_id: copy.roles.find_by!(name: 'Legal').id)
+
+    assert_equal version, copy.reload.version
+    assert_equal [nil, nil], copy.events.limit(2).map(&:version)
+  end
+
+  test "recolouring a source's status counts a version, so its copies are offered it" do
+    share
+    copy = link.value
+
+    Workflows::RecolourStatus.call(workflow: @personal, actor: @joel, colour: 'red',
+                                   status_id: status_named(@personal, 'To do').id)
+
+    assert_predicate copy.reload, :update_offered?
+  end
+
   test 'detaching ends the link, and the copy can then be edited freely' do
     share
     copy = link.value
@@ -213,7 +248,9 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
   test 'copying a linked copy links to its original source; copying a detached one, to it' do
     share
     copy = link.value
-    share(copy, 'public')
+    # No command can share a linked copy (it may change only its colours and role holders), but
+    # LinkCopy still links a copy of one to its original source should one ever be shared.
+    copy.update!(sharing: :public)
 
     again = link(copy, into: organisations(:globex), actor: users(:two)).value
     assert_equal @personal, again.source
