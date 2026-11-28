@@ -270,6 +270,9 @@ needed.times do
   card.update!(closed_at: [stamp + rng.rand(1..14).days, Time.current].min,
                outcome: workflow.outcomes.active.to_a.sample(random: rng),
                closed_by: members.sample(random: rng))
+  # Its history says so too, as Card::Close's would, at the time it closed.
+  card.events.create!(action: 'close', actor: card.closed_by, created_at: card.closed_at,
+                      details: { outcome_id: card.outcome&.id, outcome_name: card.outcome&.name })
 end
 
 # --- One crowded column ---------------------------------------------------------------------------

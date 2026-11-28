@@ -22,6 +22,10 @@ class Card < ApplicationRecord
   # Why it was closed. Belongs to the card's workflow; nil while the card is open.
   belongs_to :outcome, optional: true
 
+  # Its history beyond moves: every close and reopen, and their undos (CardEvent). Append-only, so
+  # nothing destroys a row through here; deleting the card cascades in the database.
+  has_many :events, class_name: 'CardEvent', inverse_of: :card, dependent: nil
+
   # A card's position is one STATUS in a workflow (ADR 0004). The status id is what Stateful
   # records in `transitions.to_state`, so the history of a card is the list of statuses it moved
   # through, and the workflow it is on is the one its status belongs to.
@@ -239,6 +243,14 @@ class Card < ApplicationRecord
   # cards that arrive in it (see `transition_to!`).
   def finished_workflow? = !closed? && status&.final? == true
 
+  # Appends a close or reopen to the card's history (CardEvent), naming the outcome it was closed
+  # with by value, so a renamed outcome never rewrites the past. Called by whatever closed or
+  # reopened the card, in its transaction — read before a reopen clears the outcome.
+  def record_event!(action, actor_id:, **details)
+    events.create!(action:, actor_id:,
+                   details: { outcome_id: outcome&.id, outcome_name: outcome&.name, **details })
+  end
+
   # A move a person makes, through any path: Card::Move, the `state=` attribute and anything else
   # calling this directly all arrive here. A status that closes the cards arriving in it does so
   # now, with its outcome, in the same transaction as the move — closed by the actor the move's
@@ -268,6 +280,7 @@ class Card < ApplicationRecord
       return if outcome.nil? || outcome.archived_at
 
       update!(outcome:, closed_at: Time.current, closed_by_id: by_id)
+      record_event!('close', actor_id: by_id, on_arrival: true)
     end
 
     def default_to_personal_organisation

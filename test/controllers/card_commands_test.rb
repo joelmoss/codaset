@@ -142,6 +142,40 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     assert_select 'card-undo', count: 0
   end
 
+  test 'the timeline shows closing, reopening and their undos with who, newest first' do
+    patch close_card_path(@card), params: { outcome_id: outcomes(:editorial_spiked).id }
+    patch undo_card_path(@card), params: { undo: flash[:undo].except('message') }
+    sign_in_as(users(:one))
+    patch reopen_card_path(@card) # refused: already open
+    patch close_card_path(@card), params: { outcome_id: outcomes(:editorial_spiked).id }
+    patch reopen_card_path(@card)
+    patch undo_card_path(@card), params: { undo: flash[:undo].except('message') }
+
+    get card_path(@card)
+
+    rows = css_select('[data-timeline-entry]').map do |row|
+      [row.at_css('[data-timeline-verb]').text.squish, row.at_css('[data-timeline-actor]').text]
+    end
+    assert_equal [
+      ['Undone, closed as Spiked', users(:one).email_address],
+      ['Reopened', users(:one).email_address],
+      ['Closed as Spiked', users(:one).email_address],
+      ['Undone, reopened', users(:two).email_address],
+      ['Closed as Spiked', users(:two).email_address],
+      ['Created in Drafting', users(:two).email_address]
+    ], rows
+  end
+
+  test 'a move that closed the card on arrival reads as both, the close after the move' do
+    editing.update!(closes_with_outcome: outcomes(:editorial_spiked))
+
+    patch move_card_path(@card), params: { status_id: editing.id }
+    get card_path(@card)
+
+    assert_equal(['Closed as Spiked on arrival', 'Moved to Editing', 'Created in Drafting'],
+                 css_select('[data-timeline-verb]').map { it.text.squish })
+  end
+
   test 'an outcome of another workflow is refused with the reason' do
     patch close_card_path(@card), params: { outcome_id: outcomes(:acme_shipped).id }
 

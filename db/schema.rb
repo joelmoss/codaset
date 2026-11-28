@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_215925) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_222805) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -23,6 +23,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_215925) do
     t.index ["from_status_id", "to_status_id"], name: "index_allowed_moves_on_from_status_id_and_to_status_id", unique: true
     t.index ["to_status_id"], name: "index_allowed_moves_on_to_status_id"
     t.index ["workflow_id"], name: "index_allowed_moves_on_workflow_id"
+  end
+
+  create_table "card_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "card_id", null: false
+    t.uuid "actor_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_card_events_on_actor_id"
+    t.index ["card_id"], name: "index_card_events_on_card_id"
   end
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -269,6 +279,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_215925) do
   add_foreign_key "allowed_moves", "statuses", column: "from_status_id"
   add_foreign_key "allowed_moves", "statuses", column: "to_status_id"
   add_foreign_key "allowed_moves", "workflows"
+  add_foreign_key "card_events", "cards", on_delete: :cascade
+  add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "outcomes"
   add_foreign_key "cards", "projects"

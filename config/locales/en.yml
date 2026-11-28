@@ -139,6 +139,13 @@ en:
       finish: "Close as %{outcome}"
       undo: "Undo"
       undo_label: "Undo: %{message}"
+    timeline:
+      close: "Closed as"
+      close_undo: "Undone, closed as"
+      on_arrival: "on arrival"
+      no_outcome: "closed"
+      reopen: "Reopened"
+      reopen_undo: "Undone, reopened"
 
   statuses:
     categories:

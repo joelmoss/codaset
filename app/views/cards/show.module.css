@@ -316,6 +316,23 @@
   white-space: nowrap;
 }
 
+/* What a close was closed as: the outcome's name, outlined rather than filled so it never reads
+   as a status the card moved to. */
+.outcome_chip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* A close or reopen is not a move: no status badge, and the verb in the body colour. */
+.timeline_item:is([data-timeline-entry='close'], [data-timeline-entry='reopen']) .timeline_verb {
+  color: var(--text-1);
+}
+
 .timeline_meta {
   display: flex;
   align-items: center;

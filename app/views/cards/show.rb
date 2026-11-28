@@ -139,31 +139,72 @@ module Views
         end
       end
 
+      # Moves and everything else that happened to the card — closes, reopens and their undos —
+      # in one list, newest first. A move reads against the move before it, not the entry before
+      # it, so a close in between never turns "Resumed in" into "Moved to".
       def render_history
         section(class: :@section) do
           h2(class: :@section_title) { 'Activity' }
-          history = transitions_newest_first
           ol(class: :@timeline) do
-            # Newest first, so the move before each row is the row after it.
-            history.each_with_index { |t, i| render_timeline_item(t, history[i + 1]) }
+            timeline_entries.each do |entry, previous|
+              next render_event_item(entry) if entry.is_a?(CardEvent)
+
+              render_timeline_item(entry, previous)
+            end
           end
         end
       end
 
+      # [entry, the move before it] pairs, newest first. A close made by a move commits in the same
+      # transaction, stamped a moment after it; at an equal time a move still comes first, so the
+      # close always reads as what the move did.
+      def timeline_entries
+        moves = transitions_newest_first.each_with_index.map do |t, i|
+          [t, transitions_newest_first[i + 1]]
+        end
+        events = card_events.map { [it, nil] }
+        (moves + events).sort_by { |entry, _| [entry.created_at, entry.is_a?(CardEvent) ? 1 : 0] }
+                        .reverse
+      end
+
       def render_timeline_item(transition, previous)
-        li(class: :@timeline_item) do
-          div(class: :@timeline_state) do
-            span(class: :@timeline_verb) { timeline_verb(transition, previous) }
-            render_state_badge(transition.status&.colour, label: timeline_label(transition))
+        timeline_row(transition, actor: actor_for(transition)) do
+          span(class: :@timeline_verb) { timeline_verb(transition, previous) }
+          whitespace
+          render_state_badge(transition.status&.colour, label: timeline_label(transition))
+        end
+      end
+
+      # "Closed as Shipped", "Closed as Shipped on arrival", "Reopened", and their undos. The
+      # outcome is named as it was then: the entry keeps its name by value.
+      def render_event_item(event)
+        timeline_row(event, actor: event.actor&.email_address || 'system', kind: event.action) do
+          key = event.undo? ? "#{event.action}_undo" : event.action
+          span(class: :@timeline_verb) { I18n.t(key, scope: 'cards.timeline') }
+          if event.action == 'close'
+            whitespace
+            span(class: :@outcome_chip) do
+              event.details['outcome_name'] || I18n.t('cards.timeline.no_outcome')
+            end
+            if event.on_arrival?
+              whitespace
+              span(class: :@timeline_verb) { I18n.t('cards.timeline.on_arrival') }
+            end
           end
+        end
+      end
+
+      def timeline_row(entry, actor:, kind: 'move', &)
+        li(class: :@timeline_item, data: { timeline_entry: kind }) do
+          div(class: :@timeline_state, data: { timeline_verb: true }, &)
           div(class: :@timeline_meta) do
-            span(class: :@timeline_actor) { actor_for(transition) }
+            span(class: :@timeline_actor, data: { timeline_actor: true }) { actor }
             span(class: :@timeline_dot) { '·' }
             time(
               class: :@timeline_time,
-              datetime: transition.created_at.iso8601,
-              title: transition.created_at.to_fs(:long)
-            ) { "#{time_ago_in_words(transition.created_at)} ago" }
+              datetime: entry.created_at.iso8601,
+              title: entry.created_at.to_fs(:long)
+            ) { "#{time_ago_in_words(entry.created_at)} ago" }
           end
         end
       end
@@ -220,6 +261,8 @@ module Views
       def transitions_newest_first
         @transitions_newest_first ||= @card.transitions.includes(status: :stage).reverse_order.to_a
       end
+
+      def card_events = @card_events ||= @card.events.includes(:actor).to_a
 
       def actors_by_id
         @actors_by_id ||= begin

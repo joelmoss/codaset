@@ -24,8 +24,8 @@ class Card::Undo < Card::Command
   def perform
     case @action
     when 'move' then undo_move
-    when 'close' then adopt(Card::Reopen.call(card: @card, actor: @actor))
-    when 'reopen' then adopt(Card::Close.call(card: @card, actor: @actor, outcome:))
+    when 'close' then adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true))
+    when 'reopen' then adopt(Card::Close.call(card: @card, actor: @actor, outcome:, undo: true))
     else refuse!(:undo_unknown)
     end
   end
@@ -37,7 +37,7 @@ class Card::Undo < Card::Command
       stale = @transition_id.blank? || @card.current_transition&.id != @transition_id
       refuse!(:undo_stale) if stale
 
-      adopt(Card::Reopen.call(card: @card, actor: @actor)) if @reopen && @card.closed?
+      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true)) if @reopen && @card.closed?
       adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s,
                             metadata: { undo_of: @transition_id }))
     end

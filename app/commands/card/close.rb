@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 # Closes a card with one of its workflow's outcomes. Closing is orthogonal to position: the card
-# keeps its status, and Card::Reopen restores it exactly as it was.
+# keeps its status, and Card::Reopen restores it exactly as it was. Recorded in the card's history
+# (CardEvent), as an undo when Card::Undo ran it.
 class Card::Close < Card::Command
   prop :outcome, _Nilable(::Outcome)
+  prop :undo, _Boolean, default: false
 
   def perform
     @card.lock!
@@ -11,6 +13,7 @@ class Card::Close < Card::Command
     refuse!(:outcome_unavailable) if !available?
 
     @card.update!(closed_at: Time.current, outcome: @outcome, closed_by: @actor)
+    @card.record_event!('close', actor_id: @actor.id, **(@undo ? { undo: true } : {}))
   end
 
   private
