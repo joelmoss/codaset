@@ -63,6 +63,11 @@ en:
           attributes:
             default_workflow:
               organisation_mismatch: "must belong to the project's organisation"
+              not_used: "must be one of the workflows the project uses"
+        project_workflow:
+          attributes:
+            workflow:
+              organisation_mismatch: "must belong to the project's organisation"
 
   workroom:
     account:
@@ -174,6 +179,15 @@ en:
       role_missing: "That role no longer exists."
       undo_stale: "It has changed since, so there's nothing to undo."
       undo_unknown: "That isn't something Codaset can undo."
+      project_missing: "That project isn't one this card can move to."
+      workflow_needed: "That project doesn't use this card's workflow. Pick one of its workflows and a status."
+      workflow_not_used: "That status is on a workflow the project doesn't use."
+      workflow_in_use: "The project already uses %{workflow}."
+      workflow_unused: "The project doesn't use %{workflow}."
+      workflow_missing: "That workflow no longer exists."
+      last_workflow: "This is the only workflow left. Pick another for its cards to move to."
+      replacement_needed: "Pick another workflow for its cards to move to."
+      replacement_invalid: "Its cards must move to another live workflow of this organisation."
     warnings:
       over_limit: "%{status} is over its limit of %{limit}."
       status_admits_anybody: "%{status} now lets anybody move cards in."

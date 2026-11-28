@@ -288,7 +288,7 @@ class CardTest < ActiveSupport::TestCase
 
   # Through record_transition!, so a closed card is moved too: it may not be left on a workflow its
   # project does not use.
-  test 'a card moving to a project on another workflow lands in its category, else the start' do
+  test 'a card moving to a project on another workflow lands in its category, else the nearest' do
     kanban = Workflow.create_from_template!(:team_kanban, organisation: organisations(:acme))
     project = Project.create!(name: 'Kanban', organisation: organisations(:acme),
                               default_workflow: kanban)
@@ -301,7 +301,7 @@ class CardTest < ActiveSupport::TestCase
 
     assert_equal 'In progress', doing.reload.status.name
     assert_equal kanban, held.reload.workflow
-    assert_equal 'Backlog', held.status.name
+    assert_equal 'In progress', held.status.name # Waiting falls back to In progress
   end
 
   # --- Ownership --------------------------------------------------------------------------------

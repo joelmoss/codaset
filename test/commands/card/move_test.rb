@@ -95,6 +95,22 @@ class Card::MoveTest < ActiveSupport::TestCase
     assert_equal [:over_limit], result.warnings.map(&:first)
   end
 
+  # Each status has one card order, shared by every board that shows it (ADR 0004): the
+  # organisation-wide board drops a card between cards of other projects, and each project's
+  # board shows its own cards in that same order.
+  test 'a status has one order across every project using its workflow' do
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
+    ours = card('Ours', doing, board_position: 1)
+    theirs = card('Theirs', doing, project: elsewhere, board_position: 2)
+    moving = card('Moving', doing, board_position: 3)
+
+    assert_predicate move(moving, doing, before: theirs.id), :ok?
+    assert_equal [ours.id, moving.id, theirs.id], order(ours, theirs, moving)
+
+    assert_predicate move(moving, doing, before: ours.id), :ok?
+    assert_equal [moving.id, ours.id, theirs.id], order(ours, theirs, moving)
+  end
+
   test 'the rules are asked as the actor' do
     project = Project.create!(name: 'Mag', organisation: organisations(:acme),
                               default_workflow: workflows(:acme_editorial))

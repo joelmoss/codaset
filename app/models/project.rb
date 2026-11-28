@@ -11,16 +11,22 @@ class Project < ApplicationRecord
   # themselves. `before_destroy` below is what covers them.
   has_many :cards, dependent: :nullify
 
-  # The workflow new cards in this project start on. A project uses exactly this one workflow
-  # for now; using several, with this as the default among them, is a later slice (ADR 0004).
-  # Workflows belong to the organisation, so destroying a project leaves its workflow, and its
-  # cards' statuses, exactly where they were.
+  # The workflows this project uses: one or more, never none (ADR 0004). Each card in the project
+  # is on one of them. Workflows belong to the organisation, so destroying a project leaves them,
+  # and its cards' statuses, exactly where they were.
+  has_many :project_workflows, dependent: :delete_all
+  has_many :workflows, through: :project_workflows
+
+  # The workflow new cards in this project start on, unless the person picks another it uses.
   belongs_to :default_workflow, class_name: 'Workflow', inverse_of: false
 
   validates :name, presence: true, uniqueness: { scope: :organisation_id }
   validate :default_workflow_belongs_to_organisation
+  validate :default_workflow_is_used, on: :update
 
   before_validation :default_to_organisation_workflow, on: :create
+  # A new project uses its default from the start, so it never has no workflow.
+  after_create { project_workflows.create!(workflow: default_workflow) }
 
   # Detaching happens through update_all, which runs no callbacks, so the affected cards would
   # otherwise go silent — their detail pages would keep showing a project that no longer exists,
@@ -34,8 +40,8 @@ class Project < ApplicationRecord
   # the only thing between here and a stale page nobody can explain.
   before_destroy :signal_detached_cards, prepend: true
 
-  # The workflows a card in this project may be on. One for now.
-  def workflows = [default_workflow]
+  # Whether this project uses the workflow. Reads the loaded association when there is one.
+  def uses?(workflow) = workflow && project_workflows.any? { it.workflow_id == workflow.id }
 
   def to_s = name
 
@@ -64,5 +70,11 @@ class Project < ApplicationRecord
       return if default_workflow.nil? || default_workflow.organisation_id == organisation_id
 
       errors.add(:default_workflow, :organisation_mismatch)
+    end
+
+    def default_workflow_is_used
+      return if default_workflow.nil? || project_workflows.exists?(workflow: default_workflow)
+
+      errors.add(:default_workflow, :not_used)
     end
 end

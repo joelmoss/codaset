@@ -57,6 +57,10 @@ class Card < ApplicationRecord
   # needs the same treatment before it goes in.
   EDITABLE_ATTRIBUTES = %i[title type description organisation_id project_id assignee_id].freeze
 
+  # The workflow a new card starts on, when its creator picks one (ADR 0004). Read only on
+  # create; afterwards a card changes workflow through Card::Relocate.
+  attribute :starting_workflow_id, :string
+
   # No class-level initial state or graph: both depend on the card's workflow. See `initial_state`
   # and `resolved_state_graph`.
   stateful initial: nil, graph: {}
@@ -134,6 +138,7 @@ class Card < ApplicationRecord
   validate :assignee_belongs_to_organisation
   validate :outcome_belongs_to_workflow
   validate :closed_card_cannot_move
+  validate :starting_workflow_is_available, on: :create
 
   # Before Stateful's after_save, which would otherwise try to apply a state given at creation as a
   # move from nowhere. See `enter_workflow`.
@@ -160,9 +165,20 @@ class Card < ApplicationRecord
   # the workflow it would start on.
   def workflow = status&.workflow || starting_workflow
 
-  # The workflow a new card starts on: its project's default, or its organisation's when it has
-  # no project.
-  def starting_workflow = project&.default_workflow || organisation&.default_workflow
+  # The workflow a new card starts on: the one its creator picked, else its project's default, or
+  # its organisation's when it has no project.
+  def starting_workflow
+    picked = starting_workflow_id.presence && available_workflows.find_by(id: starting_workflow_id)
+    picked || project&.default_workflow || organisation&.default_workflow
+  end
+
+  # The workflows this card may be on: its project's, or its organisation's live ones when it has
+  # no project (ADR 0004).
+  def available_workflows
+    return Workflow.none if organisation.nil?
+
+    project ? project.workflows.active : organisation.workflows.active
+  end
 
   # Where a card stands before its first transition. Only a new record asks: every card records
   # its starting status when it is created.
@@ -238,6 +254,13 @@ class Card < ApplicationRecord
 
   private
 
+    def starting_workflow_is_available
+      return if starting_workflow_id.blank?
+      return if available_workflows.exists?(id: starting_workflow_id)
+
+      errors.add(:starting_workflow_id, :not_used)
+    end
+
     def close_on_arrival(by_id:)
       return if closed?
 
@@ -285,10 +308,10 @@ class Card < ApplicationRecord
       record_initial_transition!(to_state, metadata: transition_metadata)
     end
 
-    # A card is always on one of its project's workflows (ADR 0004). Moving it to a project that
-    # does not use its workflow puts it on the project's default, in the first status of the same
-    # category, or the entry status when there is none. Picking the workflow and status by hand,
-    # with a preview, belongs to the card panel.
+    # A card is always on one of its project's workflows (ADR 0004). People move a card between
+    # projects through Card::Relocate, which picks the workflow and status first, so this is the
+    # safety net for anything else: a card left on a workflow its new project does not use goes to
+    # the project's default, at Workflow#status_matching.
     #
     # After the save, not before: `record_transition!` locks the row, and locking refuses a record
     # with unsaved changes — the project change itself is one. Declared after Stateful's own
@@ -298,11 +321,9 @@ class Card < ApplicationRecord
     # card may not be left on a workflow its project does not use either.
     def keep_on_a_project_workflow
       return if previously_new_record? || !saved_change_to_project_id? || project.nil?
-      return if project.workflows.include?(workflow)
+      return if project.uses?(workflow)
 
-      target = project.default_workflow
-      to = target.statuses.active.in_board_order.find_by(category: status&.category) ||
-           target.entry_status
+      to = project.default_workflow.status_matching(status)
       record_transition!(to.id, metadata: { actor_id: Current.user&.id, source: 'project_change' })
     end
 

@@ -1,0 +1,111 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# Moving a card to another workflow of its project, or to another project (ADR 0004): it keeps its
+# status when the destination uses its workflow, else the person picks a workflow and status.
+class Card::RelocateTest < ActiveSupport::TestCase
+  setup do
+    @triage = bug_triage
+    @delivery = delivery
+    @platform = two_workflow_project(triage: @triage, delivery_workflow: @delivery)
+  end
+
+  def card(status = status_named(@triage, 'Fixing'), project: @platform)
+    Card.create!(title: 'Card', type: :bug, creator: users(:one), project:,
+                 organisation: organisations(:acme), state: status.id,
+                 starting_workflow_id: status.workflow_id)
+  end
+
+  def relocate(card, **) = Card::Relocate.call(card:, actor: users(:one), **)
+
+  test 'a new card starts on the workflow its creator picked, in its entry status' do
+    card = Card.create!(title: 'Ship it', type: :feature, creator: users(:one),
+                        project: @platform, organisation: organisations(:acme),
+                        starting_workflow_id: @delivery.id)
+
+    assert_equal @delivery, card.workflow
+    assert_equal 'Backlog', card.status.name
+  end
+
+  test 'a new card cannot start on a workflow its project does not use' do
+    card = Card.new(title: 'Ship it', type: :feature, creator: users(:one), project: @platform,
+                    organisation: organisations(:acme),
+                    starting_workflow_id: workflows(:acme_editorial).id)
+
+    assert_not_predicate card, :valid?
+    assert card.errors.added?(:starting_workflow_id, :not_used)
+  end
+
+  test 'moves a card to another workflow of its project, into the status picked' do
+    card = card()
+
+    result = relocate(card, project: @platform, status: status_named(@delivery, 'Shipped'))
+
+    assert_predicate result, :ok?
+    assert_equal 'Shipped', card.reload.status.name
+    assert_equal users(:one).id, card.current_transition.metadata['actor_id']
+  end
+
+  test 'moving to a project that uses its workflow keeps its status' do
+    other = Project.create!(name: 'Other', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    card = card()
+
+    assert_predicate relocate(card, project: other), :ok?
+    assert_equal other, card.reload.project
+    assert_equal 'Fixing', card.status.name
+  end
+
+  test 'moving to a project that does not use its workflow needs a status there' do
+    card = card()
+
+    result = relocate(card, project: Project.create!(name: 'Elsewhere',
+                                                     organisation: organisations(:acme)))
+
+    assert_equal :workflow_needed, result.reason
+    assert_equal @platform, card.reload.project
+  end
+
+  test 'refuses a status on a workflow the destination project does not use' do
+    card = card()
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
+
+    result = relocate(card, project: elsewhere, status: status_named(@delivery, 'Backlog'))
+
+    assert_equal :workflow_not_used, result.reason
+  end
+
+  test 'moves a card to another project and a status on one of its workflows' do
+    card = card()
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
+
+    result = relocate(card, project: elsewhere, status: statuses(:acme_build_doing))
+
+    assert_predicate result, :ok?
+    assert_equal elsewhere, card.reload.project
+    assert_equal statuses(:acme_build_doing), card.status
+  end
+
+  test 'a card with no project may go to any of its organisation workflows' do
+    card = card(project: nil)
+
+    assert_predicate relocate(card, project: nil, status: statuses(:editorial_pitches)), :ok?
+    assert_equal statuses(:editorial_pitches), card.reload.status
+  end
+
+  test 'a project in another organisation is refused' do
+    globex = Project.create!(name: 'Globex', organisation: organisations(:globex))
+
+    assert_equal :project_missing,
+                 relocate(card, project: globex, status: statuses(:globex_backlog)).reason
+  end
+
+  test 'entering a status still passes its entry rules' do
+    status_named(@delivery, 'Shipped').update!(requires_assignee: true)
+
+    result = relocate(card, project: @platform, status: status_named(@delivery, 'Shipped'))
+
+    assert_equal :assignee_required, result.reason
+  end
+end

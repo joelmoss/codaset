@@ -42,6 +42,17 @@ class Workflow::Rules
     limit_result(to, occupancy)
   end
 
+  # A card arriving from another workflow (Card::Relocate): no move within this workflow is being
+  # made, so restricted movement has nothing to say, but the status's entry rules and card limit
+  # still apply — the same as for a move.
+  def check_entry(card, status, occupancy: nil)
+    to = @statuses[status.is_a?(Status) ? status.id : status]
+    return refused(:status_missing) if to.nil? || to.archived?
+    return refused(:closed) if card.closed?
+
+    entry_refusal(card, to) || limit_result(to, occupancy)
+  end
+
   # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
   # out limits and its own status — which is a reorder, never a move. Refusals rather than
   # permissions because they are the minority on most boards, and they are what the page carries.
@@ -65,6 +76,10 @@ class Workflow::Rules
         return refused(:not_allowed, from: label_of(card.current_state), to: to.label)
       end
 
+      entry_refusal(card, to)
+    end
+
+    def entry_refusal(card, to)
       roles = @admitting_roles.fetch(to.id, {})
       if roles.any? && !roles.keys.intersect?(@held_role_ids)
         return refused(:role_required, roles: or_list(roles.values), status: to.name)

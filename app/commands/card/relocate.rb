@@ -1,0 +1,73 @@
+# frozen_string_literal: true
+
+# Moves a card to another project of its organisation, or to another workflow, or both (ADR 0004).
+# A card is always on one of its project's workflows, so:
+#
+# - with no status, the card keeps the one it has, which is only possible when the destination
+#   (a project, or no project) uses the card's workflow — else it refuses with `workflow_needed`,
+#   and the person picks;
+# - with a status, the card lands there, and the status must be on a workflow the destination
+#   uses. Within the card's own workflow that is an ordinary move, judged like Card::Move's; from
+#   another workflow it is an arrival, judged on the status's entry rules and card limit.
+#
+# A closed card may change project when it keeps its status, but not workflow: a closed card holds
+# its status (Card#closed_card_cannot_move), and reopening it first is the honest way round.
+#
+# An arrival from another workflow is written with `record_transition!`, because Stateful's graph
+# only knows the card's current workflow; the rules above are what a person's move answers to.
+class Card::Relocate < Card::Command
+  prop :project, _Nilable(::Project)
+  prop :status, _Nilable(::Status), default: nil
+
+  def perform
+    refuse!(:project_missing) if @project && @project.organisation_id != @card.organisation_id
+
+    @card.lock!
+    workflows = @project ? @project.workflows.active : @card.organisation.workflows.active
+    if @status.nil?
+      refuse!(:workflow_needed) if !workflows.exists?(id: @card.workflow.id)
+    else
+      refuse!(:workflow_not_used) if !workflows.exists?(id: @status.workflow_id)
+      move_to_status
+    end
+
+    @card.update!(project: @project) if @card.project_id != @project&.id
+    @card
+  end
+
+  private
+
+    def move_to_status
+      return if @status.id == @card.current_state
+
+      rules = Workflow::Rules.new(@status.workflow, actor: @actor)
+      metadata = { actor_id: @actor.id }
+      if @status.workflow_id == @card.workflow.id
+        adopt(rules.check(@card, @status, occupancy: occupancy))
+        @card.update!(board_position: last_position)
+        @card.transition_to!(@status.id, metadata:)
+      else
+        adopt(rules.check_entry(@card, @status, occupancy: occupancy))
+        @card.update!(board_position: last_position)
+        @card.record_transition!(@status.id, metadata: metadata.merge(source: 'relocate'))
+      end
+    end
+
+    def adopt(result)
+      refuse!(result.reason, **result.interpolations) if result.refused?
+      result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
+    end
+
+    # The destination's open cards in the destination project — a card limit counts one project's
+    # cards (ADR 0004).
+    def occupancy
+      Card.where(organisation_id: @card.organisation_id, project_id: @project&.id, closed_at: nil)
+          .at_status(@status).where.not(id: @card.id).count
+    end
+
+    # The end of the status's one shared order.
+    def last_position
+      Card.where(closed_at: nil).at_status(@status).where.not(id: @card.id)
+          .maximum(:board_position).to_i + 1
+    end
+end

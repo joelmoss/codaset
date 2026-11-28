@@ -10,8 +10,11 @@
 # rules (Workflow::Rules) see the card's current status and the destination's real occupancy, which
 # is what makes a blocking card limit hold when two people drop into the last slot at once.
 #
-# The destination is counted as one project's open cards, the way a card limit is defined (ADR
-# 0004); cards with no project count as their own group. The move itself goes through
+# Each status has one card order, shared by every board that shows it (ADR 0004): the anchors
+# resolve against, and the renumbering runs over, the status's whole column across every project
+# using its workflow, so a reorder on the organisation-wide board is the order on each project's.
+# The destination is counted as one project's open cards for a card limit, the way a limit is
+# defined; cards with no project count as their own group. The move itself goes through
 # Card#transition_to!, so a status that closes the cards arriving in it closes this one.
 class Card::Move < Card::Command
   prop :to, _Union(String, ::Status)
@@ -47,7 +50,10 @@ class Card::Move < Card::Command
       refuse!(:closed) if @card.closed?
 
       siblings = column(destination).to_a
-      adopt(rules.check(@card, destination, occupancy: siblings.size)) if !reorder
+      if !reorder
+        occupancy = siblings.count { it.project_id == @card.project_id }
+        adopt(rules.check(@card, destination, occupancy:))
+      end
 
       index = anchor_index(siblings, before:, after:)
       refuse!(:anchor_moved) if index.nil?
@@ -66,11 +72,11 @@ class Card::Move < Card::Command
       result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
     end
 
-    # The destination's open cards in this card's project, in board order, the card itself left
-    # out — including any beyond what a board displays, so an anchor resolves against the whole
-    # column.
+    # The destination's open cards, every project's, in board order, the card itself left out —
+    # including any beyond what a board displays, so an anchor resolves against the whole column.
     def column(destination)
-      Card.counted_with(@card).at_status(destination).where.not(id: @card.id).in_board_order
+      Card.where(organisation_id: @card.organisation_id, closed_at: nil)
+          .at_status(destination).where.not(id: @card.id).in_board_order
     end
 
     def anchor_index(siblings, before:, after:)
