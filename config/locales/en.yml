@@ -199,6 +199,10 @@ en:
   # every value is the name as it was when the edit was made.
   workflow_events:
     rename_workflow: "renamed the workflow from %{from} to %{to}"
+    archive_workflow:
+      zero: "archived the workflow"
+      one: "archived the workflow and moved its card to %{replacement}"
+      other: "archived the workflow and moved its %{count} cards to %{replacement}"
     add_status: "added the %{category} status %{status}"
     rename_status: "renamed %{from} to %{to}"
     recolour_status: "recoloured %{status} from %{from} to %{to}"
