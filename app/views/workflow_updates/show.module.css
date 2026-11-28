@@ -1,5 +1,7 @@
 .page {
   max-width: 42rem;
+  margin-inline: auto;
+  padding: var(--space);
 }
 
 .back {

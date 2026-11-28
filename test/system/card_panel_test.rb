@@ -18,10 +18,12 @@ class CardPanelTest < ApplicationSystemTestCase
     Project.create!(name: workflow.name, organisation: @organisation, default_workflow: workflow)
   end
 
-  def card_on(project, title, label)
+  # Assigned unless said otherwise, because Support desk's Open admits only an assigned card, as in
+  # the prototype.
+  def card_on(project, title, label, assignee: ada)
     status = project.default_workflow.statuses.includes(:stage).find { it.label == label }
     Card.create!(title:, type: :feature, creator: ada, organisation: @organisation, project:,
-                 state: status.id)
+                 assignee:, state: status.id)
   end
 
   def open_card(card)
@@ -77,13 +79,12 @@ class CardPanelTest < ApplicationSystemTestCase
     assert_equal(%w[Open Resolved Open], ticket.reload.transitions.map { it.status.name })
   end
 
-  test 'an undo the rules now refuse says why, and moves nothing' do
-    ticket = card_on(project_on(:support), 'Refund', 'Open')
+  test 'an undo the rules refuse says why, and moves nothing' do
+    ticket = card_on(project_on(:support), 'Refund', 'Open', assignee: nil)
     open_card(ticket)
 
     panel.click_on 'Advance to Resolved'
     assert_selector 'card-undo'
-    ticket.workflow.statuses.find_by!(name: 'Open').update!(requires_assignee: true)
     within('card-undo') { click_on 'Undo' }
 
     assert_text I18n.t('commands.refused.assignee_required', status: 'Open')
@@ -93,7 +94,7 @@ class CardPanelTest < ApplicationSystemTestCase
   test 'a refused move is disabled in the panel with its reason' do
     project = project_on(:support)
     project.default_workflow.statuses.find_by!(name: 'Resolved').update!(requires_assignee: true)
-    open_card(card_on(project, 'Unowned', 'Open'))
+    open_card(card_on(project, 'Unowned', 'Open', assignee: nil))
 
     reason = I18n.t('commands.refused.assignee_required', status: 'Resolved')
     assert_selector 'button[data-verb="advance"][disabled]', text: 'Advance to Resolved'
