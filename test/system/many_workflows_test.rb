@@ -137,4 +137,18 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
 
     assert_selector "#card-#{Card.last.id}", text: 'Handheld'
   end
+
+  # The switcher renders from the project's workflows, so a workflow added elsewhere has to arrive
+  # in the refetch the write's signal triggers, as the board's columns do.
+  test "adding a workflow to a project shows in an open board's switcher, with no reload" do
+    hiring = workflow('Hiring', DELIVERY)
+    sign_in(page, ada)
+    visit cards_path(project_id: @platform.id)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_no_selector 'nav[aria-label="Board"] a', text: 'Hiring'
+
+    Projects::AddWorkflow.call(project: @platform, actor: nil, workflow_id: hiring.id)
+
+    within('nav[aria-label="Board"]') { assert_link 'Hiring' }
+  end
 end

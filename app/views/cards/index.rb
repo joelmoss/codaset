@@ -25,7 +25,6 @@ module Views
         end
 
         render_project_filter if !@organisation_wide
-        render_switcher
         render_board
         # A drop answers with its undo bar, which needs its stylesheet and script on the page.
         render Components::Card::UndoBar.new
@@ -56,6 +55,10 @@ module Views
         end
       end
 
+      # Inside the synced region, because it renders from the project's workflows and its default
+      # (or, organisation-wide, from the projects using the workflow), which another person can
+      # change with the board open. Their write signals the board, and the refetch is all this page
+      # hears of it. No client state to lose in a morph: links only, matched by their hrefs.
       def render_switcher
         nav(class: :@switcher, aria: { label: 'Board' }) do
           @organisation_wide ? render_organisation_switcher : render_project_switcher
@@ -107,6 +110,7 @@ module Views
           subscription: { channel: 'Sync::BoardChannel' },
           heads: controller.sync_heads
         ) do
+          render_switcher
           render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns,
                                                rules: @rules,
                                                organisation_wide: @organisation_wide == true)

@@ -18,6 +18,27 @@ module Views
             'Workflows'
           end
         end
+        render_synced
+      end
+    end
+
+    private
+
+      def render_synced
+        render Components::Sync::Stream.new(
+          subscription: { channel: 'Sync::BoardChannel' },
+          heads: controller.sync_heads
+        ) do
+          render_switcher
+          div(id: "overview-#{@project.id}", class: :@columns) do
+            @overview.each { |category, cards| render_column(category, cards) }
+          end
+        end
+      end
+
+      # In the synced region for the same reason as the board's: the project's workflows can change
+      # while the Overview is open, and the refetch after that write is how it hears.
+      def render_switcher
         nav(class: :@switcher, aria: { label: 'Board' }) do
           ul(class: :@tabs) do
             @workflows.each do |workflow|
@@ -31,21 +52,6 @@ module Views
                 'Overview'
               end
             end
-          end
-        end
-        render_synced
-      end
-    end
-
-    private
-
-      def render_synced
-        render Components::Sync::Stream.new(
-          subscription: { channel: 'Sync::BoardChannel' },
-          heads: controller.sync_heads
-        ) do
-          div(id: "overview-#{@project.id}", class: :@columns) do
-            @overview.each { |category, cards| render_column(category, cards) }
           end
         end
       end

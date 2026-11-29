@@ -43,6 +43,34 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
                   overview_organisation_project_path(@org, @platform)
   end
 
+  # The switcher renders from the project's workflows, which another person can change while the
+  # board is open; the refetch after their write is the only way it hears, so it has to be in it.
+  test "a board's refetch carries the switcher with the project's current workflows and default" do
+    editorial = workflows(:acme_editorial)
+    @platform.project_workflows.create!(workflow: editorial)
+    @platform.update!(default_workflow: @delivery)
+
+    get cards_path(project_id: @platform.id, sync_fragment: 1)
+
+    assert_select 'sync-stream nav[aria-label="Board"]' do
+      assert_select 'a[href=?]', cards_path(project_id: @platform.id, workflow_id: editorial.id),
+                    text: editorial.name
+      assert_select 'a[aria-current="page"]', text: /Delivery\s*Default/
+      assert_select 'a', text: /Bug triage/ do |links|
+        assert_no_match(/Default/, links.text)
+      end
+    end
+  end
+
+  test "the organisation-wide board's refetch carries the projects using the workflow" do
+    other = Project.create!(name: 'Mobile', organisation: @org, default_workflow: @delivery)
+
+    get cards_path(workflow_id: @delivery.id, across: 'organisation', sync_fragment: 1)
+
+    assert_select 'sync-stream nav[aria-label="Board"] a[href=?]',
+                  cards_path(project_id: other.id, workflow_id: @delivery.id), text: 'Mobile'
+  end
+
   test 'a project board shows another of its workflows when asked' do
     card('Ship the API', status_named(@delivery, 'Building'))
 
@@ -120,6 +148,17 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal ['Triage', 'Not started', 'In progress', 'Waiting', 'Done'], titles
     assert_select 'section[data-category="in_progress"] article', count: 2
     assert_select 'section[data-category="triage"] article', text: /Triage me/
+  end
+
+  test "the Overview's refetch carries the switcher with the project's current workflows" do
+    editorial = workflows(:acme_editorial)
+    @platform.project_workflows.create!(workflow: editorial)
+
+    get overview_organisation_project_path(@org, @platform, sync_fragment: 1)
+
+    assert_select 'sync-stream nav[aria-label="Board"] a[href=?]',
+                  cards_path(project_id: @platform.id, workflow_id: editorial.id),
+                  text: editorial.name
   end
 
   # --- New card ---------------------------------------------------------------------------------
