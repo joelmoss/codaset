@@ -63,6 +63,8 @@ en:
               immutable: "cannot be changed once the organisation exists"
         project:
           attributes:
+            base:
+              workflow_changed: "Its workflow was archived while you were creating it. Try again."
             default_workflow:
               organisation_mismatch: "must belong to the project's organisation"
               not_used: "must be one of the workflows the project uses"

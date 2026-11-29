@@ -25,6 +25,7 @@ class Project < ApplicationRecord
   validate :default_workflow_is_used, on: :update
 
   before_validation :default_to_organisation_workflow, on: :create
+  before_create :share_default_workflow
   # A new project uses its default from the start, so it never has no workflow.
   after_create { project_workflows.create!(workflow: default_workflow) }
 
@@ -70,6 +71,23 @@ class Project < ApplicationRecord
 
     def signal_detached_cards
       cards.find_each { |card| Sync::Buffer.add(card, operation: :update) }
+    end
+
+    # The default was read and validated before any lock, and an archive of it hands over only the
+    # projects it can see — which this is not, until it commits. So creation shares the default, in
+    # the one lock order (LockOrder, ADR 0005), and checks it is live under that lock: an archive
+    # that went first has committed, and this is refused (`workflow_changed`) rather than created
+    # on a workflow no card can be placed on; one that comes after waits, then finds this project
+    # and hands it over with the rest. Refused rather than moved to the organisation's new default:
+    # sharing that one as well, once this is held, could break the order. In the model, so every
+    # creation path takes it.
+    def share_default_workflow
+      workflow = Workflow.find(default_workflow_id)
+      LockOrder.lock!(shared: [workflow])
+      return if workflow.archived_at.nil?
+
+      errors.add(:base, :workflow_changed)
+      raise ActiveRecord::RecordInvalid, self
     end
 
     def default_to_organisation_workflow

@@ -150,6 +150,28 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_empty card(status_named(@delivery, 'Building')).placement_warnings
   end
 
+  # A new project starts on its default workflow, so creating one shares it, like adding a workflow
+  # to a project does: an archive of it either finishes first or waits for the project to exist.
+  test 'creating a project shares its default workflow' do
+    locks = locks_taken { Project.create!(name: 'Mag', organisation: organisations(:acme)) }
+
+    assert_equal [['workflows', organisations(:acme).default_workflow.id, 'FOR SHARE']], locks
+  end
+
+  # Validated, then somebody archived its default before its insert was visible to them: the
+  # archive handed over the projects it found, which this was not yet one of. It is refused rather
+  # than created on a workflow nobody can put a card on.
+  test 'creating a project on a default workflow archived meanwhile is refused' do
+    default = organisations(:acme).default_workflow
+    creating = Project.new(name: 'Mag', organisation: organisations(:acme))
+
+    saved = before_insert(Project, -> { archive(default, @delivery) }) { creating.save }
+
+    assert_not saved
+    assert_equal [{ error: :workflow_changed }], creating.errors.details[:base]
+    assert_not Project.exists?(name: 'Mag')
+  end
+
   # Adding a workflow shares it before the project, so an archive of it either finishes first —
   # and the add is refused — or waits until the project uses it, and hands the project over.
   test 'adding a workflow to a project shares it before locking the project' do
