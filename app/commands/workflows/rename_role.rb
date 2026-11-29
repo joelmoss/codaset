@@ -5,11 +5,6 @@ module Workflows
     prop :role_id, String
     prop :name, String
 
-    def perform
-      role = find_role(@role_id)
-      record(from: role.name, to: @name)
-      role.name = @name
-      save!(role)
-    end
+    def perform = rename!(find_role(@role_id), @name)
   end
 end

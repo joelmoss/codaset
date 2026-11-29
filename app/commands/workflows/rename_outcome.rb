@@ -5,11 +5,6 @@ module Workflows
     prop :outcome_id, String
     prop :name, String
 
-    def perform
-      outcome = find_outcome(@outcome_id)
-      record(from: outcome.name, to: @name)
-      outcome.name = @name
-      save!(outcome)
-    end
+    def perform = rename!(find_outcome(@outcome_id), @name)
   end
 end

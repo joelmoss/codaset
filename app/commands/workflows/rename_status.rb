@@ -5,11 +5,6 @@ module Workflows
     prop :status_id, String
     prop :name, String
 
-    def perform
-      status = find_status(@status_id)
-      record(from: status.name, to: @name)
-      status.name = @name
-      save!(status)
-    end
+    def perform = rename!(find_status(@status_id), @name)
   end
 end

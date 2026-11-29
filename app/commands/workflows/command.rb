@@ -72,6 +72,13 @@ module Workflows
 
       def find_role(id) = @workflow.roles.active.find_by(id:) || refuse!(:role_missing)
 
+      # Renames the workflow or one of its parts, recording both names for its history entry.
+      def rename!(part, name)
+        record(from: part.name, to: name)
+        part.name = name
+        save!(part)
+      end
+
       # Saves, or refuses with the record's first error as the reason's text.
       def save!(record)
         return record if record.save
