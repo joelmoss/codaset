@@ -12,6 +12,9 @@
 # (`reopen`); undoing it reopens the card and moves it back in one transaction, so a refused move
 # back leaves it closed.
 #
+# A close or a reopen is undone on the same terms: `transition_id` names the card's transition at
+# the time, and an Undo is stale once the card has moved since.
+#
 # A relocation is undone on the same terms. It may change only the project and write no
 # transition, so it is stale too once the card is in another project than `moved_project_id` (nil
 # for none). `project_id` is the project to go back to, nil for none; one that is named but no
@@ -31,8 +34,9 @@ class Card::Undo < Card::Command
     case @action
     when 'move' then undo_move
     when 'relocate' then undo_relocate
-    when 'close' then adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true))
-    when 'reopen' then adopt(Card::Close.call(card: @card, actor: @actor, outcome:, undo: true))
+    when 'close' then undo_closure { Card::Reopen.call(card: @card, actor: @actor, undo: true) }
+    when 'reopen'
+      undo_closure { Card::Close.call(card: @card, actor: @actor, outcome:, undo: true) }
     else refuse!(:undo_unknown)
     end
   end
@@ -40,7 +44,7 @@ class Card::Undo < Card::Command
   private
 
     # The status the card is in and the one it goes back to are locked before the card, in the
-    # order every card command keeps (Card::Command#lock_statuses!); Move locking them again in
+    # order every card command keeps (ApplicationCommand#lock_statuses!); Move locking them again in
     # this transaction is a no-op.
     def undo_move
       lock_statuses!(@card.status, ::Status.find_by(id: @status_id))
@@ -64,6 +68,16 @@ class Card::Undo < Card::Command
       reopen_closed_on_arrival
       adopt(Card::Relocate.call(card: @card, actor: @actor, project: @project_id.to_s,
                                 status: @status_id, metadata: { undo_of: @transition_id }))
+    end
+
+    # A close or reopen is undone, like a move, only while the card is where it was then —
+    # `transition_id` names its transition at the time — so an old Undo cannot close, or reopen,
+    # a card somebody has since moved on.
+    def undo_closure
+      @card.lock!
+      refuse!(:undo_stale) if moved_since?
+
+      adopt(yield)
     end
 
     def moved_since? = @transition_id.blank? || @card.current_transition&.id != @transition_id

@@ -64,4 +64,14 @@ class ApplicationCommand
     # May the command's actor change the organisation's workflows (Organisation#manages_workflows?)?
     # A nil actor is Codaset itself, which always may. Only for commands with an `actor` prop.
     def manages_workflows?(organisation) = @actor.nil? || organisation.manages_workflows?(@actor)
+
+    # The one lock order every command that writes cards keeps: the statuses it touches before any
+    # card, and those in id order. Card::Move renumbers a column that may hold a card another
+    # writer is moving out, so two moves that cross must take turns on both columns rather than
+    # each holding one; Card::Relocate, Card::Undo and Workflows::DeleteStatus keep the same order
+    # so none of them can invert it. NO KEY UPDATE serialises writers to a column without blocking
+    # anything that merely references the status.
+    def lock_statuses!(*statuses)
+      statuses.compact.uniq(&:id).sort_by(&:id).each { it.lock!('FOR NO KEY UPDATE') }
+    end
 end

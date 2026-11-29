@@ -156,6 +156,29 @@ class Workflows::EditsTest < ActiveSupport::TestCase
     assert_equal(['On hold', 'Doing'], open_card.transitions.map { Status.find(it.to_state).name })
   end
 
+  # The status and its destination are locked before its cards are read, the order every card
+  # command keeps, so a card moving in either lands first and is moved out with the rest, or finds
+  # the status archived and is refused — never archived away with it.
+  test 'deleting a status locks it and its destination before reading its cards' do
+    on_hold = statuses(:acme_on_hold)
+    acme_card(on_hold)
+    destination = statuses(:acme_build_doing)
+    queries = []
+    callback = lambda do |*, payload|
+      table = payload[:sql][/FROM "(\w+)"/, 1]
+      queries << [table, payload[:sql].include?(' FOR ')] if table
+    end
+
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      run_command(Workflows::DeleteStatus, status_id: on_hold.id, destination_id: destination.id)
+    end
+
+    status_locks = queries.each_index.select { queries[it] == ['statuses', true] }
+    first_cards = queries.index { it.first == 'cards' }
+    assert_equal 2, status_locks.size
+    assert_operator status_locks.max, :<, first_cards
+  end
+
   test 'deleting a status with cards needs a destination in the same workflow' do
     on_hold = statuses(:acme_on_hold)
     acme_card(on_hold)

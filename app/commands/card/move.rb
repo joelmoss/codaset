@@ -6,7 +6,7 @@
 #
 # Everything is decided under the locks the write takes, so the answer is about the board as it is
 # now, not as it was rendered: the column the card leaves and the column it joins first, in id
-# order (Card::Command#lock_statuses!), so moves that cross take turns, then the card. The
+# order (ApplicationCommand#lock_statuses!), so moves that cross take turns, then the card. The
 # rules (Workflow::Rules) see the card's current status and the destination's real occupancy, which
 # is what makes a blocking card limit hold when two people drop into the last slot at once.
 #
@@ -33,10 +33,11 @@ class Card::Move < Card::Command
     destination = @card.workflow.statuses.active.find_by(id: to_id)
     adopt(rules.check(@card, to_id)) if destination.nil?
 
-    # The column it leaves and the column it joins, then the card (Card::Command#lock_statuses!).
-    # The source is read before the card is locked. A card somebody moved meanwhile into the
-    # destination is simply a reorder now; moved anywhere else, its status is one this command
-    # holds no lock on, and locking it after the card would invert the order, so it is refused.
+    # The column it leaves and the column it joins, then the card
+    # (ApplicationCommand#lock_statuses!). The source is read before the card is locked. A card
+    # somebody moved meanwhile into the destination is simply a reorder now; moved anywhere else,
+    # its status is one this command holds no lock on, and locking it after the card would invert
+    # the order, so it is refused.
     source = @card.status
     lock_statuses!(source, destination)
     refuse!(:status_missing) if destination.archived?

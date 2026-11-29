@@ -118,14 +118,17 @@ class CardsController < ApplicationController
     outcome = Outcome.find_by(id: params[:outcome_id])
     result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
     respond_to_command(result) do
-      [t('flash.cards.closed', outcome: outcome.name), Card::UndoToken.new(action: 'close')]
+      [t('flash.cards.closed', outcome: outcome.name),
+       Card::UndoToken.new(action: 'close', transition_id: @resource.current_transition&.id)]
     end
   end
 
   def reopen
     outcome_id = @resource.outcome_id
     respond_to_command(Card::Reopen.call(card: @resource, actor: Current.user)) do
-      [t('flash.cards.reopened'), Card::UndoToken.new(action: 'reopen', outcome_id:)]
+      [t('flash.cards.reopened'),
+       Card::UndoToken.new(action: 'reopen', outcome_id:,
+                           transition_id: @resource.current_transition&.id)]
     end
   end
 

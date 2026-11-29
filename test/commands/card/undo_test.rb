@@ -107,10 +107,12 @@ class Card::UndoTest < ActiveSupport::TestCase
     closing = card
     Card::Close.call(card: closing, outcome: outcomes(:acme_wont_do), actor: users(:one))
 
-    assert_predicate undo(closing, action: 'close'), :ok?
+    assert_predicate undo(closing, action: 'close', transition_id: closing.current_transition.id),
+                     :ok?
     assert_not_predicate closing.reload, :closed?
 
-    result = undo(closing, action: 'reopen', outcome_id: outcomes(:acme_wont_do).id)
+    result = undo(closing, action: 'reopen', outcome_id: outcomes(:acme_wont_do).id,
+                           transition_id: closing.current_transition.id)
     assert_predicate result, :ok?
     assert_equal outcomes(:acme_wont_do), closing.reload.outcome
   end
@@ -118,7 +120,32 @@ class Card::UndoTest < ActiveSupport::TestCase
   test 'undoing a close of a card somebody already reopened is refused' do
     closing = card
 
-    assert_equal :not_closed, undo(closing, action: 'close').reason
+    assert_equal :not_closed,
+                 undo(closing, action: 'close', transition_id: closing.current_transition.id).reason
+  end
+
+  # Like a move's undo, a reopen's is stale once somebody has moved the card on: closing it again
+  # would close work at a place the person never saw it.
+  test 'undoing a reopen of a card somebody has moved since is refused' do
+    reopening = card
+    Card::Close.call(card: reopening, outcome: outcomes(:acme_wont_do), actor: users(:one))
+    Card::Reopen.call(card: reopening, actor: users(:one))
+    reopened_at = reopening.reload.current_transition.id
+    Card::Move.call(card: reopening, to: doing, actor: users(:two))
+
+    result = undo(reopening, action: 'reopen', outcome_id: outcomes(:acme_wont_do).id,
+                             transition_id: reopened_at)
+
+    assert_equal :undo_stale, result.reason
+    assert_not_predicate reopening.reload, :closed?
+  end
+
+  test 'a close or reopen undo that names no transition is refused as stale' do
+    closing = card
+    Card::Close.call(card: closing, outcome: outcomes(:acme_wont_do), actor: users(:one))
+
+    assert_equal :undo_stale, undo(closing, action: 'close').reason
+    assert_predicate closing.reload, :closed?
   end
 
   test 'an undo of something it does not know is refused' do

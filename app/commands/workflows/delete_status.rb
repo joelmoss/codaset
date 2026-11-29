@@ -7,6 +7,11 @@ module Workflows
   #
   # The cards move through `record_transition!`: nobody chose to put them there, so neither the
   # closed guard nor close-on-arrival applies.
+  #
+  # The status and its destination are locked before its cards are read — the order every command
+  # that writes cards keeps (ApplicationCommand#lock_statuses!) — so a card moving into it at the
+  # same moment either lands first and is moved out with the rest, or waits, finds the status
+  # archived, and is refused. Never archived away with it, off every board.
   class DeleteStatus < Command
     prop :status_id, String
     prop :destination_id, _Nilable(String)
@@ -15,25 +20,30 @@ module Workflows
       status = find_status(@status_id)
       refuse!(:last_status) if @workflow.statuses.active.where.not(id: status.id).none?
 
+      destination = destination_for(status)
+      lock_statuses!(status, destination)
       cards = Card.at_status(status).to_a
-      destination = destination_for(status) if cards.any?
+      refuse!(:destination_needed) if cards.any? && destination.nil?
       cards.each do |card|
         card.record_transition!(destination.id, metadata: { actor_id: @actor&.id,
                                                             source: 'status_deleted' })
       end
 
       # The ids too, so a linked copy's update can send its cards where this person sent theirs.
-      record(status: status.label, destination: destination&.label, count: cards.size,
-             variant: destination ? 'on' : 'off', status_id: status.id,
-             destination_id: destination&.id)
+      moved_to = destination if cards.any?
+      record(status: status.label, destination: moved_to&.label, count: cards.size,
+             variant: moved_to ? 'on' : 'off', status_id: status.id, destination_id: moved_to&.id)
       status.update!(archived_at: Time.current, final: false, closes_with_outcome: nil)
       status
     end
 
     private
 
+      # The destination picked, if any; whether one is needed waits until the cards are read under
+      # the lock.
       def destination_for(status)
-        refuse!(:destination_needed) if @destination_id.blank?
+        return nil if @destination_id.blank?
+
         refuse!(:destination_invalid) if @destination_id == status.id
 
         @workflow.statuses.active.find_by(id: @destination_id) || refuse!(:destination_invalid)

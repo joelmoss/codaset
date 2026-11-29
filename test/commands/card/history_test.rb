@@ -44,9 +44,11 @@ class Card::HistoryTest < ActiveSupport::TestCase
 
   test 'undoing a close and a reopen is recorded as an undo' do
     Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
-    Card::Undo.call(card: @card, actor: users(:two), action: 'close')
+    Card::Undo.call(card: @card, actor: users(:two), action: 'close',
+                    transition_id: @card.current_transition.id)
     Card::Undo.call(card: @card, actor: users(:one), action: 'reopen',
-                    outcome_id: outcomes(:acme_shipped).id)
+                    outcome_id: outcomes(:acme_shipped).id,
+                    transition_id: @card.current_transition.id)
 
     assert_equal([['close', nil], ['reopen', true], ['close', true]],
                  @card.events.oldest_first.map { [it.action, it.details['undo']] })

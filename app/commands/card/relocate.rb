@@ -68,12 +68,12 @@ class Card::Relocate < Card::Command
     end
 
     # The status the card leaves and the one it lands in, then the card — the order every card
-    # command keeps (Card::Command#lock_statuses!), so a relocation and a move take turns rather
-    # than deadlock, and the occupancy a card limit is judged on is the status's real one. Keeping
-    # its status, both are the one the card has. That is read before the card is locked. A card
-    # somebody moved meanwhile into a status locked here is fine; moved anywhere else, locking its
-    # new status after the card would invert the order, so it is refused, and the person tries
-    # again from where it is.
+    # command keeps (ApplicationCommand#lock_statuses!), so a relocation and a move take turns
+    # rather than deadlock, and the occupancy a card limit is judged on is the status's real one.
+    # Keeping its status, both are the one the card has. That is read before the card is locked.
+    # A card somebody moved meanwhile into a status locked here is fine; moved anywhere else,
+    # locking its new status after the card would invert the order, so it is refused, and the
+    # person tries again from where it is.
     def lock_destination
       source = @card.status
       destination = @status || source
