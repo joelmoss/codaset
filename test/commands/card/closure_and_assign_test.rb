@@ -33,6 +33,36 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
     assert_equal outcomes(:acme_shipped), @card.reload.outcome
   end
 
+  # A reopened card counts toward its status's limit again, so it answers to it as a move in would,
+  # under the same locks: the workflow shared, the status, then the card (ADR 0005).
+  test 'reopen locks the workflow, the status and then the card' do
+    Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
+
+    locks = locks_taken { Card::Reopen.call(card: @card, actor: users(:one)) }
+
+    doing = statuses(:acme_plan_doing)
+    assert_equal [['workflows', doing.workflow_id, 'FOR SHARE'],
+                  ['statuses', doing.id, 'FOR NO KEY UPDATE'],
+                  ['cards', @card.id, 'FOR UPDATE']], locks.first(3)
+  end
+
+  test 'reopen is refused at a blocking card limit, and warns over one that does not block' do
+    doing = statuses(:acme_plan_doing)
+    Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
+    Card.create!(title: 'Other', type: :feature, creator: users(:one),
+                 organisation: organisations(:acme), state: doing.id)
+    doing.update!(card_limit: 1, card_limit_blocks: true)
+
+    refused = Card::Reopen.call(card: @card, actor: users(:one))
+    assert_equal :limit_reached, refused.reason
+    assert_predicate @card.reload, :closed?
+
+    doing.update!(card_limit_blocks: false)
+    warned = Card::Reopen.call(card: @card, actor: users(:one))
+    assert_predicate warned, :ok?
+    assert_equal [:over_limit], warned.warnings.map(&:first)
+  end
+
   test 'reopen clears the closure and nothing else' do
     Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
 

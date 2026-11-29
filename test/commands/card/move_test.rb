@@ -51,6 +51,21 @@ class Card::MoveTest < ActiveSupport::TestCase
     assert_not_equal doing, moving.reload.status
   end
 
+  # The rules are read under the locks, the workflow's among them, so an edit to them committing
+  # before the move is let in is the rule the move answers to.
+  test 'a rule changed the moment the locks were granted is the rule the move answers to' do
+    moving = card
+    workflow = doing.workflow
+    require_assignee = lambda do
+      Workflows::SetStatusRequiresAssignee.call(workflow:, actor: workflow.organisation.creator,
+                                                status_id: doing.id, required: true)
+    end
+
+    result = interleaving(Status, require_assignee) { move(moving, doing) }
+
+    assert_equal :assignee_required, result.reason
+  end
+
   test 'moves a card, records who moved it, and places it before its anchor' do
     first = card('First', doing, board_position: 1)
     last = card('Last', doing, board_position: 2)
