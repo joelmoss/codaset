@@ -42,7 +42,7 @@ module Workflows
 
       def run
         @details = {}
-        refuse!(:not_workflow_manager) if !manageable?
+        refuse!(:not_workflow_manager) if !manages_workflows?(@workflow.organisation)
         @workflow.lock!
         if @workflow.linked? && !self.class.allowed_on_linked_copy?
           refuse!(:linked_copy, source: @workflow.source&.name || @workflow.name)
@@ -57,8 +57,6 @@ module Workflows
         Sync::Buffer.add(@workflow, operation: :update)
         value
       end
-
-      def manageable? = @actor.nil? || @workflow.organisation.manages_workflows?(@actor)
 
       def record(**details) = @details.merge!(details)
 

@@ -130,11 +130,7 @@ module Views
       end
 
       def render_detach
-        form(action: workflow_edits_path(@workflow), method: 'post',
-             data: { edit: 'detach', confirm: DETACH_CONFIRM }) do
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'command', value: 'detach')
+        command_form('detach', confirm: DETACH_CONFIRM) do
           button(type: 'submit', class: :@button, data: { variant: 'quiet' }) { 'Detach…' }
         end
       end
@@ -142,10 +138,10 @@ module Views
       # ── Forms ──────────────────────────────────────────────────────────────────────────────
 
       # One command, posted by name with its fixed parameters as hidden fields. `data-edit` is
-      # what show.js submits in the background.
-      def command_form(command, klass: nil, **hidden, &)
+      # what show.js submits in the background, asking first when given a `confirm` question.
+      def command_form(command, klass: nil, confirm: nil, **hidden, &)
         form(action: workflow_edits_path(@workflow), method: 'post', class: klass,
-             data: { edit: command }) do
+             data: { edit: command, confirm: }) do
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'command', value: command)

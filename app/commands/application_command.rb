@@ -14,10 +14,6 @@
 # A subclass declares its parameters as Literal props and implements `perform`, which runs in a
 # transaction. It refuses with `refuse!(key, **interpolations)`, which rolls the transaction back,
 # and adds warnings with `warn!`.
-#
-# NOTE: written for #85 before #84's command base landed. The result shape follows #84's issue
-# (`ok`, or refused with a reason key from config/locales/en.yml, plus any warnings), so the two
-# should reconcile into one class.
 class ApplicationCommand
   extend Literal::Properties
 
@@ -64,4 +60,8 @@ class ApplicationCommand
     def refuse!(reason, **interpolations) = raise(Refused.new(reason, interpolations))
 
     def warn!(key, **interpolations) = @warnings << [key, interpolations]
+
+    # May the command's actor change the organisation's workflows (Organisation#manages_workflows?)?
+    # A nil actor is Codaset itself, which always may. Only for commands with an `actor` prop.
+    def manages_workflows?(organisation) = @actor.nil? || organisation.manages_workflows?(@actor)
 end

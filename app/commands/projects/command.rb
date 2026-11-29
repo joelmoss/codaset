@@ -18,7 +18,7 @@ module Projects
 
       def run
         refuse!(:not_visible) if @actor&.organisation_ids&.exclude?(@project.organisation_id)
-        refuse!(:not_project_workflow_manager) if !manageable?
+        refuse!(:not_project_workflow_manager) if !manages_workflows?(@project.organisation)
 
         @project.lock!
         value = perform
@@ -26,8 +26,6 @@ module Projects
         @project.workflows.each { Sync::Buffer.add(it, operation: :update) }
         value
       end
-
-      def manageable? = @actor.nil? || @project.organisation.manages_workflows?(@actor)
 
       # A live workflow of the project's organisation.
       def find_workflow(id)
