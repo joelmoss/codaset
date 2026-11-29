@@ -34,8 +34,7 @@ class Card::Relocate < Card::Command
   def perform
     @project = find_project
     @status = find_status
-
-    @card.lock!
+    lock_destination
     workflows = @project ? @project.workflows.active : @card.organisation.workflows.active
     if @status.nil?
       refuse!(:workflow_needed) if !workflows.exists?(id: @card.workflow.id)
@@ -66,6 +65,20 @@ class Card::Relocate < Card::Command
       return nil if @status.blank?
 
       ::Status.active.find_by(id: @status) || refuse!(:status_missing)
+    end
+
+    # The destination status, then the card — Card::Move's order, so a relocation and a move into
+    # one status take turns rather than deadlock, and the occupancy a card limit is judged on is
+    # the status's real one. Keeping its status, the destination is the one the card has, read
+    # before the card is locked; locking another status after the card would invert that order,
+    # so a card somebody moved meanwhile is refused, and the person tries again from where it is.
+    def lock_destination
+      destination = @status || @card.status
+      destination&.lock!('FOR NO KEY UPDATE')
+      refuse!(:status_missing) if @status&.archived?
+
+      @card.lock!
+      refuse!(:card_moved) if @status.nil? && @card.current_state != destination&.id
     end
 
     # Only the project changes, if it does — an arrival in the destination project at the card's

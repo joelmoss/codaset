@@ -159,6 +159,68 @@ class Card::RelocateTest < ActiveSupport::TestCase
     assert_equal [:over_limit], result.warnings.map(&:first)
   end
 
+  # The tables locked, and how, in the order the block took the locks.
+  def locks_taken(&)
+    locks = []
+    callback = lambda do |*, payload|
+      sql = payload[:sql]
+      locks << [sql[/FROM "(\w+)"/, 1], sql[/FOR (NO KEY )?UPDATE/]] if sql.include?(' FOR ')
+    end
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
+    locks
+  end
+
+  # The destination status is locked before the card, as Card::Move locks it, so relocations and
+  # moves into one status take turns and a blocking card limit holds against all of them.
+  test 'a relocation into a status locks the status before the card' do
+    card = card()
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
+
+    locks = locks_taken { relocate(card, project: elsewhere, status: statuses(:acme_build_doing)) }
+
+    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+  end
+
+  test 'a relocation that keeps the status locks that status before the card' do
+    other = Project.create!(name: 'Other', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    card = card()
+
+    locks = locks_taken { relocate(card, project: other) }
+
+    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+  end
+
+  # The status a card keeps is read before the card is locked. Locking the one it has moved to
+  # after the card would deadlock against Card::Move, so somebody getting there first is a refusal.
+  test 'a card moved by somebody else before the lock is refused, not relocated' do
+    other = Project.create!(name: 'Other', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    card = card()
+    fixed = status_named(@triage, 'Fixed')
+    somebody = users(:two)
+    # Somebody else's move lands while this relocation waits for the status lock.
+    mover = Module.new do
+      define_method(:lock!) do |*args, **kwargs|
+        super(*args, **kwargs).tap do
+          next if fixed.id == id
+
+          Card::Move.call(card: Card.find(card.id), to: fixed, actor: somebody)
+        end
+      end
+    end
+    Status.prepend(mover)
+
+    begin
+      result = relocate(card, project: other)
+    ensure
+      mover.module_eval { remove_method :lock! }
+    end
+
+    assert_equal :card_moved, result.reason
+    assert_equal @platform, card.reload.project
+  end
+
   # Callers with ids rather than records — a form, later the API — get the same refusals: a
   # project or status named but not there is never read as "no project" or "keep its status".
   test 'a project id that is not there is refused, never read as no project' do

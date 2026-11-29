@@ -190,6 +190,7 @@ en:
       assignee_required: "Assign someone before moving it to %{status}."
       limit_reached: "%{status} is at its limit of %{limit}."
       anchor_moved: "The card it was dropped next to has moved. Try again."
+      card_moved: "Somebody moved this card just now. Try again from where it is."
       already_closed: "It's already closed."
       not_closed: "It isn't closed."
       outcome_unavailable: "That outcome isn't one of this card's workflow."

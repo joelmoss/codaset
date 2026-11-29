@@ -48,7 +48,10 @@ class Card::Undo < Card::Command
                             metadata: { undo_of: @transition_id }))
     end
 
+    # The status it goes back to is locked before the card, the order Card::Relocate and Card::Move
+    # take them in; Relocate locking it again in this transaction is a no-op.
     def undo_relocate
+      ::Status.find_by(id: @status_id)&.lock!('FOR NO KEY UPDATE')
       @card.lock!
       refuse!(:undo_stale) if moved_since? || @card.project_id != @moved_project_id.presence
 
