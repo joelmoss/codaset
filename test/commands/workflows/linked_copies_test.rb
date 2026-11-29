@@ -35,7 +35,8 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     assert_equal @personal, copy.source
     assert_predicate copy, :linked?
     assert_equal ['To do', 'Done'], copy.statuses.in_board_order.map(&:name)
-    assert_equal "linked a copy of Simple to-do from #{@personal.organisation.name}",
+    assert_equal I18n.t('workflow_events.link_copy', source: 'Simple to-do',
+                                                     organisation: @personal.organisation.name),
                  copy.events.first.description
   end
 
@@ -83,7 +84,8 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     assert_predicate copy.reload, :update_offered?
     update = Workflow::Update.new(copy)
     assert_equal([['To do', 'Next', 1]], update.rows.map { [it.from.name, it.to.name, it.count] })
-    assert_equal ['renamed To do to Next'], update.changes.map(&:description)
+    assert_equal [I18n.t('workflow_events.rename_status', from: 'To do', to: 'Next')],
+                 update.changes.map(&:description)
   end
 
   test 'accepting an update brings the copy level with its source and keeps its own colours' do
@@ -141,7 +143,7 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
                                   role_id: roles(:editorial_legal).id, user_id: users(:two).id,
                                   held: false)
 
-    assert_equal ['renamed the workflow from Editorial to Magazine'],
+    assert_equal [I18n.t('workflow_events.rename_workflow', from: 'Editorial', to: 'Magazine')],
                  Workflow::Update.new(copy.reload).changes.map(&:description)
   end
 

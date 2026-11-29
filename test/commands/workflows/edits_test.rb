@@ -50,29 +50,39 @@ class Workflows::EditsTest < ActiveSupport::TestCase
     ]
     edits.each { |klass, params| run_command(klass, **params) }
 
-    descriptions = @workflow.events.reverse.map(&:description)
-    assert_equal edits.size, descriptions.size
+    events = @workflow.events.reverse
+    recorded = events.map { [it.action, it.details.except('status_id', 'destination_id')] }
     assert_equal [
-      'renamed the workflow from Staged delivery to Delivery',
-      'added the In progress status Review',
-      'renamed Doing to Building',
-      'recoloured Building from amber to teal',
-      'changed Building from In progress to Waiting',
-      'moved Building left',
-      'took Building out of its stage',
-      'made Done final',
-      'set Building to close arriving cards as Duplicate',
-      'deleted On hold',
-      'added the stage Release',
-      'renamed the stage Build to Make',
-      'moved the stage Make up',
-      'removed the stage Make',
-      'turned stages off',
-      'added the outcome Abandoned',
-      'renamed the outcome Duplicate to Dupe',
-      'made Dupe count as a success',
-      'removed the outcome Dupe'
-    ], descriptions
+      ['rename_workflow', { 'from' => 'Staged delivery', 'to' => 'Delivery' }],
+      ['add_status', { 'category' => 'In progress', 'status' => 'Review' }],
+      ['rename_status', { 'from' => 'Doing', 'to' => 'Building' }],
+      ['recolour_status', { 'status' => 'Building', 'from' => 'amber', 'to' => 'teal' }],
+      ['change_status_category', { 'status' => 'Building', 'from' => 'In progress',
+                                   'to' => 'Waiting' }],
+      ['move_status', { 'status' => 'Building', 'direction' => 'left' }],
+      ['set_status_stage', { 'status' => 'Building', 'stage' => nil, 'variant' => 'off' }],
+      ['set_status_final', { 'status' => 'Done', 'variant' => 'on' }],
+      ['set_status_closes_with', { 'status' => 'Building', 'outcome' => 'Duplicate',
+                                   'variant' => 'on' }],
+      ['delete_status', { 'status' => 'On hold', 'destination' => nil, 'count' => 0,
+                          'variant' => 'off' }],
+      ['add_stage', { 'stage' => 'Release' }],
+      ['rename_stage', { 'from' => 'Build', 'to' => 'Make' }],
+      ['move_stage', { 'stage' => 'Make', 'direction' => 'up' }],
+      ['remove_stage', { 'stage' => 'Make' }],
+      ['set_stages', { 'variant' => 'off' }],
+      ['add_outcome', { 'outcome' => 'Abandoned' }],
+      ['rename_outcome', { 'from' => 'Duplicate', 'to' => 'Dupe' }],
+      ['set_outcome_success', { 'outcome' => 'Dupe', 'variant' => 'on' }],
+      ['remove_outcome', { 'outcome' => 'Dupe' }]
+    ], recorded
+
+    # Each entry reads from its own locale key, rather than the humanised action it falls back to.
+    events.each do |event|
+      key = ['workflow_events', event.action, event.details['variant']].compact.join('.')
+      assert I18n.exists?(key), "#{key} is missing from the locale file"
+      assert_equal I18n.t(key, **event.details.symbolize_keys), event.description
+    end
   end
 
   # --- Statuses ------------------------------------------------------------------------------

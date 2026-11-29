@@ -32,9 +32,11 @@ class Workflows::StatusRulesTest < ActiveSupport::TestCase
                                                blocks: true)
     assert_equal [nil, false], [@status.reload.card_limit, @status.card_limit_blocks]
 
-    assert_equal ['set a card limit of 3 on Drafting, which warns',
-                  'set a card limit of 3 on Drafting, which blocks',
-                  'removed the card limit on Drafting'], history
+    assert_equal [I18n.t('workflow_events.set_status_card_limit.warns', limit: 3,
+                                                                        status: 'Drafting'),
+                  I18n.t('workflow_events.set_status_card_limit.blocks', limit: 3,
+                                                                         status: 'Drafting'),
+                  I18n.t('workflow_events.set_status_card_limit.off', status: 'Drafting')], history
   end
 
   test 'a card limit below one is refused' do
@@ -53,7 +55,8 @@ class Workflows::StatusRulesTest < ActiveSupport::TestCase
 
     run_command(Workflows::SetStatusRequiresAssignee, status_id: @status.id, required: false)
     assert_not @status.reload.requires_assignee
-    assert_equal ['made Drafting need an assignee first', 'stopped Drafting needing an assignee'],
+    assert_equal [I18n.t('workflow_events.set_status_requires_assignee.on', status: 'Drafting'),
+                  I18n.t('workflow_events.set_status_requires_assignee.off', status: 'Drafting')],
                  history
   end
 
@@ -69,8 +72,9 @@ class Workflows::StatusRulesTest < ActiveSupport::TestCase
 
     assert_equal %w[Legal], @workflow.roles.active.in_order.map(&:name)
     assert_predicate approver.reload.archived_at, :present?
-    assert_equal ['added the role Approver', 'renamed the role Approver to Editor',
-                  'removed the role Editor'], history
+    assert_equal [I18n.t('workflow_events.add_role', role: 'Approver'),
+                  I18n.t('workflow_events.rename_role', from: 'Approver', to: 'Editor'),
+                  I18n.t('workflow_events.remove_role', role: 'Editor')], history
   end
 
   test 'removing a role a status admits from warns that the status now admits anybody' do
@@ -100,8 +104,10 @@ class Workflows::StatusRulesTest < ActiveSupport::TestCase
 
     run_command(Workflows::SetStatusRoles, status_id: @status.id, role_ids: [])
     assert_empty @status.reload.roles
-    assert_equal ['let only Legal or Approver move cards into Drafting',
-                  'let anybody move cards into Drafting'], history.last(2)
+    assert_equal [I18n.t('workflow_events.set_status_roles.on', roles: 'Legal or Approver',
+                                                                status: 'Drafting'),
+                  I18n.t('workflow_events.set_status_roles.off', status: 'Drafting')],
+                 history.last(2)
   end
 
   test "a status can't admit a role from another workflow" do

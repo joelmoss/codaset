@@ -32,7 +32,8 @@ class Workflows::MovementTest < ActiveSupport::TestCase
     assert_equal [%w[Backlog Done], ['Backlog', 'In progress'], %w[Done Backlog],
                   ['Done', 'In progress'], ['In progress', 'Backlog'], ['In progress', 'Done']],
                  moves(@globex)
-    assert_equal 'restricted movement', @globex.events.first.description
+    assert_equal I18n.t('workflow_events.set_movement.restricted'),
+                 @globex.events.first.description
   end
 
   test 'restricting movement again keeps the moves it had' do
@@ -40,7 +41,8 @@ class Workflows::MovementTest < ActiveSupport::TestCase
     run_command(Workflows::SetMovement, @editorial, movement: 'restricted')
 
     assert_equal 11, moves(@editorial).size
-    assert_equal ['made movement free', 'restricted movement'],
+    assert_equal [I18n.t('workflow_events.set_movement.free'),
+                  I18n.t('workflow_events.set_movement.restricted')],
                  @editorial.events.reverse.map(&:description)
   end
 
@@ -64,9 +66,9 @@ class Workflows::MovementTest < ActiveSupport::TestCase
     run_command(Workflows::SetAllowedMove, @editorial, from_status_id: pitches.id,
                                                        to_status_id: published.id, allowed: false)
     assert_not_includes moves(@editorial), %w[Pitches Published]
-    assert_equal ['stopped cards moving from Pitches to Published',
-                  'let cards move from Pitches to Published',
-                  'let cards move from Pitches to Published'],
+    stopped = I18n.t('workflow_events.set_allowed_move.off', from: 'Pitches', to: 'Published')
+    allowed = I18n.t('workflow_events.set_allowed_move.on', from: 'Pitches', to: 'Published')
+    assert_equal [stopped, allowed, allowed],
                  @editorial.events.map(&:description)
   end
 
@@ -88,7 +90,7 @@ class Workflows::MovementTest < ActiveSupport::TestCase
 
     assert_equal [['Backlog', 'In progress'], %w[Done Backlog], ['Done', 'In progress'],
                   ['In progress', 'Backlog'], ['In progress', 'Done']], moves(@globex)
-    assert_equal 'set the allowed moves to next step, or back to any earlier one',
+    assert_equal I18n.t('workflow_events.set_move_preset.linear'),
                  @globex.events.first.description
   end
 
@@ -98,7 +100,8 @@ class Workflows::MovementTest < ActiveSupport::TestCase
 
     run_command(Workflows::SetMovePreset, @editorial, preset: 'all')
     assert_equal 7 * 6, moves(@editorial).size
-    assert_equal ['set the allowed moves to allow everything', 'cleared the allowed moves'],
+    assert_equal [I18n.t('workflow_events.set_move_preset.all'),
+                  I18n.t('workflow_events.set_move_preset.none')],
                  @editorial.events.map(&:description)
   end
 

@@ -33,14 +33,18 @@ class Workflows::RoleHoldersTest < ActiveSupport::TestCase
 
     assert_predicate result, :ok?
     assert may_schedule?(@member)
-    assert_equal 'gave the role Legal to two@example.com', @workflow.events.first.description
+    assert_equal I18n.t('workflow_events.set_role_holder.on', role: 'Legal',
+                                                              person: 'two@example.com'),
+                 @workflow.events.first.description
   end
 
   test 'releasing a holder takes the role away, and the history says so' do
     assert_predicate set_holder(@admin, held: false), :ok?
 
     assert_not may_schedule?(@admin)
-    assert_equal 'took the role Legal from one@example.com', @workflow.events.first.description
+    assert_equal I18n.t('workflow_events.set_role_holder.off', role: 'Legal',
+                                                               person: 'one@example.com'),
+                 @workflow.events.first.description
   end
 
   test 'holding a role twice, or releasing one never held, changes nothing' do

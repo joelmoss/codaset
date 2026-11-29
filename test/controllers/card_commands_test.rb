@@ -245,12 +245,13 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     rows = css_select('[data-timeline-entry]').map do |row|
       [row.at_css('[data-timeline-verb]').text.squish, row.at_css('[data-timeline-actor]').text]
     end
+    closed = "#{I18n.t('cards.timeline.close')} Spiked"
     assert_equal [
-      ['Undone, closed as Spiked', users(:one).email_address],
-      ['Reopened', users(:one).email_address],
-      ['Closed as Spiked', users(:one).email_address],
-      ['Undone, reopened', users(:two).email_address],
-      ['Closed as Spiked', users(:two).email_address],
+      ["#{I18n.t('cards.timeline.close_undo')} Spiked", users(:one).email_address],
+      [I18n.t('cards.timeline.reopen'), users(:one).email_address],
+      [closed, users(:one).email_address],
+      [I18n.t('cards.timeline.reopen_undo'), users(:two).email_address],
+      [closed, users(:two).email_address],
       ['Created in Drafting', users(:two).email_address]
     ], rows
   end
@@ -261,7 +262,8 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     patch move_card_path(@card), params: { status_id: editing.id }
     get card_path(@card)
 
-    assert_equal(['Closed as Spiked on arrival', 'Moved to Editing', 'Created in Drafting'],
+    closed = "#{I18n.t('cards.timeline.close')} Spiked #{I18n.t('cards.timeline.on_arrival')}"
+    assert_equal([closed, 'Moved to Editing', 'Created in Drafting'],
                  css_select('[data-timeline-verb]').map { it.text.squish })
   end
 

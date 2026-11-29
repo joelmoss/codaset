@@ -15,7 +15,7 @@ class Workflows::CommandTest < ActiveSupport::TestCase
     event = @workflow.events.first
     assert_equal @actor, event.actor
     assert_equal 'rename_workflow', event.action
-    assert_equal 'renamed the workflow from Staged delivery to Delivery', event.description
+    assert_equal({ 'from' => 'Staged delivery', 'to' => 'Delivery' }, event.details)
   end
 
   test 'a refused edit changes nothing and records nothing' do

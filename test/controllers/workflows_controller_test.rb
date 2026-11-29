@@ -19,7 +19,8 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_equal statuses(:acme_triage).id, page.at_css('[data-flow-node]')['data-status']
     assert_equal ['Triage', 'To do', 'Doing', 'Done', 'To do', 'Doing', 'Done', 'Parked'],
                  page.css('[data-status-row] input[name=name]').pluck('value')
-    assert_match 'renamed On hold to Parked', page.at_css('[data-history]').text
+    assert_match I18n.t('workflow_events.rename_status', from: 'On hold', to: 'Parked'),
+                 page.at_css('[data-history]').text
   end
 
   test "the editor carries its script's failure messages from the locale file" do

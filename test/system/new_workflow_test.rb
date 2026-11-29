@@ -28,7 +28,7 @@ class NewWorkflowTest < ApplicationSystemTestCase
     field.set('Interviewing')
     field.send_keys(:tab)
     assert_selector "[data-status-row] input[name=name][value='Interviewing']"
-    assert_text 'renamed In progress to Interviewing'
+    assert_text I18n.t('workflow_events.rename_status', from: 'In progress', to: 'Interviewing')
     assert_selector '[data-flow-node]', text: 'Interviewing'
 
     visit edit_organisation_project_path(@acme, @project)
