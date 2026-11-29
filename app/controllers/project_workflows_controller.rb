@@ -58,12 +58,7 @@ class ProjectWorkflowsController < ApplicationController
                   alert: t('commands.refused.not_project_workflow_manager')
     end
 
-    def respond_to_command(result)
-      if result.ok?
-        flash[:notice] = yield(result.value)
-      else
-        flash[:alert] = result.message
-      end
-      redirect_to edit_organisation_project_path(@organisation, @project), status: :see_other
+    def respond_to_command(result, &)
+      redirect_after_command(result, to: edit_organisation_project_path(@organisation, @project), &)
     end
 end

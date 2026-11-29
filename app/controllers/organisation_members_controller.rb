@@ -6,15 +6,13 @@
 class OrganisationMembersController < ApplicationController
   def update
     organisation = Current.user.organisations.find(params[:organisation_id])
-    admin = ActiveModel::Type::Boolean.new.cast(params[:admin]) || false
+    admin = boolean_param(:admin)
     result = Organisations::SetAdmin.call(organisation:, actor: Current.user,
                                           user_id: params[:id].to_s, admin:)
-    if result.ok?
-      flash[:notice] = t("flash.organisation_members.update.#{admin ? 'on' : 'off'}",
-                         person: result.value.user.email_address)
-    else
-      flash[:alert] = result.message
+    to = edit_organisation_path(organisation, anchor: 'members')
+    redirect_after_command(result, to:) do |member|
+      t("flash.organisation_members.update.#{admin ? 'on' : 'off'}",
+        person: member.user.email_address)
     end
-    redirect_to edit_organisation_path(organisation, anchor: 'members'), status: :see_other
   end
 end

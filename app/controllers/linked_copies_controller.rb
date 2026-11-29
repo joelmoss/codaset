@@ -16,14 +16,16 @@ class LinkedCopiesController < ApplicationController
 
   def create
     workflow = Workflow.find_by(id: params[:workflow_id])
-    return refuse(t('commands.refused.workflow_missing')) if workflow.nil?
+    refused_to = new_linked_copy_path(organisation_id: @organisation.id)
+    if workflow.nil?
+      return redirect_to refused_to, alert: t('commands.refused.workflow_missing'),
+                                     status: :see_other
+    end
 
     result = Workflows::LinkCopy.call(workflow:, organisation: @organisation, actor: Current.user)
-    return refuse(result.message) if result.refused?
-
-    flash[:notice] = t('flash.workflows.linked', workflow: workflow.name,
-                                                 organisation: @organisation.name)
-    redirect_to workflow_path(result.value), status: :see_other
+    redirect_after_command(result, to: -> { workflow_path(it) }, refused_to:) do
+      t('flash.workflows.linked', workflow: workflow.name, organisation: @organisation.name)
+    end
   end
 
   private
@@ -35,10 +37,5 @@ class LinkedCopiesController < ApplicationController
                       else
                         organisations.order(:personal, :name).first
                       end
-    end
-
-    def refuse(message)
-      flash[:alert] = message
-      redirect_to new_linked_copy_path(organisation_id: @organisation.id), status: :see_other
     end
 end

@@ -6,14 +6,12 @@
 class OrganisationWorkflowSettingsController < ApplicationController
   def update
     organisation = Current.user.organisations.find(params[:organisation_id])
-    enabled = ActiveModel::Type::Boolean.new.cast(params[:members_manage_workflows]) || false
+    enabled = boolean_param(:members_manage_workflows)
     result = Organisations::SetMembersManageWorkflows.call(organisation:, actor: Current.user,
                                                            enabled:)
-    if result.ok?
-      flash[:notice] = t("flash.organisation_workflow_settings.update.#{enabled ? 'on' : 'off'}")
-    else
-      flash[:alert] = result.message
+    redirect_after_command(result, to: edit_organisation_path(organisation, anchor: 'workflows'),
+                                   status: :found) do
+      t("flash.organisation_workflow_settings.update.#{enabled ? 'on' : 'off'}")
     end
-    redirect_to edit_organisation_path(organisation, anchor: 'workflows')
   end
 end

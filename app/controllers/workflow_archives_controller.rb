@@ -22,13 +22,9 @@ class WorkflowArchivesController < ApplicationController
   def create
     result = Workflows::ArchiveWorkflow.call(workflow: @workflow, actor: Current.user,
                                              replacement_id: params[:replacement_id].presence)
-    if result.ok?
-      flash[:notice] = t('flash.workflows.archived', workflow: @workflow.name)
-      redirect_to workflows_path, status: :see_other
-    else
-      flash[:alert] = result.message
-      redirect_to new_workflow_archive_path(@workflow, replacement_id: params[:replacement_id]),
-                  status: :see_other
+    refused_to = new_workflow_archive_path(@workflow, replacement_id: params[:replacement_id])
+    redirect_after_command(result, to: workflows_path, refused_to:) do
+      t('flash.workflows.archived', workflow: @workflow.name)
     end
   end
 
