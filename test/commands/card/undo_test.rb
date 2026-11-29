@@ -33,6 +33,24 @@ class Card::UndoTest < ActiveSupport::TestCase
     assert_equal moved.id, moving.current_transition.metadata['undo_of']
   end
 
+  # Card::Move's order — the status, then the card — so an undo and a move cannot deadlock.
+  test 'undoing a move locks the status it goes back to before the card' do
+    moving = card
+    Card::Move.call(card: moving, to: doing, actor: users(:one))
+    moved = moving.current_transition
+    locks = []
+    callback = lambda do |*, payload|
+      sql = payload[:sql]
+      locks << [sql[/FROM "(\w+)"/, 1], sql[/FOR (NO KEY )?UPDATE/]] if sql.include?(' FOR ')
+    end
+
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      undo(moving, action: 'move', transition_id: moved.id, status_id: todo.id)
+    end
+
+    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+  end
+
   test 'undoing a move the card has moved on from since is refused' do
     moving = card
     Card::Move.call(card: moving, to: doing, actor: users(:one))
