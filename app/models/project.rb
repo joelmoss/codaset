@@ -79,7 +79,22 @@ class Project < ApplicationRecord
 
     def lock_and_signal_detached_cards
       detached = lock_in_order
-      detached.each { |card| Sync::Buffer.add(card, operation: :update) }
+      detached.each do |card|
+        record_detachment(card)
+        Sync::Buffer.add(card, operation: :update)
+      end
+    end
+
+    # Losing its project is a step in the card's history like any relocation (ADR 0005), so it is
+    # recorded as one: a `relocate` event out of this project, named by value as Card::Relocate
+    # names it, whose creation is what moves the card's history number on (CardEvent). Without it
+    # an earlier relocation's Undo would still pass as current and pull the now-unfiled card back
+    # into the project it left before this one. The actor is whoever is deleting the project — the
+    # signed-in person, `Current.user` — and nil, which history reads as Codaset, when nobody is.
+    def record_detachment(card)
+      details = { from_project_id: id, from_project_name: name, to_project_id: nil,
+                  to_project_name: nil }
+      card.events.create!(action: 'relocate', actor: Current.user, details:)
     end
 
     # Its workflows shared, so an archive of one takes turns with this rather than finding the

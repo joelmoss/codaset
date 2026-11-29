@@ -107,6 +107,16 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
     assert_equal second, @card.reload.project
   end
 
+  # Deleting the project detaches the card, which is a step in its history like any relocation:
+  # the undo would otherwise pull the now-unfiled card back into the project it left.
+  test 'a card whose project was deleted since is not pulled back' do
+    fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
+    @elsewhere.destroy!
+
+    assert_equal :undo_stale, undo(fields).reason
+    assert_nil @card.reload.project
+  end
+
   test 'an undo the rules now refuse says why, and changes nothing' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
     fixing.update!(requires_assignee: true)
