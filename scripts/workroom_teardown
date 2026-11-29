@@ -34,16 +34,25 @@ delete_caddy_route() {
   rails_caddy_dev delete -y || true
 }
 
-# Drop the databases this workroom used: `<prefix>_development`, `<prefix>_test`, and the
-# `<prefix>_test_0`, `_1`, ... databases Rails creates for parallel test workers. The names
-# come from the workroom's own .env.local — the same value config/database.yml read — so we
-# only ever drop databases the workroom actually used, and we re-derive the prefix solely to
-# check that value belongs to us.
+# Drop the databases this workroom used, with the app's own `db:drop`. In development that
+# drops the development and test databases, and any other database config/database.yml lists
+# for the environment, under the names it gives them from the workroom's .env.local, so we
+# only ever drop databases the workroom actually used. We re-derive the prefix solely to check
+# the recorded one belongs to us.
 #
-# Through the app's own Rails, with the database settings config/database.yml gives it, rather
-# than psql: psql needs to be on PATH, which a Postgres install doesn't promise (Postgres.app
-# adds itself only when asked), so a psql-based drop skipped silently and left every deleted
-# workroom's databases behind. Rails is always there, on the PATH Workroom gives us.
+# `db:drop` disconnects nobody: Rails issues a plain DROP DATABASE, which Postgres refuses
+# while any session (even an idle one, such as a still-running dev server's pool) is connected
+# to that database. It stops at the first refusal, leaving the databases after it in place, and
+# we then soft-fail with a message rather than abort the rest of teardown.
+#
+# The `<db>_test_0`, `_1`, ... databases Rails creates for parallel test workers aren't
+# config/database.yml's, so `db:drop` doesn't know them; they aren't our job, because the
+# test suite drops each worker's own as the run ends (test/test_helper.rb).
+#
+# Through Rails rather than psql: psql needs to be on PATH, which a Postgres install doesn't
+# promise (Postgres.app adds itself only when asked), so a psql-based drop skipped silently
+# and left every deleted workroom's databases behind. Rails is always there, on the PATH
+# Workroom gives us.
 drop_databases() {
   local prefix="${DB_LOCAL_PREFIX:-}"
 
@@ -69,32 +78,8 @@ drop_databases() {
     return
   fi
 
-  # From the `postgres` maintenance database, with the development connection's settings, so
-  # none of the databases being dropped is the one we're connected to. `~` and not LIKE, where
-  # `_` is a single-character wildcard and would also match unrelated databases sharing the
-  # prefix. WITH (FORCE) disconnects remaining clients as part of the drop (Postgres 13+): a
-  # separate pg_terminate_backend followed by DROP leaves a gap in which a still-running
-  # workroom process can reconnect, aborting teardown and orphaning the very databases it
-  # exists to remove. The prefix reaches Ruby through the environment, never the source.
-  # shellcheck disable=SC2016
-  if ! (cd "$WORKROOM_PATH" && DB_DROP_PREFIX="$prefix" RAILS_ENV=development bin/dev runner '
-    prefix = ENV.fetch("DB_DROP_PREFIX")
-    config = ActiveRecord::Base.configurations.configs_for(env_name: "development").first
-    ActiveRecord::Base.establish_connection(config.configuration_hash.merge(database: "postgres"))
-    connection = ActiveRecord::Base.connection
-    pattern = "^#{Regexp.escape(prefix)}_(development|test(_[0-9]+)?)$"
-    names = connection.select_values(
-      ActiveRecord::Base.sanitize_sql_array(
-        ["SELECT datname FROM pg_database WHERE datname ~ ? ORDER BY datname", pattern]
-      )
-    )
-    puts "No databases found for prefix #{prefix}, skipping drop." if names.empty?
-    names.each do |name|
-      puts "Dropping database #{name}..."
-      connection.execute("DROP DATABASE IF EXISTS #{connection.quote_table_name(name)} WITH (FORCE)")
-    end
-  '); then
-    echo "Could not drop the databases for prefix '${prefix}' through Rails; drop them by hand." >&2
+  if ! (cd "$WORKROOM_PATH" && RAILS_ENV=development bin/dev db:drop); then
+    echo "Could not drop the databases for prefix '${prefix}' with db:drop; drop them by hand." >&2
   fi
 }
 

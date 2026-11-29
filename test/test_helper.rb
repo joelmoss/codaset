@@ -21,6 +21,30 @@ module ActiveSupport
 
     parallelize(workers: :number_of_processors, threshold: 1)
 
+    # Drop this worker's `<db>_<n>` databases as the run ends. `db:drop` only knows the names
+    # config/database.yml gives, so these would otherwise outlive every workroom that ran the
+    # suite. Rails rebuilds them from the schema at the start of each parallel run anyway, so
+    # dropping them here costs only a CREATE next time. Rails has already renamed this worker's
+    # configs to `<db>_<n>`; VERBOSE=false keeps a "Dropped database" line per worker out of
+    # the test output.
+    #
+    # The parent process runs these hooks too, as it shuts the workers down, but with no worker
+    # number and its configs still naming the shared `<db>_test` — which must survive the run.
+    parallelize_teardown do |worker|
+      next if worker.nil?
+
+      ActiveRecord::Base.connection_handler.clear_all_connections!(:all)
+      verbose = ENV.fetch('VERBOSE', nil)
+      begin
+        ENV['VERBOSE'] = 'false'
+        ActiveRecord::Base.configurations.configs_for(env_name: 'test', include_hidden: true)
+                          .select(&:database_tasks?)
+                          .each { ActiveRecord::Tasks::DatabaseTasks.drop(it) }
+      ensure
+        ENV['VERBOSE'] = verbose
+      end
+    end
+
     fixtures :all
 
     self.use_transactional_tests = true
