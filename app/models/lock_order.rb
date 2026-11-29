@@ -60,15 +60,21 @@ class LockOrder
 
     def lock!(**) = scope { current.lock!(**) }
 
-    # Walks `cards` in id order, locking each, and yields the ones still at one of `at` (statuses
-    # or their ids) once locked. The caller holds `at` already, so nothing can move a card in or
-    # out meanwhile; the check is what makes that a guarantee rather than an assumption.
+    # Walks `cards` in id order, locking each, and yields the ones that, once locked, are still at
+    # one of `at` (statuses or their ids) and still one of `cards`. The caller holds `at` already,
+    # so nothing can move a card in or out meanwhile; the status check is what makes that a
+    # guarantee rather than an assumption.
+    #
+    # `cards` may say more than where a card is — a project's cards, say — and nothing the caller
+    # holds stops that changing: a card relocated to another project using the same workflow is
+    # still at one of `at`, but no longer one of the project's cards. So the relation is asked
+    # again, in SQL, under the card's lock; the record in hand was read before it.
     def each_card(cards, at:)
       ids = at.map { it.is_a?(Status) ? it.id : it }
       scope do
         cards.find_each do |card|
           current.lock!(cards: [card])
-          yield card if ids.include?(card.current_state)
+          yield card if ids.include?(card.current_state) && cards.exists?(id: card.id)
         end
       end
     end

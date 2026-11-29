@@ -76,6 +76,24 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_equal ids(*cards), firsts(locks, 'cards')
   end
 
+  # A card relocated, the moment before its lock was granted, to another project using the same
+  # workflow is still on one of the statuses being drained — but it is no longer one of this
+  # project's cards, so it stays where its new project has it.
+  test 'removing a workflow leaves a card relocated meanwhile to another project alone' do
+    other = two_workflow_project('Mag', triage: @triage, delivery_workflow: @delivery)
+    backlog = status_named(@delivery, 'Backlog')
+    relocated = card(backlog)
+    relocate = -> { Card::Relocate.call(card: Card.find(relocated.id), actor: @admin, project: other) }
+
+    result = interleaving(Card, relocate) do
+      Projects::RemoveWorkflow.call(project: @platform, actor: @admin, workflow_id: @delivery.id,
+                                    replacement_id: @triage.id)
+    end
+
+    assert_predicate result, :ok?
+    assert_equal [other, backlog], [relocated.reload.project, relocated.status]
+  end
+
   # Adding a workflow shares it before the project, so an archive of it either finishes first —
   # and the add is refused — or waits until the project uses it, and hands the project over.
   test 'adding a workflow to a project shares it before locking the project' do
