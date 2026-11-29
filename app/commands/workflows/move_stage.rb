@@ -7,6 +7,8 @@ module Workflows
     prop :stage_id, String
     prop :offset, Integer
 
+    def self.editor_section = :stages
+
     def perform
       stage = find_stage(@stage_id)
       ordered = @workflow.stages.to_a

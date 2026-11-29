@@ -6,6 +6,8 @@ module Workflows
   class SetStages < Command
     prop :enabled, _Boolean
 
+    def self.editor_section = :stages
+
     def perform
       record(variant: @enabled ? 'on' : 'off')
       if @enabled

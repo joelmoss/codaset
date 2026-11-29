@@ -9,6 +9,8 @@ module Workflows
     prop :card_limit, _Nilable(Integer)
     prop :blocks, _Boolean
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       status.card_limit = @card_limit

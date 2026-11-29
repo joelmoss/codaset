@@ -8,6 +8,8 @@ module Workflows
     prop :status_id, String
     prop :category, String
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       refuse!(:category_invalid) if !::Status.categories.key?(@category)

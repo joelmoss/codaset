@@ -5,6 +5,8 @@ module Workflows
     prop :name, String
     prop :success, _Boolean, default: false
 
+    def self.editor_section = :outcomes
+
     def perform
       record(outcome: @name)
       position = (@workflow.outcomes.maximum(:position) || 0) + 1

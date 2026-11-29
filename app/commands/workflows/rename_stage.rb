@@ -5,6 +5,8 @@ module Workflows
     prop :stage_id, String
     prop :name, String
 
+    def self.editor_section = :stages
+
     def perform = rename!(find_stage(@stage_id), @name)
   end
 end

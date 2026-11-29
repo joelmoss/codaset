@@ -8,6 +8,8 @@ module Workflows
     prop :status_id, String
     prop :offset, Integer
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       ordered = @workflow.statuses.active.in_board_order.to_a

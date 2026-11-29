@@ -31,10 +31,6 @@ module Views
 
     register_element :workflow_editor
 
-    # What a linked copy may still change (ADR 0004): what is naturally per organisation, and
-    # the link itself. Every other form is locked, by the same means as the read-only editor.
-    LINKED_COMMANDS = %w[recolour_status set_role_holder detach accept_update].freeze
-
     DETACH_CONFIRM = 'Detach this workflow? It becomes yours to edit, and is no longer ' \
                      'offered updates. This cannot be undone.'
 
@@ -85,7 +81,12 @@ module Views
                  data: { editable: true, linked: @workflow.linked? || nil }, &)
       end
 
-      def locked?(command) = @workflow.linked? && LINKED_COMMANDS.exclude?(command)
+      # What a linked copy may still change is the command's to say (ADR 0004): what is naturally
+      # per organisation, and the link itself. Every other form is locked, by the same means as the
+      # read-only editor.
+      def locked?(command)
+        @workflow.linked? && !WorkflowEditsController.command(command).allowed_on_linked_copy?
+      end
 
       def render_read_only_notice
         p(class: :@read_only, data: { read_only: true }) { t('workflows.read_only') }

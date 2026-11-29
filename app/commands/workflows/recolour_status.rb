@@ -5,6 +5,8 @@ module Workflows
     prop :status_id, String
     prop :colour, String
 
+    def self.editor_section = :status
+
     # Colours are per organisation (ADR 0004): a linked copy may choose its own, which its updates
     # then leave alone.
     def self.allowed_on_linked_copy? = true

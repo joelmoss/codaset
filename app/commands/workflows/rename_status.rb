@@ -5,6 +5,8 @@ module Workflows
     prop :status_id, String
     prop :name, String
 
+    def self.editor_section = :status
+
     def perform = rename!(find_status(@status_id), @name)
   end
 end

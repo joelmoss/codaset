@@ -5,6 +5,8 @@ module Workflows
   class SetMovePreset < Command
     prop :preset, String
 
+    def self.editor_section = :movement
+
     def perform
       refuse!(:preset_invalid) if MovePresets::PRESETS.exclude?(@preset)
 

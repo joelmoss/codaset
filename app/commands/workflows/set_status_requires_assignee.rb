@@ -6,6 +6,8 @@ module Workflows
     prop :status_id, String
     prop :required, _Boolean
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       record(status: status.name, variant: @required ? 'on' : 'off')

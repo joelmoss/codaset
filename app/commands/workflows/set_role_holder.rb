@@ -13,6 +13,8 @@ module Workflows
     prop :user_id, String
     prop :held, _Boolean
 
+    def self.editor_section = :roles
+
     # Who holds a role is each organisation's own business, linked copy or not (ADR 0004).
     def self.allowed_on_linked_copy? = true
     def self.changes_definition? = false

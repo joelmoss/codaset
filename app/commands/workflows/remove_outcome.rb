@@ -7,6 +7,8 @@ module Workflows
   class RemoveOutcome < Command
     prop :outcome_id, String
 
+    def self.editor_section = :outcomes
+
     def perform
       outcome = find_outcome(@outcome_id)
       refuse!(:last_outcome) if @workflow.outcomes.active.where.not(id: outcome.id).none?

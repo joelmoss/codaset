@@ -8,6 +8,8 @@ module Workflows
     prop :status_id, String
     prop :role_ids, _Array(String)
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       roles = @role_ids.uniq.map { find_role(it) }

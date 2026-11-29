@@ -5,6 +5,8 @@ module Workflows
   class AddRole < Command
     prop :name, String
 
+    def self.editor_section = :roles
+
     def perform
       record(role: @name)
       position = (@workflow.roles.maximum(:position) || 0) + 1

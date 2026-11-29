@@ -13,7 +13,8 @@
 # API, MCP server and CLI get the same answer.
 class WorkflowEditsController < ApplicationController
   # The commands the editor may run, each with its parameters and their types. Strings unless
-  # named otherwise; a blank optional id arrives as nil.
+  # named otherwise; a blank optional id arrives as nil. Everything else about a command — whether a
+  # linked copy may run it, which part of the editor it changes — is the command class's to say.
   COMMANDS = {
     'rename_workflow' => [Workflows::RenameWorkflow, { name: :string }],
     'add_status' => [Workflows::AddStatus, { name: :string, category: :string, stage_id: :id }],
@@ -57,8 +58,8 @@ class WorkflowEditsController < ApplicationController
     'accept_update' => [Workflows::AcceptUpdate, { version: :integer }]
   }.freeze
 
-  MOVEMENT_COMMANDS = %w[set_movement set_allowed_move set_move_preset].freeze
-  ROLE_COMMANDS = %w[add_role rename_role remove_role set_role_holder].freeze
+  # The command class the editor posts by `name`, or nil for one it may not run.
+  def self.command(name) = COMMANDS[name]&.first
 
   def create
     workflow = Workflow.where(organisation_id: Current.user.organisation_ids)
@@ -112,17 +113,10 @@ class WorkflowEditsController < ApplicationController
 
     # Back to what was edited, so a full reload lands where the person was working.
     def anchor
-      return 'movement' if MOVEMENT_COMMANDS.include?(params[:command])
-      return 'roles' if ROLE_COMMANDS.include?(params[:command])
-
-      if params[:status_id].present? && params[:command] != 'delete_status'
-        "status-#{params[:status_id]}"
-      elsif params[:outcome_id].present? || params[:command] == 'add_outcome'
-        'outcomes'
-      elsif params[:stage_id].present? || params[:command].to_s.include?('stage')
-        'stages'
-      else
-        'statuses'
+      case (section = self.class.command(params[:command])&.editor_section)
+      when nil then 'statuses'
+      when :status then "status-#{params[:status_id]}"
+      else section.to_s
       end
     end
 end

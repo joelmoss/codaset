@@ -7,6 +7,8 @@ module Workflows
   class RemoveRole < Command
     prop :role_id, String
 
+    def self.editor_section = :roles
+
     def perform
       role = find_role(@role_id)
       record(role: role.name)

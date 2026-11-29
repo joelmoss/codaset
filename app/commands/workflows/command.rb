@@ -35,6 +35,11 @@ module Workflows
     # organisation.
     def self.changes_definition? = true
 
+    # Which part of the workflow editor the command changes, which a plain form post returns to:
+    # the id of a panel (`:statuses`, `:stages`, `:outcomes`, `:movement`, `:roles`), or `:status`
+    # for the row of the status it names. Anything about the workflow as a whole is `:statuses`.
+    def self.editor_section = :statuses
+
     # The instance's answer, for a command whose answer depends on the workflow it edits.
     delegate :changes_definition?, to: :class
 

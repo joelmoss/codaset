@@ -7,6 +7,8 @@ module Workflows
   class SetMovement < Command
     prop :movement, String
 
+    def self.editor_section = :movement
+
     def perform
       refuse!(:movement_invalid) if ::Workflow.movements.exclude?(@movement)
 

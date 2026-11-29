@@ -6,6 +6,8 @@ module Workflows
     prop :status_id, String
     prop :final, _Boolean
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       refuse!(:final_needs_done) if @final && !status.done?

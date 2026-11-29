@@ -8,6 +8,8 @@ module Workflows
     prop :to_status_id, String
     prop :allowed, _Boolean
 
+    def self.editor_section = :movement
+
     def perform
       from = find_status(@from_status_id)
       to = find_status(@to_status_id)

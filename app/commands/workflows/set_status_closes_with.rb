@@ -7,6 +7,8 @@ module Workflows
     prop :status_id, String
     prop :outcome_id, _Nilable(String)
 
+    def self.editor_section = :status
+
     def perform
       status = find_status(@status_id)
       outcome = @outcome_id.presence && find_outcome(@outcome_id)

@@ -5,6 +5,8 @@ module Workflows
     prop :outcome_id, String
     prop :success, _Boolean
 
+    def self.editor_section = :outcomes
+
     def perform
       outcome = find_outcome(@outcome_id)
       record(outcome: outcome.name, variant: @success ? 'on' : 'off')
