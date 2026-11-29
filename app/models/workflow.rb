@@ -23,6 +23,9 @@ class Workflow < ApplicationRecord
   belongs_to :source, class_name: 'Workflow', optional: true, inverse_of: :linked_copies
   has_many :linked_copies, class_name: 'Workflow', foreign_key: :source_id, inverse_of: :source,
                            dependent: :nullify
+  # Prepended, so it runs before `dependent: :nullify` unlinks the copies: after that, the
+  # organisations whose editors render this source can no longer be found (`sync_streams`).
+  before_destroy(prepend: true) { @copy_organisation_ids = copy_organisation_ids }
 
   # Allowed moves and roles before statuses: both point into them, and `dependent:` runs in
   # declaration order.
@@ -81,12 +84,20 @@ class Workflow < ApplicationRecord
   # their panel (Card::Actions) but deliberately do not listen to the board stream, which every
   # drop bumps; they listen to the organisation's own stream, so an edit signals that as well.
   # Edits are rare, so the card pages refetching on one costs little.
+  #
+  # A linked copy's editor renders this workflow too, when it is the copy's source — its name, its
+  # version and whether it still offers updates (Components::Workflow::Editor::Link) — but it hears
+  # only its viewer's organisation board streams (Sync::BoardChannel takes no parameters), and its
+  # viewers need not belong to this organisation. So every write to a source also signals the board
+  # stream of each organisation holding a live copy of it: one query and one entry per such
+  # organisation, so a change to a template signals every organisation using it, once each.
   def sync_streams(snapshot)
     organisation_id = snapshot[:organisation_id]
     return [] if organisation_id.blank?
 
     [Sync::Streams.for_organisation_board(organisation_id),
-     Sync::Streams.for_organisation(organisation_id)]
+     Sync::Streams.for_organisation(organisation_id),
+     *copy_boards]
   end
 
   # Where a new card on this workflow starts: the first live status in board order. With a Triage
@@ -120,4 +131,19 @@ class Workflow < ApplicationRecord
   def self.create_from_template!(key, organisation:, organisation_default: false)
     Workflow::Template.fetch(key).create_for!(organisation:, organisation_default:)
   end
+
+  private
+
+    # The board streams of the organisations holding a live linked copy of this workflow — as they
+    # were before a destroy unlinked them, when it is one.
+    def copy_boards
+      (@copy_organisation_ids || copy_organisation_ids)
+        .map { Sync::Streams.for_organisation_board(it) }
+    end
+
+    def copy_organisation_ids
+      return [] if id.nil?
+
+      Workflow.active.where(source_id: id).distinct.pluck(:organisation_id)
+    end
 end

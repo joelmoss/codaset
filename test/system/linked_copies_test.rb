@@ -41,4 +41,26 @@ class LinkedCopiesTest < ApplicationSystemTestCase
     assert_selector "input[value='Up next']"
     assert_text "Up to date at version #{@source.version}"
   end
+
+  # Grace manages Acme's copy but is no member of Joel's personal organisation, so the source's
+  # own streams are none of hers: the change reaches her open editor on Acme's board stream.
+  test 'a source renamed in one browser offers its update in the copy’s open editor' do
+    grace = User.create!(email_address: 'grace@example.com')
+    OrganisationMembership.create!(user: grace, organisation: @acme, admin: true)
+    copy = Workflows::LinkCopy.call(workflow: @source, organisation: @acme, actor: @joel).value
+
+    sign_in(page, grace)
+    visit workflow_path(copy)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_text "Up to date at version #{copy.source_version}"
+
+    sign_in(second_session, @joel)
+    second_session.visit workflow_path(@source)
+    ready = second_session.find("form[data-edit=rename_status] input[value='Ready']")
+    ready.fill_in(with: 'Up next')
+    second_session.send_keys(:tab)
+    second_session.assert_selector "input[value='Up next']"
+
+    assert_link "Review version #{copy.source_version + 1}"
+  end
 end
