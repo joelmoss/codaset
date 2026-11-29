@@ -43,10 +43,11 @@ module ControllerConcerns::CardTabs
       end
     end
 
-    # Cards in a Triage status, whatever workflow they are on. Without a context this spans every
+    # Open cards in a Triage status, whatever workflow they are on — a closed card keeps its
+    # status but is on no board, so it needs no triage either. Without a context this spans every
     # org the user belongs to (the home dashboard); an org or project narrows it to that context's
     # cards.
-    def triage_cards(within) = triage_base(within).in_category(:triage)
+    def triage_cards(within) = triage_base(within).where(closed_at: nil).in_category(:triage)
 
     def triage_base(within)
       case within

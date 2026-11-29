@@ -38,6 +38,21 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
   end
 
+  test 'show triage tab leaves out closed cards, as the board and Overview do' do
+    open = Card.create!(title: 'Open triage', type: :feature, creator: users(:one),
+                        organisation: organisations(:acme), project: @project)
+    closed = Card.create!(title: 'Closed triage', type: :feature, creator: users(:one),
+                          organisation: organisations(:acme), project: @project)
+    result = Card::Close.call(card: closed, outcome: closed.workflow.outcomes.active.first,
+                              actor: users(:one))
+    assert_predicate result, :ok?
+
+    get organisation_project_path(organisations(:acme), @project, tab: 'triage')
+
+    assert_match open.title, response.body
+    assert_no_match(/#{Regexp.escape(closed.title)}/, response.body)
+  end
+
   # This page renders ConfirmDelete and had no test behind it, so a render error reached the
   # browser before anything else noticed. Organisations already covered its own edit render;
   # projects did not, and now do.
