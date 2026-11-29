@@ -63,4 +63,19 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'confirm-delete', response.body
     assert_match @project.name, response.body
   end
+
+  # Any member of the organisation may delete one of its projects; its cards are detached by
+  # Projects::Destroy, which this only calls.
+  test 'destroy deletes the project through its command, detaching its cards' do
+    card = Card.create!(title: 'Kept', type: :feature, creator: users(:one),
+                        organisation: organisations(:acme), project: @project)
+
+    delete organisation_project_path(organisations(:acme), @project)
+
+    assert_redirected_to organisation_path(organisations(:acme))
+    assert_equal I18n.t('flash.projects.destroy.notice'), flash[:notice]
+    assert_not Project.exists?(@project.id)
+    assert_nil card.reload.project
+    assert_equal users(:one), card.events.sole.actor
+  end
 end
