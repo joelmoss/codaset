@@ -92,7 +92,16 @@ class Card::Undo < Card::Command
     def reopen_closed_on_arrival
       return if !@reopen || !@card.closed?
 
-      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true, moving_on: true))
+      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true, moving_on: moving_on?))
+    end
+
+    # The reopen may skip its card limit only because the opposite action then takes the card out
+    # of what that limit counts — its status, in its project. An Undo, edited or not, that would
+    # leave the card where it is reopens it like any other reopen, and answers to the limit.
+    def moving_on?
+      return true if @status_id.present? && @status_id != @card.current_state
+
+      @action == 'relocate' && @project_id.presence != @card.project_id
     end
 
     def outcome = @outcome_id.presence && ::Outcome.find_by(id: @outcome_id)

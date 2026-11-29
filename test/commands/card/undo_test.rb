@@ -94,6 +94,24 @@ class Card::UndoTest < ActiveSupport::TestCase
     assert_equal statuses(:acme_build_doing), moving.status
   end
 
+  # Undo skips the reopen's card limit only because the move back then takes the card out of what
+  # the limit counts. An edited token that names the status the card is already in would reopen it
+  # and leave it there — so the limit applies, as it does to any reopen.
+  test 'an undo that reopens a card without moving it on answers to a blocking card limit' do
+    closed = card(doing)
+    Card::Close.call(card: closed, outcome: outcomes(:acme_shipped), actor: users(:one))
+    card(doing)
+    doing.update!(card_limit: 1, card_limit_blocks: true)
+
+    edited = Card::UndoToken.new(action: 'move', status_id: doing.id, reopen: true,
+                                 seq: closed.reload.history_seq)
+
+    result = undo(closed, edited)
+
+    assert_equal :limit_reached, result.reason
+    assert_predicate closed.reload, :closed?
+  end
+
   test 'a refused move back leaves a card closed on arrival closed' do
     statuses(:acme_build_done).update!(closes_with_outcome: outcomes(:acme_shipped))
     moving = card(statuses(:acme_build_doing))
