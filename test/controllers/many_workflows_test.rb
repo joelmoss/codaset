@@ -150,6 +150,26 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_select 'section[data-category="triage"] article', text: /Triage me/
   end
 
+  # A board opened without `workflow_id` shows the project's default, so when somebody changes the
+  # default the refetch resolves to the new one; whatever names the workflow has to follow it, or
+  # the heading names one workflow over another's columns and "Edit workflow" opens the wrong one.
+  test "a board's refetch names the project's new default in its heading and Edit workflow link" do
+    Projects::SetDefaultWorkflow.call(project: @platform, actor: users(:one),
+                                      workflow_id: @delivery.id)
+
+    get cards_path(project_id: @platform.id, sync_fragment: 1)
+
+    assert_select 'sync-stream h1', text: "#{@platform.name} — Delivery"
+    assert_select 'sync-stream a[href=?]', workflow_path(@delivery), text: 'Edit workflow'
+  end
+
+  test "the organisation-wide board's refetch names its workflow in its heading and Edit link" do
+    get cards_path(workflow_id: @delivery.id, across: 'organisation', sync_fragment: 1)
+
+    assert_select 'sync-stream h1', text: 'Delivery — every project'
+    assert_select 'sync-stream a[href=?]', workflow_path(@delivery), text: 'Edit workflow'
+  end
+
   test "the Overview's refetch carries the switcher with the project's current workflows" do
     editorial = workflows(:acme_editorial)
     @platform.project_workflows.create!(workflow: editorial)

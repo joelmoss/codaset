@@ -19,12 +19,6 @@ module Views
       return render_board if controller.sync_fragment?
 
       main(data: { board_page: true }) do
-        header(class: :@header) do
-          h1 { title }
-          a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
-        end
-
-        render_project_filter if !@organisation_wide
         render_board
         # A drop answers with its undo bar, which needs its stylesheet and script on the page.
         render Components::Card::UndoBar.new
@@ -32,6 +26,17 @@ module Views
     end
 
     private
+
+      # Inside the synced region with the rest, because it names the workflow on screen, and a board
+      # opened without `workflow_id` is the project's default: when somebody changes that, the
+      # refetch resolves to the new one, and a header left outside would go on naming the old
+      # workflow over the new one's columns, with "Edit workflow" opening the wrong one.
+      def render_header
+        header(class: :@header) do
+          h1 { title }
+          a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
+        end
+      end
 
       def title
         return "#{@workflow.name} — every project" if @organisation_wide
@@ -110,6 +115,10 @@ module Views
           subscription: { channel: 'Sync::BoardChannel' },
           heads: controller.sync_heads
         ) do
+          render_header
+          # In here only to keep its place between the header and the switcher; a morph of plain
+          # links loses no client state.
+          render_project_filter if !@organisation_wide
           render_switcher
           render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns,
                                                rules: @rules,

@@ -151,4 +151,18 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
 
     within('nav[aria-label="Board"]') { assert_link 'Hiring' }
   end
+
+  # A board opened without a workflow shows the project's default, so changing the default changes
+  # what it resolves to, and the heading and Edit workflow link have to follow the columns.
+  test "changing a project's default renames an open default board's heading, with no reload" do
+    sign_in(page, ada)
+    visit cards_path(project_id: @platform.id)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_selector 'h1', text: 'Bug triage'
+
+    Projects::SetDefaultWorkflow.call(project: @platform, actor: nil, workflow_id: @delivery.id)
+
+    assert_selector 'h1', text: "#{@platform.name} — Delivery"
+    assert_link 'Edit workflow', href: workflow_path(@delivery)
+  end
 end
