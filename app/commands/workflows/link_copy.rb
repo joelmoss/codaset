@@ -27,6 +27,9 @@ module Workflows
       def perform
         refuse!(:not_a_member, person: @actor.email_address) if !member?
         refuse!(:same_organisation) if @workflow.organisation_id == @organisation.id
+        # Shared before any of its parts are read, and held until they are copied (ADR 0005), so an
+        # edit or an accepted update landing meanwhile cannot leave the copy half of each.
+        lock_in_order!(shared: [@workflow])
         refuse!(:workflow_not_shared) if !@workflow.copyable_by?(@actor)
 
         copy = build_copy

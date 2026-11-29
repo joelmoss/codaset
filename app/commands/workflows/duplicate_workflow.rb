@@ -20,6 +20,9 @@ module Workflows
       def perform
         organisation = @workflow.organisation
         refuse!(:not_workflow_manager) if !organisation.manages_workflows?(@actor)
+        # Shared before any of its parts are read, and held until they are copied (ADR 0005), so an
+        # edit or an accepted update landing meanwhile cannot leave the copy half of each.
+        lock_in_order!(shared: [@workflow])
         refuse!(:workflow_missing) if @workflow.archived_at
 
         copy = ::Workflow.create!(

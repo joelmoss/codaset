@@ -36,6 +36,33 @@ class Workflows::CreateAndDuplicateTest < ActiveSupport::TestCase
     assert_equal :not_workflow_manager, result.reason
   end
 
+  # The source is share-locked before any of its parts are read, and held until they are copied, so
+  # an update landing on it meanwhile cannot leave the copy with half of one definition and half
+  # of another — a status copied without the role it requires, say.
+  test 'duplicating and linking share-lock the source before reading any of its parts' do
+    editorial = workflows(:acme_editorial)
+    globex = organisations(:globex)
+    editorial.update!(sharing: :organisations)
+    [-> { Workflows::DuplicateWorkflow.call(workflow: editorial, actor: @joel) },
+     -> { Workflows::LinkCopy.call(workflow: editorial, organisation: globex, actor: users(:two)) }]
+      .each do |copy|
+        queries = []
+        callback = lambda do |*, payload|
+          table = payload[:sql][/FROM "(\w+)"/, 1]
+          queries << [table, payload[:sql].end_with?(' FOR SHARE')] if table
+        end
+        ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+          assert_predicate copy.call, :ok?
+        end
+
+        shared = queries.index(['workflows', true])
+        part_tables = %w[stages outcomes roles statuses allowed_moves]
+        parts = queries.index { part_tables.include?(it.first) }
+        assert shared, 'the source workflow was never share-locked'
+        assert_operator shared, :<, parts
+      end
+  end
+
   test 'duplicating copies the definition, independently, but not role holders or history' do
     editorial = workflows(:acme_editorial)
 
