@@ -147,8 +147,16 @@ no role holders.
 A card's history is its moves, closes and reopens, and its relocations, in order. **Undo** is
 offered after a move, a relocation, a close or a reopen, and runs the opposite command: the same
 rules apply, so an undo that has become illegal is refused with the rules' own reason. History
-keeps both the action and its undo. An undo is stale, and refused, once the card has been moved
-again since.
+keeps both the action and its undo.
+
+Whether an undo is stale is one rule, the same for every action (ADR 0005). Each card has a
+**history number**, one more for every transition — a person's move or the system's (a status
+deleted, a workflow archived or switched, a linked copy's update accepted, a template synced) — and
+for every close, reopen or relocation. The action's command answers the number it left the card at,
+and the undo carries it: an undo runs only while the card's number is unchanged, and is refused as
+stale otherwise. So anything that has happened in the card's history since — including the undo
+itself, sent twice — makes it stale, while a teammate reordering the card, editing it or assigning
+it does not.
 
 ## Where each part lives
 
