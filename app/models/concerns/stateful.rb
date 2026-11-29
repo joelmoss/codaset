@@ -229,7 +229,7 @@ module ModelConcerns::Stateful
     # lines below with the state it was loaded with rather than the one it is in.
     def write_transition!(to_state, metadata:, enforce_graph:)
       self.class.transaction do
-        lock!
+        lock_for_transition!(to_state)
 
         reject_unreachable!(to_state) if enforce_graph
 
@@ -243,6 +243,10 @@ module ModelConcerns::Stateful
         )
       end
     end
+
+    # The row lock that serialises the write. A host whose writes take more locks than its own row,
+    # in an order of their own (Card: ADR 0005), overrides this to take them here.
+    def lock_for_transition!(_to_state) = lock!
 
     def reject_unreachable!(to_state)
       from_state = current_state

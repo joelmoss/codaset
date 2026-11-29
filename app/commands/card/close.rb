@@ -8,7 +8,7 @@ class Card::Close < Card::Command
   prop :undo, _Boolean, default: false
 
   def perform
-    @card.lock!
+    lock_in_order!(cards: [@card])
     refuse!(:already_closed) if @card.closed?
     refuse!(:outcome_unavailable) if !available?
 

@@ -43,12 +43,14 @@ class Card::Undo < Card::Command
 
   private
 
-    # The status the card is in and the one it goes back to are locked before the card, in the
-    # order every card command keeps (ApplicationCommand#lock_statuses!); Move locking them again in
-    # this transaction is a no-op.
+    # Everything the command it runs will lock, taken first, in the one order (LockOrder, ADR 0005):
+    # the workflows, the project it goes back to, the status the card is in and the one it goes
+    # back to, then the card. The inner command asking for them again is immediate; asking for one
+    # not taken here would be an inversion.
     def undo_move
-      lock_statuses!(@card.status, ::Status.find_by(id: @status_id))
-      @card.lock!
+      back_to = ::Status.find_by(id: @status_id)
+      lock_in_order!(shared: [@card.workflow, back_to&.workflow],
+                     statuses: [@card.status, back_to], cards: [@card])
       refuse!(:undo_stale) if moved_since?
 
       reopen_closed_on_arrival
@@ -56,10 +58,11 @@ class Card::Undo < Card::Command
                             metadata: { undo_of: @transition_id }))
     end
 
-    # As undo_move: both statuses, then the card; Relocate locking them again is a no-op.
     def undo_relocate
-      lock_statuses!(@card.status, ::Status.find_by(id: @status_id))
-      @card.lock!
+      back_to = ::Status.find_by(id: @status_id)
+      lock_in_order!(shared: [@card.workflow, back_to&.workflow],
+                     projects: [@project_id.presence && ::Project.find_by(id: @project_id)],
+                     statuses: [@card.status, back_to], cards: [@card])
       refuse!(:undo_stale) if moved_since? || @card.project_id != @moved_project_id.presence
 
       # Relocate reads a blank status as "keep it", but going back always names one.
@@ -72,9 +75,10 @@ class Card::Undo < Card::Command
 
     # A close or reopen is undone, like a move, only while the card is where it was then —
     # `transition_id` names its transition at the time — so an old Undo cannot close, or reopen,
-    # a card somebody has since moved on.
+    # a card somebody has since moved on. Card::Reopen locks the card's workflow and status, so
+    # they are taken first.
     def undo_closure
-      @card.lock!
+      lock_in_order!(shared: [@card.workflow], statuses: [@card.status], cards: [@card])
       refuse!(:undo_stale) if moved_since?
 
       adopt(yield)
@@ -85,7 +89,7 @@ class Card::Undo < Card::Command
     def reopen_closed_on_arrival
       return if !@reopen || !@card.closed?
 
-      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true))
+      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true, moving_on: true))
     end
 
     def outcome = @outcome_id.presence && ::Outcome.find_by(id: @outcome_id)

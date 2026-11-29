@@ -159,17 +159,6 @@ class Card::RelocateTest < ActiveSupport::TestCase
     assert_equal [:over_limit], result.warnings.map(&:first)
   end
 
-  # The tables locked, and how, in the order the block took the locks.
-  def locks_taken(&)
-    locks = []
-    callback = lambda do |*, payload|
-      sql = payload[:sql]
-      locks << [sql[/FROM "(\w+)"/, 1], sql[/FOR (NO KEY )?UPDATE/]] if sql.include?(' FOR ')
-    end
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
-    locks
-  end
-
   # The status it leaves and the one it lands in are locked before the card, as Card::Move locks
   # them, so relocations and moves take turns and a blocking card limit holds against all of them.
   test 'a relocation into a status locks both statuses before the card' do
@@ -178,8 +167,10 @@ class Card::RelocateTest < ActiveSupport::TestCase
 
     locks = locks_taken { relocate(card, project: elsewhere, status: statuses(:acme_build_doing)) }
 
-    assert_equal ([['statuses', 'FOR NO KEY UPDATE']] * 2) + [['cards', 'FOR UPDATE']],
-                 locks.first(3)
+    assert_equal([['workflows', 'FOR SHARE'], ['workflows', 'FOR SHARE'],
+                  ['projects', 'FOR NO KEY UPDATE'], ['statuses', 'FOR NO KEY UPDATE'],
+                  ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
+                 locks.first(6).map { [it.first, it.last] })
   end
 
   test 'a relocation that keeps the status locks that status before the card' do
@@ -189,7 +180,9 @@ class Card::RelocateTest < ActiveSupport::TestCase
 
     locks = locks_taken { relocate(card, project: other) }
 
-    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+    assert_equal([['workflows', 'FOR SHARE'], ['projects', 'FOR NO KEY UPDATE'],
+                  ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
+                 locks.first(4).map { [it.first, it.last] })
   end
 
   # The status a card keeps is read before the card is locked. Locking the one it has moved to
@@ -199,24 +192,9 @@ class Card::RelocateTest < ActiveSupport::TestCase
                             default_workflow: @triage)
     card = card()
     fixed_id = status_named(@triage, 'Fixed').id
-    fired = false
     # Somebody else's move lands while this relocation waits for the status lock.
-    mover = Module.new do
-      define_method(:lock!) do |*args, **kwargs|
-        super(*args, **kwargs).tap do
-          next if fired
-
-          fired = true
-          Card.find(card.id).transition_to!(fixed_id)
-        end
-      end
-    end
-    Status.prepend(mover)
-
-    begin
-      result = relocate(card, project: other)
-    ensure
-      mover.module_eval { remove_method :lock! }
+    result = interleaving(Status, -> { Card.find(card.id).transition_to!(fixed_id) }) do
+      relocate(card, project: other)
     end
 
     assert_equal :card_moved, result.reason

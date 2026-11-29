@@ -22,29 +22,18 @@ class Card::MoveTest < ActiveSupport::TestCase
 
   def order(*cards) = Card.where(id: cards).in_board_order.pluck(:id)
 
-  # The rows locked, by table and id, in the order the block took the locks.
-  def locks_taken(&)
-    locks = []
-    callback = lambda do |*, payload|
-      next if payload[:sql].exclude?(' FOR ')
-
-      binds = payload[:type_casted_binds]
-      binds = binds.call if binds.respond_to?(:call)
-      locks << [payload[:sql][/FROM "(\w+)"/, 1], binds&.first]
-    end
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
-    locks
-  end
-
-  # Both columns a move touches, then the card — and the columns in id order, so two moves that
-  # cross, each into the other's column, take turns rather than deadlock while renumbering.
-  test 'a move locks its source and destination statuses in id order, then the card' do
+  # The workflow, shared, so an edit to its rules takes turns with the move; both columns a move
+  # touches, in id order, so two moves that cross, each into the other's column, take turns rather
+  # than deadlock while renumbering; then the card (ADR 0005).
+  test 'a move locks its workflow shared, its two statuses in id order, then the card' do
     moving = card
 
     locks = locks_taken { move(moving, doing) }
 
-    expected = [todo.id, doing.id].sort.map { ['statuses', it] } + [['cards', moving.id]]
-    assert_equal expected, locks.first(3)
+    expected = [['workflows', todo.workflow_id, 'FOR SHARE'],
+                *[todo.id, doing.id].sort.map { ['statuses', it, 'FOR NO KEY UPDATE'] },
+                ['cards', moving.id, 'FOR UPDATE']]
+    assert_equal expected, locks.first(4)
   end
 
   # The source is read before the card is locked; locking the status it has moved to after the
@@ -52,23 +41,9 @@ class Card::MoveTest < ActiveSupport::TestCase
   test 'a card moved by somebody else before the lock is refused, not moved' do
     moving = card
     done_id = done.id
-    fired = false
-    mover = Module.new do
-      define_method(:lock!) do |*args, **kwargs|
-        super(*args, **kwargs).tap do
-          next if fired
 
-          fired = true
-          Card.find(moving.id).transition_to!(done_id)
-        end
-      end
-    end
-    Status.prepend(mover)
-
-    begin
-      result = move(moving, doing)
-    ensure
-      mover.module_eval { remove_method :lock! }
+    result = interleaving(Status, -> { Card.find(moving.id).transition_to!(done_id) }) do
+      move(moving, doing)
     end
 
     assert_equal :card_moved, result.reason

@@ -42,6 +42,8 @@ module Projects
 
     private
 
+      def shared_workflows = named_workflows(@workflow_id, @replacement_id)
+
       def replacement_for(workflow)
         if @replacement_id.blank?
           needed = @project.default_workflow_id == workflow.id ||

@@ -5,10 +5,11 @@
 # and nothing for the rules to judge.
 #
 # Everything is decided under the locks the write takes, so the answer is about the board as it is
-# now, not as it was rendered: the column the card leaves and the column it joins first, in id
-# order (ApplicationCommand#lock_statuses!), so moves that cross take turns, then the card. The
-# rules (Workflow::Rules) see the card's current status and the destination's real occupancy, which
-# is what makes a blocking card limit hold when two people drop into the last slot at once.
+# now, not as it was rendered: the workflow, shared, then the column the card leaves and the column
+# it joins, in id order, so moves that cross take turns, then the card (LockOrder, ADR 0005). The
+# rules (Workflow::Rules) are built under those locks and see the card's current status and the
+# destination's real occupancy, which is what makes a blocking card limit hold when two people drop
+# into the last slot at once.
 #
 # Each status has one card order, shared by every board that shows it (ADR 0004): the anchors
 # resolve against, and the renumbering runs over, the status's whole column across every project
@@ -28,20 +29,20 @@ class Card::Move < Card::Command
     after = @after.presence
     refuse!(:anchor_moved) if before && after
 
-    rules = Workflow::Rules.new(@card.workflow, actor: @actor)
+    # The workflow, shared, so an edit to its rules waits for the move and the move judges the
+    # rules as they are now; then the column it leaves and the column it joins; then the card — the
+    # one lock order (LockOrder). Its status and the destination are read before the card is
+    # locked. A card somebody moved meanwhile into the destination is simply a reorder now; moved
+    # anywhere else, its status is one this command holds no lock on, and locking it after the
+    # card would invert the order, so it is refused.
+    workflow = @card.workflow
     to_id = @to.is_a?(Status) ? @to.id : @to
-    destination = @card.workflow.statuses.active.find_by(id: to_id)
-    adopt(rules.check(@card, to_id)) if destination.nil?
-
-    # The column it leaves and the column it joins, then the card
-    # (ApplicationCommand#lock_statuses!). The source is read before the card is locked. A card
-    # somebody moved meanwhile into the destination is simply a reorder now; moved anywhere else,
-    # its status is one this command holds no lock on, and locking it after the card would invert
-    # the order, so it is refused.
+    destination = workflow.statuses.active.find_by(id: to_id)
     source = @card.status
-    lock_statuses!(source, destination)
+    lock_in_order!(shared: [workflow], statuses: [source, destination], cards: [@card])
+    rules = Workflow::Rules.new(workflow, actor: @actor)
+    adopt(rules.check(@card, to_id)) if destination.nil?
     refuse!(:status_missing) if destination.archived?
-    @card.lock!
     refuse!(:card_moved) if [source&.id, destination.id].exclude?(@card.current_state)
     write(destination, rules, before:, after:)
   rescue ModelConcerns::Stateful::InvalidTransition

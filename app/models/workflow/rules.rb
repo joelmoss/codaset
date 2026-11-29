@@ -53,6 +53,10 @@ class Workflow::Rules
     entry_refusal(card, to) || limit_result(to, occupancy)
   end
 
+  # The status's card limit alone, for a card counting toward it again without moving: reopened
+  # where it is (Card::Reopen).
+  def check_limit(status, occupancy:) = limit_result(@statuses.fetch(status.id), occupancy)
+
   # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
   # out limits and its own status — which is a reorder, never a move. Refusals rather than
   # permissions because they are the minority on most boards, and they are what the page carries.

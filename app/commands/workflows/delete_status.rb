@@ -8,8 +8,8 @@ module Workflows
   # The cards move through `record_transition!`: nobody chose to put them there, so neither the
   # closed guard nor close-on-arrival applies.
   #
-  # The status and its destination are locked before its cards are read — the order every command
-  # that writes cards keeps (ApplicationCommand#lock_statuses!) — so a card moving into it at the
+  # The status and its destination are locked before its cards are read — the one lock order
+  # (LockOrder, ADR 0005) — so a card moving into it at the
   # same moment either lands first and is moved out with the rest, or waits, finds the status
   # archived, and is refused. Never archived away with it, off every board.
   class DeleteStatus < Command
@@ -21,17 +21,19 @@ module Workflows
       refuse!(:last_status) if @workflow.statuses.active.where.not(id: status.id).none?
 
       destination = destination_for(status)
-      lock_statuses!(status, destination)
-      cards = Card.at_status(status).to_a
-      refuse!(:destination_needed) if cards.any? && destination.nil?
-      cards.each do |card|
+      lock_in_order!(statuses: [status, destination])
+      cards = Card.at_status(status)
+      refuse!(:destination_needed) if cards.exists? && destination.nil?
+      count = 0
+      LockOrder.each_card(cards, at: [status]) do |card|
         card.record_transition!(destination.id, metadata: { actor_id: @actor&.id,
                                                             source: 'status_deleted' })
+        count += 1
       end
 
       # The ids too, so a linked copy's update can send its cards where this person sent theirs.
-      moved_to = destination if cards.any?
-      record(status: status.label, destination: moved_to&.label, count: cards.size,
+      moved_to = destination if count.positive?
+      record(status: status.label, destination: moved_to&.label, count:,
              variant: moved_to ? 'on' : 'off', status_id: status.id, destination_id: moved_to&.id)
       status.update!(archived_at: Time.current, final: false, closes_with_outcome: nil)
       status

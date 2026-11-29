@@ -18,7 +18,7 @@ class Card::Edit < Card::Command
   prop? :assignee, _Nilable(_Union(::User, String))
 
   def perform
-    @card.lock!
+    lock_in_order!(cards: [@card])
     @card.assign_attributes(fields)
     refuse!(:invalid, message: @card.errors.full_messages.to_sentence) if !@card.save
     assign if given?(@assignee)

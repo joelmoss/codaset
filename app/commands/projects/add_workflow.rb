@@ -13,5 +13,9 @@ module Projects
       @project.project_workflows.create!(workflow:)
       workflow
     end
+
+    private
+
+      def shared_workflows = named_workflows(@workflow_id)
   end
 end

@@ -11,7 +11,7 @@ class Card::Assign < Card::Command
       refuse!(:not_a_member, person: @assignee.email_address)
     end
 
-    @card.lock!
+    lock_in_order!(cards: [@card])
     @card.update!(assignee: @assignee)
   end
 end

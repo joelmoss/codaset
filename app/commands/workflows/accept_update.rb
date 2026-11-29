@@ -10,9 +10,9 @@ module Workflows
   # between the version check and Workflow::Update reading its parts would apply changes nobody
   # previewed, mix two versions, or record a `source_version` the copy does not match.
   #
-  # Copy first, then source, and that order cannot cycle: an editor of the source locks only the
-  # source, and a source is never itself a linked copy — copying one links to its original, and a
-  # linked copy cannot be shared, so nothing can be copied from it.
+  # Both are locked at once, in id order (LockOrder, ADR 0005): the copy FOR NO KEY UPDATE, the
+  # source shared, so editors of the source wait and other copies accepting at once do not. Every
+  # status of the copy is locked next (Workflow::Update#apply!), before its cards are read.
   class AcceptUpdate < Command
     prop :version, Integer
 
@@ -23,8 +23,8 @@ module Workflows
       refuse!(:no_update) if @workflow.source.nil?
 
       # The same object Workflow::Update reads through `copy.source`, so the version it records is
-      # the one read under the lock.
-      @workflow.source.lock!
+      # the one read under the lock. Held since `run`; this re-reads it.
+      lock_in_order!(shared: [@workflow.source])
       refuse!(:no_update) if !@workflow.update_offered?
       refuse!(:update_moved_on) if @workflow.source.version != @version
 
@@ -32,5 +32,9 @@ module Workflows
       record(source: @workflow.source.name, version: @workflow.source.version, count: update.count)
       update.apply!(actor: @actor)
     end
+
+    private
+
+      def shared_workflows = [@workflow.source]
   end
 end

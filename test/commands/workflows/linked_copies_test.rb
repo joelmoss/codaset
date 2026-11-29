@@ -175,8 +175,8 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
   end
 
   # The copy is locked by Workflows::Command; the source has to be too, or an edit committing to it
-  # between the version check and the copy of its parts applies changes nobody previewed. Copy
-  # first, then source: an editor of the source locks only the source, so the order cannot cycle.
+  # between the version check and the copy of its parts applies changes nobody previewed. Both in
+  # id order (ADR 0005): the copy to write it, the source shared, so other copies can accept too.
   test 'accepting an update holds the source row locked before reading its version and parts' do
     share
     copy = link.value
@@ -189,9 +189,9 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
     end
 
     assert_predicate result, :ok?
-    locks = queries.each_index.select { queries[it].match?(/FROM "workflows".*FOR UPDATE/m) }
-    assert_equal 2, locks.size, 'expected the copy and then the source to be locked'
-    source_lock = locks.last
+    source_lock = queries.index { it.match?(/FROM "workflows".*FOR SHARE/m) }
+    copy_lock = queries.index { it.match?(/FROM "workflows".*FOR NO KEY UPDATE/m) }
+    assert source_lock && copy_lock, 'expected the copy and the source to be locked'
     parts = /FROM "(stages|statuses|outcomes|roles|workflow_events)"/
     first_part = queries.index { it.match?(parts) }
     assert_operator source_lock, :<, first_part, 'a part was read before the source was locked'

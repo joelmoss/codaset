@@ -29,6 +29,11 @@ class Status < ApplicationRecord
   belongs_to :workflow
   belongs_to :stage, optional: true
 
+  # A status inserted inside a command is invisible to every other connection until it commits, so
+  # it is held already; a bulk move that sends cards to one it just created (a linked copy's update,
+  # a template sync) is no inversion of the lock order (LockOrder).
+  after_create { LockOrder.current&.created!(self) }
+
   # Close-on-arrival: every card a person moves here is closed with this outcome (see
   # Card#transition_to!). One of the workflow's own live outcomes.
   belongs_to :closes_with_outcome, class_name: 'Outcome', optional: true, inverse_of: false

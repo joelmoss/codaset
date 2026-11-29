@@ -13,11 +13,13 @@ WithModel.runner = :minitest
 require_relative 'test_helpers/session_test_helper'
 require_relative 'test_helpers/workroom_docs_test_helper'
 require_relative 'test_helpers/workflows_test_helper'
+require_relative 'test_helpers/lock_test_helper'
 
 module ActiveSupport
   class TestCase
     extend WithModel
     include WorkflowsTestHelper
+    include LockTestHelper
 
     parallelize(workers: :number_of_processors, threshold: 1)
 

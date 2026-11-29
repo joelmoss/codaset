@@ -278,6 +278,19 @@ class Card < ApplicationRecord
 
   private
 
+    # Every transition a command writes takes its locks through LockOrder (ADR 0005): the status
+    # the card leaves and the one it lands in, then the card — locks the command already holds are
+    # taken again, which is immediate, and one it skipped raises LockOrder::OutOfOrder rather than
+    # deadlocking in production. This is the one place a card's transition is written.
+    #
+    # Outside a command (seeds, the `state=` attribute API, `keep_on_a_project_workflow` reached
+    # from a plain save) there is no ledger, and the write locks only the card, as it always has.
+    def lock_for_transition!(to_state)
+      return lock! if LockOrder.current.nil?
+
+      LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
+    end
+
     def starting_workflow_is_available
       return if starting_workflow_id.blank?
       return if available_workflows.exists?(id: starting_workflow_id)

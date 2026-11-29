@@ -13,5 +13,9 @@ module Projects
       @project.update!(default_workflow: workflow)
       workflow
     end
+
+    private
+
+      def shared_workflows = named_workflows(@workflow_id)
   end
 end

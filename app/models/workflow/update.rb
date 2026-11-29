@@ -39,7 +39,10 @@ class Workflow::Update
 
   def count = rows.sum(&:count)
 
+  # Every status of the copy is locked first, in the one order (LockOrder, ADR 0005), so no card
+  # moves into one this removes between reading its cards and archiving it.
   def apply!(actor:)
+    LockOrder.lock!(statuses: @copy.statuses.to_a)
     stages = sync(@copy.stages, @source.stages, :name, :position, &:destroy_all)
     outcomes = sync(@copy.outcomes.active, @source.outcomes.active, :name, :success,
                     :position) { archive(it) }
@@ -120,7 +123,7 @@ class Workflow::Update
     def remove_statuses(statuses, actor)
       @copy.statuses.active.where.not(id: statuses.values.map(&:id)).find_each do |status|
         target = statuses.fetch(destination(status).id)
-        Card.at_status(status).find_each do |card|
+        LockOrder.each_card(Card.at_status(status), at: [status]) do |card|
           card.record_transition!(target.id, metadata: { actor_id: actor&.id,
                                                          source: 'workflow_updated' })
         end

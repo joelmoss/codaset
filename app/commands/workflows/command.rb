@@ -12,7 +12,10 @@
 #   organisation (`changes_definition?`), so a linked copy can tell its source has moved on. A
 #   copy's own colours and role holders are never a version of it;
 # - locks the workflow row, so two people editing at once take turns rather than interleaving
-#   reorders;
+#   reorders, and a card move, which shares it, judges the rules as they are before or after the
+#   edit, never halfway. A command that needs other workflows locked too names them
+#   (`locked_workflows`, `shared_workflows`), so all of them are taken at once, in id order
+#   (LockOrder, ADR 0005);
 # - records a WorkflowEvent naming the actor, the command and its `details`, so "every change to a
 #   workflow is recorded, with who and when" holds by construction rather than by each command
 #   remembering to;
@@ -48,7 +51,7 @@ module Workflows
       def run
         @details = {}
         refuse!(:not_workflow_manager) if !manages_workflows?(@workflow.organisation)
-        @workflow.lock!
+        lock_in_order!(workflows: [@workflow, *locked_workflows], shared: shared_workflows)
         if @workflow.linked? && !self.class.allowed_on_linked_copy?
           refuse!(:linked_copy, source: @workflow.source&.name || @workflow.name)
         end
@@ -62,6 +65,12 @@ module Workflows
         Sync::Buffer.add(@workflow, operation: :update)
         value
       end
+
+      # Other workflows the command writes, locked with this one (FOR NO KEY UPDATE), and ones it
+      # only reads and needs held still (FOR SHARE). Read before any lock is taken, so a command
+      # re-reads them under the lock before relying on them.
+      def locked_workflows = []
+      def shared_workflows = []
 
       def record(**details) = @details.merge!(details)
 

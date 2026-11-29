@@ -20,6 +20,9 @@ module Workflows
       refuse!(:unchanged) if ::Workflow::Template.definition_of(@workflow) == definition
 
       record(template: @template.name)
+      # Every status, before any card is read (LockOrder, ADR 0005): no card moves into one this
+      # removes meanwhile.
+      lock_in_order!(statuses: @workflow.statuses.to_a)
       stages = sync_stages
       outcomes = sync_outcomes
       roles = sync_roles
@@ -85,7 +88,7 @@ module Workflows
         live = statuses.values
         @workflow.statuses.active.where.not(id: live.map(&:id)).find_each do |status|
           destination = @workflow.status_matching(status, live:)
-          Card.at_status(status).find_each do |card|
+          LockOrder.each_card(Card.at_status(status), at: [status]) do |card|
             card.record_transition!(destination.id, metadata: { actor_id: nil,
                                                                 source: 'status_deleted' })
           end

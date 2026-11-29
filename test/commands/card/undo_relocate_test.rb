@@ -41,19 +41,17 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
     assert_equal fields[:transition_id], @card.current_transition.metadata['undo_of']
   end
 
-  # Card::Move's order — both statuses, then the card — so an undo and a move cannot deadlock.
-  test 'undoing a relocation locks both statuses before the card' do
+  # Everything Card::Relocate will lock, taken first in the one order (ADR 0005) — both workflows,
+  # shared, the project it goes back to, both statuses, then the card — so an undo and a move
+  # cannot deadlock, and the relocation it runs asks for nothing new.
+  test 'undoing a relocation locks what the relocation needs, in the one order' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
-    locks = []
-    callback = lambda do |*, payload|
-      sql = payload[:sql]
-      locks << [sql[/FROM "(\w+)"/, 1], sql[/FOR (NO KEY )?UPDATE/]] if sql.include?(' FOR ')
-    end
+    locks = locks_taken { undo(fields) }
 
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { undo(fields) }
-
-    assert_equal ([['statuses', 'FOR NO KEY UPDATE']] * 2) + [['cards', 'FOR UPDATE']],
-                 locks.first(3)
+    assert_equal([['workflows', 'FOR SHARE'], ['workflows', 'FOR SHARE'],
+                  ['projects', 'FOR NO KEY UPDATE'], ['statuses', 'FOR NO KEY UPDATE'],
+                  ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
+                 locks.first(6).map { [it.first, it.last] })
   end
 
   test 'undoing a relocation that kept the status puts the card back in its project' do

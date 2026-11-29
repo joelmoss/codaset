@@ -43,7 +43,7 @@ class ApplicationCommand
 
   def call
     @warnings = []
-    value = ApplicationRecord.transaction { run }
+    value = LockOrder.scope { ApplicationRecord.transaction { run } }
     Result.new(reason: nil, interpolations: {}, warnings: @warnings, value:)
   rescue Refused => e
     Result.new(reason: e.reason, interpolations: e.interpolations, warnings: [], value: nil)
@@ -65,13 +65,7 @@ class ApplicationCommand
     # A nil actor is Codaset itself, which always may. Only for commands with an `actor` prop.
     def manages_workflows?(organisation) = @actor.nil? || organisation.manages_workflows?(@actor)
 
-    # The one lock order every command that writes cards keeps: the statuses it touches before any
-    # card, and those in id order. Card::Move renumbers a column that may hold a card another
-    # writer is moving out, so two moves that cross must take turns on both columns rather than
-    # each holding one; Card::Relocate, Card::Undo and Workflows::DeleteStatus keep the same order
-    # so none of them can invert it. NO KEY UPDATE serialises writers to a column without blocking
-    # anything that merely references the status.
-    def lock_statuses!(*statuses)
-      statuses.compact.uniq(&:id).sort_by(&:id).each { it.lock!('FOR NO KEY UPDATE') }
-    end
+    # Takes row locks in the one order every write that moves a card keeps (LockOrder, ADR 0005):
+    # workflows, projects, statuses, then cards, each in id order.
+    def lock_in_order!(**) = LockOrder.lock!(**)
 end
