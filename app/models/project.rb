@@ -47,6 +47,10 @@ class Project < ApplicationRecord
   # their locks taken in order — by the time this runs, and it signals nothing at all: silently,
   # and the tests that catch it are the only thing between here and a stale page nobody can
   # explain, or a deadlock.
+  #
+  # For the same reason each detached card's history and occupancy are recorded here: a `relocate`
+  # event moves its history number on, so an older Undo is refused, and the positions it leaves and
+  # joins are noted for Card::OccupancySignals, so a card page watching a full column hears it.
   before_destroy :lock_and_signal_detached_cards, prepend: true
 
   # Whether this project uses the workflow. Reads the loaded association when there is one.
@@ -81,6 +85,7 @@ class Project < ApplicationRecord
       detached = lock_in_order
       detached.each do |card|
         record_detachment(card)
+        card.note_detached_from(id)
         Sync::Buffer.add(card, operation: :update)
       end
     end
