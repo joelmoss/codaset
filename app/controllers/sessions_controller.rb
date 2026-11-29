@@ -19,7 +19,7 @@ class SessionsController < ApplicationController
     otp = one_time_passcode
     authenticated = false
 
-    otp.with_lock do
+    otp.with_lock do # rubocop:disable Codaset/LockOutsideLockOrder -- a passcode row, no card; nothing else locks one
       raise InvalidAuthentication if !otp.verifiable?
 
       if valid_credential?(otp)

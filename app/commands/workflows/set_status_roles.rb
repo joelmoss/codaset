@@ -14,7 +14,7 @@ module Workflows
       status = find_status(@status_id)
       roles = @role_ids.uniq.map { find_role(it) }
 
-      status.status_roles.where.not(role: roles).delete_all
+      status.status_roles.where.not(role: roles).delete_all # rubocop:disable Codaset/BulkCardWrite -- rule rows, workflow locked
       roles.each { status.status_roles.find_or_create_by!(role: it) }
 
       record(status: status.name, roles: or_list(roles.map(&:name)),

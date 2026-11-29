@@ -36,7 +36,7 @@ module Projects
       end
 
       @project.update!(default_workflow: replacement) if @project.default_workflow_id == workflow.id
-      @project.project_workflows.where(workflow:).delete_all
+      @project.project_workflows.where(workflow:).delete_all # rubocop:disable Codaset/BulkCardWrite -- join rows, under the project lock; Projects::Command signals
       workflow
     end
 

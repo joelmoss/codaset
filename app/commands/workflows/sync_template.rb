@@ -101,13 +101,13 @@ module Workflows
       def remove_rest(stages, outcomes, roles)
         @workflow.stages.where.not(id: stages.values.map(&:id)).destroy_all
         @workflow.outcomes.active.where.not(id: outcomes.values.map(&:id))
-                 .update_all(archived_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+                 .update_all(archived_at: Time.current) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- workflow locked; signalled
         @workflow.roles.active.where.not(id: roles.values.map(&:id))
-                 .update_all(archived_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+                 .update_all(archived_at: Time.current) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- workflow locked; signalled
       end
 
       def sync_moves(statuses)
-        @workflow.allowed_moves.delete_all
+        @workflow.allowed_moves.delete_all # rubocop:disable Codaset/BulkCardWrite -- rule rows, workflow locked; signalled
         @template.edges&.each do |from, tos|
           tos.each do |to|
             @workflow.allowed_moves.create!(from_status: statuses.fetch(from),

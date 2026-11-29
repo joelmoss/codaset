@@ -15,7 +15,7 @@ module Workflows
 
       record(outcome: outcome.name)
       @workflow.statuses.where(closes_with_outcome: outcome)
-               .update_all(closes_with_outcome_id: nil) # rubocop:disable Rails/SkipsModelValidations
+               .update_all(closes_with_outcome_id: nil) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- statuses, under the workflow lock; the command signals
       if Card.exists?(outcome:)
         outcome.update!(archived_at: Time.current)
       else

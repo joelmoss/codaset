@@ -20,7 +20,7 @@ module Workflows
       if @allowed
         moves.first || save!(moves.new)
       else
-        moves.delete_all
+        moves.delete_all # rubocop:disable Codaset/BulkCardWrite -- a rule row, under the workflow lock; the command signals
       end
     end
   end

@@ -45,6 +45,14 @@ group :development, :test do
   gem 'brakeman', require: false
   gem 'bundler-audit', require: false
   gem 'debug', platforms: %i[mri windows], require: 'debug/prelude'
+
+  # In test too: the Codaset cops (lib/rubocop/cop/codaset) are tested with rubocop-minitest's
+  # assert_offense, under the Rails runner.
+  gem 'rubocop-disable_syntax', require: false
+  gem 'rubocop-minitest', require: false
+  gem 'rubocop-performance', require: false
+  gem 'rubocop-rails', require: false
+  gem 'rubocop-rake', require: false
 end
 
 group :development do
@@ -54,11 +62,6 @@ group :development do
   gem 'web-console'
 
   gem 'mcp', '~> 1.11', require: false
-  gem 'rubocop-disable_syntax', require: false
-  gem 'rubocop-minitest', require: false
-  gem 'rubocop-performance', require: false
-  gem 'rubocop-rails', require: false
-  gem 'rubocop-rake', require: false
 end
 
 group :test do

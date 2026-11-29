@@ -308,7 +308,7 @@ class Card < ApplicationRecord
     # Being the one place, it is also where a transition counts in the card's history number.
     def lock_for_transition!(to_state)
       if LockOrder.current.nil?
-        lock!
+        lock! # rubocop:disable Codaset/LockOutsideLockOrder -- no ledger open: seeds and plain saves lock the card alone
       else
         LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
       end

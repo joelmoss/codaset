@@ -5,6 +5,11 @@ plugins:
   - rubocop-rake
   - rubocop-performance
 
+# The project's own cops (lib/rubocop/cop/codaset), one line each.
+require:
+  - ./lib/rubocop/cop/codaset/lock_outside_lock_order.rb
+  - ./lib/rubocop/cop/codaset/bulk_card_write.rb
+
 AllCops:
   TargetRubyVersion: 4.0
   NewCops: enable
@@ -55,3 +60,22 @@ Minitest/EmptyLineBeforeAssertionMethods:
   Enabled: false
 Minitest/MultipleAssertions:
   Enabled: false
+
+# Every row lock goes through LockOrder (ADR 0005). The ledger itself is the one place that takes
+# them directly.
+Codaset/LockOutsideLockOrder:
+  Enabled: true
+  Include:
+    - "app/**/*.rb"
+  Exclude:
+    - "app/models/lock_order.rb"
+
+# Bulk SQL writes skip callbacks, the transition write and sync signals (ADR 0005). Excluded only
+# where every such write is deliberate and touches nothing a card page or board renders.
+Codaset/BulkCardWrite:
+  Enabled: true
+  Include:
+    - "app/**/*.rb"
+  Exclude:
+    # Clears a consumed one-time passcode's siblings: auth rows, no cards, nothing synced.
+    - "app/models/one_time_passcode.rb"

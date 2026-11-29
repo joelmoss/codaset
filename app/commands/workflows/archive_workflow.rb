@@ -75,7 +75,7 @@ module Workflows
           if project.default_workflow_id == @workflow.id
             project.update!(default_workflow: replacement)
           end
-          project.project_workflows.where(workflow: @workflow).delete_all
+          project.project_workflows.where(workflow: @workflow).delete_all # rubocop:disable Codaset/BulkCardWrite -- join rows, project locked; signalled below
           Sync::Buffer.add(project, operation: :update)
         end
       end

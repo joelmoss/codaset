@@ -21,7 +21,7 @@ module Workflows
       ordered.each_with_index do |each, index|
         next if each.position == index + 1
 
-        each.update_columns(position: index + 1) # rubocop:disable Rails/SkipsModelValidations
+        each.update_columns(position: index + 1) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- statuses, under the workflow lock; the command signals
       end
       record(status: status.name, direction: @offset.negative? ? 'left' : 'right')
       status

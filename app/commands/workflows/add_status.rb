@@ -31,7 +31,7 @@ module Workflows
 
       def shift_from(position)
         @workflow.statuses.where(position: position..)
-                 .update_all('position = position + 1') # rubocop:disable Rails/SkipsModelValidations
+                 .update_all('position = position + 1') # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- statuses, under the workflow lock; the command signals
       end
   end
 end

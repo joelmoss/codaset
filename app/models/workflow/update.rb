@@ -138,12 +138,12 @@ class Workflow::Update
 
     # Entry roles and allowed moves, replaced wholesale with the source's.
     def sync_rules(statuses, roles)
-      StatusRole.where(status: @copy.statuses).delete_all
+      StatusRole.where(status: @copy.statuses).delete_all # rubocop:disable Codaset/BulkCardWrite -- rule rows; AcceptUpdate locks
       StatusRole.joins(:status).merge(@source.statuses.active).find_each do |status_role|
         role = roles[status_role.role_id]
         StatusRole.create!(status: statuses.fetch(status_role.status_id), role:) if role
       end
-      @copy.allowed_moves.delete_all
+      @copy.allowed_moves.delete_all # rubocop:disable Codaset/BulkCardWrite -- rule rows, under AcceptUpdate's workflow lock
       @source.allowed_moves.find_each do |move|
         from = statuses[move.from_status_id]
         to = statuses[move.to_status_id]

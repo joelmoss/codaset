@@ -233,7 +233,7 @@ module ModelConcerns::Stateful
 
         reject_unreachable!(to_state) if enforce_graph
 
-        transitions.where(most_recent: true).update_all(most_recent: nil) # rubocop:disable Rails/SkipsModelValidations
+        transitions.where(most_recent: true).update_all(most_recent: nil) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- the transition write itself, under the host's lock
 
         transitions.create!(
           to_state:,
@@ -245,8 +245,9 @@ module ModelConcerns::Stateful
     end
 
     # The row lock that serialises the write. A host whose writes take more locks than its own row,
-    # in an order of their own (Card: ADR 0005), overrides this to take them here.
-    def lock_for_transition!(_to_state) = lock!
+    # in an order of their own (Card: ADR 0005), overrides this to take them here. A host that does
+    # not keeps no order beyond its own row, which is why this one lock is not LockOrder's.
+    def lock_for_transition!(_to_state) = lock! # rubocop:disable Codaset/LockOutsideLockOrder
 
     def reject_unreachable!(to_state)
       from_state = current_state

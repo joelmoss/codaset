@@ -107,7 +107,7 @@ class Card::Move < Card::Command
       siblings.each_with_index do |card, offset|
         next if card.id == @card.id || card.board_position == offset + 1
 
-        card.update_columns(board_position: offset + 1) # rubocop:disable Rails/SkipsModelValidations
+        card.update_columns(board_position: offset + 1) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- under the destination's status lock; the moved card's save signals
       end
     end
 end

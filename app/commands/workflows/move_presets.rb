@@ -14,13 +14,13 @@ module Workflows
 
     def self.apply(workflow, preset)
       statuses = workflow.statuses.active.in_board_order.to_a
-      workflow.allowed_moves.delete_all
+      workflow.allowed_moves.delete_all # rubocop:disable Codaset/BulkCardWrite -- rule rows, under the caller's workflow lock
       rows = statuses.each_with_index.flat_map do |from, index|
         targets(statuses, index, preset).map do |to|
           { workflow_id: workflow.id, from_status_id: from.id, to_status_id: to.id }
         end
       end
-      AllowedMove.insert_all!(rows) if rows.any? # rubocop:disable Rails/SkipsModelValidations
+      AllowedMove.insert_all!(rows) if rows.any? # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- rule rows, as above
       rows.size
     end
 

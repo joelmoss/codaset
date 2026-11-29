@@ -24,7 +24,7 @@ module Organisations
 
       def perform
         refuse!(:personal_organisation) if @organisation.personal?
-        @organisation.lock!
+        @organisation.lock! # rubocop:disable Codaset/LockOutsideLockOrder -- outside the card order; nothing after it takes a lock in that order
         refuse!(:not_admin) if !@organisation.admin?(@actor)
 
         membership = @organisation.organisation_memberships.find_by(user_id: @user_id) ||
