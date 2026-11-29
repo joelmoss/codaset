@@ -22,6 +22,14 @@ class WorkflowsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'renamed On hold to Parked', page.at_css('[data-history]').text
   end
 
+  test "the editor carries its script's failure messages from the locale file" do
+    get workflow_path(@workflow)
+
+    editor = response.parsed_body.at_css('workflow-editor')
+    assert_equal I18n.t('workflows.editor.failed'), editor['data-failed']
+    assert_equal I18n.t('workflows.editor.offline'), editor['data-offline']
+  end
+
   test "each form posts its command's parameters by their own names" do
     get workflow_path(@workflow)
 

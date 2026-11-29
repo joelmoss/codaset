@@ -20,7 +20,9 @@ module Views
         nav(class: :@crumbs, aria: { label: 'Breadcrumb' }) do
           a(href: view_context.workflows_path) { 'Workflows' }
         end
-        workflow_editor(class: :@editor_root) do
+        workflow_editor(class: :@editor_root,
+                        data: { failed: I18n.t('workflows.editor.failed'),
+                                offline: I18n.t('workflows.editor.offline') }) do
           p(class: :@notice, role: 'status', aria: { live: 'polite' }, data: { notice: true },
             hidden: true)
           render_editor

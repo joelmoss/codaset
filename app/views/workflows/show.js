@@ -6,6 +6,9 @@
 // Text inputs and selects marked `data-autosubmit` submit on change. A category change that
 // would change what cards mean asks first (`data-confirm`), and puts the old value back if not; so
 // does a form marked `data-confirm`, such as Detach.
+//
+// The failure messages for a refusal with no message and for a dropped connection come from the
+// locale file, rendered onto this element as `data-failed` and `data-offline`.
 
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
@@ -61,10 +64,10 @@ WebComponent.register(
           form.closest('[popover]')?.hidePopover?.()
           this.notify((result.warnings || []).join(' '), 'warning')
         } else {
-          this.notify(result.message || 'That change could not be saved.', 'error')
+          this.notify(result.message || this.dataset.failed, 'error')
         }
       } catch {
-        this.notify('That change could not be saved. Check your connection.', 'error')
+        this.notify(this.dataset.offline, 'error')
       } finally {
         form.removeAttribute('aria-busy')
         write.done()

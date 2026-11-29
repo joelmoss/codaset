@@ -183,6 +183,11 @@ en:
     duplicate_name: "%{name} copy"
     update_read_only: "Only an admin of this organisation can accept an update or detach the workflow."
     read_only: "Only an admin of this organisation can change this workflow and who holds its roles."
+    # The editor script's own messages, for a change the server refused without saying why and
+    # for a request that never arrived.
+    editor:
+      failed: "That change could not be saved."
+      offline: "That change could not be saved. Check your connection."
 
   projects:
     workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
