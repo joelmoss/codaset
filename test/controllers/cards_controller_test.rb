@@ -19,6 +19,39 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal users(:two), card.assignee
   end
 
+  test 'create says so when the card lands past its status card limit' do
+    entry = @card.status
+    entry.update!(card_limit: 1, card_limit_blocks: true)
+
+    post cards_path, params: { card: { title: 'One too many', type: 'feature',
+                                       organisation_id: organisations(:acme).id } }
+
+    assert Card.exists?(title: 'One too many')
+    assert_includes flash[:notice],
+                    I18n.t('commands.warnings.over_limit', status: entry.name, limit: 1)
+  end
+
+  test 'create says why when the status the card would enter was deleted meanwhile' do
+    entry = @card.status
+    delete = lambda do
+      Workflows::DeleteStatus.call(workflow: entry.workflow, actor: organisations(:acme).creator,
+                                   status_id: entry.id,
+                                   destination_id: entry.workflow.statuses.where.not(id: entry.id)
+                                                        .first.id)
+    end
+
+    # Once the card has worked out where it starts, as its creation's first lock is granted.
+    interleaving(Workflow, delete) do
+      post cards_path, params: { card: { title: 'Too late', type: 'feature',
+                                         organisation_id: organisations(:acme).id } }
+    end
+
+    assert_response :unprocessable_entity
+    assert_not Card.exists?(title: 'Too late')
+    assert_includes response.body,
+                    I18n.t('activerecord.errors.models.card.attributes.base.workflow_changed')
+  end
+
   test 'create rejects an organisation_id from an org the user is not a member of' do
     assert_no_difference -> { Card.count } do
       post cards_path, params: { card: {

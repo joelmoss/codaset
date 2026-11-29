@@ -38,4 +38,24 @@ module LockTestHelper
   ensure
     hook.module_eval { remove_method :lock! }
   end
+
+  # Runs the block with `write` firing once, just before the first `model` row it inserts — after
+  # the record validated, before any lock its callbacks take — as if another connection's write
+  # had committed in that moment, when the new row was invisible to it.
+  def before_insert(model, write)
+    fired = false
+    hook = Module.new do
+      define_method(:_create_record) do |*args, **kwargs, &block|
+        if !fired
+          fired = true
+          LockOrder.separately(&write)
+        end
+        super(*args, **kwargs, &block)
+      end
+    end
+    model.prepend(hook)
+    yield
+  ensure
+    hook.module_eval { remove_method :_create_record }
+  end
 end

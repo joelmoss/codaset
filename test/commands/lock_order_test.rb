@@ -94,6 +94,62 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_equal [other, backlog], [relocated.reload.project, relocated.status]
   end
 
+  # A new card's first transition is a write into a status like any other, so it joins the order:
+  # the workflow shared, its project, the status it enters. Its own row needs no lock — nobody
+  # else can see it before the commit.
+  test 'creating a card shares its workflow, then locks its project and its entry status' do
+    backlog = status_named(@delivery, 'Backlog')
+
+    locks = locks_taken { card(backlog) }
+
+    assert_equal [['workflows', @delivery.id, 'FOR SHARE'],
+                  ['projects', @platform.id, 'FOR NO KEY UPDATE'],
+                  ['statuses', backlog.id, 'FOR NO KEY UPDATE']], locks
+  end
+
+  # Validated, then somebody deleted its status, archived its workflow or took the workflow off its
+  # project before its insert was visible to them: the card is refused, rather than created where
+  # no board shows it and nothing will ever drain it from.
+  test 'creating a card into a status or workflow removed meanwhile is refused' do
+    backlog = status_named(@delivery, 'Backlog')
+    removals = {
+      status: lambda {
+        Workflows::DeleteStatus.call(workflow: @delivery, actor: @admin, status_id: backlog.id,
+                                     destination_id: nil)
+      },
+      workflow: -> { archive(@delivery, @triage) },
+      project: lambda {
+        Projects::RemoveWorkflow.call(project: @platform, actor: @admin, workflow_id: @delivery.id)
+      }
+    }
+
+    removals.each do |removed, write|
+      creating = Card.new(title: 'Card', type: :bug, creator: users(:one), project: @platform,
+                          organisation: organisations(:acme), state: backlog.id,
+                          starting_workflow_id: @delivery.id)
+
+      saved = before_insert(Card, write) { creating.save }
+
+      assert_not saved, "created although its #{removed} was removed"
+      assert_equal [{ error: :workflow_changed }], creating.errors.details[:base]
+      assert_not Card.exists?(title: 'Card')
+    end
+  end
+
+  # A card limit is judged on a move (WORKFLOW.md), and a new card is not one, but it does arrive
+  # in the status: it is created, with the warning a move past the limit would show.
+  test 'creating a card into a full status warns, whether or not its limit blocks' do
+    backlog = status_named(@delivery, 'Backlog')
+    card(backlog)
+    backlog.update!(card_limit: 1, card_limit_blocks: true)
+
+    created = card(backlog)
+
+    assert_predicate created, :persisted?
+    assert_equal [[:over_limit, { status: 'Backlog', limit: 1 }]], created.placement_warnings
+    assert_empty card(status_named(@delivery, 'Building')).placement_warnings
+  end
+
   # Adding a workflow shares it before the project, so an archive of it either finishes first —
   # and the add is refused — or waits until the project uses it, and hands the project over.
   test 'adding a workflow to a project shares it before locking the project' do

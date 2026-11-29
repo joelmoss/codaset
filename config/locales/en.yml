@@ -37,6 +37,8 @@ en:
       models:
         card:
           attributes:
+            base:
+              workflow_changed: "Its status or workflow was removed while you were creating it. Try again."
             organisation_id:
               unauthorised: "is not one of your organisations"
               immutable: "cannot be changed once the card has been created"

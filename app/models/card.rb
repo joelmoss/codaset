@@ -160,6 +160,10 @@ class Card < ApplicationRecord
 
   def to_s = title
 
+  # The warnings its placement carried when it was created — a card limit passed — as
+  # `[key, interpolations]` under `commands.warnings`, like a command's. Empty otherwise.
+  def placement_warnings = @placement_warnings || []
+
   # ── Position ────────────────────────────────────────────────────────────────────────────────
 
   # The status this card is in: its position. Memoised against the id it was read for, so a move
@@ -358,10 +362,53 @@ class Card < ApplicationRecord
     # exists and its history starts where it did. A state given at creation was already checked
     # against the workflow by Stateful's validation, so it is taken here rather than left for
     # Stateful's after_save to apply as a second move.
+    #
+    # That check ran before any lock, so the placement joins the one lock order (LockOrder,
+    # ADR 0005) and checks again under it: the workflow shared, the project, then the status. A
+    # status deleted, a workflow archived or a workflow taken off the project meanwhile holds one of
+    # those until it commits, and walked its cards before this one was visible — so it is refused
+    # here (`workflow_changed`), never created where no board shows it. Whichever goes second
+    # waits: a removal that comes after finds the card and moves it with the rest.
+    #
+    # The card's own row is not locked: nobody else can see it before the commit, and `lock!`
+    # reloads, which would wipe the save's bookkeeping (see `record_initial_transition!`).
     def enter_workflow
       to_state = @pending_state || initial_state
       @pending_state = nil
+      LockOrder.scope { place!(Status.find_by(id: to_state)) }
       record_initial_transition!(to_state, metadata: transition_metadata)
+    end
+
+    # A card limit is judged on a move (WORKFLOW.md), and a new card is not one, so it never
+    # refuses a creation; past it, blocking or not, the card is created with the warning a move
+    # would carry, which the card form shows (`placement_warnings`). Counted under the status
+    # lock, like a move's.
+    def place!(status)
+      @placement_warnings = []
+      return if status.nil?
+
+      workflow = status.workflow
+      # The project afresh: locking reloads, and refuses a record with unsaved changes, which the
+      # one the card was built with may have.
+      LockOrder.lock!(shared: [workflow], projects: [project_id && Project.find(project_id)],
+                      statuses: [status])
+      if !status.archived_at.nil? || !workflow.reload.archived_at.nil? || !uses_on_create?(workflow)
+        errors.add(:base, :workflow_changed)
+        raise ActiveRecord::RecordInvalid, self
+      end
+
+      occupancy = Card.counted_with(self).at_status(status).where.not(id:).count
+      result = Workflow::Rules.new(workflow, actor: creator).check_limit(status, occupancy:)
+      # A limit that blocks a move only warns here, in the words of one that does not.
+      @placement_warnings =
+        result.refused? ? [[:over_limit, result.interpolations]] : result.warnings
+    end
+
+    # Read in SQL, under the project's lock: the association may be cached from before it.
+    def uses_on_create?(workflow)
+      return workflow.organisation_id == organisation_id if project.nil?
+
+      ProjectWorkflow.exists?(project_id:, workflow_id: workflow.id)
     end
 
     # A card is always on one of its project's workflows (ADR 0004). People move a card between

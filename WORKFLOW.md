@@ -79,6 +79,11 @@ From the card page a person can also:
 System moves, such as a deleted status draining its cards or a project change, never consult these
 rules and never close a card, because nobody chose the destination.
 
+Creating a card is not a move either. A new card enters its status even past the status's card
+limit, blocking or not, and the person is warned as a move past a warning limit would warn them. A
+card whose status or workflow was removed while it was being created is refused, so it can't land
+where no board shows it.
+
 ## Card order
 
 Each status has one order, shared by every board that shows it, so a reorder on the organisation-wide

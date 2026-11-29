@@ -118,6 +118,19 @@ class CardsController < ApplicationController
     respond_to_command(result) { t('flash.cards.undone') }
   end
 
+  # Crud's create, plus whatever the card's placement warned of — a card limit passed
+  # (Card#placement_warnings) — beside the notice, as a command's warnings are. A saved card has
+  # been redirected already, so the flash is for the next request, not `flash.now`.
+  def create
+    super
+    return if !@resource.persisted? || @resource.placement_warnings.empty?
+
+    warnings = @resource.placement_warnings.map do |key, interpolations|
+      t(key, scope: 'commands.warnings', **interpolations)
+    end
+    flash[:notice] = [flash[:notice], *warnings].compact.join(' ') # rubocop:disable Rails/ActionControllerFlashBeforeRender
+  end
+
   # The card form's edit, through Card::Edit: title, type, description and assignee, filtered to
   # the fields that actually changed (FieldLevelWrites). Project, status and closure are not
   # writable here at all — they have commands of their own (ADR 0003). Crud's `update` only
