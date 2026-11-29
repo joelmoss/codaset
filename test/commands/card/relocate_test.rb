@@ -170,15 +170,16 @@ class Card::RelocateTest < ActiveSupport::TestCase
     locks
   end
 
-  # The destination status is locked before the card, as Card::Move locks it, so relocations and
-  # moves into one status take turns and a blocking card limit holds against all of them.
-  test 'a relocation into a status locks the status before the card' do
+  # The status it leaves and the one it lands in are locked before the card, as Card::Move locks
+  # them, so relocations and moves take turns and a blocking card limit holds against all of them.
+  test 'a relocation into a status locks both statuses before the card' do
     card = card()
     elsewhere = Project.create!(name: 'Elsewhere', organisation: organisations(:acme))
 
     locks = locks_taken { relocate(card, project: elsewhere, status: statuses(:acme_build_doing)) }
 
-    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+    assert_equal ([['statuses', 'FOR NO KEY UPDATE']] * 2) + [['cards', 'FOR UPDATE']],
+                 locks.first(3)
   end
 
   test 'a relocation that keeps the status locks that status before the card' do
@@ -197,15 +198,16 @@ class Card::RelocateTest < ActiveSupport::TestCase
     other = Project.create!(name: 'Other', organisation: organisations(:acme),
                             default_workflow: @triage)
     card = card()
-    fixed = status_named(@triage, 'Fixed')
-    somebody = users(:two)
+    fixed_id = status_named(@triage, 'Fixed').id
+    fired = false
     # Somebody else's move lands while this relocation waits for the status lock.
     mover = Module.new do
       define_method(:lock!) do |*args, **kwargs|
         super(*args, **kwargs).tap do
-          next if fixed.id == id
+          next if fired
 
-          Card::Move.call(card: Card.find(card.id), to: fixed, actor: somebody)
+          fired = true
+          Card.find(card.id).transition_to!(fixed_id)
         end
       end
     end

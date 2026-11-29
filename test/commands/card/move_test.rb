@@ -22,6 +22,60 @@ class Card::MoveTest < ActiveSupport::TestCase
 
   def order(*cards) = Card.where(id: cards).in_board_order.pluck(:id)
 
+  # The rows locked, by table and id, in the order the block took the locks.
+  def locks_taken(&)
+    locks = []
+    callback = lambda do |*, payload|
+      next if payload[:sql].exclude?(' FOR ')
+
+      binds = payload[:type_casted_binds]
+      binds = binds.call if binds.respond_to?(:call)
+      locks << [payload[:sql][/FROM "(\w+)"/, 1], binds&.first]
+    end
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
+    locks
+  end
+
+  # Both columns a move touches, then the card — and the columns in id order, so two moves that
+  # cross, each into the other's column, take turns rather than deadlock while renumbering.
+  test 'a move locks its source and destination statuses in id order, then the card' do
+    moving = card
+
+    locks = locks_taken { move(moving, doing) }
+
+    expected = [todo.id, doing.id].sort.map { ['statuses', it] } + [['cards', moving.id]]
+    assert_equal expected, locks.first(3)
+  end
+
+  # The source is read before the card is locked; locking the status it has moved to after the
+  # card would invert the order, so somebody getting there first is a refusal.
+  test 'a card moved by somebody else before the lock is refused, not moved' do
+    moving = card
+    done_id = done.id
+    fired = false
+    mover = Module.new do
+      define_method(:lock!) do |*args, **kwargs|
+        super(*args, **kwargs).tap do
+          next if fired
+
+          fired = true
+          Card.find(moving.id).transition_to!(done_id)
+        end
+      end
+    end
+    Status.prepend(mover)
+
+    begin
+      result = move(moving, doing)
+    ensure
+      mover.module_eval { remove_method :lock! }
+    end
+
+    assert_equal :card_moved, result.reason
+    # The simulated move shares this test's transaction, so the refusal rolls it back too.
+    assert_not_equal doing, moving.reload.status
+  end
+
   test 'moves a card, records who moved it, and places it before its anchor' do
     first = card('First', doing, board_position: 1)
     last = card('Last', doing, board_position: 2)

@@ -67,18 +67,21 @@ class Card::Relocate < Card::Command
       ::Status.active.find_by(id: @status) || refuse!(:status_missing)
     end
 
-    # The destination status, then the card — Card::Move's order, so a relocation and a move into
-    # one status take turns rather than deadlock, and the occupancy a card limit is judged on is
-    # the status's real one. Keeping its status, the destination is the one the card has, read
-    # before the card is locked; locking another status after the card would invert that order,
-    # so a card somebody moved meanwhile is refused, and the person tries again from where it is.
+    # The status the card leaves and the one it lands in, then the card — the order every card
+    # command keeps (Card::Command#lock_statuses!), so a relocation and a move take turns rather
+    # than deadlock, and the occupancy a card limit is judged on is the status's real one. Keeping
+    # its status, both are the one the card has. That is read before the card is locked. A card
+    # somebody moved meanwhile into a status locked here is fine; moved anywhere else, locking its
+    # new status after the card would invert the order, so it is refused, and the person tries
+    # again from where it is.
     def lock_destination
-      destination = @status || @card.status
-      destination&.lock!('FOR NO KEY UPDATE')
+      source = @card.status
+      destination = @status || source
+      lock_statuses!(source, destination)
       refuse!(:status_missing) if @status&.archived?
 
       @card.lock!
-      refuse!(:card_moved) if @status.nil? && @card.current_state != destination&.id
+      refuse!(:card_moved) if [source&.id, destination&.id].exclude?(@card.current_state)
     end
 
     # Only the project changes, if it does — an arrival in the destination project at the card's

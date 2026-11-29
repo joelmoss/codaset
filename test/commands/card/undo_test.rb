@@ -33,8 +33,8 @@ class Card::UndoTest < ActiveSupport::TestCase
     assert_equal moved.id, moving.current_transition.metadata['undo_of']
   end
 
-  # Card::Move's order — the status, then the card — so an undo and a move cannot deadlock.
-  test 'undoing a move locks the status it goes back to before the card' do
+  # Card::Move's order — both statuses, then the card — so an undo and a move cannot deadlock.
+  test 'undoing a move locks both statuses before the card' do
     moving = card
     Card::Move.call(card: moving, to: doing, actor: users(:one))
     moved = moving.current_transition
@@ -48,7 +48,8 @@ class Card::UndoTest < ActiveSupport::TestCase
       undo(moving, action: 'move', transition_id: moved.id, status_id: todo.id)
     end
 
-    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+    assert_equal ([['statuses', 'FOR NO KEY UPDATE']] * 2) + [['cards', 'FOR UPDATE']],
+                 locks.first(3)
   end
 
   test 'undoing a move the card has moved on from since is refused' do

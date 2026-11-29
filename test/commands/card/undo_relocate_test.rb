@@ -41,8 +41,8 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
     assert_equal fields[:transition_id], @card.current_transition.metadata['undo_of']
   end
 
-  # Card::Move's order — the status, then the card — so an undo and a move cannot deadlock.
-  test 'undoing a relocation locks the status it goes back to before the card' do
+  # Card::Move's order — both statuses, then the card — so an undo and a move cannot deadlock.
+  test 'undoing a relocation locks both statuses before the card' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
     locks = []
     callback = lambda do |*, payload|
@@ -52,7 +52,8 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
 
     ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { undo(fields) }
 
-    assert_equal [['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']], locks.first(2)
+    assert_equal ([['statuses', 'FOR NO KEY UPDATE']] * 2) + [['cards', 'FOR UPDATE']],
+                 locks.first(3)
   end
 
   test 'undoing a relocation that kept the status puts the card back in its project' do
