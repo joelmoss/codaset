@@ -16,10 +16,10 @@ module Views
         # membership gate that used to send them somewhere never fires. See Organisation.
         if @projects.empty?
           p do
-            plain <<~TEXT
+            <<~_
               You have no projects yet. A board shows one project's workflow, so there is nothing
               here to show.
-            TEXT
+            _
           end
 
           p do

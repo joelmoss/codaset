@@ -61,10 +61,10 @@ module Views
         section(id: 'members', class: :@setting, aria: { labelledby: 'members-title' }) do
           h2(id: 'members-title') { 'Members' }
           p do
-            <<~TEXT.squish
+            <<~_.squish
               Admins manage this organisation's workflows and who holds their roles, and choose
               who else is an admin.
-            TEXT
+            _
           end
           ul(class: :@members) do
             memberships.each do |membership|
@@ -114,10 +114,10 @@ module Views
         section(id: 'workflows', class: :@setting, aria: { labelledby: 'workflows-title' }) do
           h2(id: 'workflows-title') { 'Workflows' }
           p do
-            <<~TEXT.squish
+            <<~_.squish
               Admins change this organisation's workflows and choose who holds each workflow's
               roles. Turn this on to let every member do that too.
-            TEXT
+            _
           end
           form(action: organisation_workflow_setting_path(@organisation), method: 'post') do
             input(type: 'hidden', name: '_method', value: 'patch')
