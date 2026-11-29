@@ -104,7 +104,7 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
   # Accepting a linked copy's update archives the statuses its source deleted after moving their
   # cards; every status of the copy is locked before any card is read, so a card moving into one
   # meanwhile either lands first and is moved out with the rest, or waits and finds it archived.
-  test 'accepting an update locks every status of the copy before reading its cards' do
+  test 'accepting an update locks every status of the copy before any of its cards' do
     copy = linked_copy_with_doing
     card_on_doing = card(copy.statuses.find_by!(name: 'Doing'), project: nil)
     source = copy.source
@@ -122,8 +122,28 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_equal 'To do', card_on_doing.reload.status.name
   end
 
+  # Every card on every status the update removes is walked once, in id order — never status by
+  # status, which would go back down the ids for the second status's cards.
+  test 'an update removing two statuses moves all their cards in one walk, in id order' do
+    copy = linked_copy_with_doing(also: 'Review')
+    low, high = copy.statuses.where(name: %w[Doing Review]).sort_by(&:id)
+    older = card(high, project: nil)
+    newer = card(low, project: nil)
+    source = copy.source
+    [low, high].each do |status|
+      Workflows::DeleteStatus.call(workflow: source, actor: users(:one), destination_id: nil,
+                                   status_id: status_named(source, status.name).id)
+    end
+
+    result = Workflows::AcceptUpdate.call(workflow: copy, actor: users(:one),
+                                          version: source.reload.version)
+
+    assert_predicate result, :ok?
+    assert_equal(['To do', 'To do'], [older, newer].map { it.reload.status.name })
+  end
+
   # Syncing a template does the same for the statuses its definition dropped.
-  test 'syncing a template locks every status of it before reading its cards' do
+  test 'syncing a template locks every status of it before any card' do
     definition = Workflow::Template.fetch(:team_kanban)
     template = definition.workflow
     trimmed = definition.with(statuses: definition.statuses.reject { it[:name] == 'Review' })
@@ -139,15 +159,17 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     # The distinct ids locked in a table, in the order first locked.
     def firsts(locks, table) = locks.select { it.first == table }.map(&:second).uniq
 
-    # Joel's personal to-do workflow with a Doing status, linked into his personal organisation's
-    # neighbour, Acme, and brought level.
-    def linked_copy_with_doing
+    # Joel's personal to-do workflow with a Doing status (and `also`), linked into Acme and
+    # brought level.
+    def linked_copy_with_doing(also: nil)
       personal = workflows(:personal_one_todo)
       Workflows::SetSharing.call(workflow: personal, actor: users(:one), sharing: 'organisations')
       copy = Workflows::LinkCopy.call(workflow: personal, organisation: organisations(:acme),
                                       actor: users(:one)).value
-      Workflows::AddStatus.call(workflow: personal, actor: users(:one), name: 'Doing',
-                                category: 'in_progress', stage_id: nil)
+      ['Doing', also].compact.each do |name|
+        Workflows::AddStatus.call(workflow: personal, actor: users(:one), name:,
+                                  category: 'in_progress', stage_id: nil)
+      end
       Workflows::AcceptUpdate.call(workflow: copy, actor: users(:one),
                                    version: personal.reload.version)
       copy.reload

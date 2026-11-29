@@ -36,14 +36,16 @@ class Workflow::Switch
   # locked — so nothing moves a card on to, off or within `from` meanwhile; then the cards are
   # walked in id order, each re-read under its own lock and moved from where it is now.
   def apply!(actor:, source:)
-    LockOrder.lock!(statuses: [*@from.statuses, *@to.statuses])
-    moved = 0
-    LockOrder.each_card(@cards, at: @from.statuses.ids) do |card|
-      card.record_transition!(destination(card.status).id,
-                              metadata: { actor_id: actor&.id, source: })
-      moved += 1
+    LockOrder.scope do
+      LockOrder.lock!(statuses: [*@from.statuses, *@to.statuses])
+      moved = 0
+      LockOrder.each_card(@cards, at: @from.statuses.ids) do |card|
+        card.record_transition!(destination(card.status).id,
+                                metadata: { actor_id: actor&.id, source: })
+        moved += 1
+      end
+      moved
     end
-    moved
   end
 
   private

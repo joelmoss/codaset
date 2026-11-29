@@ -61,7 +61,8 @@ class Card::Undo < Card::Command
     def undo_relocate
       back_to = ::Status.find_by(id: @status_id)
       lock_in_order!(shared: [@card.workflow, back_to&.workflow],
-                     projects: [@project_id.presence && ::Project.find_by(id: @project_id)],
+                     projects: [::Project.find_by(id: @project_id.presence,
+                                                  organisation_id: @card.organisation_id)],
                      statuses: [@card.status, back_to], cards: [@card])
       refuse!(:undo_stale) if moved_since? || @card.project_id != @moved_project_id.presence
 

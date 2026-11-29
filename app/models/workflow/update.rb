@@ -41,21 +41,23 @@ class Workflow::Update
 
   # Every status of the copy is locked first, in the one order (LockOrder, ADR 0005), so no card
   # moves into one this removes between reading its cards and archiving it.
-  def apply!(actor:)
-    LockOrder.lock!(statuses: @copy.statuses.to_a)
-    stages = sync(@copy.stages, @source.stages, :name, :position, &:destroy_all)
-    outcomes = sync(@copy.outcomes.active, @source.outcomes.active, :name, :success,
-                    :position) { archive(it) }
-    roles = sync(@copy.roles.active, @source.roles.active, :name, :position) { archive(it) }
-    statuses = sync_statuses(stages, outcomes)
-    remove_statuses(statuses, actor)
-    sync_rules(statuses, roles)
-    @copy.update!(name: @source.name, movement: @source.movement,
-                  source_version: @source.version)
-    @copy
-  end
+  def apply!(actor:) = LockOrder.scope { apply_locked!(actor:) }
 
   private
+
+    def apply_locked!(actor:)
+      LockOrder.lock!(statuses: @copy.statuses.to_a)
+      stages = sync(@copy.stages, @source.stages, :name, :position, &:destroy_all)
+      outcomes = sync(@copy.outcomes.active, @source.outcomes.active, :name, :success,
+                      :position) { archive(it) }
+      roles = sync(@copy.roles.active, @source.roles.active, :name, :position) { archive(it) }
+      statuses = sync_statuses(stages, outcomes)
+      remove_statuses(statuses, actor)
+      sync_rules(statuses, roles)
+      @copy.update!(name: @source.name, movement: @source.movement,
+                    source_version: @source.version)
+      @copy
+    end
 
     # Outcomes and roles the source removed are archived, as removing them in the editor does, so
     # closed cards and history still name them.
@@ -120,13 +122,16 @@ class Workflow::Update
       end
     end
 
+    # The cards of every status removed are walked once, in id order (LockOrder, ADR 0005), each
+    # sent where the status it is in, read under its lock, goes; then the statuses are archived.
     def remove_statuses(statuses, actor)
-      @copy.statuses.active.where.not(id: statuses.values.map(&:id)).find_each do |status|
-        target = statuses.fetch(destination(status).id)
-        LockOrder.each_card(Card.at_status(status), at: [status]) do |card|
-          card.record_transition!(target.id, metadata: { actor_id: actor&.id,
-                                                         source: 'workflow_updated' })
-        end
+      removed = @copy.statuses.active.where.not(id: statuses.values.map(&:id)).to_a
+      targets = removed.to_h { [it.id, statuses.fetch(destination(it).id)] }
+      LockOrder.each_card(Card.at_any_status(removed), at: removed) do |card|
+        card.record_transition!(targets.fetch(card.current_state).id,
+                                metadata: { actor_id: actor&.id, source: 'workflow_updated' })
+      end
+      removed.each do |status|
         status.update!(archived_at: Time.current, final: false, closes_with_outcome: nil)
       end
     end

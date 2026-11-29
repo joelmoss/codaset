@@ -83,15 +83,17 @@ module Workflows
       end
 
       # A status the definition dropped: its cards go where the workflow's own fallback puts them,
-      # as when a person deletes one, and it is archived.
+      # as when a person deletes one, and it is archived. The cards of every status dropped are
+      # walked once, in id order (LockOrder, ADR 0005), each sent on from the status it is in.
       def remove_statuses(statuses)
         live = statuses.values
-        @workflow.statuses.active.where.not(id: live.map(&:id)).find_each do |status|
-          destination = @workflow.status_matching(status, live:)
-          LockOrder.each_card(Card.at_status(status), at: [status]) do |card|
-            card.record_transition!(destination.id, metadata: { actor_id: nil,
-                                                                source: 'status_deleted' })
-          end
+        removed = @workflow.statuses.active.where.not(id: live.map(&:id)).to_a
+        targets = removed.to_h { [it.id, @workflow.status_matching(it, live:)] }
+        LockOrder.each_card(Card.at_any_status(removed), at: removed) do |card|
+          card.record_transition!(targets.fetch(card.current_state).id,
+                                  metadata: { actor_id: nil, source: 'status_deleted' })
+        end
+        removed.each do |status|
           status.update!(archived_at: Time.current, final: false, closes_with_outcome: nil)
         end
       end

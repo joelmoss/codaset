@@ -105,6 +105,13 @@ class Card < ApplicationRecord
     joins(:transitions).merge(Transition.most_recent.where(to_state: status.id))
   }
 
+  # Cards whose current status is any of these. A subquery, so the relation stays plain enough to
+  # walk with `find_each` (LockOrder.each_card).
+  scope :at_any_status, lambda { |statuses|
+    where(id: Transition.most_recent.where(stateable_type: 'Card', to_state: statuses.map(&:id))
+                        .select(:stateable_id))
+  }
+
   # The cards a card limit counts this one against: its project's open cards, or, for a card with
   # no project, its organisation's other unfiled ones (ADR 0004). Card::Move judges a limit
   # against this under its locks, and Card::Actions renders the same count into the card panel.
