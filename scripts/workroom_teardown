@@ -78,8 +78,11 @@ drop_databases() {
     return
   fi
 
-  if ! (cd "$WORKROOM_PATH" && RAILS_ENV=development bin/dev db:drop); then
-    echo "Could not drop the databases for prefix '${prefix}' with db:drop; drop them by hand." >&2
+  # The prefix the guard just checked is handed to Rails explicitly, so db:drop acts on exactly
+  # those names even if the value never reached Rails' own environment — falling back to
+  # config/database.yml's default would name the parent project's databases.
+  if ! (cd "$WORKROOM_PATH" && DB_LOCAL_PREFIX="$prefix" RAILS_ENV=development bin/dev db:drop); then
+    echo "Could not drop the databases for prefix '${prefix}' (is something still connected to them?); drop them by hand." >&2
   fi
 }
 
