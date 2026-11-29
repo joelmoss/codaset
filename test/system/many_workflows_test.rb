@@ -122,4 +122,19 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
                                    text: 'Last'
     assert_equal %w[Last First], titles_in(second_session, building)
   end
+
+  # The organisation-wide board names each card's project, and it subscribes through the same
+  # parameterless Sync::BoardChannel as every other board, so a rename has to reach it on the
+  # organisation's board stream rather than only on the project's own.
+  test 'renaming a project shows on an open organisation-wide board, with no reload' do
+    card('Ship the app', status(@delivery, 'Building'), project: @mobile, position: 1)
+    sign_in(page, ada)
+    visit cards_path(workflow_id: @delivery.id, across: 'organisation')
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_selector "#card-#{Card.last.id}", text: 'Mobile'
+
+    @mobile.update!(name: 'Handheld')
+
+    assert_selector "#card-#{Card.last.id}", text: 'Handheld'
+  end
 end

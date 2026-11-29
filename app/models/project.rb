@@ -47,13 +47,23 @@ class Project < ApplicationRecord
 
   # A card page renders this project's name, so a rename makes every one of those pages stale. One
   # entry on the project's own stream covers all of them — see Sync::Streams.
-  # Guarded: a blank id would name the stream `project:`, which nobody subscribes
-  # to, and it would be appended and broadcast with no error and no log.
+  #
+  # Boards render it too — the organisation-wide board on every card, a project's board and its
+  # Overview in their headings — but Sync::BoardChannel takes no parameters and streams only its
+  # viewer's organisation board streams, so a board never hears `project:<id>`. The rename signals
+  # the organisation's board stream as well, as a workflow edit and Projects::Command do: one more
+  # entry, and every board in the organisation refetches, which for something as rare as a rename
+  # costs less than giving the channel a per-page stream set to authorise and keep current.
+  #
+  # Guarded: a blank id would name the stream `project:`, which nobody subscribes to, and it would
+  # be appended and broadcast with no error and no log.
   def sync_streams(snapshot)
     id = snapshot[:id]
     return [] if id.blank?
 
-    [Sync::Streams.for_project(id)]
+    organisation_id = snapshot[:organisation_id]
+    board = organisation_id.present? ? [Sync::Streams.for_organisation_board(organisation_id)] : []
+    [Sync::Streams.for_project(id), *board]
   end
 
   private

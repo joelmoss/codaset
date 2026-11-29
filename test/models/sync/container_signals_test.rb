@@ -38,6 +38,20 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
     assert_not_nil head_for(name)
   end
 
+  # Every board renders project names — the organisation-wide one on each card, a project's board
+  # and Overview in their headings — and every board subscribes through Sync::BoardChannel, which
+  # streams only its viewer's organisation board streams. So the rename has to reach one of those.
+  test 'renaming a project signals every board in its organisation' do
+    connected = Sync::Streams.for_user(users(:one))
+    before = Sync::Stream.head(connected)
+
+    @project.update!(name: 'Onboarding v2')
+
+    assert_includes connected, Sync::Streams.for_organisation_board(@organisation.id)
+    assert_not_equal before, Sync::Stream.head(connected),
+                     'no stream a board subscribes to moved, so open boards keep the old name'
+  end
+
   test 'destroying a project signals every card it detaches' do
     card_name = Sync::Streams.for_record(@card.id)
     before = head_for(card_name)

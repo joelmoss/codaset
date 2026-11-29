@@ -52,7 +52,9 @@ module Sync
       #
       # One stream per container, subscribed to by the pages that render its name, is the same
       # shape as everything else here: the write costs one entry regardless of how much depends
-      # on it, and each reader refetches only what it actually shows.
+      # on it, and each reader refetches only what it actually shows. Boards are the exception:
+      # Sync::BoardChannel takes no parameters, so a project signals its organisation's board
+      # stream as well (Project#sync_streams).
       def for_organisation(organisation_id) = "org:#{organisation_id}"
       def for_project(project_id) = "project:#{project_id}"
 

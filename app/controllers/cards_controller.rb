@@ -397,9 +397,11 @@ class CardsController < ApplicationController
     # The board's own streams, plus the scoped project's, whose name the board renders. Workflow
     # edits get a stream of their own when the editor arrives.
     #
-    # The organisation-wide board names a project on every card, so it listens to each project
-    # using its workflow; a change to which projects those are signals the organisation's board
-    # stream, which it already listens to (Projects::Command).
+    # The organisation-wide board names a project on every card, so it depends on each project
+    # using its workflow. Sync::BoardChannel streams none of these `project:` heads — it takes no
+    # parameters — so they only record what the render read: a rename reaches the board because
+    # Project#sync_streams signals the organisation's board stream too, and a change to which
+    # projects use the workflow signals it through Projects::Command.
     def board_stream_names
       names = Sync::Streams.for_user(Current.user)
       if organisation_board?
