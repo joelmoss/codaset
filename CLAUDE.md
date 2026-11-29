@@ -191,7 +191,9 @@ control so it cannot read as "you may not type here".
 
 ## Conventions
 
-These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`). Read the file —
+These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`), including the
+project's own `Codaset/*` cops in `lib/rubocop/cop/codaset/`. Judgement calls a reviewer applies —
+writes, locks, messages, tests — are in `CODING_STANDARDS.md`. Read the file —
 deviations from defaults matter:
 
 * **Every Ruby file starts with `# frozen_string_literal: true`.** The
