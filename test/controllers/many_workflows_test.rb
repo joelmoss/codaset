@@ -197,6 +197,42 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal 'Fixing', fixing.status.name
   end
 
+  # Keeping its status writes no transition, so the timeline reads the relocation from the card's
+  # events: the project it went to, and the one its undo put it back in.
+  test 'a relocation that keeps the status, and its undo, show in the timeline' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+    other = Project.create!(name: 'Other', organisation: @org, default_workflow: @triage)
+    patch relocate_card_path(fixing), params: { project_id: other.id }
+    follow_redirect!
+    patch undo_card_path(fixing), params: { undo: rendered_undo_fields }
+
+    get card_path(fixing)
+
+    verbs = css_select('[data-timeline-entry="relocate"] [data-timeline-verb]')
+            .map { it.text.squish }
+    assert_equal ["#{I18n.t('cards.timeline.relocate_undo')} Platform",
+                  "#{I18n.t('cards.timeline.relocate')} Other"], verbs
+  end
+
+  test 'the timeline says when a card leaves its project, or an undo puts it back in none' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'), project: nil)
+    other = Project.create!(name: 'Other', organisation: @org, default_workflow: @triage)
+    patch relocate_card_path(fixing), params: { project_id: other.id }
+    follow_redirect!
+    patch undo_card_path(fixing), params: { undo: rendered_undo_fields }
+    patch relocate_card_path(fixing), params: { project_id: other.id }
+    patch relocate_card_path(fixing), params: { project_id: '' }
+
+    get card_path(fixing)
+
+    verbs = css_select('[data-timeline-entry="relocate"] [data-timeline-verb]')
+            .map { it.text.squish }
+    assert_equal [I18n.t('cards.timeline.relocate_no_project'),
+                  "#{I18n.t('cards.timeline.relocate')} Other",
+                  I18n.t('cards.timeline.relocate_undo_no_project'),
+                  "#{I18n.t('cards.timeline.relocate')} Other"], verbs
+  end
+
   test 'a relocation that closed the card says so, and its undo reopens it and puts it back' do
     doing = statuses(:acme_build_doing)
     outcome = doing.workflow.outcomes.active.first

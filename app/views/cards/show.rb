@@ -178,11 +178,14 @@ module Views
         end
       end
 
-      # "Closed as Shipped", "Closed as Shipped on arrival", "Reopened", and their undos. The
-      # outcome is named as it was then: the entry keeps its name by value.
+      # "Closed as Shipped", "Closed as Shipped on arrival", "Reopened", "Moved to project
+      # Platform", and their undos. The outcome and the project are named as they were then: the
+      # entry keeps their names by value.
       def render_event_item(event)
         timeline_row(event, actor: event.actor&.email_address || 'system', kind: event.action) do
           key = event.undo? ? "#{event.action}_undo" : event.action
+          next render_relocation(event, key) if event.action == 'relocate'
+
           span(class: :@timeline_verb) { I18n.t(key, scope: 'cards.timeline') }
           if event.action == 'close'
             whitespace
@@ -194,6 +197,18 @@ module Views
               span(class: :@timeline_verb) { I18n.t('cards.timeline.on_arrival') }
             end
           end
+        end
+      end
+
+      # The project the card went to; a card taken out of its project has none to name.
+      def render_relocation(event, key)
+        project = event.details['to_project_name']
+        if project.nil?
+          span(class: :@timeline_verb) { I18n.t("#{key}_no_project", scope: 'cards.timeline') }
+        else
+          span(class: :@timeline_verb) { I18n.t(key, scope: 'cards.timeline') }
+          whitespace
+          span(class: :@project_chip) { project }
         end
       end
 

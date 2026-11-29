@@ -150,6 +150,10 @@ en:
       no_outcome: "closed"
       reopen: "Reopened"
       reopen_undo: "Undone, reopened"
+      relocate: "Moved to project"
+      relocate_undo: "Undone, back to project"
+      relocate_no_project: "Taken out of its project"
+      relocate_undo_no_project: "Undone, back to no project"
 
   statuses:
     categories:

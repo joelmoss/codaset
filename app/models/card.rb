@@ -22,8 +22,8 @@ class Card < ApplicationRecord
   # Why it was closed. Belongs to the card's workflow; nil while the card is open.
   belongs_to :outcome, optional: true
 
-  # Its history beyond moves: every close and reopen, and their undos (CardEvent). Append-only, so
-  # nothing destroys a row through here; deleting the card cascades in the database.
+  # Its history beyond moves: every close, reopen and project change, and their undos (CardEvent).
+  # Append-only, so nothing destroys a row through here; deleting the card cascades in the database.
   has_many :events, class_name: 'CardEvent', inverse_of: :card, dependent: nil
 
   # A card's position is one STATUS in a workflow (ADR 0004). The status id is what Stateful

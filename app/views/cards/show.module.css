@@ -318,9 +318,10 @@
   white-space: nowrap;
 }
 
-/* What a close was closed as: the outcome's name, outlined rather than filled so it never reads
-   as a status the card moved to. */
-.outcome_chip {
+/* What a close was closed as, or the project a relocation went to: the name, outlined rather
+   than filled so it never reads as a status the card moved to. */
+.outcome_chip,
+.project_chip {
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.15rem 0.55rem;
@@ -330,8 +331,9 @@
   overflow-wrap: anywhere;
 }
 
-/* A close or reopen is not a move: no status badge, and the verb in the body colour. */
-.timeline_item:is([data-timeline-entry='close'], [data-timeline-entry='reopen']) .timeline_verb {
+/* A close, reopen or project change is not a move: no status badge, and the verb in the body
+   colour. */
+.timeline_item:not([data-timeline-entry='move']) .timeline_verb {
   color: var(--text-1);
 }
 

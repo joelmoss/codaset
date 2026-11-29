@@ -91,7 +91,7 @@ class Card::Relocate < Card::Command
         adopt(Workflow::Rules.new(@card.workflow, actor: @actor)
                 .check_entry(@card, @status, occupancy:))
       end
-      @card.update!(project: @project)
+      change_project
     end
 
     def move_to_status
@@ -106,7 +106,21 @@ class Card::Relocate < Card::Command
         @card.update!(board_position: last_position)
         @card.arrive!(@status.id, metadata: metadata.merge(source: 'relocate'))
       end
-      @card.update!(project: @project) if @card.project_id != @project&.id
+      change_project
+    end
+
+    # A project change goes into the card's history (CardEvent) whether or not a move came with
+    # it: keeping its status writes no transition, so without the event the relocation and its
+    # undo would leave no trace. The projects are named by value, as they were then.
+    def change_project
+      from = @card.project
+      return if from&.id == @project&.id
+
+      @card.update!(project: @project)
+      details = { from_project_id: from&.id, from_project_name: from&.name,
+                  to_project_id: @project&.id, to_project_name: @project&.name }
+      details[:undo] = true if @metadata.key?(:undo_of)
+      @card.events.create!(action: 'relocate', actor_id: @actor.id, details:)
     end
 
     def adopt(result)
