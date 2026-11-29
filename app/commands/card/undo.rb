@@ -52,15 +52,12 @@ class Card::Undo < Card::Command
       @card.lock!
       refuse!(:undo_stale) if moved_since? || @card.project_id != @moved_project_id.presence
 
-      project = @project_id.presence &&
-                ::Project.find_by(id: @project_id, organisation_id: @card.organisation_id)
-      refuse!(:project_missing) if @project_id.present? && project.nil?
-      status = ::Status.active.find_by(id: @status_id.to_s)
-      refuse!(:status_missing) if status.nil?
+      # Relocate reads a blank status as "keep it", but going back always names one.
+      refuse!(:status_missing) if @status_id.blank?
 
       reopen_closed_on_arrival
-      adopt(Card::Relocate.call(card: @card, actor: @actor, project:, status:,
-                                metadata: { undo_of: @transition_id }))
+      adopt(Card::Relocate.call(card: @card, actor: @actor, project: @project_id.to_s,
+                                status: @status_id, metadata: { undo_of: @transition_id }))
     end
 
     def moved_since? = @transition_id.blank? || @card.current_transition&.id != @transition_id
