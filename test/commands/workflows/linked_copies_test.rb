@@ -174,6 +174,30 @@ class Workflows::LinkedCopiesTest < ActiveSupport::TestCase
                                               version: previewed).reason
   end
 
+  # The copy is locked by Workflows::Command; the source has to be too, or an edit committing to it
+  # between the version check and the copy of its parts applies changes nobody previewed. Copy
+  # first, then source: an editor of the source locks only the source, so the order cannot cycle.
+  test 'accepting an update holds the source row locked before reading its version and parts' do
+    share
+    copy = link.value
+    Workflows::RenameWorkflow.call(workflow: @personal, actor: @joel, name: 'Mine')
+    queries = []
+    record = ->(*, payload) { queries << payload[:sql] }
+
+    result = ActiveSupport::Notifications.subscribed(record, 'sql.active_record') do
+      Workflows::AcceptUpdate.call(workflow: copy, actor: @joel, version: @personal.reload.version)
+    end
+
+    assert_predicate result, :ok?
+    locks = queries.each_index.select { queries[it].match?(/FROM "workflows".*FOR UPDATE/m) }
+    assert_equal 2, locks.size, 'expected the copy and then the source to be locked'
+    source_lock = locks.last
+    parts = /FROM "(stages|statuses|outcomes|roles|workflow_events)"/
+    first_part = queries.index { it.match?(parts) }
+    assert_operator source_lock, :<, first_part, 'a part was read before the source was locked'
+    assert_equal @personal.version, copy.reload.source_version
+  end
+
   test 'a linked copy cannot be edited, except its colours and who holds its roles' do
     share
     copy = link.value
