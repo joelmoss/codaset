@@ -24,7 +24,10 @@
 #   limits and a move judged on them take turns. A held share is never upgraded: two holders
 #   upgrading at once is a deadlock;
 # - projects and statuses FOR NO KEY UPDATE, which serialises writers without blocking a row that
-#   merely references them (a project_workflows insert takes KEY SHARE);
+#   merely references them (a project_workflows insert takes KEY SHARE) — except a project about to
+#   be deleted (`deleted_projects:`), FOR UPDATE from the start. Its DELETE needs FOR UPDATE, and
+#   upgrading to it would wait on the KEY SHARE of a card insert that is itself waiting for the
+#   project's lock (Card#place!); taken up front, that insert waits instead;
 # - cards FOR UPDATE, as `lock!` does.
 #
 # Card#write_transition! takes its locks through here whenever a ledger is open, which makes this
@@ -86,11 +89,13 @@ class LockOrder
     @last_id = nil
   end
 
-  def lock!(workflows: [], shared: [], projects: [], statuses: [], cards: [])
+  def lock!(workflows: [], shared: [], projects: [], deleted_projects: [], statuses: [], cards: [])
     workflow_modes = shared.compact.index_with { SHARE }
                            .merge(workflows.compact.index_with { NO_KEY_UPDATE })
     take(0, workflow_modes.to_a)
-    take(1, projects.compact.map { [it, NO_KEY_UPDATE] })
+    project_modes = projects.compact.index_with { NO_KEY_UPDATE }
+                            .merge(deleted_projects.compact.index_with { UPDATE })
+    take(1, project_modes.to_a)
     take(2, statuses.compact.map { [it, NO_KEY_UPDATE] })
     take(3, cards.compact.map { [it, UPDATE] })
   end

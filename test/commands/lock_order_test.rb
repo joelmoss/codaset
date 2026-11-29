@@ -172,6 +172,29 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_not Project.exists?(name: 'Mag')
   end
 
+  # Destroying a project detaches its cards with a bare UPDATE, which locks them. Every lock comes
+  # first, in the one order — its workflows shared, the project itself FOR UPDATE (it is about to
+  # be deleted), every status of its workflows, then its cards in id order — so a removal or an
+  # archive holding the project or a status never waits on a card the destroy already holds.
+  test 'destroying a project takes every lock in the one order before detaching its cards' do
+    cards = [card(status_named(@delivery, 'Backlog')), card(status_named(@triage, 'Fixing'))]
+    statements = []
+    collect = ->(*, payload) { statements << payload[:sql] }
+
+    locks = ActiveSupport::Notifications.subscribed(collect, 'sql.active_record') do
+      locks_taken { @platform.destroy! }
+    end
+
+    assert_equal([ids(@delivery, @triage), [@platform.id],
+                  statuses_of(@delivery, @triage), ids(*cards)],
+                 %w[workflows projects statuses cards].map { |table| firsts(locks, table) })
+    assert_equal %w[workflows projects statuses cards], locks.map(&:first).uniq
+    assert_includes locks, ['projects', @platform.id, 'FOR UPDATE']
+    detached = statements.index { it.start_with?('UPDATE "cards"') }
+    assert_operator statements.rindex { it.match?(/ FOR (NO KEY UPDATE|UPDATE|SHARE)\z/) },
+                    :<, detached
+  end
+
   # Adding a workflow shares it before the project, so an archive of it either finishes first —
   # and the add is refused — or waits until the project uses it, and hands the project over.
   test 'adding a workflow to a project shares it before locking the project' do

@@ -29,6 +29,13 @@ class Project < ApplicationRecord
   # A new project uses its default from the start, so it never has no workflow.
   after_create { project_workflows.create!(workflow: default_workflow) }
 
+  # Destroying a project locks first, then signals its cards, before any dependent is touched.
+  #
+  # Detaching its cards is a bare UPDATE, which locks them. A workflow removal or an archive locks
+  # the project, then its statuses, then its cards (LockOrder, ADR 0005) — so a destroy detaching
+  # the cards before the DELETE locks the project deadlocks against one. Every lock is taken here
+  # instead, in the one order (`lock_in_order`).
+  #
   # Detaching happens through update_all, which runs no callbacks, so the affected cards would
   # otherwise go silent — their detail pages would keep showing a project that no longer exists,
   # and the only cure would be a reload nobody knows they need. Signalling each card here is
@@ -36,10 +43,11 @@ class Project < ApplicationRecord
   # is rare enough to pay for.
   #
   # `prepend: true` is load-bearing: `has_many dependent: :nullify` installs its own before_destroy,
-  # and callbacks run in definition order, so without it the cards are already detached by the time
-  # this looks for them and it signals nothing at all — silently, and the test that catches it is
-  # the only thing between here and a stale page nobody can explain.
-  before_destroy :signal_detached_cards, prepend: true
+  # and callbacks run in definition order, so without it the cards are already detached — without
+  # their locks taken in order — by the time this runs, and it signals nothing at all: silently,
+  # and the tests that catch it are the only thing between here and a stale page nobody can
+  # explain, or a deadlock.
+  before_destroy :lock_and_signal_detached_cards, prepend: true
 
   # Whether this project uses the workflow. Reads the loaded association when there is one.
   def uses?(workflow) = workflow && project_workflows.any? { it.workflow_id == workflow.id }
@@ -69,8 +77,24 @@ class Project < ApplicationRecord
 
   private
 
-    def signal_detached_cards
-      cards.find_each { |card| Sync::Buffer.add(card, operation: :update) }
+    def lock_and_signal_detached_cards
+      detached = lock_in_order
+      detached.each { |card| Sync::Buffer.add(card, operation: :update) }
+    end
+
+    # Its workflows shared, so an archive of one takes turns with this rather than finding the
+    # project gone after collecting it; the project itself FOR UPDATE, which its DELETE needs; every
+    # status of its workflows, so no move is halfway through renumbering a column; then its cards in
+    # id order. Its workflows are read again under the project's lock, which every change to them
+    # takes; its cards too, which no card can join meanwhile. Answers the cards, as locked.
+    def lock_in_order
+      LockOrder.scope do
+        LockOrder.lock!(shared: workflows.to_a, deleted_projects: [self])
+        statuses = Status.where(workflow_id: project_workflows.reload.select(:workflow_id)).to_a
+        detached = cards.reload.to_a
+        LockOrder.lock!(statuses:, cards: detached)
+        detached
+      end
     end
 
     # The default was read and validated before any lock, and an archive of it hands over only the
