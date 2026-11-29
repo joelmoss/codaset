@@ -71,7 +71,9 @@ class Card::Undo < Card::Command
                                 status: @status_id, metadata: { undo_of: @undone_transition_id }))
     end
 
-    # Card::Reopen locks the card's workflow and status, so they are taken first.
+    # Card::Reopen locks the card's workflow and status, so they are taken first. Card::Close
+    # shares the workflow too, and the outcome a reopen's undo closes with is read in the block, so
+    # only once it is held: one removed meanwhile is refused, by Close's own re-read.
     def undo_closure
       lock_in_order!(shared: [@card.workflow], statuses: [@card.status], cards: [@card])
       refuse_stale!

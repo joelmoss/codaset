@@ -33,6 +33,40 @@ class Card::ClosureAndAssignTest < ActiveSupport::TestCase
     assert_equal outcomes(:acme_shipped), @card.reload.outcome
   end
 
+  # The outcome is one of the workflow's, so the workflow is shared before the card, as a move
+  # shares it (ADR 0005): removing the outcome waits for the close, or the close for the removal.
+  test 'close shares the workflow before locking the card' do
+    locks = locks_taken do
+      Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
+    end
+
+    assert_equal [['workflows', @card.workflow.id, 'FOR SHARE'],
+                  ['cards', @card.id, 'FOR UPDATE']], locks.first(2)
+  end
+
+  # The outcome the person picked was read before any lock; removed the moment the workflow's was
+  # granted — deleted, being unused, or archived, being some other card's — it is refused, never
+  # written as a dangling reference or an archived outcome.
+  test 'close refuses an outcome removed the moment the workflow lock was granted' do
+    shipped = outcomes(:acme_shipped)
+    held = Card.create!(title: 'Held', type: :feature, creator: users(:one),
+                        organisation: organisations(:acme), state: statuses(:acme_plan_doing).id)
+    [[outcomes(:acme_wont_do), nil], [shipped, held]].each do |outcome, holder|
+      holder&.update_columns(outcome_id: outcome.id, closed_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      remove = lambda do
+        Workflows::RemoveOutcome.call(workflow: Workflow.find(outcome.workflow_id),
+                                      actor: organisations(:acme).creator, outcome_id: outcome.id)
+      end
+
+      result = interleaving(Workflow, remove) do
+        Card::Close.call(card: Card.find(@card.id), outcome:, actor: users(:one))
+      end
+
+      assert_equal :outcome_unavailable, result.reason
+      assert_not_predicate @card.reload, :closed?
+    end
+  end
+
   # A reopened card counts toward its status's limit again, so it answers to it as a move in would,
   # under the same locks: the workflow shared, the status, then the card (ADR 0005).
   test 'reopen locks the workflow, the status and then the card' do

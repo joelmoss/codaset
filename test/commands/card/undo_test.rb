@@ -137,6 +137,24 @@ class Card::UndoTest < ActiveSupport::TestCase
     assert_equal outcomes(:acme_wont_do), closing.reload.outcome
   end
 
+  # The token names the outcome by id; it is looked up, and Close looks it up again, only once the
+  # workflow is shared, so an outcome removed the moment that lock was granted is refused.
+  test 'undoing a reopen whose outcome was removed meanwhile is refused' do
+    reopening = card
+    close(reopening)
+    token = act(Card::Reopen, card: reopening)
+    remove = lambda do
+      Workflows::RemoveOutcome.call(workflow: reopening.workflow,
+                                    actor: organisations(:acme).creator,
+                                    outcome_id: outcomes(:acme_wont_do).id)
+    end
+
+    result = interleaving(Workflow, remove) { undo(reopening, token) }
+
+    assert_equal :outcome_unavailable, result.reason
+    assert_not_predicate reopening.reload, :closed?
+  end
+
   test 'undoing a close somebody reopened and closed again since is refused' do
     closing = card
     token = close(closing).value
