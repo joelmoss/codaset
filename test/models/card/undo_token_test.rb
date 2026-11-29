@@ -6,10 +6,20 @@ require 'test_helper'
 # flash or the bar's hidden fields as strings, and read back from them.
 class Card::UndoTokenTest < ActiveSupport::TestCase
   test 'survives the round trip through a form or the flash' do
-    token = Card::UndoToken.new(action: 'relocate', status_id: 's1', project_id: 'p1',
-                                moved_project_id: nil, transition_id: 't1', reopen: true)
+    token = Card::UndoToken.new(action: 'relocate', status_id: 's1', project_id: 'p1', seq: 3,
+                                reopen: true)
 
     assert_equal token, Card::UndoToken.from_params(token.to_params)
+    assert_equal token, Card::UndoToken.from_params(token.to_params.transform_values(&:to_s))
+  end
+
+  # Card::Undo refuses a token with no history number as stale, so a garbled one is never read as
+  # some number a card might be at.
+  test 'reads a history number that is not a whole number as none' do
+    %w[x 3.5 0x3 1e2].each do |seq|
+      assert_nil Card::UndoToken.from_params('action' => 'move', 'seq' => seq).seq, seq
+    end
+    assert_equal 10, Card::UndoToken.from_params('action' => 'move', 'seq' => '010').seq
   end
 
   test 'leaves out what it does not carry, which reads back as none' do

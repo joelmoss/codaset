@@ -149,7 +149,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     patch move_card_path(@card), params: { status_id: editing.id }
     undo = flash[:undo]
     assert_equal({ 'action' => 'move', 'status_id' => drafting.id,
-                   'transition_id' => @card.reload.current_transition.id, 'reopen' => false },
+                   'seq' => @card.reload.history_seq, 'reopen' => false },
                  undo.except('message'))
 
     patch undo_card_path(@card), params: { undo: undo.except('message') }
@@ -157,6 +157,30 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     assert_redirected_to card_path(@card)
     assert_equal I18n.t('flash.cards.undone'), flash[:notice]
     assert_equal drafting, @card.reload.status
+  end
+
+  # The undo is the move's own, answered by the command: somebody moving the card between the
+  # move's commit and the response being built must not have their move offered back as ours.
+  test 'a move offers the undo its command answered, not one read after it' do
+    legal = statuses(:editorial_legal_review)
+    teammate = users(:one)
+    move = Card::Move.method(:call)
+    Card::Move.define_singleton_method(:call) do |**args|
+      move.call(**args).tap do
+        teammates = move.call(card: Card.find(args[:card].id), to: legal, actor: teammate)
+        raise 'the teammate could not move it' if teammates.refused?
+      end
+    end
+    begin
+      patch move_card_path(@card), params: { status_id: editing.id }
+    ensure
+      Card::Move.singleton_class.remove_method(:call)
+    end
+
+    patch undo_card_path(@card), params: { undo: flash[:undo].except('message') }
+
+    assert_equal I18n.t('commands.refused.undo_stale'), flash[:alert]
+    assert_equal legal, @card.reload.status
   end
 
   test 'the rendered undo of a move that closed the card reopens it and moves it back' do

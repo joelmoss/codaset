@@ -66,26 +66,21 @@ class CardsController < ApplicationController
 
   # Moves the card to another project or workflow (Card::Relocate), after the relocation page
   # showed where it lands, and offers to put it back where it was (Card::Undo).
+  #
+  # Every action here offers the Undo its command answered (Card::UndoToken), built under the
+  # command's locks: what the card was, and the history number the action left it at. Read after
+  # the commit instead, it could name somebody else's change made since, and undo theirs.
   def relocate
-    from = { project_id: @resource.project_id, status_id: @resource.current_state }
-    was_closed = @resource.closed?
     result = Card::Relocate.call(card: @resource, actor: Current.user,
                                  project: params[:project_id].to_s,
                                  status: params[:status_id].to_s)
     refused_to = relocation_card_path(@resource, project_id: params[:project_id].presence)
 
-    respond_to_command(result, refused_to:) do
+    respond_to_command(result, refused_to:) do |token|
       @resource.reload
-      closed_on_arrival = !was_closed && @resource.closed?
-      message = if closed_on_arrival
-                  t('flash.cards.relocated_and_closed', status: @resource.status_label,
-                                                        outcome: @resource.outcome.name)
-                else
-                  t('flash.cards.relocated', status: @resource.status_label)
-                end
-      [message, Card::UndoToken.new(action: 'relocate', **from, reopen: closed_on_arrival,
-                                    moved_project_id: @resource.project_id,
-                                    transition_id: @resource.current_transition.id)]
+      key = token.reopen ? 'relocated_and_closed' : 'relocated'
+      [t("flash.cards.#{key}", status: @resource.status_label, outcome: @resource.outcome&.name),
+       token]
     end
   end
 
@@ -93,43 +88,26 @@ class CardsController < ApplicationController
   # Pause, Resume and Move to. The board sends a destination anchor too. A reorder within the
   # card's own status is not a move, so it offers no undo.
   def move
-    from = @resource.current_state
-    was_closed = @resource.closed?
     result = Card::Move.call(card: @resource, to: params[:status_id].to_s, actor: Current.user,
                              before: params[:before_card_id], after: params[:after_card_id])
 
-    respond_to_command(result) do
+    respond_to_command(result) do |token|
       @resource.reload
-      next t('flash.cards.moved', status: @resource.status_label) if from == @resource.current_state
-
-      closed_on_arrival = !was_closed && @resource.closed?
-      message = if closed_on_arrival
-                  t('flash.cards.moved_and_closed', status: @resource.status_label,
-                                                    outcome: @resource.outcome.name)
-                else
-                  t('flash.cards.moved', status: @resource.status_label)
-                end
-      [message, Card::UndoToken.new(action: 'move', status_id: from, reopen: closed_on_arrival,
-                                    transition_id: @resource.current_transition.id)]
+      key = token&.reopen ? 'moved_and_closed' : 'moved'
+      [t("flash.cards.#{key}", status: @resource.status_label, outcome: @resource.outcome&.name),
+       token]
     end
   end
 
   def close
     outcome = Outcome.find_by(id: params[:outcome_id])
     result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
-    respond_to_command(result) do
-      [t('flash.cards.closed', outcome: outcome.name),
-       Card::UndoToken.new(action: 'close', transition_id: @resource.current_transition&.id)]
-    end
+    respond_to_command(result) { [t('flash.cards.closed', outcome: outcome.name), it] }
   end
 
   def reopen
-    outcome_id = @resource.outcome_id
-    respond_to_command(Card::Reopen.call(card: @resource, actor: Current.user)) do
-      [t('flash.cards.reopened'),
-       Card::UndoToken.new(action: 'reopen', outcome_id:,
-                           transition_id: @resource.current_transition&.id)]
-    end
+    result = Card::Reopen.call(card: @resource, actor: Current.user)
+    respond_to_command(result) { [t('flash.cards.reopened'), it] }
   end
 
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
@@ -179,14 +157,14 @@ class CardsController < ApplicationController
       if sync_write?
         return render plain: result.message, status: :unprocessable_content if result.refused?
 
-        message, undo = yield
+        message, undo = yield(result.value)
         return head :no_content if undo.nil?
 
         return render_undo_bar(undo, message: [message, *result.warning_messages].join(' '))
       end
 
       if result.ok?
-        message, undo = yield
+        message, undo = yield(result.value)
         message = [message, *result.warning_messages].join(' ')
         if undo
           flash[:undo] = undo_flash(undo, message)

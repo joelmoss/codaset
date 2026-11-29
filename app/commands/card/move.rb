@@ -53,8 +53,11 @@ class Card::Move < Card::Command
 
   private
 
+    # Answers the token that undoes the move, back to the status the card was in under the locks —
+    # closed now only if the move closed it, since a closed card is refused above.
     def write(destination, rules, before:, after:)
-      reorder = destination.id == @card.current_state
+      from = @card.current_state
+      reorder = destination.id == from
       refuse!(:closed) if @card.closed?
 
       siblings = column(destination).to_a
@@ -72,6 +75,7 @@ class Card::Move < Card::Command
         @card.transition_to!(destination.id, metadata: { **@metadata, actor_id: @actor.id })
       end
       renumber(siblings)
+      undo_token('move', status_id: from, reopen: @card.closed?) if !reorder
     end
 
     # A refusal from the rules is this command's refusal; their warnings are its warnings.

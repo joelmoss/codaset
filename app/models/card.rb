@@ -258,6 +258,13 @@ class Card < ApplicationRecord
                    details: { outcome_id: outcome&.id, outcome_name: outcome&.name, **details })
   end
 
+  # One more on the card's history number (ADR 0005), which Card::Undo compares its token's
+  # against: every transition — a person's or the system's — and every close, reopen or relocation
+  # (CardEvent) counts one; a reorder, an edit or an assignment counts nothing. Called with the card
+  # locked, so the number read back is this write's. In SQL, with no callbacks and so no signal of
+  # its own: whatever counted it signals the card already.
+  def advance_history! = increment!(:history_seq) # rubocop:disable Rails/SkipsModelValidations
+
   # A move a person makes, through any path: Card::Move, the `state=` attribute and anything else
   # calling this directly all arrive here. A status that closes the cards arriving in it does so
   # now, with its outcome, in the same transaction as the move — closed by the actor the move's
@@ -292,10 +299,15 @@ class Card < ApplicationRecord
     #
     # Outside a command (seeds, the `state=` attribute API, `keep_on_a_project_workflow` reached
     # from a plain save) there is no ledger, and the write locks only the card, as it always has.
+    #
+    # Being the one place, it is also where a transition counts in the card's history number.
     def lock_for_transition!(to_state)
-      return lock! if LockOrder.current.nil?
-
-      LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
+      if LockOrder.current.nil?
+        lock!
+      else
+        LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
+      end
+      advance_history!
     end
 
     def starting_workflow_is_available

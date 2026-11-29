@@ -24,6 +24,10 @@ class CardEvent < ApplicationRecord
 
   validates :action, inclusion: { in: ACTIONS }
 
+  # Every entry is a step in the card's history, which Undo goes by (Card#advance_history!).
+  # Created through `card.events`, so this is the card the command holds, locked.
+  after_create { card.advance_history! }
+
   def readonly? = persisted? || super
 
   def undo? = details['undo'] == true

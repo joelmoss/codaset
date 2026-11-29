@@ -14,6 +14,7 @@ class Card::Close < Card::Command
 
     @card.update!(closed_at: Time.current, outcome: @outcome, closed_by: @actor)
     @card.record_event!('close', actor_id: @actor.id, **(@undo ? { undo: true } : {}))
+    undo_token('close')
   end
 
   private

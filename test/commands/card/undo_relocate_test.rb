@@ -17,12 +17,11 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
 
   def fixing = status_named(@triage, 'Fixing')
 
-  # Relocates the card, and answers what the undo bar would carry back.
+  # Relocates the card, and answers what the undo bar would carry back: the command's token.
   def relocate(project:, status: nil)
-    from = { project_id: @card.project_id, status_id: @card.current_state }
     result = Card::Relocate.call(card: @card, actor: users(:one), project:, status:)
     assert_predicate result, :ok?
-    { **from, moved_project_id: project&.id, transition_id: @card.reload.current_transition.id }
+    result.value.to_h
   end
 
   def undo(fields, actor: users(:one))
@@ -31,6 +30,7 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
 
   test 'undoing a relocation puts the card back in its project, workflow and status' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
+    relocated = @card.reload.current_transition
 
     result = undo(fields)
 
@@ -38,7 +38,7 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
     @card.reload
     assert_equal @platform, @card.project
     assert_equal fixing, @card.status
-    assert_equal fields[:transition_id], @card.current_transition.metadata['undo_of']
+    assert_equal relocated.id, @card.current_transition.metadata['undo_of']
   end
 
   # Everything Card::Relocate will lock, taken first in the one order (ADR 0005) — both workflows,
@@ -68,7 +68,8 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
     @card.update!(project: nil)
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
 
-    assert_predicate undo(fields.merge(project_id: nil)), :ok?
+    assert_nil fields[:project_id]
+    assert_predicate undo(fields), :ok?
     assert_nil @card.reload.project
     assert_equal fixing, @card.status
   end
@@ -89,6 +90,21 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
 
     assert_equal :undo_stale, undo(fields).reason
     assert_nil @card.reload.project
+  end
+
+  # Back in the project the relocation put it in, but by way of another: the card's history has
+  # moved on, so "back to where it was" is no longer this relocation's to say.
+  test 'a card relocated away and back again since is not pulled back' do
+    second = Project.create!(name: 'Second', organisation: organisations(:acme),
+                             default_workflow: @triage)
+    third = Project.create!(name: 'Third', organisation: organisations(:acme),
+                            default_workflow: @triage)
+    fields = relocate(project: second)
+    Card::Relocate.call(card: @card, actor: users(:two), project: third)
+    Card::Relocate.call(card: @card, actor: users(:two), project: second)
+
+    assert_equal :undo_stale, undo(fields).reason
+    assert_equal second, @card.reload.project
   end
 
   test 'an undo the rules now refuse says why, and changes nothing' do

@@ -6,29 +6,26 @@
 # passes the same rules as any other action, so an Undo that has become illegal is refused with
 # the rules' own reason, and history keeps both the action and its undo.
 #
-# A move is undone only while the card is still where that move put it — `transition_id` names
-# the move's transition — so a stale Undo cannot pull a card back from wherever somebody else has
-# put it since. A move into a status that closes the cards arriving in it closed the card too
-# (`reopen`); undoing it reopens the card and moves it back in one transaction, so a refused move
-# back leaves it closed.
+# One rule says whether an Undo is stale, whatever it undoes (ADR 0005): `seq` is the card's
+# history number as the action left it, and the Undo runs only while the card's is unchanged —
+# checked under the card lock, after every lock the opposite command will take. Anything that
+# happened to the card since — a move, a system move such as a status deleted, a close, a reopen,
+# a relocation, or this Undo itself — has moved the number on. A reorder, an edit or an assignment
+# has not, so an Undo survives them.
 #
-# A close or a reopen is undone on the same terms: `transition_id` names the card's transition at
-# the time, and an Undo is stale once the card has moved since.
-#
-# A relocation is undone on the same terms. It may change only the project and write no
-# transition, so it is stale too once the card is in another project than `moved_project_id` (nil
-# for none). `project_id` is the project to go back to, nil for none; one that is named but no
-# longer there is refused, never read as "no project".
+# A move into a status that closes the cards arriving in it closed the card too (`reopen`);
+# undoing it reopens the card and moves it back in one transaction, so a refused move back leaves
+# it closed. `project_id` is the project a relocation goes back to, nil for none; one that is
+# named but no longer there is refused, never read as "no project".
 class Card::Undo < Card::Command
   ACTIONS = %w[move relocate close reopen].freeze
 
   prop :action, String
-  prop :transition_id, _Nilable(String), default: nil
+  prop :seq, _Nilable(Integer), default: nil
   prop :status_id, _Nilable(String), default: nil
   prop :reopen, _Boolean, default: false
   prop :outcome_id, _Nilable(String), default: nil
   prop :project_id, _Nilable(String), default: nil
-  prop :moved_project_id, _Nilable(String), default: nil
 
   def perform
     case @action
@@ -51,11 +48,11 @@ class Card::Undo < Card::Command
       back_to = ::Status.find_by(id: @status_id)
       lock_in_order!(shared: [@card.workflow, back_to&.workflow],
                      statuses: [@card.status, back_to], cards: [@card])
-      refuse!(:undo_stale) if moved_since?
+      refuse_stale!
 
       reopen_closed_on_arrival
       adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s,
-                            metadata: { undo_of: @transition_id }))
+                            metadata: { undo_of: @undone_transition_id }))
     end
 
     def undo_relocate
@@ -64,28 +61,31 @@ class Card::Undo < Card::Command
                      projects: [::Project.find_by(id: @project_id.presence,
                                                   organisation_id: @card.organisation_id)],
                      statuses: [@card.status, back_to], cards: [@card])
-      refuse!(:undo_stale) if moved_since? || @card.project_id != @moved_project_id.presence
+      refuse_stale!
 
       # Relocate reads a blank status as "keep it", but going back always names one.
       refuse!(:status_missing) if @status_id.blank?
 
       reopen_closed_on_arrival
       adopt(Card::Relocate.call(card: @card, actor: @actor, project: @project_id.to_s,
-                                status: @status_id, metadata: { undo_of: @transition_id }))
+                                status: @status_id, metadata: { undo_of: @undone_transition_id }))
     end
 
-    # A close or reopen is undone, like a move, only while the card is where it was then —
-    # `transition_id` names its transition at the time — so an old Undo cannot close, or reopen,
-    # a card somebody has since moved on. Card::Reopen locks the card's workflow and status, so
-    # they are taken first.
+    # Card::Reopen locks the card's workflow and status, so they are taken first.
     def undo_closure
       lock_in_order!(shared: [@card.workflow], statuses: [@card.status], cards: [@card])
-      refuse!(:undo_stale) if moved_since?
+      refuse_stale!
 
       adopt(yield)
     end
 
-    def moved_since? = @transition_id.blank? || @card.current_transition&.id != @transition_id
+    # Under the card lock, once, before the opposite command moves the number on itself. While it
+    # is unchanged the card's current transition is the one the action left it at, which the
+    # transition the Undo writes names as `undo_of`, for the history to read.
+    def refuse_stale!
+      refuse!(:undo_stale) if @seq.nil? || @card.history_seq != @seq
+      @undone_transition_id = @card.current_transition&.id
+    end
 
     def reopen_closed_on_arrival
       return if !@reopen || !@card.closed?

@@ -35,6 +35,8 @@ class Card::Relocate < Card::Command
     @project = find_project
     @status = find_status
     lock_destination
+    from = { project_id: @card.project_id, status_id: @card.current_state }
+    was_closed = @card.closed?
     workflows = @project ? @project.workflows.active : @card.organisation.workflows.active
     if @status.nil?
       refuse!(:workflow_needed) if !workflows.exists?(id: @card.workflow.id)
@@ -47,7 +49,7 @@ class Card::Relocate < Card::Command
     else
       move_to_status
     end
-    @card
+    undo_token('relocate', **from, reopen: !was_closed && @card.closed?)
   end
 
   private

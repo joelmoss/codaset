@@ -43,12 +43,10 @@ class Card::HistoryTest < ActiveSupport::TestCase
   end
 
   test 'undoing a close and a reopen is recorded as an undo' do
-    Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
-    Card::Undo.call(card: @card, actor: users(:two), action: 'close',
-                    transition_id: @card.current_transition.id)
+    closed = Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:one))
+    Card::Undo.call(card: @card, actor: users(:two), **closed.value.to_h)
     Card::Undo.call(card: @card, actor: users(:one), action: 'reopen',
-                    outcome_id: outcomes(:acme_shipped).id,
-                    transition_id: @card.current_transition.id)
+                    outcome_id: outcomes(:acme_shipped).id, seq: @card.reload.history_seq)
 
     assert_equal([['close', nil], ['reopen', true], ['close', true]],
                  @card.events.oldest_first.map { [it.action, it.details['undo']] })
@@ -57,11 +55,9 @@ class Card::HistoryTest < ActiveSupport::TestCase
 
   test 'undoing a move that closed on arrival records its reopen as an undo' do
     statuses(:acme_plan_done).update!(closes_with_outcome: outcomes(:acme_shipped))
-    Card::Move.call(card: @card, to: statuses(:acme_plan_done), actor: users(:one))
+    moved = Card::Move.call(card: @card, to: statuses(:acme_plan_done), actor: users(:one))
 
-    Card::Undo.call(card: @card, actor: users(:one), action: 'move', reopen: true,
-                    transition_id: @card.reload.current_transition.id,
-                    status_id: statuses(:acme_plan_doing).id)
+    Card::Undo.call(card: @card, actor: users(:one), **moved.value.to_h)
 
     assert_equal([['close', nil], ['reopen', true]],
                  @card.events.oldest_first.map { [it.action, it.details['undo']] })
@@ -110,11 +106,9 @@ class Card::HistoryTest < ActiveSupport::TestCase
 
   test 'undoing a relocation is recorded as an undo' do
     platform = project('Platform')
-    Card::Relocate.call(card: @card, actor: users(:one), project: platform)
+    relocated = Card::Relocate.call(card: @card, actor: users(:one), project: platform)
 
-    Card::Undo.call(card: @card, actor: users(:two), action: 'relocate', project_id: nil,
-                    moved_project_id: platform.id, status_id: statuses(:acme_plan_doing).id,
-                    transition_id: @card.reload.current_transition.id)
+    Card::Undo.call(card: @card, actor: users(:two), **relocated.value.to_h)
 
     recorded = @card.events.oldest_first.map do |event|
       [event.action, event.details['undo'], event.details['from_project_name']]

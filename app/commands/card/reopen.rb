@@ -22,8 +22,10 @@ class Card::Reopen < Card::Command
     refuse!(:card_moved) if @card.current_state != status&.id
     check_limit(status) if !@moving_on
 
+    outcome_id = @card.outcome_id
     @card.record_event!('reopen', actor_id: @actor.id, **(@undo ? { undo: true } : {}))
     @card.update!(closed_at: nil, outcome: nil, closed_by: nil)
+    undo_token('reopen', outcome_id:)
   end
 
   private
