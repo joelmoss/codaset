@@ -42,6 +42,9 @@ class Organisation < ApplicationRecord
   # a new organisation picks one from the gallery as `starting_template`, Team kanban if not.
   attribute :starting_template, :string
   after_create :create_default_workflow!, if: -> { !codaset? }
+  # Both prepended, so they run before the dependents below, and the later one first: a personal
+  # organisation is refused before anything is touched.
+  before_destroy :delete_projects, prepend: true
   before_destroy :refuse_to_destroy_personal, prepend: true
 
   def to_s = name
@@ -114,6 +117,20 @@ class Organisation < ApplicationRecord
       return if !name_changed?
 
       errors.add(:base, :personal_immutable)
+    end
+
+    # A project with cards cannot be destroyed past Projects::Destroy (Project's `has_many :cards`
+    # restricts), so each goes through it: its cards are detached under the one lock order, then
+    # destroyed with the organisation below. Codaset is the actor — whoever may delete the
+    # organisation may delete its projects, so no actor's permission narrows that. Each project
+    # takes its locks in its own ledger: an organisation's projects share no order between them,
+    # and an organisation being deleted is rare enough that a writer it meets is a deadlock
+    # Postgres breaks, rolling the deletion back, rather than cards left with no history.
+    def delete_projects
+      projects.find_each do |project|
+        result = Projects::Destroy.call(project:, actor: nil)
+        raise ActiveRecord::RecordNotDestroyed.new(result.message, self) if result.refused?
+      end
     end
 
     # `throw :abort` rather than a validation: `destroy` does not run validations, and the guard

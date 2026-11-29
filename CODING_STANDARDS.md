@@ -14,8 +14,9 @@ one of those cops needs a reason a reviewer agrees with.
   - Does it change a card's position, closure or project? It goes through the transition write or
     a `CardEvent`, so `history_seq` moves and a stale Undo is refused.
   - Does a Rails association option write card rows for it — `dependent: :nullify`,
-    `dependent: :delete_all`? Those are bulk writes no cop sees: they need the locks taken first,
-    as `Project#destroy` does.
+    `dependent: :delete_all`? Those are bulk writes no cop sees, past the locks and the history.
+    Make the write a command and have the association restrict, as `Project`'s `has_many :cards`
+    does for Projects::Destroy.
 - **`Card::Move#renumber` writes sibling cards without their row locks.** That is safe only while
   every writer of a column holds its status lock first. A new path that writes `board_position`
   must hold it too.

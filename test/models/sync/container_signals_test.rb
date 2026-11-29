@@ -52,14 +52,13 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
                      'no stream a board subscribes to moved, so open boards keep the old name'
   end
 
-  test 'destroying a project signals every card it detaches' do
+  test 'deleting a project signals every card it detaches' do
     card_name = Sync::Streams.for_record(@card.id)
     before = head_for(card_name)
 
-    # dependent: :nullify runs a bare UPDATE with no callbacks, so without an explicit signal these
-    # cards go silent — their pages keep showing a project that no longer exists, and only a reload
-    # nobody knows they need would fix it.
-    @project.destroy!
+    # Without a signal these cards go silent — their pages keep showing a project that no longer
+    # exists, and only a reload nobody knows they need would fix it.
+    assert_predicate Projects::Destroy.call(project: @project, actor: nil), :ok?
 
     assert_not_equal before, head_for(card_name)
     assert_nil @card.reload.project_id

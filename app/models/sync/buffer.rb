@@ -175,9 +175,9 @@ module Sync
       #
       # `Store::Redis#append` already pipelines every stream in a single call, so appending
       # per-entry meant a transaction touching N records paid N sequential round trips — and
-      # `Project#signal_detached_cards` buffers one entry per card, so destroying a project with
-      # ten thousand cards paid ten thousand of them, synchronously, after the commit. That is the
-      # exact cost Sync::Streams argues against for renames.
+      # Projects::Destroy buffers one entry per card, so deleting a project with ten thousand cards
+      # paid ten thousand of them, synchronously, after the commit. That is the exact cost
+      # Sync::Streams argues against for renames.
       #
       # Entries sharing a stream collapse rather than queue. Ten thousand cards in one
       # organisation all signal `cards:org:X`, and a client refetches everything the moment that

@@ -172,17 +172,21 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     assert_not Project.exists?(name: 'Mag')
   end
 
-  # Destroying a project detaches its cards with a bare UPDATE, which locks them. Every lock comes
-  # first, in the one order — its workflows shared, the project itself FOR UPDATE (it is about to
-  # be deleted), every status of its workflows, then its cards in id order — so a removal or an
-  # archive holding the project or a status never waits on a card the destroy already holds.
-  test 'destroying a project takes every lock in the one order before detaching its cards' do
+  # Deleting a project (Projects::Destroy) takes every lock above its cards first, in the one order
+  # — its workflows shared, the project itself FOR UPDATE (it is about to be deleted), every status
+  # of its workflows — then walks its cards in id order, detaching each only once it holds it. So a
+  # removal or an archive holding the project or a status never waits on a card the delete holds.
+  test 'deleting a project takes every lock in the one order, and each card before detaching it' do
     cards = [card(status_named(@delivery, 'Backlog')), card(status_named(@triage, 'Fixing'))]
     statements = []
-    collect = ->(*, payload) { statements << payload[:sql] }
+    collect = lambda do |*, payload|
+      binds = payload[:type_casted_binds]
+      binds = binds.call if binds.respond_to?(:call)
+      statements << [payload[:sql], Array(binds)]
+    end
 
     locks = ActiveSupport::Notifications.subscribed(collect, 'sql.active_record') do
-      locks_taken { @platform.destroy! }
+      locks_taken { assert_predicate Projects::Destroy.call(project: @platform, actor: @admin), :ok? }
     end
 
     assert_equal([ids(@delivery, @triage), [@platform.id],
@@ -190,9 +194,15 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
                  %w[workflows projects statuses cards].map { |table| firsts(locks, table) })
     assert_equal %w[workflows projects statuses cards], locks.map(&:first).uniq
     assert_includes locks, ['projects', @platform.id, 'FOR UPDATE']
-    detached = statements.index { it.start_with?('UPDATE "cards"') }
-    assert_operator statements.rindex { it.match?(/ FOR (NO KEY UPDATE|UPDATE|SHARE)\z/) },
-                    :<, detached
+    cards.each do |card|
+      locked = statements.index do |sql, binds|
+        sql.match?(/FROM "cards".* FOR UPDATE\z/) && binds.first == card.id
+      end
+      detached = statements.index do |sql, binds|
+        sql.start_with?('UPDATE "cards"') && binds.include?(card.id)
+      end
+      assert_operator locked, :<, detached
+    end
   end
 
   # Adding a workflow shares it before the project, so an archive of it either finishes first —

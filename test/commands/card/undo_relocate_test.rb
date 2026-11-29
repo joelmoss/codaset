@@ -111,7 +111,7 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
   # the undo would otherwise pull the now-unfiled card back into the project it left.
   test 'a card whose project was deleted since is not pulled back' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
-    @elsewhere.destroy!
+    assert_predicate Projects::Destroy.call(project: @elsewhere, actor: users(:one)), :ok?
 
     assert_equal :undo_stale, undo(fields).reason
     assert_nil @card.reload.project

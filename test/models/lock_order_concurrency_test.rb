@@ -85,16 +85,16 @@ class LockOrderConcurrencyTest < ActiveSupport::TestCase
     assert_predicate @delivery.reload.archived_at, :present?
   end
 
-  # The traced deadlock: a destroy detaching the project's cards, then waiting on the project a
+  # The traced deadlock: a delete detaching the project's cards, then waiting on the project a
   # removal holds, while the removal waits on those cards. Locking the project before touching its
-  # cards, the destroy waits for the removal to finish, then detaches the cards where it left them.
-  test 'destroying a project waits for a workflow removal from it, rather than deadlocking' do
+  # cards, the delete waits for the removal to finish, then detaches the cards where it left them.
+  test 'deleting a project waits for a workflow removal from it, rather than deadlocking' do
     moving = card(status_named(@delivery, 'Building'))
 
     ApplicationRecord.transaction do
       # Projects::RemoveWorkflow's locks, as it holds them before it moves the project's cards.
       LockOrder.lock!(shared: [@triage, @delivery], projects: [@platform])
-      start_worker { Project.find(@platform.id).destroy! }
+      start_worker { Projects::Destroy.call(project: Project.find(@platform.id), actor: @admin) }
       wait_for_worker_to_block
 
       result = Projects::RemoveWorkflow.call(project: @platform, actor: @admin,
@@ -103,7 +103,7 @@ class LockOrderConcurrencyTest < ActiveSupport::TestCase
       assert_predicate result, :ok?
     end
 
-    assert_predicate worker_result, :destroyed?
+    assert_predicate worker_result, :ok?
     assert_not Project.exists?(@platform.id)
     @platform = nil
     assert_equal [nil, status_named(@triage, 'Fixing')], [moving.reload.project, moving.status]

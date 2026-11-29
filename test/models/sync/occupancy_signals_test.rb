@@ -75,14 +75,14 @@ class Sync::OccupancySignalsTest < ActiveSupport::TestCase
     }
   end
 
-  # Deleting the project detaches its cards with a bare UPDATE, so they leave its counts and join
-  # those of cards with no project without a save of their own to note it.
+  # Deleting the project detaches its cards, so they leave its counts and join those of cards with
+  # no project.
   test 'deleting the project signals the occupancy its cards leave and the one they join' do
     left = occupancy
     joined = occupancy(project: nil)
     before = Sync::Stream.head([left, joined])
 
-    @project.destroy!
+    assert_predicate Projects::Destroy.call(project: @project, actor: nil), :ok?
 
     after = Sync::Stream.head([left, joined])
     assert_not_equal before[left], after[left], 'the project’s occupancy never moved'

@@ -21,10 +21,10 @@
 # the transitions table — so the status a card *left* has to be noted on the way out:
 # `lock_for_transition!`, the one place a card's transition is written, notes both ends, the card's
 # creation notes where it was placed, and a destroy notes where it stood before `dependent:
-# :destroy` takes its transitions away. Deleting a project detaches its cards with a bare UPDATE,
-# which no snapshot sees, so Project notes both ends for each of them (`note_detached_from`).
-# Noting too much costs a refetch on a page that did not need one; noting too little leaves a panel
-# refusing a move that is now allowed.
+# :destroy` takes its transitions away. Deleting a project detaches each card through its own save
+# (Projects::Destroy), so the snapshot sees the project change like any other. Noting too much
+# costs a refetch on a page that did not need one; noting too little leaves a panel refusing a move
+# that is now allowed.
 module Card::OccupancySignals
   extend ActiveSupport::Concern
 
@@ -40,17 +40,6 @@ module Card::OccupancySignals
 
   def sync_streams(snapshot)
     super | occupancy_streams(snapshot)
-  end
-
-  # This card is about to be taken out of `project_id` without a save of its own (Project's
-  # `dependent: :nullify`): an open one leaves that project's count at its status and joins the
-  # count of cards with none. Called before the card is buffered, which is when streams are read.
-  def note_detached_from(project_id)
-    return if closed?
-
-    state = current_state
-    note_positions(project_id, state)
-    note_positions(nil, state)
   end
 
   private
