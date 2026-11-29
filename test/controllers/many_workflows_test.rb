@@ -181,6 +181,16 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
                   text: editorial.name
   end
 
+  # A rename signals the open Overview, and the refetch is all it gets: a heading left outside the
+  # fragment would go on naming the project by its old name until a full reload.
+  test "the Overview's refetch names the project by its new name in its heading" do
+    @platform.update!(name: 'Renamed platform')
+
+    get overview_organisation_project_path(@org, @platform, sync_fragment: 1)
+
+    assert_select 'sync-stream h1', text: 'Renamed platform — Overview'
+  end
+
   # --- New card ---------------------------------------------------------------------------------
 
   test 'a new card form offers the workflows of each project' do

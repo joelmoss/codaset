@@ -11,15 +11,7 @@ module Views
     def view_template
       return render_synced if controller.sync_fragment?
 
-      main(class: :@page) do
-        header(class: :@header) do
-          h1 { "#{@project.name} — Overview" }
-          a(href: view_context.edit_organisation_project_path(@organisation, @project)) do
-            'Workflows'
-          end
-        end
-        render_synced
-      end
+      main(class: :@page) { render_synced }
     end
 
     private
@@ -29,9 +21,21 @@ module Views
           subscription: { channel: 'Sync::BoardChannel' },
           heads: controller.sync_heads
         ) do
+          render_header
           render_switcher
           div(id: "overview-#{@project.id}", class: :@columns) do
             @overview.each { |category, cards| render_column(category, cards) }
+          end
+        end
+      end
+
+      # Inside the synced region, because it names the project: a rename signals the open Overview,
+      # and a heading left outside the refetched fragment would keep the old name until a reload.
+      def render_header
+        header(class: :@header) do
+          h1 { "#{@project.name} — Overview" }
+          a(href: view_context.edit_organisation_project_path(@organisation, @project)) do
+            'Workflows'
           end
         end
       end
