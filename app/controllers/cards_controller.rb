@@ -72,20 +72,20 @@ class CardsController < ApplicationController
     result = Card::Relocate.call(card: @resource, actor: Current.user,
                                  project: params[:project_id].to_s,
                                  status: params[:status_id].to_s)
-    if result.ok?
+    refused_to = relocation_card_path(@resource, project_id: params[:project_id].presence)
+
+    respond_to_command(result, refused_to:) do
       @resource.reload
-      message = [t('flash.cards.relocated', status: @resource.status_label),
-                 *result.warning_messages].join(' ')
-      token = Card::UndoToken.new(action: 'relocate', **from,
-                                  moved_project_id: @resource.project_id,
-                                  transition_id: @resource.current_transition.id,
-                                  reopen: !was_closed && @resource.closed?)
-      flash[:undo] = undo_flash(token, message)
-      redirect_to card_path(@resource), status: :see_other
-    else
-      flash[:alert] = result.message
-      redirect_to relocation_card_path(@resource, project_id: params[:project_id].presence),
-                  status: :see_other
+      closed_on_arrival = !was_closed && @resource.closed?
+      message = if closed_on_arrival
+                  t('flash.cards.relocated_and_closed', status: @resource.status_label,
+                                                        outcome: @resource.outcome.name)
+                else
+                  t('flash.cards.relocated', status: @resource.status_label)
+                end
+      [message, Card::UndoToken.new(action: 'relocate', **from, reopen: closed_on_arrival,
+                                    moved_project_id: @resource.project_id,
+                                    transition_id: @resource.current_transition.id)]
     end
   end
 
@@ -166,12 +166,13 @@ class CardsController < ApplicationController
     # message and what Card::Undo needs to take it back, or nothing when there is nothing to say.
     #
     # A form gets the card page again, with an alert saying why not, or with what happened (and
-    # any warning, such as a card limit passed) — shown with an Undo when the block named one.
+    # any warning, such as a card limit passed) — shown with an Undo when the block named one. A
+    # refusal goes to `refused_to` instead when the form lives elsewhere, as relocation's does.
     #
     # The board's sync write gets a 422 whose body is the reason, which it shows as it puts the
     # card back; else the undo bar itself, rendered bare for it to show outside its <sync-stream>
     # (there is no page to carry a flash), or 204 when there is nothing to undo.
-    def respond_to_command(result)
+    def respond_to_command(result, refused_to: card_path(@resource))
       if sync_write?
         return render plain: result.message, status: :unprocessable_content if result.refused?
 
@@ -189,10 +190,11 @@ class CardsController < ApplicationController
         else
           flash[:notice] = message
         end
+        redirect_to card_path(@resource), status: :see_other
       else
         flash[:alert] = result.message
+        redirect_to refused_to, status: :see_other
       end
-      redirect_to card_path(@resource), status: :see_other
     end
 
     def render_undo_bar(token, message:)

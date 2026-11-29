@@ -197,14 +197,18 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal 'Fixing', fixing.status.name
   end
 
-  test 'the undo of a relocation that closed the card reopens it and puts it back' do
+  test 'a relocation that closed the card says so, and its undo reopens it and puts it back' do
     doing = statuses(:acme_build_doing)
-    doing.update!(closes_with_outcome: doing.workflow.outcomes.active.first)
+    outcome = doing.workflow.outcomes.active.first
+    doing.update!(closes_with_outcome: outcome)
     fixing = card('Fixing it', status_named(@triage, 'Fixing'))
     elsewhere = Project.create!(name: 'Elsewhere', organisation: @org)
     patch relocate_card_path(fixing), params: { project_id: elsewhere.id, status_id: doing.id }
     follow_redirect!
     assert_predicate fixing.reload, :closed?
+    assert_select 'main > card-undo p',
+                  text: I18n.t('flash.cards.relocated_and_closed', status: 'Build · Doing',
+                                                                   outcome: outcome.name)
 
     patch undo_card_path(fixing), params: { undo: rendered_undo_fields }
 

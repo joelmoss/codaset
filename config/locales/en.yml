@@ -93,6 +93,7 @@ en:
       moved_and_closed: "Moved to %{status}, which closed it as %{outcome}."
       undone: "Undone."
       relocated: "Moved. It's in %{status}."
+      relocated_and_closed: "Moved. It's in %{status}, which closed it as %{outcome}."
     workflows:
       archived: "%{workflow} archived."
       linked: "%{workflow} linked into %{organisation}."
