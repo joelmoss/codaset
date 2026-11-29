@@ -50,7 +50,7 @@ class CardPanelTest < ApplicationSystemTestCase
     # Advance from Open skips both Waiting statuses.
     panel.click_on 'Advance to Resolved'
     assert_selector 'header', text: 'resolved'
-    assert_text 'This card has finished the workflow.'
+    assert_text I18n.t('cards.panel.finished')
     assert_equal 'Resolved', ticket.reload.status.name
   end
 
@@ -60,7 +60,7 @@ class CardPanelTest < ApplicationSystemTestCase
 
     panel.click_on 'Advance to Plan · Done'
     assert_selector 'header', text: 'plan · done'
-    assert_no_text 'This card has finished the workflow.'
+    assert_no_text I18n.t('cards.panel.finished')
 
     panel.click_on 'Advance to Build · To do'
     assert_selector 'header', text: 'build · to do'
