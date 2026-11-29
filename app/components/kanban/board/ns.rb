@@ -41,8 +41,6 @@
 # replacing it. Ids are additive — `ns.js` selects on the `data-*` attributes.
 module Components
   class Kanban::Board < Application
-    include Phlex::Rails::Helpers::Routes
-
     register_element :kanban_board
     register_element :kanban_column
 
@@ -133,7 +131,9 @@ module Components
                    aria: { label: "Type: #{card.type}" }, title: card.type)
             end
             h4(class: :@card_title) do
-              a(href: card_path(card), class: :@card_link, draggable: 'false') { card.title }
+              a(href: view_context.card_path(card), class: :@card_link, draggable: 'false') do
+                card.title
+              end
             end
           end
           p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide

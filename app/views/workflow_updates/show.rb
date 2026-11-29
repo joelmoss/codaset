@@ -12,7 +12,7 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: workflow_path(@workflow), class: :@back) { "← #{@workflow.name}" }
+        a(href: view_context.workflow_path(@workflow), class: :@back) { "← #{@workflow.name}" }
         h1 { "Update to version #{@source.version}" }
         p(class: :@lede) do
           plain "#{@source.name}, from #{@source.organisation.name}, has changed since version " \
@@ -61,7 +61,7 @@ module Views
       end
 
       def command_form(command, data: {}, **hidden, &)
-        form(action: workflow_edits_path(@workflow), method: 'post', data:) do
+        form(action: view_context.workflow_edits_path(@workflow), method: 'post', data:) do
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'command', value: command)

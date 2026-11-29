@@ -21,7 +21,7 @@ module Views
       main(data: { board_page: true }) do
         header(class: :@header) do
           h1 { title }
-          a(href: workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
+          a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
         end
 
         render_project_filter if !@organisation_wide
@@ -49,7 +49,9 @@ module Views
         nav(class: :@projects, aria: { label: 'Project' }) do
           @projects.each do |project|
             current = project.id == @project.id ? 'page' : nil
-            a(href: cards_path(project_id: project.id), aria: { current: }) { project.name }
+            a(href: view_context.cards_path(project_id: project.id), aria: { current: }) do
+              project.name
+            end
           end
         end
       end
@@ -67,7 +69,7 @@ module Views
           @workflows.each do |workflow|
             li do
               current = workflow.id == @workflow.id ? 'page' : nil
-              a(href: cards_path(project_id: @project.id, workflow_id: workflow.id),
+              a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
                 class: :@tab, aria: { current: }) do
                 plain workflow.name
                 if workflow.id == @project.default_workflow_id
@@ -79,11 +81,12 @@ module Views
             end
           end
           li do
-            a(href: overview_organisation_project_path(@project.organisation_id, @project),
-              class: :@tab) { 'Overview' }
+            href = view_context.overview_organisation_project_path(@project.organisation_id,
+                                                                   @project)
+            a(href:, class: :@tab) { 'Overview' }
           end
         end
-        a(href: cards_path(workflow_id: @workflow.id, across: 'organisation'),
+        a(href: view_context.cards_path(workflow_id: @workflow.id, across: 'organisation'),
           class: :@across) { "#{@workflow.name} in every project →" }
       end
 
@@ -92,7 +95,7 @@ module Views
         ul(class: :@tabs) do
           @board_projects.each do |project|
             li do
-              a(href: cards_path(project_id: project.id, workflow_id: @workflow.id),
+              a(href: view_context.cards_path(project_id: project.id, workflow_id: @workflow.id),
                 class: :@tab) { project.name }
             end
           end

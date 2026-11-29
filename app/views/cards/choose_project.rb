@@ -23,7 +23,8 @@ module Views
           end
 
           p do
-            a(href: new_organisation_project_path(Current.user.personal_organisation)) do
+            organisation = Current.user.personal_organisation
+            a(href: view_context.new_organisation_project_path(organisation)) do
               'Create your first project'
             end
           end
@@ -34,7 +35,7 @@ module Views
 
         ul do
           @projects.each do |project|
-            li { a(href: cards_path(project_id: project.id)) { project.name } }
+            li { a(href: view_context.cards_path(project_id: project.id)) { project.name } }
           end
         end
       end

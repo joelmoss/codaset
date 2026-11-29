@@ -14,13 +14,15 @@ module Views
       main(class: :@page) do
         header(class: :@header) do
           h1 { "#{@project.name} — Overview" }
-          a(href: edit_organisation_project_path(@organisation, @project)) { 'Workflows' }
+          a(href: view_context.edit_organisation_project_path(@organisation, @project)) do
+            'Workflows'
+          end
         end
         nav(class: :@switcher, aria: { label: 'Board' }) do
           ul(class: :@tabs) do
             @workflows.each do |workflow|
               li do
-                a(href: cards_path(project_id: @project.id, workflow_id: workflow.id),
+                a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
                   class: :@tab) { workflow.name }
               end
             end
@@ -66,7 +68,7 @@ module Views
 
       def render_card(card)
         article(id: "overview-card-#{card.id}", class: :@card) do
-          a(href: card_path(card), class: :@card_title) { card.title }
+          a(href: view_context.card_path(card), class: :@card_title) { card.title }
           div(class: :@card_meta) do
             span(class: :@badge, data: { colour: card.status_colour }) { card.status_label }
             span(class: :@workflow) { @workflow_names[card.current_state] } if @workflows.many?

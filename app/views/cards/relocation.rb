@@ -13,7 +13,7 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: card_path(@card), class: :@back) { "← #{@card.title}" }
+        a(href: view_context.card_path(@card), class: :@back) { "← #{@card.title}" }
         h1 { 'Move to another project or workflow' }
         p(class: :@lede) do
           plain 'Now in '
@@ -34,7 +34,7 @@ module Views
 
       # The project and workflow pickers. A GET to this page: picking either redraws the statuses.
       def render_choice
-        form(action: relocation_card_path(@card), method: 'get', class: :@choice,
+        form(action: view_context.relocation_card_path(@card), method: 'get', class: :@choice,
              data: { relocation_choice: true }) do
           label(for: 'relocation-project') { 'Project' }
           select(id: 'relocation-project', name: 'project_id') do
@@ -58,7 +58,7 @@ module Views
       # Where it lands, and the move. The status select is preselected; the line above it says
       # what will change before the person commits.
       def render_preview
-        form(action: relocate_card_path(@card), method: 'post', class: :@preview) do
+        form(action: view_context.relocate_card_path(@card), method: 'post', class: :@preview) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
@@ -82,7 +82,10 @@ module Views
 
           div(class: :@actions) do
             button(type: 'submit') { 'Move card' }
-            a(href: card_path(@card), data: { variant_button: true, variant: 'quiet' }) { 'Cancel' }
+            a(href: view_context.card_path(@card),
+              data: { variant_button: true, variant: 'quiet' }) do
+              'Cancel'
+            end
           end
         end
       end

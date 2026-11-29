@@ -8,7 +8,6 @@ module Components
   # point back at the current page, preserving its org/project context via the controller
   # variables, so the same component drives all three pages unchanged.
   class Card::Tabs < Application
-    include Phlex::Rails::Helpers::Routes
     include Phlexible::Rails::ControllerVariables
 
     controller_variable organisation: { allow_undefined: true },
@@ -54,11 +53,11 @@ module Components
       # swapping the tab query param. The home dashboard has neither, so it falls through to root.
       def tab_path(tab)
         if @project
-          organisation_project_path(@organisation, @project, tab:)
+          view_context.organisation_project_path(@organisation, @project, tab:)
         elsif @organisation
-          organisation_path(@organisation, tab:)
+          view_context.organisation_path(@organisation, tab:)
         else
-          root_path(tab:)
+          view_context.root_path(tab:)
         end
       end
 

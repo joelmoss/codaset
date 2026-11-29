@@ -18,7 +18,7 @@ module Views
 
       main(class: :@page) do
         nav(class: :@crumbs, aria: { label: 'Breadcrumb' }) do
-          a(href: workflows_path) { 'Workflows' }
+          a(href: view_context.workflows_path) { 'Workflows' }
         end
         workflow_editor(class: :@editor_root) do
           p(class: :@notice, role: 'status', aria: { live: 'polite' }, data: { notice: true },

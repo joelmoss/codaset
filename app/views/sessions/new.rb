@@ -9,7 +9,7 @@ module Views
       h1 { 'Sign in' }
       p { "We'll email you a sign-in code, even if you've not yet signed up!" }
 
-      form_with url: one_time_passcodes_path do |form|
+      form_with url: view_context.one_time_passcodes_path do |form|
         whitespace
         form.email_field :email_address,
                          required: true,

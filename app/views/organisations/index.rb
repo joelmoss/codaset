@@ -12,13 +12,13 @@ module Views
           ul do
             @organisations.each do |organisation|
               li do
-                a(href: organisation_path(organisation)) { organisation.name }
+                a(href: view_context.organisation_path(organisation)) { organisation.name }
               end
             end
           end
         end
 
-        a(href: new_organisation_path) { 'Create organisation' }
+        a(href: view_context.new_organisation_path) { 'Create organisation' }
       end
     end
   end

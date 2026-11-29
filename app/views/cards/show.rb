@@ -2,8 +2,6 @@
 
 module Views
   class Cards::Show < Application
-    include Phlex::Rails::Helpers::TimeAgoInWords
-
     controller_variable resource: :card
 
     def view_template
@@ -46,8 +44,9 @@ module Views
 
       def render_toolbar
         nav(class: :@toolbar) do
-          a(href: root_path, class: :@back_link) { '← Your cards' }
-          a(href: edit_card_path(@card), data: { variant_button: true, variant: 'quiet' }) do
+          a(href: view_context.root_path, class: :@back_link) { '← Your cards' }
+          a(href: view_context.edit_card_path(@card),
+            data: { variant_button: true, variant: 'quiet' }) do
             'Edit card'
           end
         end
@@ -62,7 +61,7 @@ module Views
         outcome = @card.workflow.outcomes.active.in_order.find_by(success: true)
         return if outcome.nil?
 
-        form(action: close_card_path(@card), method: 'post', class: :@finish_prompt) do
+        form(action: view_context.close_card_path(@card), method: 'post', class: :@finish_prompt) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
@@ -111,7 +110,7 @@ module Views
             # An empty state names the next step rather than only the absence.
             p(class: %i[@description @description_empty]) do
               plain 'No description yet. '
-              a(href: edit_card_path(@card)) { 'Add one' }
+              a(href: view_context.edit_card_path(@card)) { 'Add one' }
             end
           end
         end
@@ -222,7 +221,7 @@ module Views
               class: :@timeline_time,
               datetime: entry.created_at.iso8601,
               title: entry.created_at.to_fs(:long)
-            ) { "#{time_ago_in_words(entry.created_at)} ago" }
+            ) { "#{view_context.time_ago_in_words(entry.created_at)} ago" }
           end
         end
       end
@@ -268,12 +267,12 @@ module Views
       def timestamp(time)
         return nil if time.nil?
 
-        "#{time_ago_in_words(time)} ago"
+        "#{view_context.time_ago_in_words(time)} ago"
       end
 
       def time_in_state_label
         entered = @card.current_transition&.created_at || @card.created_at
-        "#{time_ago_in_words(entered)} ago"
+        "#{view_context.time_ago_in_words(entered)} ago"
       end
 
       def transitions_newest_first

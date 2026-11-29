@@ -16,7 +16,7 @@ module Views
         end
       end
 
-      form_with url: session_path do |form|
+      form_with url: view_context.session_path do |form|
         form.text_field :code,
                         required: true,
                         autofocus: true,
@@ -34,13 +34,13 @@ module Views
       if one_time_passcode
         br
 
-        button_to 'Resend code', one_time_passcodes_path,
+        button_to 'Resend code', view_context.one_time_passcodes_path,
                   params: { email_address: one_time_passcode.email_address },
                   form: { data: { as: 'link' } }
         plain ' or '
-        a(href: :new_session) { 'use a different email' }
+        a(href: view_context.new_session_url) { 'use a different email' }
       else
-        a(href: :new_session) { 'Use a different email' }
+        a(href: view_context.new_session_url) { 'Use a different email' }
       end
 
       render_dev_otp_reveal

@@ -11,7 +11,7 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: workflows_path, class: :@back) { '← Workflows' }
+        a(href: view_context.workflows_path, class: :@back) { '← Workflows' }
         h1 { 'Add a workflow' }
         p(class: :@lede) do
           <<~_.squish
@@ -22,7 +22,7 @@ module Views
         end
         render_organisation_picker if @organisations.size > 1
 
-        form(action: linked_copies_path, method: 'post', class: :@form) do
+        form(action: view_context.linked_copies_path, method: 'post', class: :@form) do
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'organisation_id', value: @organisation.id)
@@ -46,7 +46,7 @@ module Views
       end
 
       def render_organisation_picker
-        form(action: new_linked_copy_path, method: 'get', class: :@picker,
+        form(action: view_context.new_linked_copy_path, method: 'get', class: :@picker,
              data: { autosubmit_choice: true }) do
           label(for: 'organisation') { 'Add it to' }
           select(id: 'organisation', name: 'organisation_id') do

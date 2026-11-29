@@ -79,25 +79,26 @@ module Views
 
       def render_used(workflow, last:, manageable:)
         li(class: :@workflow_row) do
-          a(href: cards_path(project_id: @project.id, workflow_id: workflow.id),
+          a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
             class: :@workflow_name) { workflow.name }
           if workflow.id == @project.default_workflow_id
             span(class: :@default_tag) { 'Default' }
           elsif manageable
-            command_button(default_organisation_project_workflow_path(@organisation, @project,
-                                                                      workflow),
-                           'Make default')
+            path = view_context.default_organisation_project_workflow_path(@organisation, @project,
+                                                                           workflow)
+            command_button(path, 'Make default')
           end
           if manageable
-            a(href: removal_organisation_project_workflow_path(@organisation, @project, workflow),
-              class: :@remove) { last ? 'Switch to another…' : 'Stop using…' }
+            href = view_context.removal_organisation_project_workflow_path(@organisation, @project,
+                                                                           workflow)
+            a(href:, class: :@remove) { last ? 'Switch to another…' : 'Stop using…' }
           end
         end
       end
 
       def render_add(others)
-        form(action: organisation_project_workflows_path(@organisation, @project), method: 'post',
-             class: :@add) do
+        form(action: view_context.organisation_project_workflows_path(@organisation, @project),
+             method: 'post', class: :@add) do
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           label(for: 'add-workflow') { 'Also use' }

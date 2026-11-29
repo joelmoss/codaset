@@ -17,7 +17,8 @@ module Views
         header(class: :@header) do
           h1 { 'Workflows' }
           div(class: :@actions) do
-            a(href: new_linked_copy_path, data: { variant_button: true, variant: 'quiet' }) do
+            a(href: view_context.new_linked_copy_path,
+              data: { variant_button: true, variant: 'quiet' }) do
               'Browse the gallery'
             end
             render_new_workflow
@@ -35,7 +36,7 @@ module Views
       def render_new_workflow
         return if @creatable.empty?
 
-        form(action: workflows_path, method: 'post', class: :@new) do
+        form(action: view_context.workflows_path, method: 'post', class: :@new) do
           authenticity_token
           if @creatable.one?
             input(type: 'hidden', name: 'organisation_id', value: @creatable.first.id)
@@ -61,23 +62,27 @@ module Views
 
       def render_workflow(workflow)
         li do
-          a(href: workflow_path(workflow)) { workflow.name }
+          a(href: view_context.workflow_path(workflow)) { workflow.name }
           span(class: :@owner) do
             plain workflow.organisation.name
             tags(workflow).each { |tag| span(class: :@tag) { tag } }
           end
           if workflow.update_offered?
-            a(href: workflow_update_path(workflow), class: :@update) { 'Update available' }
+            a(href: view_context.workflow_update_path(workflow), class: :@update) do
+              'Update available'
+            end
           end
-          a(href: cards_path(workflow_id: workflow.id, across: 'organisation'),
+          a(href: view_context.cards_path(workflow_id: workflow.id, across: 'organisation'),
             class: :@action) { 'Board' }
           if @managed.include?(workflow.organisation_id)
-            form(action: workflow_duplicate_path(workflow), method: 'post', class: :@action,
-                 data: { as: 'link' }) do
+            form(action: view_context.workflow_duplicate_path(workflow), method: 'post',
+                 class: :@action, data: { as: 'link' }) do
               authenticity_token
               button(type: 'submit') { 'Duplicate' }
             end
-            a(href: new_workflow_archive_path(workflow), class: :@action) { 'Archive…' }
+            a(href: view_context.new_workflow_archive_path(workflow), class: :@action) do
+              'Archive…'
+            end
           end
         end
       end

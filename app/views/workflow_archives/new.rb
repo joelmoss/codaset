@@ -12,7 +12,7 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: workflow_path(@workflow), class: :@back) { "← #{@workflow.name}" }
+        a(href: view_context.workflow_path(@workflow), class: :@back) { "← #{@workflow.name}" }
         h1 { "Archive #{@workflow.name}?" }
 
         if @replacement.nil?
@@ -37,8 +37,8 @@ module Views
       end
 
       def render_picker
-        form(action: new_workflow_archive_path(@workflow), method: 'get', class: :@picker,
-             data: { autosubmit_choice: true }) do
+        form(action: view_context.new_workflow_archive_path(@workflow), method: 'get',
+             class: :@picker, data: { autosubmit_choice: true }) do
           label(for: 'replacement') { 'Move its cards to' }
           select(id: 'replacement', name: 'replacement_id') do
             @replacements.each do |workflow|
@@ -50,7 +50,8 @@ module Views
       end
 
       def render_confirm
-        form(action: workflow_archive_path(@workflow), method: 'post', class: :@confirm) do
+        form(action: view_context.workflow_archive_path(@workflow), method: 'post',
+             class: :@confirm) do
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'replacement_id', value: @replacement.id)

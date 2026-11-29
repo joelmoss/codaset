@@ -11,7 +11,9 @@ module Views
           ul do
             @organisation.projects.order(:created_at).each do |project|
               li do
-                a(href: organisation_project_path(@organisation, project)) { project.name }
+                a(href: view_context.organisation_project_path(@organisation, project)) do
+                  project.name
+                end
               end
             end
           end

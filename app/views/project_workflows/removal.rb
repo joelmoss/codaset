@@ -10,7 +10,8 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: edit_organisation_project_path(@organisation, @project), class: :@back) do
+        a(href: view_context.edit_organisation_project_path(@organisation, @project),
+          class: :@back) do
           "← #{@project.name}"
         end
         h1 { "Stop using #{@workflow.name} in #{@project.name}?" }
@@ -30,8 +31,9 @@ module Views
     private
 
       def render_replacement_picker
-        form(action: removal_organisation_project_workflow_path(@organisation, @project,
-                                                                @workflow),
+        action = view_context.removal_organisation_project_workflow_path(@organisation, @project,
+                                                                         @workflow)
+        form(action:,
              method: 'get', class: :@picker, data: { autosubmit_choice: true }) do
           label(for: 'replacement') { 'Move its cards to' }
           select(id: 'replacement', name: 'replacement_id') do
@@ -46,8 +48,8 @@ module Views
       end
 
       def render_confirm
-        form(action: organisation_project_workflow_path(@organisation, @project, @workflow),
-             method: 'post', class: :@confirm) do
+        action = view_context.organisation_project_workflow_path(@organisation, @project, @workflow)
+        form(action:, method: 'post', class: :@confirm) do
           input(type: 'hidden', name: '_method', value: 'delete')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)

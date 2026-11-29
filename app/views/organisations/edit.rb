@@ -89,8 +89,8 @@ module Views
 
       def render_admin_button(membership, last:)
         hint = "member-#{membership.user_id}-hint"
-        form(action: organisation_member_path(@organisation, membership.user_id), method: 'post',
-             class: :@member_form) do
+        form(action: view_context.organisation_member_path(@organisation, membership.user_id),
+             method: 'post', class: :@member_form) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
@@ -119,7 +119,8 @@ module Views
               roles. Turn this on to let every member do that too.
             _
           end
-          form(action: organisation_workflow_setting_path(@organisation), method: 'post') do
+          form(action: view_context.organisation_workflow_setting_path(@organisation),
+               method: 'post') do
             input(type: 'hidden', name: '_method', value: 'patch')
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)

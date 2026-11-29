@@ -2,8 +2,6 @@
 
 module Components
   class Card::List < Application
-    include Phlex::Rails::Helpers::Routes
-    include Phlex::Rails::Helpers::TimeAgoInWords
     include Phlexible::Rails::ControllerVariables
 
     controller_variable organisation: { allow_undefined: true },
@@ -45,7 +43,7 @@ module Components
       def render_row(card)
         tr(class: :@row) do
           td(class: :@title_cell) do
-            a(href: card_path(card), class: :@title_link) { card.title }
+            a(href: view_context.card_path(card), class: :@title_link) { card.title }
           end
           td(class: %i[@cell @cell_center]) { render_type_icon(card) }
           td(class: :@cell) { render_state_badge(card) } if @show_state
@@ -78,13 +76,13 @@ module Components
       end
 
       def org_cell(card)
-        a(href: organisation_path(card.organisation)) { card.organisation.name }
+        a(href: view_context.organisation_path(card.organisation)) { card.organisation.name }
       end
 
       def project_cell(card)
         return if card.project.blank?
 
-        a(href: organisation_project_path(card.organisation, card.project)) do
+        a(href: view_context.organisation_project_path(card.organisation, card.project)) do
           card.project.name
         end
       end
@@ -104,7 +102,7 @@ module Components
       end
 
       def created_label(card)
-        ago = "#{time_ago_in_words(card.created_at)} ago"
+        ago = "#{view_context.time_ago_in_words(card.created_at)} ago"
         @show_creator ? "#{ago} by #{creator_label(card.creator)}" : ago
       end
 

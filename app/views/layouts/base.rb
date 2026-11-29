@@ -8,11 +8,9 @@ class Views::Layouts::Base < Phlex::HTML
   self.abstract_class = true
 
   include Phlexible::Rails::ControllerVariables
-  include Phlex::Rails::Helpers::Routes
   include Phlex::Rails::Helpers::CSPMetaTag
   include Phlex::Rails::Helpers::CSRFMetaTags
   include Phlex::Rails::Helpers::StylesheetLinkTag
-  include Phlex::Rails::Helpers::AssetURL
 
   extend Literal::Properties
 
