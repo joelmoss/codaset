@@ -6,6 +6,11 @@ Date: 2026-11-28
 
 Accepted. Supersedes ADR 0001 and ADR 0002.
 
+Amended 2026-11-29: a linked copy cannot change its sharing while linked, so it is never offered to
+anyone else and copying a linked copy no longer happens in the app. The decision below that copying
+one links to its original source is kept as written but has nothing left to apply to; copying a
+detached workflow, which may be shared, still links to the detached one.
+
 ## Context
 
 A card's position was a project-owned pipeline plus one of five fixed lanes, with triage meaning

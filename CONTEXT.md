@@ -61,11 +61,11 @@ that uses it.
 _Avoid_: kanban, view
 
 **Overview**:
-All of a project's cards in five columns, one per category, whatever workflow each card is on.
+A project's open cards in five columns, one per category, whatever workflow each card is on.
 
 **Archived**:
-Deleted from use but kept, so history can still name it. Statuses and workflows are archived,
-never destroyed.
+Deleted from use but kept, so history can still name it. Workflows and their statuses, outcomes
+and roles are archived, never destroyed.
 
 **Final status**:
 A Done status that means the card has finished the workflow. A workflow can have Done statuses that
@@ -123,7 +123,7 @@ one.
 ## Triage
 
 An ordinary status in the Triage category, where a card waits to be looked at. Triage is a category
-rather than the absence of a status, so the Triage tab lists every card in any Triage status,
+rather than the absence of a status, so the Triage tab lists every open card in any Triage status,
 whatever workflow it is on.
 
 ## Board position

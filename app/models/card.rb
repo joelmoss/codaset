@@ -326,7 +326,6 @@ class Card < ApplicationRecord
     # exists and its history starts where it did. A state given at creation was already checked
     # against the workflow by Stateful's validation, so it is taken here rather than left for
     # Stateful's after_save to apply as a second move.
-    #
     def enter_workflow
       to_state = @pending_state || initial_state
       @pending_state = nil

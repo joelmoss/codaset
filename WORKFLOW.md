@@ -70,8 +70,8 @@ workflow, and a status with no live roles admits anybody.
 From the card page a person can also:
 
 * **Advance** to the next status in board order that is not Triage or Waiting and that the card
-  may move to. When the card may move to none of them, Advance is shown refused, with the nearest
-  one's reason.
+  may move to. When the card may move to none of them, Advance is still shown, disabled, with the
+  nearest one's reason beside it, rather than hidden, so the person learns what stands in the way.
 * **Pause** an In progress card into a Waiting status, one button for each, and **Resume** it back
   to the In progress status it was paused from. Resume stands in for Advance while there is one.
 * **Move to** any live status.
@@ -103,8 +103,9 @@ with a switcher. Closed cards are not on a board. The across-organisation board 
 but no limits.
 
 The **Overview** shows a project's open cards in five columns, one for each category, whatever
-workflow each is on. The **Triage** tab on the dashboard, organisation and project pages lists open
-and closed cards alike whose status is in the Triage category, whatever workflow they are on.
+workflow each is on. The **Triage** tab on the dashboard, organisation and project pages lists the
+open cards whose status is in the Triage category, whatever workflow they are on. Like a board, it
+leaves closed cards out.
 
 ## Closing
 
