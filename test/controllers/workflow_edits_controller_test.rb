@@ -30,7 +30,7 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
          headers: { 'Accept' => 'application/json' }
 
     assert_response :unprocessable_content
-    assert_equal 'Choose where its cards go.', response.parsed_body['message']
+    assert_equal I18n.t('commands.refused.destination_needed'), response.parsed_body['message']
   end
 
   test "a member who doesn't manage the organisation's workflows is refused" do
@@ -64,8 +64,8 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
          headers: { 'Accept' => 'application/json' }
 
     assert_response :success
-    assert_equal ['Doing holds 1 card, which now counts as its new category.'],
-                 response.parsed_body['warnings']
+    warning = I18n.t('commands.warnings.category_changed_with_cards', count: 1, status: 'Doing')
+    assert_equal [warning], response.parsed_body['warnings']
   end
 
   test 'typed parameters are coerced from the form' do

@@ -104,8 +104,7 @@ class Workflows::EditsTest < ActiveSupport::TestCase
 
     result = run_command(Workflows::ChangeStatusCategory, status_id: status.id, category: 'waiting')
 
-    assert_equal ['Doing holds 2 cards, which now count as its new category.'],
-                 result.warning_messages
+    assert_equal [[:category_changed_with_cards, { count: 2, status: 'Doing' }]], result.warnings
     assert_predicate status.reload, :waiting?
     assert_equal status, card.reload.status
   end

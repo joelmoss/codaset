@@ -76,7 +76,7 @@ class Workflows::StatusRulesTest < ActiveSupport::TestCase
   test 'removing a role a status admits from warns that the status now admits anybody' do
     result = run_command(Workflows::RemoveRole, role_id: roles(:editorial_legal).id)
 
-    assert_equal ['Scheduled now lets anybody move cards in.'], result.warning_messages
+    assert_equal [[:status_admits_anybody, { status: 'Scheduled' }]], result.warnings
   end
 
   test 'a role from another workflow, or a removed one, is missing' do
