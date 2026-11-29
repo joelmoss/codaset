@@ -5,6 +5,7 @@ class Card < ApplicationRecord
 
   include ModelConcerns::Stateful
   include ModelConcerns::Syncable
+  include Card::OccupancySignals
 
   strip_attributes collapse_spaces: true
 
@@ -312,6 +313,8 @@ class Card < ApplicationRecord
         LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
       end
       advance_history!
+      # Read under the lock, so it is the status this write leaves (Card::OccupancySignals).
+      note_positions(project_id, current_state, to_state)
     end
 
     def starting_workflow_is_available
@@ -377,6 +380,7 @@ class Card < ApplicationRecord
       @pending_state = nil
       LockOrder.scope { place!(Status.find_by(id: to_state)) }
       record_initial_transition!(to_state, metadata: transition_metadata)
+      note_positions(project_id, to_state)
     end
 
     # A card limit is judged on a move (WORKFLOW.md), and a new card is not one, so it never

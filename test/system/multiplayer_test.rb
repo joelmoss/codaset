@@ -116,6 +116,30 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector '#sync-status-gone', visible: true
   end
 
+  # The panel refuses a move into a full column whose limit blocks. Another card leaving it frees
+  # the slot, and the page hears that on the column's occupancy stream — not its own card's, which
+  # did not change, and not the board stream, which a card page does not listen to.
+  test 'a card page offers a move into a full column once another card leaves it' do
+    status('In progress').update!(card_limit: 1, card_limit_blocks: true)
+    watched = card('Waiting its turn', 'Backlog')
+    occupant = card('In the way', 'In progress')
+    full = "button[name='status_id'][value='#{status('In progress').id}']"
+
+    sign_in(page, alice)
+    visit card_path(watched)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_selector "#{full}[disabled]", visible: :all
+
+    sign_in(second_session, bob)
+    second_session.visit card_path(occupant)
+    second_session.find('summary', text: I18n.t('cards.panel.move_to')).click
+    second_session.click_on 'Ready'
+    second_session.assert_selector 'header', text: 'ready'
+
+    assert_selector "#{full}:not([disabled])", visible: :all
+    assert_equal 'Ready', occupant.reload.status.name
+  end
+
   test 'a tab that missed everything catches up on reconnect' do
     card('Before the drop', 'Backlog')
 

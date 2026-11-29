@@ -371,7 +371,8 @@ class CardsController < ApplicationController
 
     # The streams this page's content depends on, named without touching the database — read
     # before the rows, per ControllerConcerns::SyncFragment. The board depends on every org the
-    # viewer belongs to, their personal one included; a card detail page depends only on that card.
+    # viewer belongs to, their personal one included; a card detail page depends on that card and
+    # what its page renders around it (`show_stream_names`).
     #
     # `?project_id=` does not add `project:<id>`. Filtering changes which cards are *displayed*, not
     # which writes can change them — a card joining or leaving the filtered project still arrives on
@@ -404,11 +405,17 @@ class CardsController < ApplicationController
     end
 
     # The card, plus its organisation and project — the page renders both of their names, so a
-    # rename of either makes it stale.
+    # rename of either makes it stale — and the occupancy of each status the panel may refuse for
+    # being full (Sync::Streams.for_card_page_ids).
     #
     # Named before the card is loaded, per the head-before-data rule, which is why this reads the
     # three ids on their own rather than using @resource: at this point in the filter chain there
-    # is no @resource yet. One extra `pick` per card page view, against a primary key.
+    # is no @resource yet. One extra `pick` per card page view, against a primary key, and one
+    # query for the workflow's blocking-limited statuses.
+    #
+    # A limit made blocking between that query and the head read leaves the page without that
+    # status's stream until the next refetch for any other reason, or the reconcile — the edit's
+    # own signal is already in the organisation head it read. The window is two queries wide.
     #
     # The window between reading these ids and reading the heads is harmless. A card that moves to
     # another project in that gap means we read the old project's head — but the card's own stream

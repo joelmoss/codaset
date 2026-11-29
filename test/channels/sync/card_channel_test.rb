@@ -42,6 +42,23 @@ class Sync::CardChannelTest < ActionCable::Channel::TestCase
     assert_predicate subscription, :rejected?
   end
 
+  # The panel refuses a move into a full status whose limit blocks, so the page hears that status's
+  # occupancy in its project — derived from the card, like every other stream here. A limit that
+  # only warns, and a status with none, change nothing the panel shows.
+  test 'streams the occupancy of each status in the card’s workflow whose limit blocks' do
+    project = Project.create!(name: 'Board', organisation: organisations(:acme))
+    card = Card.create!(title: 'Watching', type: :feature, creator: users(:one), project:,
+                        organisation: organisations(:acme), state: statuses(:acme_triage).id)
+    statuses(:acme_plan_todo).update!(card_limit: 1, card_limit_blocks: true)
+    statuses(:acme_plan_doing).update!(card_limit: 1)
+
+    connect_as(users(:one))
+    subscribe(card_id: card.id)
+
+    assert_has_stream Sync::Streams.for_occupancy(statuses(:acme_plan_todo).id, project.id)
+    assert_has_no_stream Sync::Streams.for_occupancy(statuses(:acme_plan_doing).id, project.id)
+  end
+
   test 'transmits the current head on subscribe' do
     Sync::Stream.append("card:#{@card.id}" => {})
     connect_as(users(:one))

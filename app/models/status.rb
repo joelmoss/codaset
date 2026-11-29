@@ -46,6 +46,10 @@ class Status < ApplicationRecord
 
   scope :active, -> { where(archived_at: nil) }
 
+  # Statuses whose card limit refuses a move past it — the only ones a card page's panel can show
+  # refused for being full, so the only ones whose occupancy is signalled (Card::OccupancySignals).
+  scope :limit_blocks, -> { where.not(card_limit: nil).where(card_limit_blocks: true) }
+
   # Left to right on the board. Status order is free (ADR 0004): the workflow sets it, and neither
   # category nor stage overrides it. A stage groups whichever of its statuses sit side by side.
   scope :in_board_order, -> { order(:position, :id) }
