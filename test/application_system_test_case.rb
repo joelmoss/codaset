@@ -44,10 +44,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     Transition.delete_all
     Card.delete_all
-    # Project-owned pipelines only. The system set (`project_id IS NULL`) is fixture data every
-    # test needs, and a project cannot be deleted while its copies still point at it.
-    Pipeline.where.not(project_id: nil).delete_all
+    ProjectWorkflow.delete_all
     Project.delete_all
+    # Workflows hang off organisations, and projects and cards point into them, so they go after
+    # both and before the organisations. A status can name the outcome it closes cards with, so
+    # statuses go before outcomes.
+    # Their rules point into statuses and memberships, so they go first of all.
+    WorkflowEvent.delete_all
+    RoleHolder.delete_all
+    StatusRole.delete_all
+    Role.delete_all
+    AllowedMove.delete_all
+    Status.delete_all
+    Outcome.delete_all
+    Stage.delete_all
+    Workflow.delete_all
     OrganisationMembership.delete_all
     Organisation.delete_all
     Session.delete_all
@@ -59,8 +70,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     # A second browser, for the other person. Capybara's own session, so it has its own cookie jar
     # and its own Action Cable connection — which is the entire point.
+    #
+    # Named, so it lives in Capybara's session pool. The pool is what `Capybara.reset_sessions!`
+    # resets after every test, and Rails runs that *before* the `teardown` above deletes the data.
+    # A bare `Capybara::Session.new` is never reset: its board stayed open into every later test,
+    # kept refetching while the teardown was halfway through, and the server error it hit was
+    # raised in whichever test happened to run next. Pooled, the browser is reused rather than
+    # launched afresh each test, and a server error it causes fails the test that caused it.
     def second_session
-      @second_session ||= Capybara::Session.new(:playwright, Capybara.app)
+      @second_session ||= Capybara.using_session(:second_browser) { |session| session }
     end
 
     # Signs a browser in without going through the mailer. The magic-link token is the app's own

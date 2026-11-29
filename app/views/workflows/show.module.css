@@ -1,0 +1,51 @@
+.page {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--space);
+}
+
+.crumbs {
+  font-size: 0.8rem;
+  margin-bottom: 0.5rem;
+
+  a {
+    color: var(--text-3);
+  }
+}
+
+.editor_root {
+  display: block;
+
+  /* Every control here is its own small form; the global form margin would space each one. */
+  form {
+    margin: 0;
+  }
+
+  label {
+    margin: 0;
+    font-weight: 400;
+  }
+}
+
+.notice {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-dropdown);
+
+  &[data-kind="error"] {
+    color: var(--danger);
+    border-color: color-mix(in oklab, var(--danger) 35%, transparent);
+  }
+
+  &[data-kind="warning"] {
+    color: color-mix(in oklab, var(--status-amber) 70%, var(--text-1));
+    border-color: color-mix(in oklab, var(--status-amber) 35%, transparent);
+  }
+}

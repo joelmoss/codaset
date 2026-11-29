@@ -11,8 +11,8 @@
 # and regenerate from scratch.
 #
 # The shape here is chosen for QA rather than for realism alone: every title is unique so a dragged
-# card can be identified afterwards, roughly a tenth of the cards are closed (with all three
-# reasons and a real `closed_by`), one column is deliberately pushed past
+# card can be identified afterwards, roughly a tenth of the cards are closed (with an outcome of
+# their workflow and a real `closed_by`), one column is deliberately pushed past
 # CardsController::PER_COLUMN_LIMIT so the board's "+N more" branch actually runs, and
 # `board_position` is numbered 1..n per column at the end so board reorders start from a real
 # order rather than an all-zeros tie.
@@ -20,14 +20,11 @@
 # Seeded RNG keeps the generated spread reproducible across runs and machines.
 rng = Random.new(20_240_527)
 
-# --- System pipelines -----------------------------------------------------------------------------
+# --- Templates ------------------------------------------------------------------------------------
 
-# The built-in workflow sequence, shared by every card with no project of its own, and the template
-# every new project copies. Mirrored in test/fixtures/pipelines.yml, because `db:test:prepare`
-# loads the schema and never runs this file.
-Pipeline::DEFAULT_NAMES.each_with_index do |name, index|
-  Pipeline.system.find_or_create_by!(name:) { it.position = index + 1 }
-end
+# Codaset's template workflows, level with their definitions in Workflow::Template, before anything
+# links to them. Every deploy runs the same sync (`bin/rails workflows:sync_templates`).
+Workflow::Template.sync!
 
 # --- People ---------------------------------------------------------------------------------------
 
@@ -78,6 +75,12 @@ end
 
 # --- Projects -------------------------------------------------------------------------------------
 
+# Every organisation is created with a Team kanban workflow (see Organisation), and a project uses
+# its organisation's unless told otherwise. Acme Corp also gets a Staged delivery workflow for its
+# first, busiest project, so the board has a Triage status, stages and a Waiting status to show.
+staged = Workflow.find_by(organisation: organisations[0], name: 'Staged delivery') ||
+         Workflow.create_from_template!(:staged_delivery, organisation: organisations[0])
+
 project_names = {
   organisations[0] => ['Website Relaunch', 'Mobile App', 'Billing Platform'],
   organisations[1] => ['Data Pipeline', 'Internal Tools'],
@@ -86,11 +89,56 @@ project_names = {
 projects_by_org = project_names.each_with_object({}) do |(org, names), acc|
   acc[org] = names.map { |name| Project.find_or_create_by!(name:, organisation: org) }
 end
+# A project uses one or more workflows (ADR 0004). Website Relaunch switches to Staged delivery, and
+# Billing Platform uses two — Bug triage, its default, and Delivery, which Mobile App also uses —
+# so the board switcher, the organisation-wide board and the Overview all have something to show.
+def seed_workflow(organisation, name, statuses)
+  Workflow.find_by(organisation:, name:) || Workflow.create!(organisation:, name:).tap do |workflow|
+    statuses.each_with_index do |(status, category), index|
+      workflow.statuses.create!(name: status, category:, position: index + 1,
+                                colour: Status::DEFAULT_COLOURS.fetch(category))
+    end
+    workflow.outcomes.create!(name: 'Done', success: true, position: 1)
+    workflow.outcomes.create!(name: "Won't do", success: false, position: 2)
+  end
+end
+
+def use_workflows(project, default, *others)
+  [default, *others].each { ProjectWorkflow.find_or_create_by!(project:, workflow: it) }
+  project.update!(default_workflow: default)
+  project.project_workflows.where.not(workflow: [default, *others]).delete_all
+end
+
+bug_triage = seed_workflow(organisations[0], 'Bug triage',
+                           [['New', :triage], ['Confirmed', :not_started], ['Fixing', :in_progress],
+                            ['Waiting on reporter', :waiting], ['Fixed', :done]])
+delivery = seed_workflow(organisations[0], 'Delivery',
+                         [['Backlog', :not_started], ['Building', :in_progress],
+                          ['Shipped', :done]])
+
+website, mobile, billing = projects_by_org.fetch(organisations[0])
+use_workflows(website, staged)
+use_workflows(billing, bug_triage, delivery)
+use_workflows(mobile, mobile.default_workflow, delivery)
+
+# Sharing (ADR 0004): Acme Corp shares Bug triage with its members' organisations, Grace (in both)
+# links it into Globex, and Acme then renames a status — so Globex has an update waiting, with a
+# preview of where Data Pipeline's cards will be, and both workflow lists show the link.
+if !Workflow.exists?(organisation: organisations[1], source: bug_triage)
+  Workflows::SetSharing.call(workflow: bug_triage, actor: people[0], sharing: 'organisations')
+  linked = Workflows::LinkCopy.call(workflow: bug_triage, organisation: organisations[1],
+                                    actor: people[1]).value
+  data_pipeline = projects_by_org.fetch(organisations[1]).first
+  use_workflows(data_pipeline, linked, data_pipeline.default_workflow)
+  Workflows::RenameStatus.call(workflow: bug_triage, actor: people[0],
+                               status_id: bug_triage.statuses.find_by!(name: 'Confirmed').id,
+                               name: 'Accepted')
+end
 
 # --- Personal organisations -----------------------------------------------------------------------
 
 # Every user owns one, created with them — see User. It is where a card goes when it belongs to
-# nobody but its author, and it takes projects, pipelines and a board like any other organisation,
+# nobody but its author, and it takes projects, workflows and a board like any other organisation,
 # which is the point: give each person one project here so that board is not empty in QA. What it
 # cannot do is be renamed or deleted, so there is no cog beside it in the org switcher.
 personal_projects = people.to_h do |person|
@@ -101,9 +149,9 @@ end
 
 card_target = 420
 
-# The board is per (project, pipeline, lane), so a uniform spread leaves every column with a card
-# or two and nothing to test against. Most cards land in one of two projects, and everything else
-# shares the remainder — enough to keep the other boards non-empty without flattening the busy one.
+# The board is per (project, status), so a uniform spread leaves every column with a card or two
+# and nothing to test against. Most cards land in one of two projects, and everything else shares
+# the remainder — enough to keep the other boards non-empty without flattening the busy one.
 busy_projects = [projects_by_org.fetch(organisations[0]).first,
                  projects_by_org.fetch(organisations[2]).first]
 
@@ -118,9 +166,9 @@ titles = {
   ],
   feature: [
     'Add bulk card assignment', 'Saved filters for the board',
-    'Slack notifications on state change', 'Markdown support in descriptions',
+    'Slack notifications on status change', 'Markdown support in descriptions',
     'Card templates per project', 'Keyboard shortcuts for triage',
-    'Inline editing of card titles', 'Per-org custom workflow lanes',
+    'Inline editing of card titles', 'Per-org custom workflow statuses',
     'Card comments and mentions', 'Calendar view for due dates',
     'Public read-only board links', 'Email digest of assigned work'
   ],
@@ -144,19 +192,11 @@ descriptions = [
   'Waiting on the API v2 work to land before this can start.'
 ]
 
-# Weighted lane pools so the board looks lived-in. A position is a pipeline plus a lane, and card
-# type no longer picks the pipeline — every card in a project can enter any of its pipelines — so
-# one pool serves every type. 'triage' entries become cards with no transition recorded at all.
-position_pool = [
-  *(['triage'] * 16),
-  *([%w[plan todo]] * 8), *([%w[plan doing]] * 5), *([%w[plan paused]] * 2),
-  *([%w[plan done]] * 4),
-  *([%w[dev todo]] * 12), *([%w[dev doing]] * 9), *([%w[dev paused]] * 2), *([%w[dev done]] * 6),
-  *([%w[qa todo]] * 6), *([%w[qa doing]] * 4), *([%w[qa done]] * 4),
-  *([['deploy:staging', 'todo']] * 3), *([['deploy:staging', 'doing']] * 2),
-  *([['deploy:staging', 'done']] * 2),
-  *([['deploy:production', 'todo']] * 2), *([['deploy:production', 'doing']] * 1),
-  *([['deploy:production', 'done']] * 3)
+# Weighted by category so the board looks lived-in, whatever each workflow calls its statuses.
+# A card whose workflow has no status in the drawn category stays where it started.
+category_pool = [
+  *([:triage] * 16), *([:not_started] * 30), *([:in_progress] * 20), *([:waiting] * 4),
+  *([:done] * 19)
 ]
 
 # Titles repeat across hundreds of cards, and a board test that cannot name the card it just
@@ -204,6 +244,8 @@ needed.times do
     creator:,
     organisation: org,
     project:,
+    # Spread over the workflows a project uses, so each of its boards has cards.
+    starting_workflow_id: project && project.workflows.to_a.sample(random: rng).id,
     assignee: rng.rand < 0.78 ? members.sample(random: rng) : nil,
     description: rng.rand < 0.55 ? descriptions.sample(random: rng) : nil
   )
@@ -213,47 +255,47 @@ needed.times do
   stamp = rng.rand(0..90).days.ago - rng.rand(0..86_399).seconds
   card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
 
-  # A position is (pipeline, lane), and the pipeline has to be one this card can actually reach —
-  # its project's copy, or the system set when it has no project. 'triage' leaves the card with no
-  # transition at all, which is what the initial state is for.
-  position = position_pool.sample(random: rng)
-  if position != 'triage'
-    pipeline_name, lane = position
-    pipeline = Pipeline.active.for_project(card.project_id).find_by(name: pipeline_name)
-
-    if pipeline
-      metadata = { actor_id: creator.id, source: 'seed' }
-      # `paused` is reachable only from `doing`, so a seeded pause goes through it — which is also
-      # what a real one looks like in the history.
-      card.transition_to!('doing', pipeline_id: pipeline.id, metadata:) if lane == 'paused'
-      card.transition_to!(lane, pipeline_id: pipeline.id, metadata:)
-    end
+  workflow = card.workflow
+  category = category_pool.sample(random: rng)
+  status = workflow.statuses.active.where(category:).to_a.sample(random: rng)
+  if status && status != card.status
+    metadata = { actor_id: creator.id, source: 'seed' }
+    # A seeded pause goes through an In progress status first, which is what a real one looks like
+    # in the history, and what lets Resume find somewhere to return to.
+    working = workflow.statuses.active.in_progress.to_a.sample(random: rng)
+    card.transition_to!(working.id, metadata:) if status.waiting? && working
+    card.transition_to!(status.id, metadata:)
   end
 
-  # Closure is orthogonal to position, so a closed card keeps the pipeline and lane it had — and
-  # it closes LAST, because `closed_card_cannot_move` refuses a move on an already-closed card.
-  # `closed_by` is set explicitly: `close!` would default it to `Current.user`, which is nil in a
-  # seed run, and the show page renders "Closed as … by …" from it.
+  # Closure is orthogonal to position, so a closed card keeps the status it had — and it closes
+  # LAST, because `closed_card_cannot_move` refuses a move on an already-closed card. `closed_by`
+  # is set explicitly, to a member, the way Card::Close sets it from its actor — and
+  # the show page renders "Closed as … by …" from it.
   next if rng.rand >= 0.12
+  # A status that closes the cards arriving in it already closed this one, and recorded it.
+  next if card.closed?
 
   card.update!(closed_at: [stamp + rng.rand(1..14).days, Time.current].min,
-               closed_reason: Card.closed_reasons.keys.sample(random: rng),
+               outcome: workflow.outcomes.active.to_a.sample(random: rng),
                closed_by: members.sample(random: rng))
+  # Its history says so too, as Card::Close's would. Stamped now, like the moves above it, so the
+  # timeline reads it after them.
+  card.events.create!(action: 'close', actor: card.closed_by,
+                      details: { outcome_id: card.outcome&.id, outcome_name: card.outcome&.name })
 end
 
 # --- One crowded column ---------------------------------------------------------------------------
 
 # `CardsController::PER_COLUMN_LIMIT` caps a board column at 50 and shows a total beyond it. No
-# random spread ever reaches that — 420 cards over eight projects, five pipelines and four lanes is
-# a card or two per column — so one column is filled deliberately. Topped up rather than appended,
-# so a re-run leaves it at the same size.
-crowded_project  = busy_projects.first
-crowded_pipeline = Pipeline.active.for_project(crowded_project.id).in_order.first
-crowded_members  = members_by_org.fetch(crowded_project.organisation)
-crowded_scope    = Card.joins(:transitions)
-                       .where(project_id: crowded_project.id, closed_at: nil)
-                       .where(transitions: { most_recent: true, to_state: 'todo',
-                                             pipeline_id: crowded_pipeline.id })
+# random spread ever reaches that — 420 cards over a dozen projects and their statuses is a card or
+# two per column — so one column is filled deliberately. Topped up rather than appended, so a
+# re-run leaves it at the same size.
+crowded_project = busy_projects.first
+crowded_status  = crowded_project.default_workflow.statuses.active.in_board_order
+                                 .find_by!(category: :not_started)
+crowded_members = members_by_org.fetch(crowded_project.organisation)
+crowded_scope   = Card.where(project_id: crowded_project.id, closed_at: nil)
+                      .at_status(crowded_status)
 
 (60 - crowded_scope.count).clamp(0, 60).times do
   type    = titles.keys.sample(random: rng)
@@ -265,19 +307,18 @@ crowded_scope    = Card.joins(:transitions)
     organisation: crowded_project.organisation,
     project: crowded_project,
     assignee: crowded_members.sample(random: rng),
-    description: descriptions.sample(random: rng)
+    description: descriptions.sample(random: rng),
+    state: crowded_status.id
   )
   stamp = rng.rand(0..60).days.ago - rng.rand(0..86_399).seconds
   card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
-  card.transition_to!('todo', pipeline_id: crowded_pipeline.id,
-                              metadata: { actor_id: creator.id, source: 'seed' })
 end
 
 # --- Content that stresses the layout -------------------------------------------------------------
 
-# Real data is not all short. These sit in the crowded project's first column so they are one click
-# from the board, and they are found by title rather than topped up by count — `strip_attributes`
-# collapses runs of whitespace on save, so the stress is length, not padding.
+# Real data is not all short. These sit in the crowded column so they are one click from the board,
+# and they are found by title rather than topped up by count — `strip_attributes` collapses runs of
+# whitespace on save, so the stress is length, not padding.
 [
   ['Investigate why the nightly reconciliation job occasionally reports a negative outstanding ' \
    'balance for organisations that closed a billing period mid-month', :bug,
@@ -291,28 +332,84 @@ end
 ].each do |(title, type, description)|
   next if Card.exists?(title:)
 
-  creator = crowded_members.first
-  card = Card.create!(title:, type:, creator:, description:,
-                      organisation: crowded_project.organisation, project: crowded_project,
-                      assignee: crowded_members.last)
-  card.transition_to!('todo', pipeline_id: crowded_pipeline.id,
-                              metadata: { actor_id: creator.id, source: 'seed' })
+  Card.create!(title:, type:, creator: crowded_members.first, description:,
+               organisation: crowded_project.organisation, project: crowded_project,
+               assignee: crowded_members.last, state: crowded_status.id)
 end
+
+# --- Roles, restricted workflows and admins -------------------------------------------------------
+
+# Everything above runs on free movement with nobody holding a role, so entry rules, restricted
+# moves and the read-only editor would have nothing to show. Initech gets the Editorial and Approval
+# gate templates, each as a linked copy on a project of its own, with someone holding the role each
+# gate needs — sign in as them to pass it, as anyone else in Initech to be refused:
+#
+#   ben.okafor@codaset.dev    Legal in Initech's Editorial: the only one who can schedule a story.
+#   priya.shah@codaset.dev    Approver in Initech's Approval gate: the only one who can approve.
+#
+# Acme Corp gets a second admin (alan.turing), and Globex lets every member manage its workflows,
+# so the editor is open to all there and read-only to ordinary members everywhere else.
+def seed!(result)
+  raise "Seeding failed: #{result.message}" if result.refused?
+
+  result.value
+end
+
+initech = organisations[2]
+initech_admin = initech.creator
+ben, priya = %w[ben.okafor priya.shah].map do |handle|
+  User.find_or_create_by!(email_address: "#{handle}@codaset.dev").tap do |user|
+    OrganisationMembership.find_or_create_by!(user:, organisation: initech)
+  end
+end
+
+[[:editorial, 'Spring issue', 'Legal', ben,
+  [['Night markets of Taipei', 'Pitches'], ['A year without plastic', 'Pitches'],
+   ['The last lighthouse keepers', 'Drafting'], ['Rewilding the Thames', 'Drafting'],
+   ['Interview with a type designer', 'Editing'],
+   ['Inside the supplement industry', 'Legal review'],
+   ['Spring recipes from Lisbon', 'Scheduled']]],
+ [:approval, 'Equipment requests', 'Approver', priya,
+  [['16-inch laptop', 'Requested'], ['Noise-cancelling headphones', 'Requested'],
+   ['Standing desk', 'Awaiting approval'], ['Conference room camera', 'Awaiting approval'],
+   ['Monitor arms ×4', 'Approved'], ['Replacement keyboard', 'Ordered']]]]
+  .each do |(template_key, project_name, role_name, holder, cards)|
+  template = Workflow::Template.fetch(template_key).workflow
+  copy = Workflow.find_by(organisation: initech, source: template) ||
+         seed!(Workflows::LinkCopy.call(workflow: template, organisation: initech, actor: nil))
+  project = Project.find_or_create_by!(name: project_name, organisation: initech)
+  use_workflows(project, copy)
+
+  seed!(Workflows::SetRoleHolder.call(workflow: copy, actor: initech_admin,
+                                      role_id: copy.roles.find_by!(name: role_name).id,
+                                      user_id: holder.id, held: true))
+
+  members = members_by_org.fetch(initech) + [ben, priya]
+  cards.each do |(title, status_name)|
+    next if Card.exists?(title:)
+
+    Card.create!(title:, type: :chore, creator: members.sample(random: rng),
+                 organisation: initech, project:, assignee: members.sample(random: rng),
+                 state: copy.statuses.active.find_by!(name: status_name).id)
+  end
+end
+
+acme, globex = organisations
+seed!(Organisations::SetAdmin.call(organisation: acme, actor: acme.creator, user_id: people[2].id,
+                                   admin: true))
+seed!(Organisations::SetMembersManageWorkflows.call(organisation: globex, actor: globex.creator,
+                                                    enabled: true))
 
 # --- Board order ----------------------------------------------------------------------------------
 
 # Every card above lands with `board_position` at its default of 0, so `in_board_order` falls back
 # to created_at for all of them and a drag has no existing order to slot into. Number each board
-# column 1..n instead, matching what `Card#move_on_board` maintains: same group (pipeline + lane,
-# open cards only), same order, so a seeded board and a dragged one are indistinguishable.
-Pipeline.active.where.not(project_id: nil).pluck(:id).each do |pipeline_id|
-  Card::BOARD_LANES.each do |lane|
-    Card.joins(:transitions).where(closed_at: nil)
-        .where(transitions: { most_recent: true, pipeline_id:, to_state: lane })
-        .in_board_order.each_with_index do |card, index|
-      next if card.board_position == index + 1
+# column 1..n instead, matching what `Card::Move` maintains: one order per status, shared by every
+# board that shows it (open cards only), so a seeded board and a dragged one are indistinguishable.
+Status.find_each do |status|
+  Card.where(closed_at: nil).at_status(status).in_board_order.each_with_index do |card, index|
+    next if card.board_position == index + 1
 
-      card.update_columns(board_position: index + 1) # rubocop:disable Rails/SkipsModelValidations
-    end
+    card.update_columns(board_position: index + 1) # rubocop:disable Rails/SkipsModelValidations
   end
 end

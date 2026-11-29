@@ -9,75 +9,6 @@ someday.
 
 ## Cards
 
-### A surface for moving a card backwards or sideways between pipelines
-
-**What:** A "Move to…" control on the card page, letting a user send a card to any active pipeline
-in its project, or back to triage.
-
-**Why:** The card form renders no position control, and a Kanban drag only changes lane. The only
-pipeline move left is Advance, which goes forward one step. A card advanced one pipeline too far
-cannot be brought back by any UI.
-
-**Pros:** Closes the one functional gap this change ships with; the natural home for bulk moves.
-
-**Cons:** A third position control beside Advance and Pause; needs a rule for which lane a moved
-card lands in (probably `todo`).
-
-**Context:** Deliberate — position was taken off the form so the triage/pipeline pair can never be
-posted inconsistently. `Card#pipeline_id=` and the position validations already exist to serve
-this; it is UI work, not model work.
-
-**Effort:** S · **Priority:** P1 · **Depends on:** nothing
-
-### An audit trail for close and reopen
-
-**What:** Record close and reopen as events, so "who closed this, when, and why" survives a reopen.
-
-**Why:** Closure is three columns on `cards`, and `reopen!` clears all three. Reopening erases the
-only record the card was ever closed. The previous `closed:*` transitions kept that permanently.
-
-**Pros:** Restores parity; a card closed as `duplicate`, reopened, then closed as `complete` tells
-its own story.
-
-**Cons:** Needs somewhere to put the events — a `stream` column on `transitions` so the table
-carries two independent streams, or a small `card_closures` table.
-
-**Context:** A regression against the pre-pipeline behaviour, taken knowingly. The columns stay
-either way; the events are additive.
-
-**Effort:** M · **Priority:** P2 · **Depends on:** cheapest alongside other `transitions` schema work
-
-### A card can enter a pipeline while it is being archived
-
-**What:** Serialise pipeline lifecycle changes against card moves.
-
-**Why:** A move validates the pipeline as active, `drain_and_archive!` then empties and archives it,
-and the move lands afterwards. The card ends up in an archived pipeline — a state the design says
-cannot exist, and one with no exit.
-
-**Pros:** Closes the one window where the archive invariant can be violated. The fix is a row lock
-on the pipeline inside the move, revalidated under it.
-
-**Cons:** A second lock on a path that already locks the card, so lock ordering (pipeline, then
-card) has to be consistent or it deadlocks.
-
-**Context:** `Stateful#write_transition!` already takes `lock!` on the card. `drain_and_archive!`
-now takes a pipeline lock before draining cards, matching board reorders. Ordinary pipeline-entry
-validation still happens outside that protocol, so it can race with archival. This remains a
-correctness hole rather than a performance issue.
-
-**Effort:** S · **Priority:** P2 · **Depends on:** nothing
-
-### Drag-to-reorder pipelines
-
-**What:** Replace the `position` number field on the pipelines index with drag-to-reorder.
-
-**Why:** Typing position numbers is fine for five pipelines and tedious beyond that.
-
-**Cons:** Needs a bulk reorder endpoint; positions are renumbered contiguously on save already.
-
-**Effort:** S · **Priority:** P3 · **Depends on:** nothing
-
 ### Badge contrast in card lists
 
 **What:** Apply the card page's badge-text fix (FINDING-014, `524632c`) to
@@ -198,11 +129,11 @@ needs production traffic that does not exist yet.
 ### Fractional indexing for manual card order
 
 **What:** Replace integer `board_position` ranks with fractional positions so most inserts touch
-one card rather than renumbering the destination lane.
+one card rather than renumbering the destination status's column.
 
-**Why:** Manual ordering now exists. A reorder serializes writes per pipeline and renumbers the
-full destination lane, including cards beyond the board's 50-card display limit. Large lanes can
-therefore require many updates for one drag.
+**Why:** Manual ordering now exists. A reorder serializes writes per status and renumbers the
+full destination column, including cards beyond the board's 50-card display limit. Large columns
+can therefore require many updates for one drag.
 
 **Pros:** Smaller transactions and less contention for large, busy boards.
 
@@ -215,7 +146,7 @@ without the client knowing about hidden cards.
 
 **Effort:** M
 **Priority:** P4
-**Depends on:** Evidence of ordering latency or contention on large lanes.
+**Depends on:** Evidence of ordering latency or contention on large columns.
 
 **Status (not started).** Manual ordering has shipped using integer ranks. Fractional indexing
 remains a performance improvement; measure the existing path before replacing it.
@@ -276,26 +207,11 @@ verifying it found nothing to sweep. Every `errors.add` in `app/` passes a symbo
 All six resolve in `config/locales/en.yml`. No inline flash message strings (the only `flash[]`
 writes are a development-only OTP code), and no `message:` options anywhere in `app/`.
 
-### Project scoping on the Kanban (`?project_id=`)
-
-Done, then **superseded**: the board now *requires* a project rather than filtering to one.
-
-Pipelines are rows owned by a project with editable names, so a board keyed on a name across
-projects moved cards between boards on a rename and merged two projects' unrelated `review`
-pipelines into one column. Columns come from pipeline **ids** now, which only exist inside one
-project's scope.
-
-The "falls back to the whole board" behaviour went with it — there is no set of columns an
-unscoped board could draw. `/cards` resolves to `?project_id=`, else the project remembered in the
-session, else straight through when the viewer has exactly one; failing all three it renders a
-picker rather than guessing. A forbidden or unknown id falls through to the picker, so it still
-never confirms that someone else's project exists.
-
 ### Remove the N+1 on `current_state` in card lists
 
-Done, and extended. `Stateful.with_current_state` folds the lane into the row; `Card.with_current_position`
-adds the pipeline name alongside it, so a list rendering "dev · doing" per row costs one query
-rather than two per card.
+Done, and extended. `Stateful.with_current_state` folds the status id into the row;
+`Card.with_current_status` adds the status's name, stage and category alongside it, so a list
+rendering "Build · Doing" per row costs one query rather than two per card.
 
 ### The `type` x `state` graph hazard
 

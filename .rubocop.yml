@@ -5,6 +5,17 @@ plugins:
   - rubocop-rake
   - rubocop-performance
 
+# The project's own cops (lib/rubocop/cop/codaset), one line each.
+require:
+  - ./lib/rubocop/cop/codaset/lock_outside_lock_order.rb
+  - ./lib/rubocop/cop/codaset/bulk_card_write.rb
+  - ./lib/rubocop/cop/codaset/errors_add_message.rb
+  - ./lib/rubocop/cop/codaset/inline_style_attribute.rb
+  - ./lib/rubocop/cop/codaset/phlex_plain_heredoc.rb
+  - ./lib/rubocop/cop/codaset/phlex_rails_helpers_include.rb
+  - ./lib/rubocop/cop/codaset/phlex_tag_helper.rb
+  - ./lib/rubocop/cop/codaset/symbol_form_field_name.rb
+
 AllCops:
   TargetRubyVersion: 4.0
   NewCops: enable
@@ -55,3 +66,79 @@ Minitest/EmptyLineBeforeAssertionMethods:
   Enabled: false
 Minitest/MultipleAssertions:
   Enabled: false
+
+# Every row lock goes through LockOrder (ADR 0005). The ledger itself is the one place that takes
+# them directly.
+Codaset/LockOutsideLockOrder:
+  Enabled: true
+  Include:
+    - "app/**/*.rb"
+  Exclude:
+    - "app/models/lock_order.rb"
+
+# Bulk SQL writes skip callbacks, the transition write and sync signals (ADR 0005). Excluded only
+# where every such write is deliberate and touches nothing a card page or board renders.
+Codaset/BulkCardWrite:
+  Enabled: true
+  Include:
+    - "app/**/*.rb"
+  Exclude:
+    # Clears a consumed one-time passcode's siblings: auth rows, no cards, nothing synced.
+    - "app/models/one_time_passcode.rb"
+
+Codaset/ErrorsAddMessage:
+  Description: Pass errors.add a symbol key; its message lives in config/locales/en.yml.
+  Enabled: true
+  Include:
+    - "app/**/*.rb"
+    - "lib/**/*.rb"
+
+Codaset/InlineStyleAttribute:
+  Description: The content security policy refuses inline style attributes.
+  Enabled: true
+  Include: &phlex
+    - "app/views/**/*.rb"
+    - "app/components/**/*.rb"
+
+Codaset/PhlexPlainHeredoc:
+  Description: Phlex prose is one bare heredoc delimited by `_`, not stacked `plain` calls.
+  Enabled: true
+  Include: *phlex
+  AllowedDelimiters:
+    - _
+    - CODE
+    - CSS
+    - HTML
+    - JS
+    - JSON
+    - RUBY
+    - SH
+    - SQL
+    - SVG
+    - XML
+    - YAML
+
+Codaset/PhlexRailsHelpersInclude:
+  Description: Call value-returning Rails helpers through view_context, not a Phlex::Rails include.
+  Enabled: true
+  Include: *phlex
+  # Output and builder-yielding helpers (phlex-rails `register_output_helper` and
+  # `register_builder_yielding_helper`): only the adapter can write them into the Phlex buffer.
+  AllowedHelpers:
+    - ButtonTo
+    - CSPMetaTag
+    - CSRFMetaTags
+    - EmailField
+    - FormWith
+    - StylesheetLinkTag
+
+Codaset/PhlexTagHelper:
+  Description: Use Phlex element methods, not the Rails tag helper.
+  Enabled: true
+  Include: *phlex
+
+Codaset/SymbolFormFieldName:
+  Description: Phlex dasherises a symbol name:, so form controls take a string.
+  Enabled: true
+  SafeAutoCorrect: false
+  Include: *phlex

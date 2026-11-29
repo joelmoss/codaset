@@ -11,4 +11,14 @@ class OrganisationMembershipTest < ActiveSupport::TestCase
     assert_not(duplicate.valid?)
     assert_includes(duplicate.errors[:user_id], 'has already been taken')
   end
+
+  test 'whoever creates an organisation joins it as its admin; anyone else joins as a member' do
+    organisation = Organisation.create!(name: 'Initech', creator: users(:two))
+
+    creator = organisation.organisation_memberships.create!(user: users(:two))
+    member = organisation.organisation_memberships.create!(user: users(:one))
+
+    assert_predicate creator, :admin?
+    assert_not_predicate member, :admin?
+  end
 end

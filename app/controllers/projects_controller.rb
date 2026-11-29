@@ -3,15 +3,58 @@
 class ProjectsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::CardTabs
+  include ControllerConcerns::SyncFragment
+
+  syncs :overview
+
+  # Crud's own list, plus the Overview. Redeclaring a callback replaces it, so the list is whole.
+  before_action :set_resource, only: %i[new create show edit update destroy overview] # rubocop:disable Rails/LexicallyScopedActionFilter
+
+  # Every open card of the project in five columns, one per category, whatever workflow each is on
+  # (ADR 0004). Within a column, cards follow their workflows' board order, then each status's one
+  # card order. Read-only: moving a card is a board's job, where the statuses are.
+  def overview
+    cards = @project.cards.where(closed_at: nil).with_current_status
+                    .includes(:assignee)
+                    .reorder('statuses.position', :board_position, created_at: :desc).to_a
+    @overview = Status.categories.keys.index_with { [] }
+    cards.each { (@overview[it.status_category] ||= []) << it }
+    @workflows = @project.workflows.active.order(:name).to_a
+    names = Workflow.where(id: Status.where(id: cards.map(&:current_state)).select(:workflow_id))
+                    .pluck(:id, :name).to_h
+    @workflow_names = Status.where(id: cards.map(&:current_state)).pluck(:id, :workflow_id)
+                            .to_h.transform_values { names[it] }
+  end
 
   def show
     load_card_tabs(within: @project)
     super
   end
 
+  # Deleting a project detaches its cards, which is Projects::Destroy's to do (ADR 0005). Anyone
+  # who can reach it here — any member of its organisation — may.
+  def destroy
+    result = Projects::Destroy.call(project: @project, actor: Current.user)
+    refused_to = edit_organisation_project_path(organisation, @project)
+    redirect_after_command(result, to: organisation, refused_to:) do
+      t('flash.projects.destroy.notice')
+    end
+  end
+
   private
 
     def set_resource = @project = super
+
+    # The Overview renders the project's cards and its name: the organisation's board stream
+    # carries every card write, and the project's stream its renames and workflow changes. Named
+    # from the URL, before any data is read (ControllerConcerns::SyncFragment).
+    def sync_stream_names
+      return [] if Current.user.organisation_ids.exclude?(params[:organisation_id])
+
+      [Sync::Streams.for_organisation_board(params[:organisation_id]),
+       Sync::Streams.for_project(params[:id])]
+    end
+
     def collection = organisation.projects.order(:name)
 
     def location_after_save = [organisation, @resource]

@@ -725,11 +725,11 @@ module Views
           end
 
           p(class: 'lead') do
-            <<~TEXT.squish
+            <<~_.squish
               Workroom is an open source development environment and terminal multiplexer for the
               modern software builder. Fast, native, feature-rich, and persistent - it's designed
               to be the beating heart of all the software you create.
-            TEXT
+            _
           end
 
           div(class: 'hero-actions') do
@@ -781,10 +781,10 @@ module Views
           plain 'A '
           dfn { 'workroom' }
           plain ' '
-          plain <<~TEXT.squish
+          plain <<~_.squish
             is your own copy of a project for one task, with its own terminals that keep running
             when you close the app. Open as many as you like, side by side.
-          TEXT
+          _
         end
       end
 
@@ -799,10 +799,10 @@ module Views
           div(class: 'terminal-band') do
             h2(id: 'feature-detail-title', class: 'band-title') do
               span do
-                <<~TEXT.squish
+                <<~_.squish
                   The terminal has always been where software gets built, and with coding agents
                   it matters more than ever.
-                TEXT
+                _
               end
               plain ' '
               span { 'So Workroom is built around it.' }
@@ -826,11 +826,11 @@ module Views
           div do
             h3 { 'Your terminals keep running, wherever they are' }
             p do
-              <<~TEXT.squish
+              <<~_.squish
                 Quit Workroom and everything carries on: your dev server, your tests, your agent
                 mid-conversation. Open it again and every terminal is just as you left it. On
                 another machine, they keep going even while your Mac is asleep.
-              TEXT
+              _
             end
             ul(class: 'daemon-survives') do
               DAEMON_SURVIVES.each do |item|

@@ -11,9 +11,10 @@ module Sync
       card = ::Card.visible_to(current_user).find_by(id: params[:card_id])
       return reject if card.nil?
 
-      # The card, plus the containers whose names the page renders. Derived from the card rather
-      # than taken from the client, so the same "you can only reach what you may already open"
-      # property holds for all three.
+      # The card, plus the containers whose names the page renders and the occupancy of each
+      # status its panel may refuse for being full. Derived from the card rather than taken from
+      # the client, so the same "you can only reach what you may already open" property holds for
+      # all of them.
       names = Streams.for_card_page(card)
       names.each { |name| stream_from name }
       transmit({ type: 'heads', heads: Stream.head(names) })

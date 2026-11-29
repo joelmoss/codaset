@@ -1,0 +1,57 @@
+# The Editorial workflow's moves, as the prototype defines them: forward one step, or back one.
+# Published goes nowhere.
+
+editorial_pitches_to_commissioned:
+  workflow: acme_editorial
+  from_status: editorial_pitches
+  to_status: editorial_commissioned
+
+editorial_commissioned_to_drafting:
+  workflow: acme_editorial
+  from_status: editorial_commissioned
+  to_status: editorial_drafting
+
+editorial_commissioned_to_pitches:
+  workflow: acme_editorial
+  from_status: editorial_commissioned
+  to_status: editorial_pitches
+
+editorial_drafting_to_editing:
+  workflow: acme_editorial
+  from_status: editorial_drafting
+  to_status: editorial_editing
+
+editorial_drafting_to_commissioned:
+  workflow: acme_editorial
+  from_status: editorial_drafting
+  to_status: editorial_commissioned
+
+editorial_editing_to_legal_review:
+  workflow: acme_editorial
+  from_status: editorial_editing
+  to_status: editorial_legal_review
+
+editorial_editing_to_drafting:
+  workflow: acme_editorial
+  from_status: editorial_editing
+  to_status: editorial_drafting
+
+editorial_legal_review_to_scheduled:
+  workflow: acme_editorial
+  from_status: editorial_legal_review
+  to_status: editorial_scheduled
+
+editorial_legal_review_to_editing:
+  workflow: acme_editorial
+  from_status: editorial_legal_review
+  to_status: editorial_editing
+
+editorial_scheduled_to_published:
+  workflow: acme_editorial
+  from_status: editorial_scheduled
+  to_status: editorial_published
+
+editorial_scheduled_to_legal_review:
+  workflow: acme_editorial
+  from_status: editorial_scheduled
+  to_status: editorial_legal_review

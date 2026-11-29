@@ -61,6 +61,15 @@ a missing browser build fails on the first `visit`.
 Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A demo route mounts at
 `/demo` in development only.
 
+**Every deploy must run `bin/rails workflows:sync_templates`, after migrations.** Editing a
+definition in `Workflow::Template` changes no workflow by itself: the task applies each definition
+to Codaset's template workflow as a new version, which every organisation's linked copy is then
+offered, and does nothing when they already match, so it is safe to run on every deploy.
+`bin/docker-entrypoint` runs it after `db:prepare`, and the seeds run it. Production deploys
+through Hatchbox (CI's `deploy` job calls its webhook), and this repo holds no release step for it
+— only `.hatchbox/pre-build`, which installs JS dependencies before the build — so the task has
+to be added on the Hatchbox side, to run after migrations.
+
 ## Health Stack
 
 - lint: bin/rubocop
@@ -92,7 +101,7 @@ Dev mail is intercepted by `letter_thief` and viewable at `/letter_thief`. A dem
 * **Every user owns an organisation** — `User` creates a `personal` `Organisation` and its
   membership on create, so there is no such thing as a user with no organisation, and no such
   thing as a card without one (`cards.organisation_id` is `NOT NULL`). A personal organisation
-  takes projects, pipelines and a board like any other; what it cannot do is be renamed, be
+  takes projects, workflows and a board like any other; what it cannot do is be renamed, be
   destroyed, or have its `personal` flag changed. A card's organisation is fixed at creation —
   cards move between the projects of their own organisation, never between organisations.
 * **Tests** — minitest + maxitest, parallelized at the worker count. `with_model` for throwaway
@@ -114,34 +123,42 @@ row**. Every transition is appended to the polymorphic `transitions` table; the 
 exist. Read its module-level docs before using or extending it — the design intent (audit trail,
 frozen graph, `:any` wildcard, opaque `metadata` jsonb) is documented inline.
 
-A host whose state has **more than one dimension** overrides `transition_attributes` with the
-extra columns; they are written on the transition row and compared against the current one, so a
-change to any of them counts as a move even when `to_state` is unchanged. `clear_pending_transition_state`
-is the matching seam for clearing whatever bookkeeping that reads from. `record_transition!` writes
-a row *without* consulting the graph, for system actions that must succeed regardless — draining a
-deleted pipeline, resetting a card whose project changed.
-
-**Every lane in a multi-dimensional graph must reach itself.** `transition_to!` re-checks the graph,
-so without the self-edges a move that changes only the second dimension raises `InvalidTransition`.
+A host whose graph or starting state depends on the record overrides `resolved_state_graph` and
+`initial_state` (Card builds both from its workflow). `record_transition!` writes a row *without*
+consulting the graph, for system actions that must succeed regardless — moving a card whose project
+changed onto a workflow it can be on. `record_initial_transition!` writes a record's first row from
+its own `after_create`, without the lock that would reload it mid-save.
 
 ### Card workflow
 
-See `WORKFLOW.md`. A card's position is a **pipeline** (a row owned by a Project, editable) plus a
-**lane** (fixed: `triage`, `todo`, `doing`, `done`, `paused`), stored as `transitions.pipeline_id` +
-`transitions.to_state`. `triage` means no pipeline, both ways. Nothing is terminal — closing is what
-finishes a card, and it is orthogonal to position: a closed card keeps its pipeline and lane, and
-reopening restores them. Card type gates nothing.
+See `WORKFLOW.md` for behaviour, `CONTEXT.md` for the words, and ADR 0004 for why. A card's position
+is one **status** of a **workflow** owned by its organisation, stored as the status id in
+`transitions.to_state`; every card records its starting status when created. Each status has one of
+five fixed **categories** (`triage`, `not_started`, `in_progress`, `waiting`, `done`) and may sit in
+a **stage**, which only groups. Closing is orthogonal to position: a closed card keeps its status
+and records an **outcome** of its workflow, and reopening changes nothing else. Card type gates
+nothing.
 
-The board shows **one project's** workflow, because a set of pipelines only exists in that scope.
-Deleting a pipeline drains its cards to `triage` and archives it; rows are never destroyed, because
-history references them.
+A project uses one or more workflows and a card is on exactly one of them; a card with no project
+is on one of its organisation's. A board shows one workflow; the project Overview shows its open
+cards in five columns, one per category.
+
+**Whether a move is allowed is `Workflow::Rules`' to say, and nothing else decides it.** Restricted
+movement, entry rules (roles, an assignee) and card limits are judged there, on the server, and
+every move, close, reopen, relocation, assignment and undo goes through a command in
+`app/commands/` that asks (ADR 0003). Stateful's own graph only checks "a live status of this
+card's workflow", so never write a position with `state=` or `transition_to!` from a controller.
+Statuses, outcomes, roles and workflows are archived, never destroyed, because history references
+them.
 
 ### CRUD controllers
 
 `ControllerConcerns::Crud` provides a generic `index`/`show`/`new`/`create`/`edit`/`update`/
-`destroy` set wired through the `responders` gem. Concrete controllers (e.g. `CardsController`)
+`destroy` set wired through the `responders` gem. Concrete controllers (e.g. `ProjectsController`)
 just declare `creatable_params`/`updatable_params` and `collection`. `params[:validate_only]`
-short-circuits create/update for client-side validation flows.
+short-circuits create/update for client-side validation flows. `CardsController` keeps Crud's
+`update` for its responses only: a saved card is written by its commands (`app/commands/card/`,
+ADR 0003), the form's fields by `Card::Edit`.
 
 ### View resolution
 
@@ -174,7 +191,9 @@ control so it cannot read as "you may not type here".
 
 ## Conventions
 
-These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`). Read the file —
+These are enforced by `.rubocop.yml` (`TargetRubyVersion: 4.0`, `Max: 100`), including the
+project's own `Codaset/*` cops in `lib/rubocop/cop/codaset/`. Judgement calls a reviewer applies —
+writes, locks, messages, tests — are in `CODING_STANDARDS.md`. Read the file —
 deviations from defaults matter:
 
 * **Every Ruby file starts with `# frozen_string_literal: true`.** The

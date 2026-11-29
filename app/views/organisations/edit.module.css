@@ -5,3 +5,127 @@
   border-radius: var(--radius);
   background: var(--accent-soft);
 }
+
+.setting {
+  margin-top: calc(var(--space) * 2);
+
+  form {
+    margin: 0;
+  }
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--text-2);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.track {
+  display: block;
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--line-3);
+  transition: background 0.15s;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s;
+  }
+
+  [aria-checked="true"] > & {
+    background: var(--accent);
+
+    &::after {
+      transform: translateX(12px);
+    }
+  }
+}
+
+.hint {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+.members {
+  margin: var(--space) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius);
+}
+
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  min-height: 3rem;
+  margin: 0;
+  padding: calc(var(--space) / 3) calc(var(--space) / 1.5);
+
+  & + & {
+    border-top: 1px solid var(--line-1);
+  }
+}
+
+.member_name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.you {
+  color: var(--text-3);
+}
+
+.admin_tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+
+/* `.setting form` zeroes every form's margin, so the push to the row's end names the row too. */
+.member > .member_form {
+  margin-left: auto;
+
+  & button {
+    margin: 0;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+}
+
+.member_hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}

@@ -81,7 +81,7 @@ module ModelConcerns::Stateful
     #   targets. Use `:any` for a wildcard, `[]` for a terminal state. Frozen at declaration time.
     def stateful(initial:, graph:)
       class_attribute :state_graph,   instance_writer: false, default: graph.freeze
-      class_attribute :initial_state, instance_writer: false, default: initial
+      class_attribute :initial_state, instance_accessor: false, default: initial
 
       has_many :transitions, -> { order(sort_key: :asc) }, # rubocop:disable Rails/InverseOf
                as: :stateable, dependent: :destroy
@@ -125,12 +125,15 @@ module ModelConcerns::Stateful
   # goes back to asking. Keep that. Without it, a preloaded record would carry on reporting the
   # state it was loaded with after its own write — silently, and only on the write path.
   def current_state
-    if has_attribute?(CURRENT_STATE_ALIAS)
-      return self[CURRENT_STATE_ALIAS] || self.class.initial_state
-    end
+    return self[CURRENT_STATE_ALIAS] || initial_state if has_attribute?(CURRENT_STATE_ALIAS)
 
-    current_transition&.to_state || self.class.initial_state
+    current_transition&.to_state || initial_state
   end
+
+  # The state assumed before any transition exists. Defaults to the class-level `initial:`; hosts
+  # whose starting state depends on the record (a card starts on its workflow's entry status)
+  # override it. `current_state` reads it through here.
+  delegate :initial_state, to: :class
 
   # The state graph applicable to *this* record. Defaults to the class-level graph; host models
   # with per-record graphs (e.g. one graph per `type`) override this to resolve the right one. The
@@ -157,24 +160,33 @@ module ModelConcerns::Stateful
   # @param metadata [Hash] arbitrary context for the audit trail (actor, source, reason,
   #   correlation IDs). Persisted as jsonb on the transition row; opaque to this concern. See
   #   module-level docs for conventions.
-  # @param attributes [Hash] extra columns to write on the transition row. Hosts whose state has
-  #   more than one dimension pass the other dimensions here — see `transition_attributes`.
   # @raise [InvalidTransition] if the target is not permitted by the graph
-  def transition_to!(to_state, metadata: {}, **attributes)
-    write_transition!(to_state, metadata:, enforce_graph: true, **attributes)
+  def transition_to!(to_state, metadata: {})
+    write_transition!(to_state, metadata:, enforce_graph: true)
   end
 
   # Records a transition WITHOUT consulting the graph. Same lock, same `sort_key` sequencing, same
   # exactly-one-most_recent guarantee — only the reachability check is skipped.
   #
-  # For system actions that must succeed regardless of what the graph permits: draining a deleted
-  # pipeline, resetting a card whose project changed. Both move cards the graph would refuse (a
-  # paused card cannot reach triage) on behalf of a decision the user already made elsewhere.
+  # For system actions that must succeed regardless of what the graph permits: placing a new
+  # record, or moving a card whose project changed onto a workflow it can be on. Both move records
+  # the graph would refuse, on behalf of a decision the user already made elsewhere.
   #
   # Never call it from a user-initiated move. The graph is what stops a user putting a record
   # somewhere incoherent, and this is the door around it.
-  def record_transition!(to_state, metadata: {}, **attributes)
-    write_transition!(to_state, metadata:, enforce_graph: false, **attributes)
+  def record_transition!(to_state, metadata: {})
+    write_transition!(to_state, metadata:, enforce_graph: false)
+  end
+
+  # Records the FIRST transition of a record, from its own `after_create`, without consulting the
+  # graph — for hosts whose records start somewhere that depends on the record itself.
+  #
+  # No lock. The row was inserted by the save in progress, so no other transaction can see it
+  # yet, and `lock!` reloads: that would wipe the save's own bookkeeping (`previously_new_record?`,
+  # `saved_changes`), which the callbacks still to run read — Syncable among them, which would
+  # then signal an update rather than a create.
+  def record_initial_transition!(to_state, metadata: {})
+    transitions.create!(to_state:, most_recent: true, sort_key: 1, metadata:)
   end
 
   # Reloading discards unsaved changes, and a queued state change is one of them.
@@ -184,7 +196,6 @@ module ModelConcerns::Stateful
   # write later. `lock!` reloads too, which is why the clear has to be idempotent.
   def reload(...)
     @pending_state = nil
-    clear_pending_transition_state
     super
   end
 
@@ -216,23 +227,27 @@ module ModelConcerns::Stateful
     # `lock!` reloads, which drops the CURRENT_STATE_ALIAS attribute if a relation selected one —
     # see `current_state`. That is what stops a preloaded record answering the graph check two
     # lines below with the state it was loaded with rather than the one it is in.
-    def write_transition!(to_state, metadata:, enforce_graph:, **attributes)
+    def write_transition!(to_state, metadata:, enforce_graph:)
       self.class.transaction do
-        lock!
+        lock_for_transition!(to_state)
 
         reject_unreachable!(to_state) if enforce_graph
 
-        transitions.where(most_recent: true).update_all(most_recent: nil) # rubocop:disable Rails/SkipsModelValidations
+        transitions.where(most_recent: true).update_all(most_recent: nil) # rubocop:disable Rails/SkipsModelValidations, Codaset/BulkCardWrite -- the transition write itself, under the host's lock
 
         transitions.create!(
           to_state:,
           most_recent: true,
           sort_key: (transitions.maximum(:sort_key) || 0) + 1,
-          metadata:,
-          **attributes
+          metadata:
         )
       end
     end
+
+    # The row lock that serialises the write. A host whose writes take more locks than its own row,
+    # in an order of their own (Card: ADR 0005), overrides this to take them here. A host that does
+    # not keeps no order beyond its own row, which is why this one lock is not LockOrder's.
+    def lock_for_transition!(_to_state) = lock! # rubocop:disable Codaset/LockOutsideLockOrder
 
     def reject_unreachable!(to_state)
       from_state = current_state
@@ -244,23 +259,6 @@ module ModelConcerns::Stateful
       raise InvalidTransition,
             "Cannot transition #{self.class.name}##{id} from #{from_state} to #{to_state}"
     end
-
-    # Extra columns written on every transition row that form part of the record's position.
-    # Override on hosts whose state has more than one dimension.
-    #
-    # Keys must be columns on the transitions table. The values are compared against the current
-    # row to decide whether a queued change is a real move, so a change to any of them counts as a
-    # transition even when `to_state` is unchanged — which is the point: a card moving between
-    # pipelines without changing lane is still a move.
-    def transition_attributes = {}
-
-    # Called once per save, after the pending state is consumed — whether or not a transition was
-    # written, and whether or not the save raised. Override on hosts that need to clear the
-    # bookkeeping their `transition_attributes` reads from.
-    #
-    # It exists so a host never has to override `apply_pending_state_change`, which is this
-    # concern's `after_save` body and carries no contract about its name or its timing.
-    def clear_pending_transition_state = nil
 
     # Hook for host models to attach audit context (actor, source, reason, correlation IDs) to
     # transitions performed via the attributes API. Defaults to an empty hash so the concern stays
@@ -278,21 +276,8 @@ module ModelConcerns::Stateful
     def apply_pending_state_change
       pending = @pending_state
       @pending_state = nil
-      return if pending.nil?
+      return if pending.nil? || pending == current_state
 
-      attributes = transition_attributes
-      return if pending == current_state && transition_attributes_unchanged?(attributes)
-
-      transition_to!(pending, metadata: transition_metadata, **attributes)
-    ensure
-      clear_pending_transition_state
-    end
-
-    # A queued change is a no-op only when BOTH dimensions match what is already recorded. Without
-    # the attribute half, a host that changes only a secondary dimension — a card moving pipeline
-    # while staying in the same lane — would be dropped here as "no change", silently.
-    def transition_attributes_unchanged?(attributes)
-      current = current_transition
-      attributes.all? { |name, value| current&.public_send(name) == value }
+      transition_to!(pending, metadata: transition_metadata)
     end
 end

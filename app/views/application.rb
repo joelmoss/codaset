@@ -12,7 +12,6 @@ module Views
     include Phlexible::Rails::ControllerVariables
     include Phlexible::Rails::AElement
     extend Phlexible::ElementVariants
-    include Phlex::Rails::Helpers::Routes
 
     extend Literal::Properties
 

@@ -1,0 +1,4 @@
+# User one holds Legal in Acme; user two, also an Acme member, does not.
+one_acme_legal:
+  role: editorial_legal
+  organisation_membership: one_acme

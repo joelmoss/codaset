@@ -37,6 +37,8 @@ en:
       models:
         card:
           attributes:
+            base:
+              workflow_changed: "Its status or workflow was removed while you were creating it. Try again."
             organisation_id:
               unauthorised: "is not one of your organisations"
               immutable: "cannot be changed once the card has been created"
@@ -44,24 +46,32 @@ en:
               organisation_mismatch: "must belong to the selected organisation"
             state:
               moved_by_someone_else: "was changed by someone else while you had this open"
-              triage_requires_no_pipeline: "is triage, which cannot be in a pipeline"
-              lane_requires_pipeline: "needs a pipeline — only triage has none"
-              pause_changes_pipeline: "can only be paused within its current pipeline"
               closed: "cannot be changed while the card is closed"
-            pipeline_id:
-              unavailable: "is not one of this card's available pipelines"
+            outcome:
+              not_in_workflow: "must be one of the outcomes of the card's workflow"
             assignee:
               not_a_member: "must be a member of the card's organisation"
+        status:
+          attributes:
+            final:
+              not_done: "can only be set on a Done status"
         organisation:
           attributes:
             base:
               personal_immutable: "your personal organisation cannot be renamed or deleted"
             personal:
               immutable: "cannot be changed once the organisation exists"
-        pipeline:
+        project:
           attributes:
             base:
-              system_pipeline_immutable: "the built-in pipelines cannot be changed"
+              workflow_changed: "Its workflow was archived while you were creating it. Try again."
+            default_workflow:
+              organisation_mismatch: "must belong to the project's organisation"
+              not_used: "must be one of the workflows the project uses"
+        project_workflow:
+          attributes:
+            workflow:
+              organisation_mismatch: "must belong to the project's organisation"
 
   workroom:
     account:
@@ -81,10 +91,19 @@ en:
 
   flash:
     cards:
-      moved: "Moved to %{position}."
-      paused: "Paused in %{position}."
-      closed: "Closed as %{reason}."
+      moved: "Moved to %{status}."
+      closed: "Closed as %{outcome}."
       reopened: "Reopened."
+      moved_and_closed: "Moved to %{status}, which closed it as %{outcome}."
+      undone: "Undone."
+      relocated: "Moved. It's in %{status}."
+      relocated_and_closed: "Moved. It's in %{status}, which closed it as %{outcome}."
+    workflows:
+      archived: "%{workflow} archived."
+      linked: "%{workflow} linked into %{organisation}."
+      created: "%{workflow} created. Shape it here."
+      duplicated: "%{workflow} duplicated."
+      up_to_date: "There's no update waiting for this workflow."
     organisations:
       create:
         notice: "Organisation created."
@@ -92,6 +111,14 @@ en:
         notice: "Organisation renamed."
       destroy:
         notice: "Organisation deleted."
+    organisation_members:
+      update:
+        "on": "%{person} is now an admin."
+        "off": "%{person} is no longer an admin."
+    organisation_workflow_settings:
+      update:
+        "on": "Every member can now manage this organisation's workflows."
+        "off": "Only admins can now manage this organisation's workflows."
     projects:
       create:
         notice: "Project created."
@@ -99,3 +126,213 @@ en:
         notice: "Project renamed."
       destroy:
         notice: "Project deleted."
+      workflow_added: "%{workflow} added."
+      workflow_default: "New cards now start on %{workflow}."
+      workflow_removed: "%{workflow} removed."
+
+  cards:
+    panel:
+      title: "Workflow"
+      advance: "Advance to %{status}"
+      resume: "Resume in %{status}"
+      pause: "Pause in %{status}"
+      move_to: "Move to…"
+      here: "Here now"
+      close_as: "Close as"
+      closed: "Closed. It keeps its place in %{status}; reopening changes nothing else."
+      reopen: "Reopen"
+      finished: "This card has finished the workflow."
+      finished_detail: "%{status} is a final status."
+      finish: "Close as %{outcome}"
+      undo: "Undo"
+      undo_label: "Undo: %{message}"
+      relocate: "Move to another project or workflow"
+    timeline:
+      close: "Closed as"
+      close_undo: "Undone, closed as"
+      on_arrival: "on arrival"
+      no_outcome: "closed"
+      reopen: "Reopened"
+      reopen_undo: "Undone, reopened"
+      relocate: "Moved to project"
+      relocate_undo: "Undone, back to project"
+      relocate_no_project: "Taken out of its project"
+      relocate_undo_no_project: "Undone, back to no project"
+
+  statuses:
+    categories:
+      triage: "Triage"
+      not_started: "Not started"
+      in_progress: "In progress"
+      waiting: "Waiting"
+      done: "Done"
+    category_hints:
+      triage: "Where new cards wait to be sorted. Advance skips it."
+      not_started: "Accepted work nobody has started yet."
+      in_progress: "Work under way. Cards here can be paused."
+      waiting: "Pause moves cards here, and Resume takes them back to where they were. Advance skips it."
+      done: "Finished with. A final Done status means the card has finished the workflow."
+
+  workflows:
+    first_stage: "Stage 1"
+    new_status: "New status"
+    new_stage: "New stage"
+    new_outcome: "New outcome"
+    new_name: "New workflow"
+    blank_outcome: "Done"
+    duplicate_name: "%{name} copy"
+    update_read_only: "Only an admin of this organisation can accept an update or detach the workflow."
+    read_only: "Only an admin of this organisation can change this workflow and who holds its roles."
+    # The editor script's own messages, for a change the server refused without saying why and
+    # for a request that never arrived.
+    editor:
+      failed: "That change could not be saved."
+      offline: "That change could not be saved. Check your connection."
+
+  projects:
+    workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
+
+  commands:
+    removed_status: "a removed status"
+    refused:
+      not_visible: "That card isn't one you can see."
+      already_there: "It's already in %{status}."
+      closed: "This card is closed. Reopen it before moving it."
+      not_allowed: "%{from} can't go straight to %{to} in this workflow."
+      role_required: "Only people with the %{roles} role can move cards into %{status}."
+      assignee_required: "Assign someone before moving it to %{status}."
+      limit_reached: "%{status} is at its limit of %{limit}."
+      anchor_moved: "The card it was dropped next to has moved. Try again."
+      card_moved: "Somebody moved this card just now. Try again from where it is."
+      already_closed: "It's already closed."
+      not_closed: "It isn't closed."
+      outcome_unavailable: "That outcome isn't one of this card's workflow."
+      not_a_member: "%{person} isn't a member of this card's organisation."
+      invalid: "%{message}"
+      status_missing: "That status no longer exists."
+      stage_missing: "That stage no longer exists."
+      outcome_missing: "That outcome no longer exists."
+      category_invalid: "That isn't one of the five categories."
+      cannot_move_further: "It can't move any further that way."
+      final_needs_done: "Only a Done status can be final."
+      last_status: "A workflow needs at least one status."
+      last_outcome: "A workflow needs at least one outcome, or its cards couldn't be closed."
+      destination_needed: "Choose where its cards go."
+      destination_invalid: "Its cards must go to another status of this workflow."
+      stages_already_on: "Stages are already on."
+      stages_already_off: "Stages are already off."
+      unknown_command: "That isn't an edit Codaset knows how to make."
+      movement_invalid: "Movement is either free or restricted."
+      move_to_itself: "A card can't move to the status it's already in."
+      preset_invalid: "That isn't one of the quick sets."
+      role_missing: "That role no longer exists."
+      undo_stale: "It has changed since, so there's nothing to undo."
+      undo_unknown: "That isn't something Codaset can undo."
+      project_missing: "That project isn't one this card can move to."
+      workflow_needed: "That project doesn't use this card's workflow. Pick one of its workflows and a status."
+      workflow_not_used: "That status is on a workflow the project doesn't use."
+      workflow_in_use: "The project already uses %{workflow}."
+      workflow_unused: "The project doesn't use %{workflow}."
+      workflow_missing: "That workflow no longer exists."
+      last_workflow: "This is the only workflow left. Pick another for its cards to move to."
+      replacement_needed: "Pick another workflow for its cards to move to."
+      replacement_invalid: "Its cards must move to another live workflow of this organisation."
+      holder_not_a_member: "Only members of this organisation can hold its roles."
+      not_admin: "Only an admin of this organisation can change that."
+      last_admin: "You're this organisation's only admin. Make someone else an admin first."
+      member_missing: "That person isn't a member of this organisation."
+      personal_organisation: "A personal organisation has no other members, and you're always its admin."
+      not_workflow_manager: "Only an admin of this organisation can change its workflows."
+      not_project_workflow_manager: "Only an admin of this organisation can change which workflows its projects use."
+      linked_copy: "This is a linked copy of %{source}, so only its colours and role holders are yours to change. Detach it to edit the rest."
+      workflow_not_shared: "That workflow isn't shared with you."
+      same_organisation: "That workflow is already this organisation's own."
+      sharing_invalid: "Sharing is private, with your organisations, or public."
+      not_linked: "This workflow isn't a linked copy."
+      no_update: "There's no update to accept."
+      update_moved_on: "Its source has changed again since you looked. Review the latest update."
+      unchanged: "The template already matches its definition."
+    warnings:
+      over_limit: "%{status} is over its limit of %{limit}."
+      status_admits_anybody: "%{status} now lets anybody move cards in."
+      category_changed_with_cards:
+        one: "%{status} holds 1 card, which now counts as its new category."
+        other: "%{status} holds %{count} cards, which now count as its new category."
+
+  # A workflow's history, one line per edit. The actor and time are rendered beside each line, and
+  # every value is the name as it was when the edit was made.
+  workflow_events:
+    rename_workflow: "renamed the workflow from %{from} to %{to}"
+    link_copy: "linked a copy of %{source} from %{organisation}"
+    sync_template: "updated the template from Codaset's definition of %{template}"
+    create_workflow: "created the workflow"
+    duplicate_workflow: "duplicated %{source}"
+    detach: "detached it from %{source}"
+    accept_update:
+      zero: "accepted version %{version} of %{source}"
+      one: "accepted version %{version} of %{source}, moving its card"
+      other: "accepted version %{version} of %{source}, moving its %{count} cards"
+    set_sharing:
+      private: "made it private"
+      organisations: "shared it with its members' organisations"
+      public: "made it public"
+    archive_workflow:
+      zero: "archived the workflow"
+      one: "archived the workflow and moved its card to %{replacement}"
+      other: "archived the workflow and moved its %{count} cards to %{replacement}"
+    add_status: "added the %{category} status %{status}"
+    rename_status: "renamed %{from} to %{to}"
+    recolour_status: "recoloured %{status} from %{from} to %{to}"
+    change_status_category: "changed %{status} from %{from} to %{to}"
+    move_status: "moved %{status} %{direction}"
+    set_status_stage:
+      "on": "put %{status} in the stage %{stage}"
+      "off": "took %{status} out of its stage"
+    set_status_final:
+      "on": "made %{status} final"
+      "off": "made %{status} not final"
+    set_status_closes_with:
+      "on": "set %{status} to close arriving cards as %{outcome}"
+      "off": "stopped %{status} closing arriving cards"
+    delete_status:
+      "on": "deleted %{status} and moved its cards to %{destination}"
+      "off": "deleted %{status}"
+    set_stages:
+      "on": "turned stages on"
+      "off": "turned stages off"
+    add_stage: "added the stage %{stage}"
+    rename_stage: "renamed the stage %{from} to %{to}"
+    move_stage: "moved the stage %{stage} %{direction}"
+    remove_stage: "removed the stage %{stage}"
+    add_outcome: "added the outcome %{outcome}"
+    rename_outcome: "renamed the outcome %{from} to %{to}"
+    set_outcome_success:
+      "on": "made %{outcome} count as a success"
+      "off": "made %{outcome} not count as a success"
+    remove_outcome: "removed the outcome %{outcome}"
+    set_movement:
+      free: "made movement free"
+      restricted: "restricted movement"
+    set_allowed_move:
+      "on": "let cards move from %{from} to %{to}"
+      "off": "stopped cards moving from %{from} to %{to}"
+    set_move_preset:
+      all: "set the allowed moves to allow everything"
+      linear: "set the allowed moves to next step, or back to any earlier one"
+      none: "cleared the allowed moves"
+    set_status_card_limit:
+      warns: "set a card limit of %{limit} on %{status}, which warns"
+      blocks: "set a card limit of %{limit} on %{status}, which blocks"
+      "off": "removed the card limit on %{status}"
+    set_status_requires_assignee:
+      "on": "made %{status} need an assignee first"
+      "off": "stopped %{status} needing an assignee"
+    set_status_roles:
+      "on": "let only %{roles} move cards into %{status}"
+      "off": "let anybody move cards into %{status}"
+    add_role: "added the role %{role}"
+    rename_role: "renamed the role %{from} to %{to}"
+    remove_role: "removed the role %{role}"
+    set_role_holder:
+      "on": "gave the role %{role} to %{person}"
+      "off": "took the role %{role} from %{person}"

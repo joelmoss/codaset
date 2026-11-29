@@ -4,7 +4,7 @@ Date: 2026-09-18
 
 ## Status
 
-Accepted
+Superseded by ADR 0004: pipelines are retired, so the pipeline-move surface this waited for will not exist.
 
 ## Context
 

@@ -2,10 +2,7 @@
 
 module Components
   class Card::List < Application
-    include Phlex::Rails::Helpers::Routes
-    include Phlex::Rails::Helpers::TimeAgoInWords
     include Phlexible::Rails::ControllerVariables
-    include ViewConcerns::StateTones
 
     controller_variable organisation: { allow_undefined: true },
                         project: { allow_undefined: true }
@@ -46,7 +43,7 @@ module Components
       def render_row(card)
         tr(class: :@row) do
           td(class: :@title_cell) do
-            a(href: card_path(card), class: :@title_link) { card.title }
+            a(href: view_context.card_path(card), class: :@title_link) { card.title }
           end
           td(class: %i[@cell @cell_center]) { render_type_icon(card) }
           td(class: :@cell) { render_state_badge(card) } if @show_state
@@ -64,10 +61,10 @@ module Components
              aria: { label: "Type: #{card.type}" }, title: card.type)
       end
 
-      # Reads the aliased columns `with_current_position` selected, so this costs no query per row.
-      # Closed is a separate marker rather than a tone, because a card is closed *and* somewhere.
+      # Reads the aliased columns `with_current_status` selected, so this costs no query per row.
+      # Closed is a separate marker rather than a colour, because a card is closed *and* somewhere.
       def render_state_badge(card)
-        span(class: :@badge, data: { tone: tone_for(card.current_state) }) { card.position_label }
+        span(class: :@badge, data: { colour: card.status_colour }) { card.status_label }
         span(class: :@closed, title: 'Closed') { 'closed' } if card.closed?
       end
 
@@ -79,13 +76,13 @@ module Components
       end
 
       def org_cell(card)
-        a(href: organisation_path(card.organisation)) { card.organisation.name }
+        a(href: view_context.organisation_path(card.organisation)) { card.organisation.name }
       end
 
       def project_cell(card)
         return if card.project.blank?
 
-        a(href: organisation_project_path(card.organisation, card.project)) do
+        a(href: view_context.organisation_project_path(card.organisation, card.project)) do
           card.project.name
         end
       end
@@ -105,7 +102,7 @@ module Components
       end
 
       def created_label(card)
-        ago = "#{time_ago_in_words(card.created_at)} ago"
+        ago = "#{view_context.time_ago_in_words(card.created_at)} ago"
         @show_creator ? "#{ago} by #{creator_label(card.creator)}" : ago
       end
 

@@ -9,10 +9,11 @@ class CardBoardConcurrencyTest < ActiveSupport::TestCase
   setup do
     @project = Project.create!(name: "Concurrent board #{SecureRandom.hex(6)}",
                                organisation: organisations(:acme))
-    @pipeline = @project.pipelines.in_order.first
+    @todo = statuses(:acme_plan_todo)
+    @doing = statuses(:acme_plan_doing)
     @card = Card.create!(title: 'Concurrent card', type: :feature, creator: users(:one),
-                         organisation: @project.organisation, project: @project)
-    @card.update!(pipeline_id: @pipeline.id, state: 'todo')
+                         organisation: @project.organisation, project: @project,
+                         state: @todo.id)
   end
 
   teardown do
@@ -26,34 +27,18 @@ class CardBoardConcurrencyTest < ActiveSupport::TestCase
   test 'a reorder waiting for a card lets its ordinary transition finish' do
     @card.with_lock do
       start_worker do
-        Card.find(@card.id).move_on_board(state: 'doing', before_id: nil)
+        Card::Move.call(card: Card.find(@card.id), to: @doing, actor: users(:one)).ok?
       end
 
-      # The reorder now holds the pipeline and waits for our card. An ordinary transition must
-      # still be able to acquire the pipeline foreign key's KEY SHARE lock before we commit.
+      # The reorder now holds the destination status and waits for our card. An ordinary
+      # transition must still be able to finish before we commit.
       wait_for_worker_to_block
-      @card.update!(state: 'doing')
+      @card.update!(state: @doing.id)
     end
 
     assert worker_result
-    assert_equal 'doing', @card.reload.current_state
+    assert_equal @doing, @card.reload.status
     assert_equal 1, @card.board_position
-  end
-
-  test 'draining waits for the pipeline before locking any of its cards' do
-    @pipeline.with_lock('FOR NO KEY UPDATE') do
-      start_worker { Pipeline.find(@pipeline.id).drain_and_archive! }
-      wait_for_worker_to_block
-
-      # A drain that locks cards first reaches the pipeline update holding this card already.
-      # NOWAIT makes that inverse order fail deterministically instead of hanging the test.
-      @card.lock!('FOR UPDATE NOWAIT')
-    end
-
-    worker_result
-    assert_predicate @pipeline.reload, :archived?
-    assert_equal 'triage', @card.reload.current_state
-    assert_nil @card.pipeline_id
   end
 
   private

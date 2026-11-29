@@ -1,0 +1,66 @@
+.page {
+  max-width: 980px;
+  margin-inline: auto;
+  padding: var(--space);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: calc(var(--space) / 2);
+  font-size: 0.85rem;
+}
+
+.lede {
+  max-width: 40rem;
+  color: var(--text-2);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  margin: 0;
+
+  & label {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  & select {
+    width: auto;
+    margin: 0;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 1.25);
+  margin-top: var(--space);
+}
+
+.section_title {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.empty {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--text-3);
+  font-size: 0.9rem;
+}
+
+/* The one button stays in reach below a long gallery. */
+.actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 16px 12px;
+  background: linear-gradient(to bottom, transparent, var(--bg-0) 40%);
+}

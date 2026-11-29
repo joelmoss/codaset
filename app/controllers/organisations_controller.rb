@@ -34,6 +34,6 @@ class OrganisationsController < ApplicationController
     def set_resource = @organisation = super
     def collection = Current.user.organisations.order(:name)
 
-    def creatable_params = params.expect organisation: [:name]
+    def creatable_params = params.expect organisation: %i[name starting_template]
     def updatable_params = params.expect organisation: [:name]
 end

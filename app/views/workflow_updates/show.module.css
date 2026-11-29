@@ -1,0 +1,76 @@
+.page {
+  max-width: 42rem;
+  margin-inline: auto;
+  padding: var(--space);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: calc(var(--space) / 2);
+  font-size: 0.85rem;
+}
+
+.lede {
+  color: var(--text-2);
+}
+
+.changes {
+  margin-block: var(--space);
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--bg-2);
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+
+  & li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding-block: 6px;
+  }
+
+  & li + li {
+    margin: 0;
+    border-top: 1px solid var(--line-1);
+  }
+
+  & time {
+    font-size: 0.8rem;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  & form {
+    margin: 0;
+  }
+}
+
+.note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}

@@ -10,5 +10,8 @@
         "reason": "Project design system: DESIGN.md sets Inter Variable (--font-sans) as the one typeface for the app, docs and Workroom pages"
       }
     ]
+  },
+  "hook": {
+    "enabled": false
   }
 }

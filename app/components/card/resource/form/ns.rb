@@ -51,10 +51,19 @@ module Components
                                    'on-change': 'applyOrgFilter' }
 
           form.label :project
-          render_project_select(form)
+          if @card.new_record?
+            render_project_select(form)
+          else
+            render_project_link
+          end
 
           form.label :assignee
           render_assignee_select(form)
+
+          if @card.new_record?
+            form.label :starting_workflow_id, 'Workflow'
+            render_workflow_select(form)
+          end
         end
 
         hr
@@ -94,7 +103,53 @@ module Components
       # field the select always overrode was only ever dead weight.
       def render_project_select(form)
         form.select :project_id, project_options, { include_blank: 'No project' },
-                    { data: { target: 'project' } }
+                    { data: { target: 'project' }, 'on-change': 'applyProjectFilter' }
+      end
+
+      # A saved card changes project on the relocation page, through Card::Relocate: a project that
+      # does not use the card's workflow means picking one of its workflows and a status there
+      # (ADR 0004), which a select on this form could not ask. The organisation and assignee
+      # selects filter on `data-target="project"`'s value, so the hidden field carries it.
+      def render_project_link
+        input(type: 'hidden', id: 'card_current_project_id', value: @card.project_id.to_s,
+              data: { target: 'project' })
+        p do
+          plain @card.project&.name || 'No project'
+          plain ' · '
+          a(href: view_context.relocation_card_path(@card)) do
+            'Move to another project or workflow'
+          end
+        end
+      end
+
+      # The workflow a new card starts on: blank for its project's default, else one its project
+      # uses — or, with no project, one of its organisation's (ADR 0004). Every option carries the
+      # organisation it belongs to and the projects using it, so the web component can filter it
+      # as the project changes; options that do not fit the rendered selection start hidden.
+      def render_workflow_select(form)
+        form.select :starting_workflow_id, workflow_options,
+                    { include_blank: "The project's default" },
+                    { data: { target: 'workflow' } }
+      end
+
+      def workflow_options
+        workflows.map do |workflow|
+          project_ids = workflow.project_workflows.map(&:project_id)
+          fits = if @card.project_id
+                   project_ids.include?(@card.project_id)
+                 else
+                   workflow.organisation_id == @card.organisation_id
+                 end
+          attrs = { data: { organisation_id: workflow.organisation_id,
+                            project_ids: project_ids.join(' ') } }
+          attrs.update(hidden: true, disabled: true) if !fits
+          [workflow.name, workflow.id, attrs]
+        end
+      end
+
+      def workflows
+        ::Workflow.active.where(organisation_id: organisations.map(&:id))
+                  .includes(:project_workflows).order(:name).to_a
       end
 
       # `[text, value, html_attributes]` triples, so every option carries its own

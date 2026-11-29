@@ -128,6 +128,31 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     assert_equal ["card:#{orphan.id}", "org:#{organisations(:personal_one).id}"], names
   end
 
+  # The page's heads and the channel's streams are one derivation. A stream the channel transmits
+  # a head for but the fragment never held would refetch on every subscribe, and one the fragment
+  # holds but the channel never streams would never be heard.
+  test 'show depends on exactly the streams its channel subscribes to' do
+    project = Project.create!(name: 'Board', organisation: organisations(:acme))
+    @card.update!(project:)
+    statuses(:acme_plan_todo).update!(card_limit: 1, card_limit_blocks: true)
+
+    names = nil
+    original = Sync::Stream.method(:head)
+    Sync::Stream.define_singleton_method(:head) do |requested|
+      names = requested
+      original.call(requested)
+    end
+
+    begin
+      get card_path(@card)
+    ensure
+      Sync::Stream.define_singleton_method(:head, original)
+    end
+
+    assert_includes names, Sync::Streams.for_occupancy(statuses(:acme_plan_todo).id, project.id)
+    assert_equal Sync::Streams.for_card_page(@card.reload).sort, names.sort
+  end
+
   # The board is not project-scoped — collection is Card.visible_to — so it depends on every org
   # the viewer belongs to, their personal one included. A viewer in two orgs listening to one of
   # them would see updates from that org only, and silence looks exactly like "nothing changed".

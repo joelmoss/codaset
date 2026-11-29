@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# What the card panel offers a viewer, and why anything it offers is refused. The rules themselves
+# are Workflow::RulesTest's; this covers which statuses each action picks and that it carries the
+# rules' answer for the viewer.
+class Card::ActionsTest < ActiveSupport::TestCase
+  setup do
+    @project = Project.create!(name: 'Board', organisation: organisations(:acme))
+  end
+
+  def card(status, workflow_project: @project, **)
+    Card.create!(title: 'Card', type: :feature, creator: users(:one), project: workflow_project,
+                 organisation: organisations(:acme), state: status.id, **)
+  end
+
+  def actions(card, actor: users(:one)) = Card::Actions.new(card, actor:)
+
+  def editorial_project
+    Project.create!(name: 'Magazine', organisation: organisations(:acme),
+                    default_workflow: workflows(:acme_editorial))
+  end
+
+  # --- Advance ----------------------------------------------------------------------------------
+
+  test 'advance walks board order, skipping Triage and Waiting statuses' do
+    advance = actions(card(statuses(:acme_triage))).primary
+
+    assert_equal :advance, advance.verb
+    assert_equal statuses(:acme_plan_todo), advance.status
+    assert_predicate advance, :allowed?
+
+    assert_nil actions(card(statuses(:acme_build_done))).primary
+  end
+
+  test 'advance skips a status the card may not move to' do
+    statuses(:acme_plan_todo).update!(requires_assignee: true)
+
+    advance = actions(card(statuses(:acme_triage))).primary
+    assert_equal statuses(:acme_plan_doing), advance.status
+  end
+
+  test 'advance with nowhere it may go is shown refused, with the nearest status and its reason' do
+    project = editorial_project
+    story = card(statuses(:editorial_legal_review), workflow_project: project)
+
+    advance = actions(story, actor: users(:two)).primary
+
+    assert_equal statuses(:editorial_scheduled), advance.status
+    assert_not_predicate advance, :allowed?
+    assert_equal :role_required, advance.refusal.reason
+  end
+
+  test 'a full column that blocks is refused, counted as one project’s open cards' do
+    statuses(:acme_plan_todo).update!(card_limit: 1, card_limit_blocks: true)
+    card(statuses(:acme_plan_todo))
+
+    advance = actions(card(statuses(:acme_triage))).primary
+    assert_equal statuses(:acme_plan_doing), advance.status
+
+    moves = actions(card(statuses(:acme_triage))).moves
+    move = moves.find { it.status == statuses(:acme_plan_todo) }
+    assert_equal :limit_reached, move.refusal.reason
+  end
+
+  test 'a closed card has nothing to move' do
+    closed = card(statuses(:acme_build_doing))
+    Card::Close.call(card: closed, outcome: outcomes(:acme_shipped), actor: users(:one))
+
+    panel = actions(closed.reload)
+    assert_nil panel.primary
+    assert_empty panel.pauses
+    assert_empty panel.moves
+  end
+
+  # --- Pause and Resume -------------------------------------------------------------------------
+
+  test 'pause lists every Waiting status for an In progress card' do
+    waiting = Status.create!(workflow: workflows(:acme_delivery), name: 'Blocked',
+                             category: :waiting, colour: 'red', position: 99)
+
+    pauses = actions(card(statuses(:acme_build_doing))).pauses
+    assert_equal [statuses(:acme_on_hold), waiting], pauses.map(&:status)
+    assert pauses.all?(&:allowed?)
+
+    assert_empty actions(card(statuses(:acme_plan_todo))).pauses
+  end
+
+  test 'resume returns a paused card to the In progress status it was paused from' do
+    paused = card(statuses(:acme_build_doing))
+    Card::Move.call(card: paused, to: statuses(:acme_on_hold), actor: users(:one))
+
+    resume = actions(paused.reload).primary
+    assert_equal :resume, resume.verb
+    assert_equal statuses(:acme_build_doing), resume.status
+  end
+
+  test 'resume falls back to advance when the status it was paused from is archived' do
+    paused = card(statuses(:acme_plan_doing))
+    Card::Move.call(card: paused, to: statuses(:acme_on_hold), actor: users(:one))
+    statuses(:acme_plan_doing).update!(archived_at: Time.current)
+    statuses(:acme_on_hold).update!(position: 0)
+
+    primary = actions(paused.reload).primary
+    assert_equal :advance, primary.verb
+    assert_equal statuses(:acme_plan_todo), primary.status
+  end
+
+  # --- Move to ----------------------------------------------------------------------------------
+
+  test 'move to lists every live status in board order, marking the current one' do
+    story = card(statuses(:acme_plan_doing))
+    statuses(:acme_plan_todo).update!(requires_assignee: true)
+
+    moves = actions(story).moves
+    assert_equal workflows(:acme_delivery).statuses.active.in_board_order.to_a, moves.map(&:status)
+    assert_equal [statuses(:acme_plan_doing)], moves.select(&:current?).map(&:status)
+    assert_equal :assignee_required,
+                 moves.find { it.status == statuses(:acme_plan_todo) }.refusal.reason
+  end
+end

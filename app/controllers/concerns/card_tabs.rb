@@ -15,10 +15,10 @@ module ControllerConcerns::CardTabs
 
     def load_card_tabs(within: nil)
       @active_tab = params[:tab].presence_in(TABS) || 'assigned'
-      # `with_current_position` because the list renders a pipeline+lane badge per row, and without
-      # one transitions query per card.
+      # `with_current_status` because the list renders a status badge per row, and without it pays
+      # a query or two per card.
       @cards = cards_for(@active_tab, within)
-               .with_current_position
+               .with_current_status
                .includes(:assignee, :creator, :organisation, :project)
                .order(created_at: :desc)
       @tab_counts = TABS.index_with { cards_for(it, within).count }
@@ -43,10 +43,11 @@ module ControllerConcerns::CardTabs
       end
     end
 
-    # Cards in triage. Both shapes of it — never transitioned, or moved back — are `Card.at`'s
-    # problem rather than this one. Without a context this spans every org the user belongs to (the
-    # home dashboard); an org or project narrows it to that context's cards.
-    def triage_cards(within) = triage_base(within).at(Card::Position.triage)
+    # Open cards in a Triage status, whatever workflow they are on — a closed card keeps its
+    # status but is on no board, so it needs no triage either. Without a context this spans every
+    # org the user belongs to (the home dashboard); an org or project narrows it to that context's
+    # cards.
+    def triage_cards(within) = triage_base(within).where(closed_at: nil).in_category(:triage)
 
     def triage_base(within)
       case within

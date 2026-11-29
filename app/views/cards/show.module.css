@@ -40,16 +40,8 @@
   }
 }
 
-.advance_form {
-  margin: 0;
-}
-
-.pause_form {
-  margin: 0;
-}
-
 /* Flex rather than a two-column grid, so the badges drop under the title when the two no longer
-   fit side by side, instead of squeezing the title to make room for a long pipeline name. */
+   fit side by side, instead of squeezing the title to make room for a long status label. */
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -169,6 +161,23 @@
   }
 }
 
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+
+  /* One column on a phone. The workflow panel (the aside's first child) comes first, above the
+     description, and Details keeps its place at the end; `contents` lets the layout's grid order
+     the two separately. */
+  @media (max-width: 760px) {
+    display: contents;
+
+    & > :first-child {
+      order: -1;
+    }
+  }
+}
+
 .meta_card {
   background: var(--bg-2);
   border: 1px solid var(--line-2);
@@ -177,8 +186,6 @@
   display: flex;
   flex-direction: column;
   gap: calc(var(--space) / 1.5);
-  position: sticky;
-  top: var(--space);
   box-shadow: var(--shadow-card);
 }
 
@@ -224,7 +231,7 @@
   min-width: 0;
   max-width: 100%;
 
-  /* Only the header's position badge can carry an arbitrarily long pipeline name. Past the full
+  /* Only the header's position badge can carry an arbitrarily long status label. Past the full
      width it wraps onto a second line rather than running off the page. */
   & .badge {
     white-space: normal;
@@ -275,9 +282,11 @@
   border-radius: var(--radius);
 }
 
-/* Flex, so the who-and-when drops under the move once "Moved to" and a long pipeline name fill
+/* Flex, so the who-and-when drops under the move once "Moved to" and a long status label fill
    the row on a phone, rather than pushing the page wider than the screen. */
 .timeline_item {
+  /* One height whether or not the row carries a status badge. */
+  min-height: 2.75rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem var(--space);
@@ -296,7 +305,7 @@
   min-width: 0;
 
   /* The row wraps, but a child wider than the screen cannot be split by its parent: a long
-     pipeline name has to be allowed to break inside the badge itself, as the header's can. */
+     status label has to be allowed to break inside the badge itself, as the header's can. */
   & .badge {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -307,6 +316,25 @@
   font-size: 0.8rem;
   color: var(--text-2);
   white-space: nowrap;
+}
+
+/* What a close was closed as, or the project a relocation went to: the name, outlined rather
+   than filled so it never reads as a status the card moved to. */
+.outcome_chip,
+.project_chip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* A close, reopen or project change is not a move: no status badge, and the verb in the body
+   colour. */
+.timeline_item:not([data-timeline-entry='move']) .timeline_verb {
+  color: var(--text-1);
 }
 
 .timeline_meta {
@@ -333,20 +361,6 @@
   color: var(--text-2);
 }
 
-.history_empty {
-  font-size: 0.875rem;
-  color: var(--text-2);
-  margin: 0;
-  padding: var(--space);
-  background: var(--bg-2);
-  border: 1px dashed var(--line-2);
-  border-radius: var(--radius);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
 .badge {
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -360,73 +374,15 @@
   white-space: nowrap;
   align-self: start;
 
-  /* Tone text is the tone pulled toward the body text colour. The raw tone on its own 14% tint
+  /* Badge text is the colour pulled toward the body text colour. The raw colour on its 14% tint
      came out as low as 2.9:1 in light mode (amber), far short of 4.5:1 for 0.75rem text. In
      dark mode the same mix lightens it, which is the direction it needs to go there too. */
 
-  &[data-tone="amber"] {
-    background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
-    color: color-mix(in oklab, var(--st-doing) 62%, var(--text-1));
-    border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
+  &[data-colour] {
+    background: color-mix(in oklab, var(--status-colour) 14%, var(--bg-2));
+    color: color-mix(in oklab, var(--status-colour) 62%, var(--text-1));
+    border-color: color-mix(in oklab, var(--status-colour) 30%, transparent);
   }
-
-  &[data-tone="blue"] {
-    background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
-    color: color-mix(in oklab, var(--st-review) 62%, var(--text-1));
-    border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
-  }
-
-  &[data-tone="violet"] {
-    background: var(--accent-soft);
-    color: color-mix(in oklab, var(--accent) 62%, var(--text-1));
-    border-color: var(--accent-line);
-  }
-
-  &[data-tone="teal"] {
-    background: color-mix(in oklab, var(--st-deploy) 14%, var(--bg-2));
-    color: color-mix(in oklab, var(--st-deploy) 62%, var(--text-1));
-    border-color: color-mix(in oklab, var(--st-deploy) 30%, transparent);
-  }
-
-  &[data-tone="slate"] {
-    background: color-mix(in oklab, var(--st-paused) 14%, var(--bg-2));
-    color: color-mix(in oklab, var(--st-paused) 62%, var(--text-1));
-    border-color: color-mix(in oklab, var(--st-paused) 30%, transparent);
-  }
-
-  &[data-tone="green"] {
-    background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
-    color: color-mix(in oklab, var(--st-done) 62%, var(--text-1));
-    border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
-  }
-}
-
-.badge_inline {
-  font-size: 0.7rem;
-  padding: 0.1rem 0.5rem;
-}
-
-/* Closing is orthogonal to position, so it sits apart from Advance and Pause: a reason and a
-   verb, rather than a target. */
-.close_form {
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  margin: 0;
-}
-
-/* Sized like the buttons beside it (elements.css): their font size, line height, vertical
-   padding, border and corner radius, so the toolbar reads as one row of controls. */
-.close_reason {
-  width: auto;
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.4;
-  color: var(--text-2);
-  background: var(--bg-2);
-  border: 1px solid var(--line-3);
-  border-radius: 7px;
-  padding: 4px 8px;
 }
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than

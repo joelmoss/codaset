@@ -10,16 +10,36 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_014239) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "allowed_moves", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "from_status_id", null: false
+    t.uuid "to_status_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["from_status_id", "to_status_id"], name: "index_allowed_moves_on_from_status_id_and_to_status_id", unique: true
+    t.index ["to_status_id"], name: "index_allowed_moves_on_to_status_id"
+    t.index ["workflow_id"], name: "index_allowed_moves_on_workflow_id"
+  end
+
+  create_table "card_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "card_id", null: false
+    t.uuid "actor_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_card_events_on_actor_id"
+    t.index ["card_id"], name: "index_card_events_on_card_id"
+  end
 
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
     t.integer "board_position", default: 0, null: false
     t.datetime "closed_at"
     t.uuid "closed_by_id"
-    t.integer "closed_reason"
     t.datetime "created_at", null: false
     t.uuid "creator_id", null: false
     t.string "description"
@@ -28,10 +48,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.string "title"
     t.integer "type"
     t.datetime "updated_at", null: false
+    t.uuid "outcome_id"
+    t.bigint "history_seq", default: 0, null: false
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["closed_by_id"], name: "index_cards_on_closed_by_id"
     t.index ["creator_id"], name: "index_cards_on_creator_id"
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
+    t.index ["outcome_id"], name: "index_cards_on_outcome_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
     t.index ["type"], name: "index_cards_on_type"
   end
@@ -72,6 +95,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.uuid "organisation_id", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.boolean "admin", default: false, null: false
     t.index ["organisation_id"], name: "index_organisation_memberships_on_organisation_id"
     t.index ["user_id", "organisation_id"], name: "index_organisation_memberships_on_user_id_and_organisation_id", unique: true
     t.index ["user_id"], name: "index_organisation_memberships_on_user_id"
@@ -79,23 +103,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
 
   create_table "organisations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "creator_id", null: false
+    t.uuid "creator_id"
     t.string "name"
     t.datetime "updated_at", null: false
     t.boolean "personal", default: false, null: false
+    t.boolean "members_manage_workflows", default: false, null: false
+    t.boolean "codaset", default: false, null: false
+    t.index ["codaset"], name: "index_organisations_on_codaset", unique: true, where: "codaset"
     t.index ["creator_id"], name: "index_organisations_on_creator_id"
     t.index ["creator_id"], name: "index_organisations_on_one_personal_per_creator", unique: true, where: "personal"
   end
 
-  create_table "pipelines", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+  create_table "outcomes", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.string "name", null: false
+    t.boolean "success", default: false, null: false
+    t.integer "position", null: false
     t.datetime "archived_at"
     t.datetime "created_at", null: false
-    t.string "name", null: false
-    t.integer "position", null: false
-    t.uuid "project_id"
     t.datetime "updated_at", null: false
-    t.index ["project_id", "name"], name: "index_pipelines_on_project_id_and_name", unique: true, where: "(archived_at IS NULL)"
-    t.index ["project_id"], name: "index_pipelines_on_project_id"
+    t.uuid "source_id"
+    t.index ["workflow_id"], name: "index_outcomes_on_workflow_id"
+  end
+
+  create_table "project_workflows", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "project_id", null: false
+    t.uuid "workflow_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "workflow_id"], name: "index_project_workflows_on_project_id_and_workflow_id", unique: true
+    t.index ["workflow_id"], name: "index_project_workflows_on_workflow_id"
   end
 
   create_table "projects", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -103,7 +140,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.string "name"
     t.uuid "organisation_id", null: false
     t.datetime "updated_at", null: false
+    t.uuid "default_workflow_id", null: false
+    t.index ["default_workflow_id"], name: "index_projects_on_default_workflow_id"
     t.index ["organisation_id", "name"], name: "index_projects_on_organisation_id_and_name", unique: true
+  end
+
+  create_table "role_holders", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "role_id", null: false
+    t.uuid "organisation_membership_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_membership_id"], name: "index_role_holders_on_organisation_membership_id"
+    t.index ["role_id", "organisation_membership_id"], name: "index_role_holders_on_role_id_and_organisation_membership_id", unique: true
+  end
+
+  create_table "roles", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "source_id"
+    t.index ["workflow_id"], name: "index_roles_on_workflow_id"
   end
 
   create_table "sessions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -115,7 +174,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
-  create_table "solid_cache_entries", force: :cascade do |t|
+  create_table "solid_cache_entries", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.binary "key", null: false
     t.binary "value", null: false
     t.datetime "created_at", null: false
@@ -126,17 +185,56 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
+  create_table "stages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "source_id"
+    t.index ["workflow_id"], name: "index_stages_on_workflow_id"
+  end
+
+  create_table "status_roles", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "status_id", null: false
+    t.uuid "role_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["role_id"], name: "index_status_roles_on_role_id"
+    t.index ["status_id", "role_id"], name: "index_status_roles_on_status_id_and_role_id", unique: true
+  end
+
+  create_table "statuses", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "stage_id"
+    t.string "name", null: false
+    t.integer "category", null: false
+    t.string "colour", null: false
+    t.integer "position", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "final", default: false, null: false
+    t.uuid "closes_with_outcome_id"
+    t.boolean "requires_assignee", default: false, null: false
+    t.integer "card_limit"
+    t.boolean "card_limit_blocks", default: false, null: false
+    t.uuid "source_id"
+    t.boolean "own_colour", default: false, null: false
+    t.index ["closes_with_outcome_id"], name: "index_statuses_on_closes_with_outcome_id"
+    t.index ["stage_id"], name: "index_statuses_on_stage_id"
+    t.index ["workflow_id"], name: "index_statuses_on_workflow_id"
+  end
+
   create_table "transitions", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.jsonb "metadata", default: {}, null: false
     t.boolean "most_recent"
-    t.uuid "pipeline_id"
     t.integer "sort_key", null: false
     t.uuid "stateable_id", null: false
     t.string "stateable_type", null: false
     t.string "to_state", null: false
     t.datetime "updated_at", null: false
-    t.index ["pipeline_id"], name: "index_transitions_on_pipeline_id"
     t.index ["stateable_type", "stateable_id", "most_recent"], name: "idx_transitions_parent_most_recent", unique: true, where: "most_recent"
     t.index ["stateable_type", "stateable_id", "sort_key"], name: "idx_transitions_parent_sort_key", unique: true
     t.index ["stateable_type", "to_state", "created_at"], name: "idx_transitions_type_state_created"
@@ -149,7 +247,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  create_table "workflow_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "actor_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.integer "version"
+    t.index ["actor_id"], name: "index_workflow_events_on_actor_id"
+    t.index ["workflow_id"], name: "index_workflow_events_on_workflow_id"
+  end
+
+  create_table "workflows", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "organisation_id", null: false
+    t.string "name", null: false
+    t.boolean "organisation_default", default: false, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "movement", default: 0, null: false
+    t.integer "sharing", default: 0, null: false
+    t.integer "version", default: 0, null: false
+    t.integer "source_version"
+    t.string "template_key"
+    t.uuid "source_id"
+    t.index ["organisation_id"], name: "index_workflows_on_one_default_per_organisation", unique: true, where: "organisation_default"
+    t.index ["organisation_id"], name: "index_workflows_on_organisation_id"
+    t.index ["source_id"], name: "index_workflows_on_source_id"
+    t.index ["template_key"], name: "index_workflows_on_template_key", unique: true, where: "(template_key IS NOT NULL)"
+  end
+
+  add_foreign_key "allowed_moves", "statuses", column: "from_status_id"
+  add_foreign_key "allowed_moves", "statuses", column: "to_status_id"
+  add_foreign_key "allowed_moves", "workflows"
+  add_foreign_key "card_events", "cards", on_delete: :cascade
+  add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "cards", "organisations"
+  add_foreign_key "cards", "outcomes"
   add_foreign_key "cards", "projects"
   add_foreign_key "cards", "users", column: "assignee_id"
   add_foreign_key "cards", "users", column: "closed_by_id"
@@ -157,8 +291,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_12_200000) do
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
-  add_foreign_key "pipelines", "projects"
+  add_foreign_key "outcomes", "workflows"
+  add_foreign_key "project_workflows", "projects", on_delete: :cascade
+  add_foreign_key "project_workflows", "workflows"
   add_foreign_key "projects", "organisations"
+  add_foreign_key "projects", "workflows", column: "default_workflow_id"
+  add_foreign_key "role_holders", "organisation_memberships", on_delete: :cascade
+  add_foreign_key "role_holders", "roles"
+  add_foreign_key "roles", "workflows"
   add_foreign_key "sessions", "users"
-  add_foreign_key "transitions", "pipelines", on_delete: :nullify
+  add_foreign_key "stages", "workflows"
+  add_foreign_key "status_roles", "roles"
+  add_foreign_key "status_roles", "statuses"
+  add_foreign_key "statuses", "outcomes", column: "closes_with_outcome_id"
+  add_foreign_key "statuses", "stages"
+  add_foreign_key "statuses", "workflows"
+  add_foreign_key "workflow_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "workflow_events", "workflows"
+  add_foreign_key "workflows", "organisations"
+  add_foreign_key "workflows", "workflows", column: "source_id", on_delete: :nullify
 end

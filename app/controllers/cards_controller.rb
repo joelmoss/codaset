@@ -7,48 +7,142 @@ class CardsController < ApplicationController
 
   syncs :index, :show
 
+  before_action :set_command_resource, only: %i[move close reopen undo relocation relocate]
+
   PER_COLUMN_LIMIT = 50
 
-  KanbanColumn = Data.define(:lane, :cards, :total)
+  KanbanColumn = Data.define(:status, :cards, :total)
 
-  # The board shows one project's workflow, because that is the only scope a set of pipelines
-  # exists in. A pipeline is a row owned by a project and its name is editable, so a board keyed
-  # on the name across projects would move cards between boards on a rename and merge two
-  # projects' unrelated `review` pipelines into one column.
+  # A board shows one workflow's statuses (ADR 0004): for one project — `?project_id=` and
+  # `?workflow_id=`, one of the workflows the project uses, its default when none is named — or
+  # across every project in the organisation that uses it, `?workflow_id=…&across=organisation`.
   #
   # Landing with no project picks up where the viewer left off, and only asks when it genuinely
-  # cannot know — see `resolve_board_project`.
+  # cannot know — see `resolve_board_project`. A workflow the project no longer uses (a refetch
+  # after somebody removed it) falls back to the default rather than failing.
   def index
+    return load_organisation_board if organisation_board?
+    # A refetch of an organisation-wide board whose workflow was archived, or of a project board
+    # whose project stopped using the workflow on screen, answers 404 like any other board that no
+    # longer exists, rather than morphing another board's columns in under the old heading. A full
+    # page load falls back to the project's default instead.
+    return head(:not_found) if sync_fragment? && params[:across] == 'organisation'
+
     @projects = selectable_projects
     @project = resolve_board_project
+    return head(:not_found) if sync_fragment? && !refetched_board_resolved?
     return render_project_picker if @project.nil?
 
     session[:board_project_id] = @project.id
-    @pipelines = @project.pipelines.active.in_order.to_a
-    @pipeline  = resolve_board_pipeline
-    @kanban_columns = @pipeline ? kanban_columns_for(@pipeline) : []
+    @workflows = @project.workflows.active.order(:name).to_a
+    @workflow = @workflows.find { it.id == params[:workflow_id] }
+    return head(:not_found) if @workflow.nil? && sync_fragment? && params[:workflow_id].present?
+
+    @workflow ||= @project.default_workflow
+    @kanban_columns = kanban_columns_for(@workflow)
+    @rules = Workflow::Rules.new(@workflow, actor: Current.user)
   end
 
+  # Where the card could go: a project of its organisation (or none), one of the workflows that
+  # project uses, and a status there, preselected — its own when the workflow is the card's, else
+  # the one Workflow#status_matching picks by category. Changing the project or workflow
+  # resubmits this page, so the preview is always the server's answer.
+  def relocation
+    @destination_projects = Project.where(organisation_id: @resource.organisation_id).order(:name)
+    @destination = if params.key?(:project_id)
+                     @destination_projects.find { it.id == params[:project_id] }
+                   else
+                     @resource.project
+                   end
+    @workflows = (@destination ? @destination.workflows : @resource.organisation.workflows)
+                 .active.order(:name).to_a
+    @workflow = @workflows.find { it.id == params[:workflow_id] } ||
+                @workflows.find { it == @resource.workflow } ||
+                @destination&.default_workflow || @workflows.first
+    @statuses = @workflow.statuses.active.in_board_order.includes(:stage).to_a
+    @preselected = @statuses.find { it.id == @resource.current_state } ||
+                   @workflow.status_matching(@resource.status, live: @statuses)
+  end
+
+  # Moves the card to another project or workflow (Card::Relocate), after the relocation page
+  # showed where it lands, and offers to put it back where it was (Card::Undo).
+  #
+  # Every action here offers the Undo its command answered (Card::UndoToken), built under the
+  # command's locks: what the card was, and the history number the action left it at. Read after
+  # the commit instead, it could name somebody else's change made since, and undo theirs.
+  def relocate
+    result = Card::Relocate.call(card: @resource, actor: Current.user,
+                                 project: params[:project_id].to_s,
+                                 status: params[:status_id].to_s)
+    refused_to = relocation_card_path(@resource, project_id: params[:project_id].presence)
+
+    respond_to_command(result, refused_to:) do |token|
+      @resource.reload
+      key = token.reopen ? 'relocated_and_closed' : 'relocated'
+      [t("flash.cards.#{key}", status: @resource.status_label, outcome: @resource.outcome&.name),
+       token]
+    end
+  end
+
+  # Moves the card to a status (Card::Move), from the board's drop or the card panel's Advance,
+  # Pause, Resume and Move to. The board sends a destination anchor too. A reorder within the
+  # card's own status is not a move, so it offers no undo.
+  def move
+    result = Card::Move.call(card: @resource, to: params[:status_id].to_s, actor: Current.user,
+                             before: params[:before_card_id], after: params[:after_card_id])
+
+    respond_to_command(result) do |token|
+      @resource.reload
+      key = token&.reopen ? 'moved_and_closed' : 'moved'
+      [t("flash.cards.#{key}", status: @resource.status_label, outcome: @resource.outcome&.name),
+       token]
+    end
+  end
+
+  def close
+    outcome = Outcome.find_by(id: params[:outcome_id])
+    result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
+    respond_to_command(result) { [t('flash.cards.closed', outcome: outcome.name), it] }
+  end
+
+  def reopen
+    result = Card::Reopen.call(card: @resource, actor: Current.user)
+    respond_to_command(result) { [t('flash.cards.reopened'), it] }
+  end
+
+  # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
+  # leaves behind is a plain notice.
+  def undo
+    token = Card::UndoToken.from_params(params.expect(undo: Card::UndoToken.fields))
+    result = Card::Undo.call(card: @resource, actor: Current.user, **token.to_h)
+    respond_to_command(result) { t('flash.cards.undone') }
+  end
+
+  # Crud's create, plus whatever the card's placement warned of — a card limit passed
+  # (Card#placement_warnings) — beside the notice, as a command's warnings are. A saved card has
+  # been redirected already, so the flash is for the next request, not `flash.now`.
+  def create
+    super
+    return if !@resource.persisted? || @resource.placement_warnings.empty?
+
+    warnings = @resource.placement_warnings.map do |key, interpolations|
+      t(key, scope: 'commands.warnings', **interpolations)
+    end
+    flash[:notice] = [flash[:notice], *warnings].compact.join(' ') # rubocop:disable Rails/ActionControllerFlashBeforeRender
+  end
+
+  # The card form's edit, through Card::Edit: title, type, description and assignee, filtered to
+  # the fields that actually changed (FieldLevelWrites). Project, status and closure are not
+  # writable here at all — they have commands of their own (ADR 0003). Crud's `update` only
+  # answers; nothing is written by assigning params to the card.
+  #
   # A sync client refetches its own fragment off the broadcast, so it has no use for a response
-  # body. Without this the drag PATCH answers 303 and the browser follows it, silently downloading
-  # the entire cards#show page on every drop and throwing it away.
-  #
-  # The 422 loses only the re-rendered edit form, which this caller discards too — it reverts on
-  # any non-ok status.
-  #
-  # Nothing is returned about stream heads. The client adopts a head only from a rendered fragment;
-  # taking one from a write response is the same "holding an id newer than my own DOM" failure in
-  # different clothing. It learns the new head the ordinary way, from the signal it is about to
-  # receive.
+  # body: 204, or a bare 422 it reverts on. Nothing is returned about stream heads — the client
+  # adopts a head only from a rendered fragment, and learns the new one from the signal.
   def update
     return super if !sync_write?
 
-    if board_move?
-      @resource.move_on_board(state: params.require(:card).permit(:state)[:state],
-                              before_id: params[:before_card_id], after_id: params[:after_card_id])
-    else
-      save_resource_on_update
-    end
+    save_resource_on_update
     return head :unprocessable_content if @resource.errors.any?
 
     head :no_content
@@ -56,9 +150,54 @@ class CardsController < ApplicationController
 
   private
 
-    def board_move? = params.key?(:before_card_id) || params.key?(:after_card_id)
-
     def sync_write? = request.headers.key?('X-Sync-Request')
+
+    def set_command_resource
+      @resource = collection.find(params[:id])
+    end
+
+    # A command's answer, for whichever client asked. The block answers the message, or the
+    # message and what Card::Undo needs to take it back, or nothing when there is nothing to say.
+    #
+    # A form gets the card page again, with an alert saying why not, or with what happened (and
+    # any warning, such as a card limit passed) — shown with an Undo when the block named one. A
+    # refusal goes to `refused_to` instead when the form lives elsewhere, as relocation's does.
+    #
+    # The board's sync write gets a 422 whose body is the reason, which it shows as it puts the
+    # card back; else the undo bar itself, rendered bare for it to show outside its <sync-stream>
+    # (there is no page to carry a flash), or 204 when there is nothing to undo.
+    def respond_to_command(result, refused_to: card_path(@resource))
+      if sync_write?
+        return render plain: result.message, status: :unprocessable_content if result.refused?
+
+        message, undo = yield(result.value)
+        return head :no_content if undo.nil?
+
+        return render_undo_bar(undo, message: [message, *result.warning_messages].join(' '))
+      end
+
+      if result.ok?
+        message, undo = yield(result.value)
+        message = [message, *result.warning_messages].join(' ')
+        if undo
+          flash[:undo] = undo_flash(undo, message)
+        else
+          flash[:notice] = message
+        end
+        redirect_to card_path(@resource), status: :see_other
+      else
+        flash[:alert] = result.message
+        redirect_to refused_to, status: :see_other
+      end
+    end
+
+    def render_undo_bar(token, message:)
+      render Components::Card::UndoBar.new(card: @resource, token:, message:, remote: true),
+             layout: false
+    end
+
+    # The token's fields and the message beside them, as the card page reads them back.
+    def undo_flash(token, message) = { **token.to_params, 'message' => message }
 
     # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.
@@ -68,41 +207,28 @@ class CardsController < ApplicationController
       @project = @resource.project
     end
 
-    def resource_for_update
-      return resource_for_edit if sync_write? && board_move?
+    # The card as it is; Card::Edit writes the form's fields.
+    def resource_for_update = resource_for_edit
 
-      card = resource_for_edit
-      @before_update = { position: card.position_label, closed: card.closed? }
-      card.tap { it.assign_attributes updatable_params }
-    end
-
-    # A move, a close or a reopen says what happened, where the generic "Card was successfully
-    # updated." told the viewer nothing they could not already guess. Responders keeps a notice
-    # that is already set, so every other edit still falls through to the generic one.
-    #
-    # Not on a sync write: that answers 204 with no page to show it on, so the notice would sit
-    # in the session and surface on whatever the viewer opens next.
-    def save_resource_on_update(...)
-      saved = super
-      notice = saved && !sync_write? && update_notice
-      flash[:notice] = notice if notice
-      saved
-    end
-
-    def update_notice
-      return if @before_update.nil?
-
-      if @resource.closed? != @before_update[:closed]
-        return t('flash.cards.reopened') if !@resource.closed?
-
-        return t('flash.cards.closed', reason: @resource.closed_reason.humanize(capitalize: false))
+    # Crud's hook, answering whether the save went through. A card's organisation is fixed at
+    # creation and no command writes it, so a form naming another one is refused, not ignored.
+    def save_resource_on_update # rubocop:disable Naming/PredicateMethod
+      if organisation_changed_by_form?
+        @resource.errors.add(:organisation_id, :immutable)
+        return false
       end
 
-      position = @resource.position_label
-      return if position == @before_update[:position]
+      Card::Edit.call(card: @resource, actor: Current.user, **edit_params).ok?
+    end
 
-      key = @resource.current_state == 'paused' ? 'paused' : 'moved'
-      t("flash.cards.#{key}", position:)
+    def organisation_changed_by_form?
+      fields = baseline_filtered(params.expect(card: writable_attrs))
+      fields.key?(:organisation_id) && fields[:organisation_id].to_s != @resource.organisation_id
+    end
+
+    def validate_resource_on_update
+      @resource.assign_attributes(edit_params.except(:assignee))
+      @resource.validate
     end
 
     def resource_for_new = collection.new(new_card_defaults)
@@ -139,25 +265,26 @@ class CardsController < ApplicationController
 
     def location_after_save = @resource
 
-    # One column per lane, for one pipeline. Each carries up to PER_COLUMN_LIMIT cards plus a
-    # total for the badge.
+    # One column per live status of the workflow, in board order. Each carries up to
+    # PER_COLUMN_LIMIT cards plus a total for the badge.
     #
-    # Filtered on `pipeline_id`, not on a pipeline name: the row is the identity, so renaming a
-    # pipeline relabels the board rather than emptying it.
+    # Filtered on the status id, not its name: the row is the identity, so renaming a status
+    # relabels the board rather than emptying it.
     #
-    # Closed cards are excluded. They keep a position so reopening can restore it, but they are
+    # Closed cards are excluded. They keep their status so reopening changes nothing, but they are
     # not work in progress and a board is a list of work in progress.
-    def kanban_columns_for(pipeline)
-      Card::BOARD_LANES.map do |lane|
-        scope = board_scope.at(Card::Position.new(pipeline:, lane:))
+    def kanban_columns_for(workflow)
+      workflow.statuses.active.in_board_order.includes(:stage).map do |status|
+        scope = board_scope.at_status(status)
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
-        cards = scope.selecting_current_state.in_board_order.limit(PER_COLUMN_LIMIT).to_a
+        cards = scope.selecting_current_state.in_board_order.includes(:project)
+                     .limit(PER_COLUMN_LIMIT).to_a
 
         total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
-        KanbanColumn.new(lane:, cards:, total:)
+        KanbanColumn.new(status:, cards:, total:)
       end
     end
 
@@ -166,7 +293,43 @@ class CardsController < ApplicationController
     # The board's scope: what the viewer can see, narrowed to the one project whose workflow is on
     # screen. Separate from `collection` because Crud uses that for every other action, and a
     # filter belonging to one view has no business narrowing `show` or `update`.
-    def board_scope = collection.where(project_id: @project.id, closed_at: nil)
+    #
+    # The organisation-wide board narrows to the workflow's organisation instead: every card on
+    # the workflow is in it, whatever its project, or none.
+    def board_scope
+      return collection.where(project_id: @project.id, closed_at: nil) if @project
+
+      collection.where(organisation_id: @workflow.organisation_id, closed_at: nil)
+    end
+
+    def organisation_board? = params[:across] == 'organisation' && organisation_board_workflow
+
+    # Memoised, and callable before the action body, like `resolve_board_project`.
+    def organisation_board_workflow
+      return @organisation_board_workflow if defined?(@organisation_board_workflow)
+
+      @organisation_board_workflow =
+        params[:workflow_id].presence &&
+        Workflow.active.find_by(id: params[:workflow_id],
+                                organisation_id: Current.user.organisation_ids)
+    end
+
+    # The projects using the organisation-wide board's workflow, which its switcher lists and its
+    # cards name.
+    def organisation_board_projects
+      @organisation_board_projects ||=
+        Project.joins(:project_workflows)
+               .where(project_workflows: { workflow_id: organisation_board_workflow.id })
+               .order(:name).to_a
+    end
+
+    def load_organisation_board
+      @organisation_wide = true
+      @workflow = organisation_board_workflow
+      @board_projects = organisation_board_projects
+      @kanban_columns = kanban_columns_for(@workflow)
+      @rules = Workflow::Rules.new(@workflow, actor: Current.user)
+    end
 
     # `?project_id=`, else the last board this session looked at, else the only project there is.
     # nil means "cannot tell" and the picker is rendered — never a silent pick, because landing on
@@ -187,10 +350,14 @@ class CardsController < ApplicationController
 
     def find_selectable(id) = id.presence && selectable_projects.find { it.id == id }
 
-    # Which of the project's pipelines the board is showing. Defaults to the first by position.
-    def resolve_board_pipeline
-      id = params[:pipeline_id].presence
-      (id && @pipelines.find { it.id == id }) || @pipelines.first
+    # A refetch is a rendered board asking for itself again, so only the board it asked for will
+    # do. The picker is not a fragment the client can morph, and the full page's fallbacks would
+    # hand a tab left open on a deleted project somebody else's board. Anything else is a 404,
+    # which the <sync-stream> client shows as "gone".
+    def refetched_board_resolved?
+      return false if @project.nil?
+
+      params[:project_id].blank? || @project.id == params[:project_id]
     end
 
     def render_project_picker = render_plex_view(action: 'choose_project')
@@ -204,7 +371,8 @@ class CardsController < ApplicationController
 
     # The streams this page's content depends on, named without touching the database — read
     # before the rows, per ControllerConcerns::SyncFragment. The board depends on every org the
-    # viewer belongs to, their personal one included; a card detail page depends only on that card.
+    # viewer belongs to, their personal one included; a card detail page depends on that card and
+    # what its page renders around it (`show_stream_names`).
     #
     # `?project_id=` does not add `project:<id>`. Filtering changes which cards are *displayed*, not
     # which writes can change them — a card joining or leaving the filtered project still arrives on
@@ -218,21 +386,36 @@ class CardsController < ApplicationController
       end
     end
 
-    # The board's own streams, plus the scoped project's. The project stream carries pipeline
-    # renames as well as its own — see Pipeline#sync_streams — and the board now renders pipeline
-    # names as column headings, so a rename really does make this page stale.
+    # The board's own streams, plus the scoped project's, whose name the board renders. Workflow
+    # edits get a stream of their own when the editor arrives.
+    #
+    # The organisation-wide board names a project on every card, so it depends on each project
+    # using its workflow. Sync::BoardChannel streams none of these `project:` heads — it takes no
+    # parameters — so they only record what the render read: a rename reaches the board because
+    # Project#sync_streams signals the organisation's board stream too, and a change to which
+    # projects use the workflow signals it through Projects::Command.
     def board_stream_names
       names = Sync::Streams.for_user(Current.user)
+      if organisation_board?
+        return names + organisation_board_projects.map { Sync::Streams.for_project(it.id) }
+      end
+
       project = resolve_board_project
       project ? names + [Sync::Streams.for_project(project.id)] : names
     end
 
     # The card, plus its organisation and project — the page renders both of their names, so a
-    # rename of either makes it stale.
+    # rename of either makes it stale — and the occupancy of each status the panel may refuse for
+    # being full (Sync::Streams.for_card_page_ids).
     #
     # Named before the card is loaded, per the head-before-data rule, which is why this reads the
     # three ids on their own rather than using @resource: at this point in the filter chain there
-    # is no @resource yet. One extra `pick` per card page view, against a primary key.
+    # is no @resource yet. One extra `pick` per card page view, against a primary key, and one
+    # query for the workflow's blocking-limited statuses.
+    #
+    # A limit made blocking between that query and the head read leaves the page without that
+    # status's stream until the next refetch for any other reason, or the reconcile — the edit's
+    # own signal is already in the organisation head it read. The window is two queries wide.
     #
     # The window between reading these ids and reading the heads is harmless. A card that moves to
     # another project in that gap means we read the old project's head — but the card's own stream
@@ -244,17 +427,24 @@ class CardsController < ApplicationController
       Sync::Streams.for_card_page_ids(*ids)
     end
 
-    def creatable_params = params.expect card: writable_attrs
+    # A new card may also name the workflow it starts on (ADR 0004); the model checks it is one its
+    # project uses.
+    def creatable_params = params.expect card: [*writable_attrs, :starting_workflow_id]
 
-    # Filtered against the values the form was rendered with, so submitting an untouched field is
-    # not an instruction to write it. Without this, two people with the same card open overwrite
-    # each other without touching the same field — see ControllerConcerns::FieldLevelWrites.
-    # `state` and `pipeline_id` are the two halves of a position, and `closed_reason` drives
-    # close/reopen. None are on the card form — the show page's affordances own them — which is
-    # why they are update-only and why `BASELINE_ATTRIBUTES` deliberately excludes them.
-    def updatable_params
-      baseline_filtered(params.expect(card: [*writable_attrs, :state, :pipeline_id,
-                                             :closed_reason]))
+    # What Card::Edit writes, filtered against the values the form was rendered with, so
+    # submitting an untouched field is not an instruction to write it. Without this, two people with
+    # the same card open overwrite each other without touching the same field — see
+    # ControllerConcerns::FieldLevelWrites.
+    #
+    # Without the project, which Card::Relocate writes from the relocation page, because a project
+    # that does not use the card's workflow means picking one of its workflows and a status (ADR
+    # 0004), and without the organisation, which is fixed at creation. Status and closure are not
+    # permitted at all: Card::Move, Card::Close and Card::Reopen own them.
+    def edit_params
+      fields = baseline_filtered(params.expect(card: writable_attrs))
+               .slice(:title, :type, :description, :assignee_id).to_h.symbolize_keys
+      fields[:assignee] = fields.delete(:assignee_id).presence if fields.key?(:assignee_id)
+      fields
     end
 
     def writable_attrs = ::Card::EDITABLE_ATTRIBUTES

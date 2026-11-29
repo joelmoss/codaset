@@ -7,6 +7,7 @@ class ApplicationController < ActionController::Base
   include Phlexible::Rails::ActionController::ImplicitRender
   include Phlexible::Rails::ActionController::MetaTags
   include ControllerConcerns::Authentication
+  include ControllerConcerns::CommandRedirects
   include Proscenium::UI::Breadcrumbs::Control
 
   layout false
@@ -17,4 +18,7 @@ class ApplicationController < ActionController::Base
   private
 
     def phlex_view_path(action_name) = "views/#{controller_path}/#{action_name}"
+
+    # A checkbox or switch's param as true or false; absent is false.
+    def boolean_param(key) = ActiveModel::Type::Boolean.new.cast(params[key]) || false
 end

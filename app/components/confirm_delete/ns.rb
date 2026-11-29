@@ -3,10 +3,10 @@
 module Components
   # Type a resource's name to enable its delete button.
   #
-  # Organisation, Project and Pipeline each carried a complete copy of this — a module, a custom
+  # Every resource with a delete page carried a complete copy of this — a module, a custom
   # element, a stylesheet and a test file — differing by one string apiece, for a behaviour that is
-  # one line. They had already drifted: Pipeline's stylesheet selected `project-confirm-delete`, so
-  # that page rendered unstyled.
+  # one line. They had already drifted: one stylesheet selected another resource's
+  # `project-confirm-delete`, so that page rendered unstyled.
   #
   # `models` is the form's target, always an array even for a single record: `form_with` builds the
   # same action and object name either way, and taking one type means the expected name is always

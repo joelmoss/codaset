@@ -34,10 +34,10 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # than spelled-out paths, so a renamed route fails here by name instead of as a 404.
   def visited
     org = organisations(:acme)
-    pipeline = @project.pipelines.first
     {
       '/' => [root_path],
-      '/cards' => [cards_path, cards_path(project_id: @project.id)],
+      '/cards' => [cards_path, cards_path(project_id: @project.id),
+                   cards_path(workflow_id: workflows(:acme_delivery).id, across: 'organisation')],
       '/cards/new' => [new_card_path],
       '/cards/:id' => [card_path(@card)],
       '/cards/:id/edit' => [edit_card_path(@card)],
@@ -49,16 +49,31 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:id/edit' =>
         [edit_organisation_project_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines' =>
-        [organisation_project_pipelines_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines/new' =>
-        [new_organisation_project_pipeline_path(org, @project)],
-      '/organisations/:organisation_id/projects/:project_id/pipelines/:id/edit' =>
-        [edit_organisation_project_pipeline_path(org, @project, pipeline)],
+      '/organisations/:organisation_id/projects/:id/overview' =>
+        [overview_organisation_project_path(org, @project)],
+      '/organisations/:organisation_id/projects/:project_id/workflows/:id/removal' =>
+        [removal_organisation_project_workflow_path(org, @project, workflows(:acme_delivery))],
+      '/cards/:id/relocation' => [relocation_card_path(@card)],
+      '/workflows/:workflow_id/archive/new' =>
+        [new_workflow_archive_path(workflows(:acme_delivery))],
+      '/workflows' => [workflows_path],
+      '/workflows/:workflow_id/update' => [workflow_update_path(linked_copy_with_update)],
+      '/linked_copies/new' => [new_linked_copy_path(organisation_id: org.id)],
+      '/workflows/:id' => [workflow_path(workflows(:acme_delivery))],
       '/workroom' => [workroom_path],
       '/workroom/docs' => [workroom_docs_path],
       '/workroom/docs/*page' => [workroom_doc_path('guides/first')]
     }
+  end
+
+  # A linked copy in Acme of user one's personal workflow, whose source has changed since.
+  def linked_copy_with_update
+    source = workflows(:personal_one_todo)
+    Workflows::SetSharing.call(workflow: source, actor: users(:one), sharing: 'organisations')
+    copy = Workflows::LinkCopy.call(workflow: source, organisation: organisations(:acme),
+                                    actor: users(:one)).value
+    Workflows::RenameWorkflow.call(workflow: source, actor: users(:one), name: 'Mine')
+    copy
   end
 
   setup do

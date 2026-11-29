@@ -1,0 +1,9 @@
+acme_plan:
+  workflow: acme_delivery
+  name: Plan
+  position: 1
+
+acme_build:
+  workflow: acme_delivery
+  name: Build
+  position: 2

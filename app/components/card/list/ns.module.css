@@ -75,40 +75,10 @@
   border: 1px solid var(--line-2);
   white-space: nowrap;
 
-  &[data-tone="amber"] {
-    background: color-mix(in oklab, var(--st-doing) 14%, var(--bg-2));
-    color: var(--st-doing);
-    border-color: color-mix(in oklab, var(--st-doing) 30%, transparent);
-  }
-
-  &[data-tone="blue"] {
-    background: color-mix(in oklab, var(--st-review) 14%, var(--bg-2));
-    color: var(--st-review);
-    border-color: color-mix(in oklab, var(--st-review) 30%, transparent);
-  }
-
-  &[data-tone="violet"] {
-    background: var(--accent-soft);
-    color: var(--accent);
-    border-color: var(--accent-line);
-  }
-
-  &[data-tone="teal"] {
-    background: color-mix(in oklab, var(--st-deploy) 14%, var(--bg-2));
-    color: var(--st-deploy);
-    border-color: color-mix(in oklab, var(--st-deploy) 30%, transparent);
-  }
-
-  &[data-tone="slate"] {
-    background: color-mix(in oklab, var(--st-paused) 14%, var(--bg-2));
-    color: var(--st-paused);
-    border-color: color-mix(in oklab, var(--st-paused) 30%, transparent);
-  }
-
-  &[data-tone="green"] {
-    background: color-mix(in oklab, var(--st-done) 14%, var(--bg-2));
-    color: var(--st-done);
-    border-color: color-mix(in oklab, var(--st-done) 30%, transparent);
+  &[data-colour] {
+    background: color-mix(in oklab, var(--status-colour) 14%, var(--bg-2));
+    color: color-mix(in oklab, var(--status-colour) 62%, var(--text-1));
+    border-color: color-mix(in oklab, var(--status-colour) 30%, transparent);
   }
 }
 
@@ -180,7 +150,7 @@
   border-radius: var(--radius);
 }
 
-/* Beside the position badge, not instead of it: a closed card still has a pipeline and a lane. */
+/* Beside the position badge, not instead of it: a closed card still has a status. */
 .closed {
   margin-left: 0.35rem;
   text-transform: uppercase;

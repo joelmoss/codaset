@@ -92,3 +92,71 @@ test('switching organisation re-filters the assignee list', () => {
   expect(globex.hidden).toBe(false)
   expect(assignee.value).toBe('')
 })
+
+// A new card's workflow: one its project uses, or with no project one of its organisation's.
+describe('card-form-selectors workflow choice', () => {
+  const renderWithWorkflows = () => {
+    document.body.innerHTML = `
+      <card-form-selectors>
+        <select data-target="organisation" on-change="applyOrgFilter">
+          <option value="ORG_A" selected>Acme</option>
+          <option value="ORG_B">Globex</option>
+        </select>
+        <select data-target="project" on-change="applyProjectFilter">
+          <option value="">No project</option>
+          <option value="P_A1" data-organisation-id="ORG_A">Acme One</option>
+          <option value="P_B1" data-organisation-id="ORG_B">Globex One</option>
+        </select>
+        <select data-target="assignee"><option value="">Unassigned</option></select>
+        <select data-target="workflow">
+          <option value="">Default workflow</option>
+          <option value="W_TRIAGE" data-organisation-id="ORG_A" data-project-ids="P_A1">
+            Bug triage</option>
+          <option value="W_DELIVERY" data-organisation-id="ORG_A" data-project-ids="P_A1">
+            Delivery</option>
+          <option value="W_SPARE" data-organisation-id="ORG_A" data-project-ids="">Spare</option>
+          <option value="W_GLOBEX" data-organisation-id="ORG_B" data-project-ids="P_B1">
+            Kanban</option>
+        </select>
+      </card-form-selectors>
+    `
+    return {
+      org: document.querySelector('[data-target="organisation"]'),
+      project: document.querySelector('[data-target="project"]'),
+      workflow: document.querySelector('[data-target="workflow"]')
+    }
+  }
+
+  const visibleWorkflows = (workflow) =>
+    Array.from(workflow.querySelectorAll('option[data-organisation-id]'))
+      .filter((o) => !o.hidden)
+      .map((o) => o.value)
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  test('a project offers only the workflows it uses', () => {
+    const { project, workflow } = renderWithWorkflows()
+    project.value = 'P_A1'
+    fireChange(project)
+
+    expect(visibleWorkflows(workflow)).toEqual(['W_TRIAGE', 'W_DELIVERY'])
+  })
+
+  test('no project offers every workflow of the organisation', () => {
+    const { workflow, org } = renderWithWorkflows()
+    fireChange(org)
+
+    expect(visibleWorkflows(workflow)).toEqual(['W_TRIAGE', 'W_DELIVERY', 'W_SPARE'])
+  })
+
+  test('a choice the new project does not use falls back to its default', () => {
+    const { project, workflow } = renderWithWorkflows()
+    workflow.value = 'W_SPARE'
+    project.value = 'P_A1'
+    fireChange(project)
+
+    expect(workflow.value).toBe('')
+  })
+})

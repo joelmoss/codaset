@@ -1,4 +1,4 @@
-/* The board is an app screen rather than a document: the page itself never scrolls, and each lane
+/* The board is an app screen rather than a document: the page itself never scrolls, and each column
    scrolls its own cards. Scoped with `:has` so this is the only page that changes — the `main`
    rule in lib/themes/elements.css is shared by every other one. */
 body:has([data-board-page]) {
@@ -17,7 +17,7 @@ body:has([data-board-page]) {
 }
 
 /* `<sync-stream>` has no layout of its own, so it has to pass the height through: without this the
-   board is sized by its content and the lanes have nothing to scroll inside. */
+   board is sized by its content and the columns have nothing to scroll inside. */
 [data-board-page] sync-stream {
   display: flex;
   flex-direction: column;
@@ -34,4 +34,81 @@ body:has([data-board-page]) {
   & a[aria-current='page'] {
     font-weight: 600;
   }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.edit_workflow {
+  font-size: 0.85rem;
+}
+
+/* Which board: the project's workflows and its Overview as tabs, and this workflow across every
+   project beside them. */
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(var(--space) / 2) var(--space);
+  margin-block: calc(var(--space) / 2) var(--space);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.switcher_label {
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    margin: 0;
+  }
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    color: var(--text-1);
+  }
+
+  &[aria-current='page'] {
+    color: var(--text-1);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+}
+
+.default_tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--text-3);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.across {
+  margin-left: auto;
+  font-size: 0.85rem;
 }
