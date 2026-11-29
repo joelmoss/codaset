@@ -5,11 +5,9 @@ set -euo pipefail
 # and exposes WORKROOM_NAME, WORKROOM_PATH and WORKROOM_ROOT_PATH, so we take no arguments.
 # See https://github.com/joelmoss/workroom#environment-variables.
 #
-# Ruby only ever runs through setup_database, which takes PATH from the user's login shell.
-# The shell workroom spawns us in does not get a version manager's directory-based switching,
-# so a bare `bin/rails` resolves to whatever ruby happens to be on PATH rather than the one
-# .ruby-version pins — a different GEM_HOME, where the bundle (git-sourced gems included) was
-# never installed.
+# Workroom runs us with the user's login and interactive shell environment, read the way a new
+# terminal would read it — in the app and the CLI alike — so the PATH we inherit already has
+# whatever version manager the user activates, whichever one that is. We use it as given.
 
 # Database naming is shared with workroom_teardown so the two can't disagree about which
 # databases belong to this workroom. Resolved relative to this script rather than the working
@@ -77,28 +75,26 @@ configure_database_prefix() {
 # starts the workroom's own Redis; it stays running for the workroom's later commands, and
 # workroom_teardown stops it.
 #
+# Ruby is whatever the inherited PATH resolves, as in the user's own terminal. A Ruby that isn't
+# the one .ruby-version pins would install into a different GEM_HOME, where the bundle was never
+# installed, so that is a skip with a reason rather than a confusing failure.
+#
 # Failure is soft: a workroom without databases is still a usable checkout, and `bin/setup`
 # inside it runs db:prepare, which creates whatever is missing.
 setup_database() {
-  local login_path want have
-
-  # Borrow PATH from the user's login shell, which is where version managers (rbenv, asdf,
-  # mise, chruby...) put their shims. Running `env` keeps this independent of the shell's own
-  # syntax, so it works from fish as well as bash and zsh.
-  login_path=$("${SHELL:-/bin/bash}" -lc env 2>/dev/null | sed -n 's/^PATH=//p') || true
-  [[ -n "$login_path" ]] || login_path="$PATH"
+  local want have
 
   want=$(<"${WORKROOM_PATH}/.ruby-version")
   want="${want#ruby-}"
-  have=$(cd "$WORKROOM_PATH" && PATH="$login_path" ruby -e 'print RUBY_VERSION' 2>/dev/null) || true
+  have=$(cd "$WORKROOM_PATH" && ruby -e 'print RUBY_VERSION' 2>/dev/null) || true
 
   if [[ "$have" != "$want" ]]; then
-    echo "Found ruby '${have:-none}', but .ruby-version wants '${want}'; skipping database setup." >&2
+    echo "Found ruby '${have:-none}' on PATH ($(command -v ruby || echo 'not found')), but .ruby-version wants '${want}'; skipping database setup." >&2
     echo "Run 'bin/setup' in the workroom to create its databases." >&2
     return
   fi
 
-  if (cd "$WORKROOM_PATH" && PATH="$login_path" bin/dev db:setup); then
+  if (cd "$WORKROOM_PATH" && bin/dev db:setup); then
     echo "Databases created and seeded."
   else
     echo "Database setup failed; skipping." >&2

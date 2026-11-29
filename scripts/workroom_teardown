@@ -39,12 +39,12 @@ delete_caddy_route() {
 # come from the workroom's own .env.local — the same value config/database.yml read — so we
 # only ever drop databases the workroom actually used, and we re-derive the prefix solely to
 # check that value belongs to us.
+#
+# Through the app's own Rails, with the database settings config/database.yml gives it, rather
+# than psql: psql needs to be on PATH, which a Postgres install doesn't promise (Postgres.app
+# adds itself only when asked), so a psql-based drop skipped silently and left every deleted
+# workroom's databases behind. Rails is always there, on the PATH Workroom gives us.
 drop_databases() {
-  if ! command -v psql >/dev/null 2>&1; then
-    echo "psql not found; skipping database drop." >&2
-    return
-  fi
-
   local prefix="${DB_LOCAL_PREFIX:-}"
 
   if [[ -z "$prefix" ]]; then
@@ -69,43 +69,33 @@ drop_databases() {
     return
   fi
 
-  if ! psql -d postgres -tAc "SELECT 1" >/dev/null 2>&1; then
-    echo "Cannot reach postgres; skipping database drop." >&2
-    return
+  # From the `postgres` maintenance database, with the development connection's settings, so
+  # none of the databases being dropped is the one we're connected to. `~` and not LIKE, where
+  # `_` is a single-character wildcard and would also match unrelated databases sharing the
+  # prefix. WITH (FORCE) disconnects remaining clients as part of the drop (Postgres 13+): a
+  # separate pg_terminate_backend followed by DROP leaves a gap in which a still-running
+  # workroom process can reconnect, aborting teardown and orphaning the very databases it
+  # exists to remove. The prefix reaches Ruby through the environment, never the source.
+  # shellcheck disable=SC2016
+  if ! (cd "$WORKROOM_PATH" && DB_DROP_PREFIX="$prefix" RAILS_ENV=development bin/dev runner '
+    prefix = ENV.fetch("DB_DROP_PREFIX")
+    config = ActiveRecord::Base.configurations.configs_for(env_name: "development").first
+    ActiveRecord::Base.establish_connection(config.configuration_hash.merge(database: "postgres"))
+    connection = ActiveRecord::Base.connection
+    pattern = "^#{Regexp.escape(prefix)}_(development|test(_[0-9]+)?)$"
+    names = connection.select_values(
+      ActiveRecord::Base.sanitize_sql_array(
+        ["SELECT datname FROM pg_database WHERE datname ~ ? ORDER BY datname", pattern]
+      )
+    )
+    puts "No databases found for prefix #{prefix}, skipping drop." if names.empty?
+    names.each do |name|
+      puts "Dropping database #{name}..."
+      connection.execute("DROP DATABASE IF EXISTS #{connection.quote_table_name(name)} WITH (FORCE)")
+    end
+  '); then
+    echo "Could not drop the databases for prefix '${prefix}' through Rails; drop them by hand." >&2
   fi
-
-  # `~` and not LIKE, where `_` is a single-character wildcard and would also match unrelated
-  # databases sharing the prefix.
-  # Guarded rather than a bare `names=$(psql ...)`: under `set -e` a failed command
-  # substitution in a simple assignment aborts, and every other branch here declines
-  # gracefully instead.
-  local names
-  if ! names=$(psql -d postgres -tAc "
-    SELECT datname FROM pg_database
-    WHERE datname IN ('${prefix}_development', '${prefix}_test')
-       OR datname ~ '^${prefix}_test_[0-9]+\$'
-    ORDER BY datname;
-  "); then
-    echo "Could not list databases for prefix '${prefix}'; skipping database drop." >&2
-    return
-  fi
-
-  if [[ -z "$names" ]]; then
-    echo "No databases found for prefix '${prefix}', skipping drop."
-    return
-  fi
-
-  local name
-  while IFS= read -r name; do
-    [[ -n "$name" ]] || continue
-
-    echo "Dropping database '${name}'..."
-    # WITH (FORCE) disconnects remaining clients as part of the drop (Postgres 13+). A
-    # separate pg_terminate_backend followed by DROP leaves a gap in which a still-running
-    # workroom process can reconnect, aborting teardown and orphaning the very databases it
-    # exists to remove.
-    psql -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"${name}\" WITH (FORCE);"
-  done <<<"$names"
 }
 
 # Stop the workroom's Redis (started by bin/dev on tmp/redis.sock). Deleting the socket file
