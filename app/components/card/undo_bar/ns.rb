@@ -19,8 +19,6 @@ module Components
   # every open board refetches the card back. The board page renders the bar with no card, which
   # renders nothing but loads its stylesheet and script for the drops to come.
   class Card::UndoBar < Application
-    include Phlex::Rails::Helpers::Routes
-
     register_element :card_undo
 
     prop :card, _Nilable(::Card)
@@ -34,7 +32,7 @@ module Components
       data = @remote ? { remote: true, undone: I18n.t('flash.cards.undone') } : {}
       card_undo(class: :@base, role: 'status', data:) do
         p(class: :@message) { @message }
-        form(action: undo_card_path(@card), method: 'post', class: :@form) do
+        form(action: view_context.undo_card_path(@card), method: 'post', class: :@form) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)

@@ -15,8 +15,6 @@ module Components
   # change anywhere that alters what the viewer may do — a move, an assignee, a workflow edit —
   # refetches it.
   class Card::Panel < Application
-    include Phlex::Rails::Helpers::Routes
-
     prop :card, ::Card
     prop :actions, ::Card::Actions
 
@@ -67,7 +65,7 @@ module Components
 
       # One button, one form. Disabled, and described by its reason, when the rules refuse it.
       def render_action(action, label, variant:)
-        command_form(move_card_path(@card)) do
+        command_form(view_context.move_card_path(@card)) do
           input(type: 'hidden', name: 'status_id', value: action.status.id)
           button(type: 'submit', data: { variant:, verb: action.verb }, disabled: !action.allowed?,
                  aria: { describedby: (reason_id(action) if !action.allowed?) }) do
@@ -92,7 +90,7 @@ module Components
       def render_move_to
         details(class: :@move_to) do
           summary(class: :@move_to_summary) { t('move_to') }
-          command_form(move_card_path(@card)) do
+          command_form(view_context.move_card_path(@card)) do
             ul(class: :@move_list, role: 'list') do
               @actions.moves.each { render_move_option(it) }
             end
@@ -128,7 +126,7 @@ module Components
 
         div(class: :@group) do
           h3(class: :@label) { t('close_as') }
-          command_form(close_card_path(@card)) do
+          command_form(view_context.close_card_path(@card)) do
             div(class: :@buttons) do
               outcomes.each do |outcome|
                 button(type: 'submit', name: 'outcome_id', value: outcome.id, class: :@outcome,
@@ -144,7 +142,7 @@ module Components
           p(class: :@closed_text) do
             plain t('closed', status: @card.status_label)
           end
-          command_form(reopen_card_path(@card)) do
+          command_form(view_context.reopen_card_path(@card)) do
             button(type: 'submit', data: { variant: 'quiet' }) { t('reopen') }
           end
         end
@@ -154,7 +152,7 @@ module Components
       # it moves (CardsController#relocation). Offered closed too: a closed card may still change
       # project while it keeps its status.
       def render_relocate
-        a(href: relocation_card_path(@card), class: :@relocate) { t('relocate') }
+        a(href: view_context.relocation_card_path(@card), class: :@relocate) { t('relocate') }
       end
 
       # A method-override PATCH form posting to one of the card's command endpoints.
