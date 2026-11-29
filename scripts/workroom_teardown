@@ -34,16 +34,46 @@ delete_caddy_route() {
   rails_caddy_dev delete -y || true
 }
 
+# End every session connected to the databases db:drop is about to drop. Postgres refuses DROP
+# DATABASE while anything is connected, even an idle pool, and Rails' drop asks without FORCE, so
+# a dev server or console left running outside Workroom, a database GUI or a test run would leave
+# the databases behind. Through Rails, like the drop: connected to the server's `postgres`
+# maintenance database with each config's own credentials, it ends the sessions on the
+# development and test databases config/database.yml names for this prefix. A session that
+# reconnects between this and the drop still makes the drop fail, which drop_databases reports.
+disconnect_sessions() {
+  local prefix=$1
+  local ruby='
+    %w[development test].each do |env|
+      ActiveRecord::Base.configurations.configs_for(env_name: env).each do |config|
+        next if config.adapter != "postgresql" || config.database.blank?
+
+        ActiveRecord::Base.establish_connection(
+          config.configuration_hash.merge(database: "postgres", schema_search_path: "public")
+        )
+        ActiveRecord::Base.connection.select_all(ActiveRecord::Base.sanitize_sql_array([
+          "SELECT pg_terminate_backend(pid) FROM pg_stat_activity " \
+          "WHERE datname = ? AND pid <> pg_backend_pid()", config.database
+        ]))
+      end
+    end
+  '
+
+  if ! (cd "$WORKROOM_PATH" && DB_LOCAL_PREFIX="$prefix" RAILS_ENV=development bin/dev runner "$ruby"); then
+    echo "Could not disconnect the sessions on the databases for prefix '${prefix}'; trying the drop anyway." >&2
+  fi
+}
+
 # Drop the databases this workroom used, with the app's own `db:drop`. In development that
 # drops the development and test databases, and any other database config/database.yml lists
 # for the environment, under the names it gives them from the workroom's .env.local, so we
 # only ever drop databases the workroom actually used. We re-derive the prefix solely to check
 # the recorded one belongs to us.
 #
-# `db:drop` disconnects nobody: Rails issues a plain DROP DATABASE, which Postgres refuses
-# while any session (even an idle one, such as a still-running dev server's pool) is connected
-# to that database. It stops at the first refusal, leaving the databases after it in place, and
-# we then soft-fail with a message rather than abort the rest of teardown.
+# `db:drop` disconnects nobody, so disconnect_sessions ends every session on these databases
+# first. Should the drop still be refused (a session reconnected in between), it stops there,
+# leaving the databases after it in place, and we soft-fail with a message rather than abort the
+# rest of teardown.
 #
 # The `<db>_test_0`, `_1`, ... databases Rails creates for parallel test workers aren't
 # config/database.yml's, so `db:drop` doesn't know them; they aren't our job, because the
@@ -77,6 +107,8 @@ drop_databases() {
     echo "Refusing to drop databases: DB_LOCAL_PREFIX ('${prefix}') is not the prefix this workroom's setup would have produced ('${expected}'), so it is not this workroom's own." >&2
     return
   fi
+
+  disconnect_sessions "$prefix"
 
   # The prefix the guard just checked is handed to Rails explicitly, so db:drop acts on exactly
   # those names even if the value never reached Rails' own environment — falling back to
