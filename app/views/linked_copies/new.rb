@@ -14,11 +14,11 @@ module Views
         a(href: workflows_path, class: :@back) { '← Workflows' }
         h1 { 'Add a workflow' }
         p(class: :@lede) do
-          plain <<~TEXT.squish
+          <<~_.squish
             Start from a template, or from a workflow shared with you. It is linked to where it
             came from, so its improvements are offered to you as updates, and you can detach it
             whenever you want to make it your own.
-          TEXT
+          _
         end
         render_organisation_picker if @organisations.size > 1
 
@@ -65,10 +65,10 @@ module Views
           h2(id: 'shared-title', class: :@section_title) { 'Shared with you' }
           if @shared.empty?
             p(class: :@empty) do
-              plain <<~TEXT.squish
+              <<~_.squish
                 Nothing yet. A workflow appears here when one of your other organisations shares
                 it with its members' organisations, or anyone makes one public.
-              TEXT
+              _
             end
           else
             render Components::Workflow::Gallery.new(
