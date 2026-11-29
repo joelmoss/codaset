@@ -337,6 +337,69 @@ end
                assignee: crowded_members.last, state: crowded_status.id)
 end
 
+# --- Roles, restricted workflows and admins -------------------------------------------------------
+
+# Everything above runs on free movement with nobody holding a role, so entry rules, restricted
+# moves and the read-only editor would have nothing to show. Initech gets the Editorial and Approval
+# gate templates, each as a linked copy on a project of its own, with someone holding the role each
+# gate needs — sign in as them to pass it, as anyone else in Initech to be refused:
+#
+#   ben.okafor@codaset.dev    Legal in Initech's Editorial: the only one who can schedule a story.
+#   priya.shah@codaset.dev    Approver in Initech's Approval gate: the only one who can approve.
+#
+# Acme Corp gets a second admin (alan.turing), and Globex lets every member manage its workflows,
+# so the editor is open to all there and read-only to ordinary members everywhere else.
+def seed!(result)
+  raise "Seeding failed: #{result.message}" if result.refused?
+
+  result.value
+end
+
+initech = organisations[2]
+initech_admin = initech.creator
+ben, priya = %w[ben.okafor priya.shah].map do |handle|
+  User.find_or_create_by!(email_address: "#{handle}@codaset.dev").tap do |user|
+    OrganisationMembership.find_or_create_by!(user:, organisation: initech)
+  end
+end
+
+[[:editorial, 'Spring issue', 'Legal', ben,
+  [['Night markets of Taipei', 'Pitches'], ['A year without plastic', 'Pitches'],
+   ['The last lighthouse keepers', 'Drafting'], ['Rewilding the Thames', 'Drafting'],
+   ['Interview with a type designer', 'Editing'],
+   ['Inside the supplement industry', 'Legal review'],
+   ['Spring recipes from Lisbon', 'Scheduled']]],
+ [:approval, 'Equipment requests', 'Approver', priya,
+  [['16-inch laptop', 'Requested'], ['Noise-cancelling headphones', 'Requested'],
+   ['Standing desk', 'Awaiting approval'], ['Conference room camera', 'Awaiting approval'],
+   ['Monitor arms ×4', 'Approved'], ['Replacement keyboard', 'Ordered']]]]
+  .each do |(template_key, project_name, role_name, holder, cards)|
+  template = Workflow::Template.fetch(template_key).workflow
+  copy = Workflow.find_by(organisation: initech, source: template) ||
+         seed!(Workflows::LinkCopy.call(workflow: template, organisation: initech, actor: nil))
+  project = Project.find_or_create_by!(name: project_name, organisation: initech)
+  use_workflows(project, copy)
+
+  seed!(Workflows::SetRoleHolder.call(workflow: copy, actor: initech_admin,
+                                      role_id: copy.roles.find_by!(name: role_name).id,
+                                      user_id: holder.id, held: true))
+
+  members = members_by_org.fetch(initech) + [ben, priya]
+  cards.each do |(title, status_name)|
+    next if Card.exists?(title:)
+
+    Card.create!(title:, type: :chore, creator: members.sample(random: rng),
+                 organisation: initech, project:, assignee: members.sample(random: rng),
+                 state: copy.statuses.active.find_by!(name: status_name).id)
+  end
+end
+
+acme, globex = organisations
+seed!(Organisations::SetAdmin.call(organisation: acme, actor: acme.creator, user_id: people[2].id,
+                                   admin: true))
+seed!(Organisations::SetMembersManageWorkflows.call(organisation: globex, actor: globex.creator,
+                                                    enabled: true))
+
 # --- Board order ----------------------------------------------------------------------------------
 
 # Every card above lands with `board_position` at its default of 0, so `in_board_order` falls back
