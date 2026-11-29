@@ -193,6 +193,8 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
                   statuses_of(@delivery, @triage), ids(*cards)],
                  %w[workflows projects statuses cards].map { |table| firsts(locks, table) })
     assert_equal %w[workflows projects statuses cards], locks.map(&:first).uniq
+    levels = locks.map { %w[workflows projects statuses cards].index(it.first) }
+    assert_equal levels.sort, levels, 'a lock above the cards was taken after a card'
     assert_includes locks, ['projects', @platform.id, 'FOR UPDATE']
     cards.each do |card|
       locked = statements.index do |sql, binds|

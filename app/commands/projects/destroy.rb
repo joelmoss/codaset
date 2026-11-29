@@ -42,11 +42,6 @@ module Projects
       # A loaded association would answer the restriction from memory rather than the table.
       @project.cards.reset
       @project.destroy!
-      # A workflow's pages name the projects using it, and a ProjectWorkflow row signals nothing.
-      ::Workflow.where(id: statuses.map(&:workflow_id)).find_each do |workflow|
-        Sync::Buffer.add(workflow, operation: :update)
-      end
-      @project
     end
 
     private

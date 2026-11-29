@@ -123,9 +123,10 @@ class Organisation < ApplicationRecord
     # restricts), so each goes through it: its cards are detached under the one lock order, then
     # destroyed with the organisation below. Codaset is the actor — whoever may delete the
     # organisation may delete its projects, so no actor's permission narrows that. Each project
-    # takes its locks in its own ledger: an organisation's projects share no order between them,
-    # and an organisation being deleted is rare enough that a writer it meets is a deadlock
-    # Postgres breaks, rolling the deletion back, rather than cards left with no history.
+    # takes its locks in its own ledger, so there is no order across projects: a writer that holds
+    # one project's rows while wanting another's can deadlock with this, and Postgres aborts one of
+    # the two. That is the exposure the old `dependent: :destroy` cascade had, and an organisation
+    # being deleted is rare enough to accept it.
     def delete_projects
       projects.find_each do |project|
         result = Projects::Destroy.call(project:, actor: nil)
