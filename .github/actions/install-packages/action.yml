@@ -1,0 +1,33 @@
+name: Install packages
+description: Install the system libraries the Rails test jobs need (libpq-dev, libvips).
+
+# Some ubuntu-26.04 runners boot without the Ubuntu archive among apt's sources: `apt-get update`
+# then reads only Microsoft's repository and `libvips` "cannot be located", while another runner on
+# the same image version installs it fine. When the archive is missing, this adds it (main and
+# universe, where libvips lives) and updates again, logging the mirror list so the cause shows up
+# in the job log. On a healthy runner the fallback never runs.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+
+        if ! apt-cache policy libpq-dev | grep -q 'Candidate: [0-9]'; then
+          echo "::warning::Ubuntu archive missing from apt sources; adding it as a fallback"
+          echo "--- /etc/apt/apt-mirrors.txt"; cat /etc/apt/apt-mirrors.txt || true
+          echo "--- /etc/apt/sources.list.d"; ls -la /etc/apt/sources.list.d || true
+
+          . /etc/os-release
+          printf '%s\n' \
+            'Types: deb' \
+            'URIs: http://archive.ubuntu.com/ubuntu/' \
+            "Suites: ${VERSION_CODENAME} ${VERSION_CODENAME}-updates ${VERSION_CODENAME}-security" \
+            'Components: main universe' \
+            'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+            | sudo tee /etc/apt/sources.list.d/ubuntu-archive-fallback.sources
+          sudo apt-get update
+        fi
+
+        sudo apt-get install --no-install-recommends -y libpq-dev libvips
