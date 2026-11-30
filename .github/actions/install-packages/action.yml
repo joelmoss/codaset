@@ -14,7 +14,10 @@ runs:
       run: |
         sudo apt-get update
 
-        if ! apt-cache policy libpq-dev | grep -q 'Candidate: [0-9]'; then
+        # Look for an Ubuntu archive source with universe (where libvips lives) among apt's release
+        # lines, not for a package candidate: an installed package stays a candidate through
+        # dpkg's status file even when no archive source is left.
+        if ! apt-cache policy | grep -q 'o=Ubuntu,.*c=universe'; then
           echo "::warning::Ubuntu archive missing from apt sources; adding it as a fallback"
           echo "--- /etc/apt/apt-mirrors.txt"; cat /etc/apt/apt-mirrors.txt || true
           echo "--- /etc/apt/sources.list.d"; ls -la /etc/apt/sources.list.d || true
