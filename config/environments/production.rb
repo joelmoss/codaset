@@ -68,10 +68,10 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: 'codaset.dev' }
+  config.action_mailer.default_url_options = { host: 'codaset.app' }
 
   # Outgoing SMTP through Resend, from the `smtp` credentials (user_name `resend`, password the API
-  # key, address `smtp.resend.com`, port 587); codaset.dev is verified in Resend. Without them
+  # key, address `smtp.resend.com`, port 587); codaset.app is verified in Resend. Without them
   # mail is not configured, and a sent mail fails loudly rather than silently.
   if (smtp = Rails.application.credentials.smtp)
     config.action_mailer.delivery_method = :smtp
