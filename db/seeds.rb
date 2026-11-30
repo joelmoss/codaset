@@ -31,15 +31,15 @@ Workflow::Template.sync!
 # Who to sign in as. Auth is passwordless, so any of these gets you in: enter the address at
 # /session/new and read the magic link or the 6-digit code at /letter_thief.
 #
-#   margaret.hamilton@codaset.dev  Start here. Two orgs, six projects, a heavy assigned queue and
+#   margaret.hamilton@codaset.app  Start here. Two orgs, six projects, a heavy assigned queue and
 #                                  a healthy spread of closed and triage cards — and she is an
 #                                  ordinary member of both, so nothing is coloured by ownership.
-#   grace.hopper@codaset.dev       The most assigned work of anyone. Reach for her when the thing
+#   grace.hopper@codaset.app       The most assigned work of anyone. Reach for her when the thing
 #                                  under test is an assignee-driven surface.
-#   ada.lovelace@codaset.dev       Same reach as Margaret, but she CREATED Acme Corp — the seat to
+#   ada.lovelace@codaset.app       Same reach as Margaret, but she CREATED Acme Corp — the seat to
 #                                  use when ownership is the thing being tested, and to avoid when
 #                                  it isn't.
-#   linus.torvalds@codaset.dev     One org, three projects, no overlap. The narrow account: does a
+#   linus.torvalds@codaset.app     One org, three projects, no overlap. The narrow account: does a
 #                                  small dataset still render sensibly.
 #
 # The crowded column (see 'One crowded column' below) lives on Acme Corp's first project, so only
@@ -48,7 +48,7 @@ Workflow::Template.sync!
 people = %w[
   ada.lovelace grace.hopper alan.turing katherine.johnson linus.torvalds
   margaret.hamilton dennis.ritchie barbara.liskov ken.thompson radia.perlman
-].map { |handle| User.find_or_create_by!(email_address: "#{handle}@codaset.dev") }
+].map { |handle| User.find_or_create_by!(email_address: "#{handle}@codaset.app") }
 
 # --- Organisations --------------------------------------------------------------------------------
 
@@ -344,8 +344,8 @@ end
 # gate templates, each as a linked copy on a project of its own, with someone holding the role each
 # gate needs — sign in as them to pass it, as anyone else in Initech to be refused:
 #
-#   ben.okafor@codaset.dev    Legal in Initech's Editorial: the only one who can schedule a story.
-#   priya.shah@codaset.dev    Approver in Initech's Approval gate: the only one who can approve.
+#   ben.okafor@codaset.app    Legal in Initech's Editorial: the only one who can schedule a story.
+#   priya.shah@codaset.app    Approver in Initech's Approval gate: the only one who can approve.
 #
 # Acme Corp gets a second admin (alan.turing), and Globex lets every member manage its workflows,
 # so the editor is open to all there and read-only to ordinary members everywhere else.
@@ -358,7 +358,7 @@ end
 initech = organisations[2]
 initech_admin = initech.creator
 ben, priya = %w[ben.okafor priya.shah].map do |handle|
-  User.find_or_create_by!(email_address: "#{handle}@codaset.dev").tap do |user|
+  User.find_or_create_by!(email_address: "#{handle}@codaset.app").tap do |user|
     OrganisationMembership.find_or_create_by!(user:, organisation: initech)
   end
 end
