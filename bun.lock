@@ -6,7 +6,6 @@
       "name": "codaset",
       "dependencies": {
         "@rails/actioncable": "8.1.401",
-        "minisearch": "7.2.0",
         "morphlex": "2.0.0",
       },
       "devDependencies": {
@@ -102,8 +101,6 @@
     "loose-envify": ["loose-envify@1.4.0", "", { "dependencies": { "js-tokens": "^3.0.0 || ^4.0.0" }, "bin": { "loose-envify": "cli.js" } }, "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q=="],
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
-
-    "minisearch": ["minisearch@7.2.0", "", {}, "sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg=="],
 
     "morphlex": ["morphlex@2.0.0", "", {}, "sha512-3WMojotlSOQJT+N7ME8LRkahlH+UoEhEOcXFzQ1k4EbQI4HcTpNlvw/2NGln2WpcJMQ5StB/R4M8xyKH5686hw=="],
 

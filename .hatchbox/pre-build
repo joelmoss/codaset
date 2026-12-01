@@ -6,7 +6,3 @@ set -euo pipefail
 
 cd "${RELEASE_DIR:-$PWD}"
 bun install --frozen-lockfile
-
-# The Workroom docs, which WorkroomDocs reads from vendor/workroom-docs in production. Without them
-# /workroom/docs answers 503.
-"$RELEASE_DIR/bin/fetch-workroom-docs"

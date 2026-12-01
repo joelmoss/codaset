@@ -83,19 +83,9 @@
   --accent-soft: light-dark(rgba(204, 90, 31, 0.1), rgba(240, 138, 75, 0.14));
   --accent-line: light-dark(rgba(204, 90, 31, 0.28), rgba(240, 138, 75, 0.32));
   --on-accent: #ffffff;
-  /* Link text for reading pages (the Workroom docs). --accent's light value reads at about 2.3:1 on
+  /* Link text for reading pages. --accent's light value reads at about 2.3:1 on
      --bg-0, too faint for text; this darker orange is about 5.3:1. Dark mode keeps --accent's. */
   --link: light-dark(#a9481a, #f08a4b);
-
-  /* Workroom's yellow, for the Workroom docs' marks (a Nightly badge, the current page). Too light
-     to read as text on a light page, so it is only ever a fill, with --on-workroom-yellow on it. */
-  --workroom-yellow: #ffea00;
-  --on-workroom-yellow: #050505;
-
-  /* Develop with Style's pink, behind "style" in its wordmark (the /workroom footer). Only ever a
-     fill, with --on-dws-pink on it. */
-  --dws-pink: #ff5fa2;
-  --on-dws-pink: #10111c;
 
   /* Neutral default button: mid-gray background, darker/lighter than the page rather
      than near-black/near-white — dark-on-light in light mode, light-on-dark in dark

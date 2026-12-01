@@ -12,19 +12,13 @@ require 'test_helper'
 # Driven by the route table, so a new page is checked without anyone remembering to add it: every
 # GET route must be either visited below or skipped with a reason, or the coverage test fails.
 class FormFieldsNamedTest < ActionDispatch::IntegrationTest
-  include WorkroomDocsTestHelper
-
   # Inputs that are buttons hold nothing the user typed, so a morph has nothing to lose.
   BUTTON_TYPES = %w[submit reset button image].freeze
 
   # Route spec => why it is not visited.
   SKIPPED = {
     '/up' => 'health check, no HTML',
-    '/session/verify/:token' => 'magic link: signs in and redirects, renders nothing',
-    '/workroom/docs/images/*path' => 'serves an image',
-    '/workroom/docs/llms.txt' => 'plain text',
-    '/workroom/docs/search.json' => 'JSON',
-    '/workroom/download' => 'redirects to a release download'
+    '/session/verify/:token' => 'magic link: signs in and redirects, renders nothing'
   }.freeze
 
   # Visited signed out, by their own test below.
@@ -59,10 +53,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/workflows' => [workflows_path],
       '/workflows/:workflow_id/update' => [workflow_update_path(linked_copy_with_update)],
       '/linked_copies/new' => [new_linked_copy_path(organisation_id: org.id)],
-      '/workflows/:id' => [workflow_path(workflows(:acme_delivery))],
-      '/workroom' => [workroom_path],
-      '/workroom/docs' => [workroom_docs_path],
-      '/workroom/docs/*page' => [workroom_doc_path('guides/first')]
+      '/workflows/:id' => [workflow_path(workflows(:acme_delivery))]
     }
   end
 
