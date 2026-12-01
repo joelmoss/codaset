@@ -1,15 +1,16 @@
 # frozen_string_literal: true
 
 # The Workroom documentation at /workroom/docs. The pages are Markdown kept in the workroom repo's
-# `docs-site/`, whose README.md is the format contract this implements, and which the workroom
+# `site/docs/` (`docs-site/` before the site moved), whose README.md is the format contract this
+# implements, and which the workroom
 # repo's own check (`internal/docsite`) enforces before a page can merge. The plan and its
 # decisions are in that repo's `docs/designs/docs-site.md`.
 #
 # Where the pages come from:
 #
 # - `WORKROOM_DOCS_PATH`, when set (`make docs-preview` in the workroom repo, CI, tests).
-# - In development, a workroom checkout next to this one: `../workroom/docs-site`.
-# - Otherwise `vendor/workroom-docs/docs-site`, which the deploy fetches
+# - In development, a workroom checkout next to this one: `../workroom/site/docs`.
+# - Otherwise `vendor/workroom-docs/site/docs`, which the deploy fetches
 #   (`bin/fetch-workroom-docs`).
 #
 # Development reads the files on every request, so an edit shows on the next load. Elsewhere the
@@ -17,7 +18,7 @@
 # the life of the process.
 module WorkroomDocs
   BASE_PATH = '/workroom/docs'
-  EDIT_URL = 'https://github.com/joelmoss/workroom/edit/master/docs-site/pages'
+  EDIT_URL = 'https://github.com/joelmoss/workroom/edit/master/site/docs/pages'
 
   # Where a Nightly badge leads, and what its tooltip says. The `nightly` tag is a rolling
   # release that each Nightly build replaces, so the link is always to the newest one.
@@ -31,13 +32,17 @@ module WorkroomDocs
   # without a workroom checkout beside this one.
   class Unavailable < StandardError; end
 
+  # The docs live in the workroom repo's `site/docs`, which was `docs-site` before the site moved
+  # there: read the new folder when it exists, else the old one.
+  def self.default_root(base)
+    new_root = base.join('site/docs')
+    old_root = base.join('docs-site')
+    new_root.directory? || !old_root.directory? ? new_root : old_root
+  end
+
   def self.root
-    default = if Rails.env.development?
-                Rails.root.join('../workroom/docs-site')
-              else
-                Rails.root.join('vendor/workroom-docs/docs-site')
-              end
-    Pathname(ENV.fetch('WORKROOM_DOCS_PATH', default)).expand_path
+    base = Rails.root.join(Rails.env.development? ? '../workroom' : 'vendor/workroom-docs')
+    Pathname(ENV.fetch('WORKROOM_DOCS_PATH') { default_root(base) }).expand_path
   end
 
   def self.site

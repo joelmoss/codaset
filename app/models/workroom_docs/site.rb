@@ -83,7 +83,7 @@ module WorkroomDocs
 
     # When the page's file last changed in git, or nil without the history (a fixture, a copy).
     def last_updated(name)
-      out, status = Open3.capture2('git', 'log', '-1', '--format=%cI', '--',
+      out, status = Open3.capture2('git', 'log', '-1', '--follow', '--format=%cI', '--',
                                    "pages/#{name}.md", chdir: root.to_s, err: File::NULL)
       Time.zone.parse(out) if status.success? && out.present?
     rescue SystemCallError
