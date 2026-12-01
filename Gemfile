@@ -36,11 +36,6 @@ gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'
 gem 'strip_attributes'
 
-# The Workroom docs (/workroom/docs): Markdown from the workroom repo's docs-site/, highlighted on
-# the server with classes, not inline styles, which the CSP refuses.
-gem 'commonmarker', '~> 2.10'
-gem 'rouge', '~> 5.1'
-
 group :development, :test do
   gem 'brakeman', require: false
   gem 'bundler-audit', require: false

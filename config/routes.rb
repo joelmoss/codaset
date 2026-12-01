@@ -22,20 +22,6 @@ Rails.application.routes.draw do
        ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
   end => '/sidekiq')
 
-  get 'workroom' => 'pages#workroom'
-  # A stable link to the newest .dmg, whose file name carries its version. 302, so browsers don't
-  # cache the redirect past the next release.
-  get 'workroom/download', to: redirect(status: 302) { WorkroomRelease.latest[:download_url] }
-
-  # The Workroom docs (WorkroomDocs). Public, like /workroom. A page's `.md` URL is its Markdown.
-  scope 'workroom/docs', controller: :workroom_docs do
-    get 'llms.txt', action: :llms, format: false, as: :workroom_docs_llms
-    get 'search.json', action: :search, format: false, as: :workroom_docs_search
-    get 'images/*path', action: :image, format: false, as: :workroom_docs_image
-    get '', action: :show, as: :workroom_docs
-    get '*page', action: :show, as: :workroom_doc
-  end
-
   if ENV.key?('WIP')
     resource :session, only: %i[new create destroy] do
       get :verify

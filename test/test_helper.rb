@@ -11,7 +11,6 @@ BCrypt::Engine.cost = BCrypt::Engine::MIN_COST
 WithModel.runner = :minitest
 
 require_relative 'test_helpers/session_test_helper'
-require_relative 'test_helpers/workroom_docs_test_helper'
 require_relative 'test_helpers/workflows_test_helper'
 require_relative 'test_helpers/lock_test_helper'
 
