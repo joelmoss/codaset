@@ -79,3 +79,5 @@ group :test do
   gem 'webmock', '~> 3.36'
   gem 'with_model'
 end
+
+gem 'commonmarker', '~> 3.0'

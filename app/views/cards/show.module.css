@@ -134,7 +134,6 @@
   font-size: 1rem;
   line-height: 1.65;
   color: var(--text-1);
-  white-space: pre-wrap;
   overflow-wrap: anywhere; /* a pasted URL has no spaces to wrap at */
   margin: 0;
   background: var(--bg-2);

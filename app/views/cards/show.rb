@@ -105,7 +105,7 @@ module Views
         section(class: :@section) do
           h2(class: :@section_title) { 'Description' }
           if @card.description.present?
-            p(class: :@description) { @card.description }
+            div(class: :@description) { render Components::Markdown.new(@card.description) }
           else
             # An empty state names the next step rather than only the absence.
             p(class: %i[@description @description_empty]) do

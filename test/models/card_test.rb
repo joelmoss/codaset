@@ -350,4 +350,13 @@ class CardTest < ActiveSupport::TestCase
     # Plus `state`, which the form never renders — see Sync::LockChannel::FIELDS.
     assert_equal [*expected, :state].map(&:to_s).sort, Sync::LockChannel::FIELDS.sort
   end
+
+  test 'a description keeps its inner spaces, which markdown indents with; a title does not' do
+    card = Card.create!(title: '  Two   spaces  ', type: :bug, creator: users(:one),
+                        organisation: organisations(:acme),
+                        description: "  ```\n  def x\n    1\n  end\n  ```  ")
+
+    assert_equal 'Two spaces', card.title
+    assert_equal "```\n  def x\n    1\n  end\n  ```", card.description
+  end
 end

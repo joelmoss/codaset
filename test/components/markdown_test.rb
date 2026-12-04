@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+require_relative '../test_helpers/phlex_render_test_helper'
+
+# Markdown itself is Commonmarker's to test. What is ours is the options it is built with: the
+# GitHub extensions are on, and nothing a writer puts in the text can run in a reader's browser.
+class Components::MarkdownTest < ActiveSupport::TestCase
+  include PhlexRenderTestHelper
+
+  test 'renders the GitHub extensions, a table among them' do
+    html = render_module(Components::Markdown.new("| a | b |\n|---|---|\n| 1 | 2 |"))
+
+    assert_equal %w[1 2], html.css('table tbody td').map(&:text)
+  end
+
+  test 'escapes raw HTML and drops script links, so nothing written in the text runs' do
+    html = render_module(Components::Markdown.new(<<~MARKDOWN))
+      <script>alert(1)</script>
+
+      [click](javascript:alert(1))
+    MARKDOWN
+
+    assert_empty html.css('script')
+    assert_includes html.text, '<script>alert(1)</script>'
+    assert_equal [''], html.css('a').pluck('href')
+  end
+end
