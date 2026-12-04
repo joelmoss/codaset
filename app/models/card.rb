@@ -7,7 +7,11 @@ class Card < ApplicationRecord
   include ModelConcerns::Syncable
   include Card::OccupancySignals
 
-  strip_attributes collapse_spaces: true
+  # A description is markdown, where a run of spaces is meaning: the indent of a code block, a
+  # nested list, a table's alignment. So it is only trimmed at the ends; everything else also has
+  # its inner runs collapsed.
+  strip_attributes collapse_spaces: true, except: :description
+  strip_attributes only: :description
 
   enum :type, { bug: 0, feature: 1, chore: 2 }, validate: true
 
