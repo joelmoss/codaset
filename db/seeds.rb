@@ -34,6 +34,9 @@ Workflow::Template.sync!
 #   margaret.hamilton@codaset.app  Start here. Two orgs, six projects, a heavy assigned queue and
 #                                  a healthy spread of closed and triage cards — and she is an
 #                                  ordinary member of both, so nothing is coloured by ownership.
+#                                  She is also a member of Workroom, the real issues below.
+#   joel.moss@codaset.app          Filed nearly every Workroom issue (db/seeds/workroom.rb): the
+#                                  seat for real data rather than generated data.
 #   grace.hopper@codaset.app       The most assigned work of anyone. Reach for her when the thing
 #                                  under test is an assignee-driven surface.
 #   ada.lovelace@codaset.app       Same reach as Margaret, but she CREATED Acme Corp — the seat to
@@ -210,7 +213,9 @@ next_title = lambda { |type|
   "#{titles.fetch(type).sample(random: rng)} ##{sequence}"
 }
 
-needed = card_target - Card.count
+# Counted without the Workroom organisation's cards (see below), which are real issues rather than
+# part of this spread, so a few deleted synthetic cards are still topped up.
+needed = card_target - Card.where.not(organisation: Organisation.where(name: 'Workroom')).count
 needed = 0 if needed.negative?
 
 needed.times do
@@ -399,6 +404,14 @@ seed!(Organisations::SetAdmin.call(organisation: acme, actor: acme.creator, user
                                    admin: true))
 seed!(Organisations::SetMembersManageWorkflows.call(organisation: globex, actor: globex.creator,
                                                     enabled: true))
+
+# --- Real issues ----------------------------------------------------------------------------------
+
+# Every issue of github.com/joelmoss/workroom, from a local snapshot that is not in git. See the
+# file for how the labels map onto its workflow and how to fetch the snapshot. Without one (CI, a
+# fresh clone) this is skipped. Before the board order below, so its open cards are numbered with
+# everyone else's.
+load Rails.root.join('db/seeds/workroom.rb')
 
 # --- Board order ----------------------------------------------------------------------------------
 
