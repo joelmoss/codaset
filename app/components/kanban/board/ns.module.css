@@ -245,6 +245,7 @@
 
 .card_title {
   font-size: 0.95rem;
+  font-weight: 400;
   margin: 0;
   color: var(--text-1);
   min-width: 0;
