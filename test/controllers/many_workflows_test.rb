@@ -43,6 +43,15 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
                   overview_organisation_project_path(@org, @platform)
   end
 
+  test 'a project on one workflow is not offered the Overview' do
+    @platform.project_workflows.where(workflow: @delivery).delete_all
+
+    get cards_path(project_id: @platform.id)
+
+    assert_select 'nav[aria-label="Board"] a[href=?]',
+                  overview_organisation_project_path(@org, @platform), count: 0
+  end
+
   # The switcher renders from the project's workflows, which another person can change while the
   # board is open; the refetch after their write is the only way it hears, so it has to be in it.
   test "a board's refetch carries the switcher with the project's current workflows and default" do
