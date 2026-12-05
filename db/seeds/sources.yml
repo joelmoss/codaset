@@ -1,34 +1,40 @@
 # The real seed set's sources, each exported to db/seeds/real/<key>.json by `bin/dev seeds:export`
 # (or `bin/dev "seeds:export[<key>]"`) and loaded by `bin/dev db:seed`. See Seeds::Exporters for
 # what every source takes, and the provider's exporter for its `map`.
+#
+# Every project here is one of Develop with Style's, so they share its organisation, each on a
+# workflow of its own. They also triage with the same labels, so those workflows share their
+# statuses and outcomes, and the sources share one mapping: defined on Workroom's entry and named by
+# anchor in the rest.
 
 workroom:
   provider: github
   repo: joelmoss/workroom
-  organisation: Workroom
+  organisation: &organisation Develop with Style
   project: Workroom
   owner: joelmoss
-  people:
+  people: &people
     joelmoss: joel.moss
+    Copilot: copilot
   # So the made-up set's "start here" account sees it too.
-  members: [margaret.hamilton]
-  # The workflow the repo's labels describe: an issue is filed for triage, may wait on more
+  members: &members [margaret.hamilton]
+  # The workflow the triage labels describe: an issue is filed for triage, may wait on more
   # information, and is then made ready for a coding agent or for a person. Nothing on GitHub says
   # an issue is being worked on, so In progress starts empty rather than guessed at.
   workflow:
     name: Workroom issues
-    statuses:
+    statuses: &triage_statuses
       - { name: Needs triage, category: triage }
       - { name: Needs info, category: waiting }
       - { name: Ready for agent, category: not_started }
       - { name: Ready for human, category: not_started, colour: teal }
       - { name: In progress, category: in_progress }
       - { name: Done, category: done, closes: Done }
-    outcomes:
+    outcomes: &triage_outcomes
       - { name: Done, success: true }
       - { name: Won't do, success: false }
       - { name: Duplicate, success: false }
-  map:
+  map: &triage_map
     status:
       labels:
         needs-info: Needs info
@@ -38,11 +44,44 @@ workroom:
       default: Needs triage
       completed: Done
     type:
-      # flaky is a kind of bug and idea a kind of feature; remote, wontfix and the rest have no
-      # home in Codaset and are dropped.
+      # flaky is a kind of bug and idea a kind of feature. Labels with no home in Codaset (remote,
+      # wontfix, question, the P2 to P4 priorities and the rest) are dropped.
       labels: { bug: bug, flaky: bug, enhancement: feature, idea: feature }
       default: chore
     outcome:
       COMPLETED: Done
       NOT_PLANNED: Won't do
       DUPLICATE: Duplicate
+
+proscenium:
+  provider: github
+  repo: joelmoss/proscenium
+  organisation: *organisation
+  project: Proscenium
+  owner: joelmoss
+  people: *people
+  members: *members
+  workflow: { name: Proscenium issues, statuses: *triage_statuses, outcomes: *triage_outcomes }
+  map: *triage_map
+
+codaset:
+  provider: github
+  repo: joelmoss/codaset
+  organisation: *organisation
+  project: Codaset
+  owner: joelmoss
+  people: *people
+  members: *members
+  workflow: { name: Codaset issues, statuses: *triage_statuses, outcomes: *triage_outcomes }
+  map: *triage_map
+
+posthouse:
+  provider: github
+  repo: joelmoss/posthouse
+  organisation: *organisation
+  project: Posthouse
+  owner: joelmoss
+  people: *people
+  members: *members
+  workflow: { name: Posthouse issues, statuses: *triage_statuses, outcomes: *triage_outcomes }
+  map: *triage_map

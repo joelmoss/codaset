@@ -107,11 +107,14 @@ module Seeds
       end
 
       # Its members are its owner, the extra members the source names, and everyone its tickets do.
+      # Found among ordinary organisations only: a source named "Codaset" must not land in the one
+      # holding Codaset's templates (Organisation.codaset), nor in somebody's personal one.
       def organisation
         return @organisation if @organisation
 
         owner = person(@data.fetch('owner'))
-        @organisation = Organisation.find_or_create_by!(name: @data.fetch('organisation')) do |org|
+        @organisation = Organisation.where(codaset: false, personal: false)
+                                    .find_or_create_by!(name: @data.fetch('organisation')) do |org|
           org.creator = owner
         end
         handles = [@data['owner'], *@data['members'],
