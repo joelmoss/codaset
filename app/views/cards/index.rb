@@ -88,10 +88,15 @@ module Views
               end
             end
           end
-          li do
-            href = view_context.overview_organisation_project_path(@project.organisation_id,
-                                                                   @project)
-            a(href:, class: :@tab) { 'Overview' }
+          # The Overview gathers the project's cards from all its workflows into five category
+          # columns. On one workflow that is this board again with its statuses merged, so it is
+          # only offered when there is more than one to gather.
+          if @workflows.size > 1
+            li do
+              href = view_context.overview_organisation_project_path(@project.organisation_id,
+                                                                     @project)
+              a(href:, class: :@tab) { 'Overview' }
+            end
           end
         end
         a(href: view_context.cards_path(workflow_id: @workflow.id, across: 'organisation'),
