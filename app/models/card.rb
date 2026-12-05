@@ -8,10 +8,11 @@ class Card < ApplicationRecord
   include Card::OccupancySignals
 
   # A description is markdown, where a run of spaces is meaning: the indent of a code block, a
-  # nested list, a table's alignment. So it is only trimmed at the ends; everything else also has
-  # its inner runs collapsed.
+  # nested list, a table's alignment, including the first line's. So it loses only its leading
+  # blank lines and its trailing whitespace, and a blank one is nil; everything else is stripped
+  # and has its inner runs collapsed.
   strip_attributes collapse_spaces: true, except: :description
-  strip_attributes only: :description
+  normalizes :description, with: ->(text) { text.sub(/\A(?:[[:blank:]]*\R)+/, '').rstrip.presence }
 
   enum :type, { bug: 0, feature: 1, chore: 2 }, validate: true
 

@@ -11,10 +11,8 @@
     margin-bottom: 0;
   }
 
-  /* A step below the page's own headings: a "# Context" in a description is a section of the
-     description, not a rival to the card's title. */
-  h1,
-  h2,
+  /* Components::Markdown renders headings two levels down, so a description's "#" arrives as an
+     h3, under the card page's h2 section titles. Sized from there: h3 is its largest. */
   h3,
   h4,
   h5,
@@ -24,27 +22,25 @@
     font-weight: 600;
   }
 
-  h1 {
+  h3 {
     font-size: 1.25rem;
   }
 
-  h2 {
+  h4 {
     font-size: 1.125rem;
   }
 
-  h3 {
+  h5 {
     font-size: 1rem;
   }
 
-  h4,
-  h5,
   h6 {
     font-size: 0.925rem;
     color: var(--text-2);
   }
 
-  h1,
-  h2 {
+  h3,
+  h4 {
     padding-bottom: 0.3em;
     border-bottom: 1px solid var(--line-1);
   }
