@@ -29,9 +29,15 @@ server — so broadcasts go nowhere, silently. `bin/rails` warns when you bypass
 | Security: code analysis | `bin/brakeman` |
 | Full CI (setup + rubocop + audits + tests + seed replant) | `bin/ci` |
 | Reset + reseed DB | `bin/dev db:reset` / `bin/dev db:seed:replant` |
+| Export real tickets for the seeds | `bin/dev seeds:export` (sources in `db/seeds/sources.yml`) |
 | Standalone Sidekiq worker (production shape; not needed in dev) | `bin/jobs` |
 
 `bin/setup` accepts `--reset` (drop+recreate DB) and `--skip-server` (don't `exec bin/dev` after).
+
+**Seeds come in two sets** (`db/seeds.rb`): a made-up set shaped for QA (`db/seeds/synthetic.rb`),
+and a real set of tickets exported from real projects, one gitignored JSON file per source in
+`db/seeds/real/`, loaded by `Seeds::Source`. `db:seed` loads both and skips a source with no file,
+so CI and fresh clones get the made-up set alone; `SEEDS=synthetic` or `SEEDS=real` picks one.
 
 **Background jobs need no second process in development.** Sidekiq runs embedded inside Puma
 (`config/puma.rb`), and development uses the `:sidekiq` queue adapter like production does, so

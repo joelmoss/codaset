@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+module Seeds
+  # Writes the real seed set: one JSON file per source in db/seeds/sources.yml, in Seeds::Source's
+  # format, by the exporter its `provider` names. Run with `bin/dev seeds:export`, or
+  # `bin/dev "seeds:export[workroom]"` for one source.
+  #
+  # Each source's entry carries what every provider needs (`organisation`, `project`, `owner`,
+  # `members`, `people` and `workflow`, which pass through to the file as Seeds::Source reads them)
+  # plus whatever its provider reads to map its tickets onto that workflow: see each exporter.
+  # `people` maps a provider login to a seed handle; a login not listed keeps its own name.
+  #
+  # A new provider is an exporter class answering `new(config).export` with the file's contents
+  # as a Hash, registered in PROVIDERS. Seeds::Source needs nothing new.
+  module Exporters
+    CONFIG = Rails.root.join('db/seeds/sources.yml')
+    PROVIDERS = { 'github' => 'Seeds::Exporters::Github' }.freeze
+
+    # Exports the named source, or every source, and answers the paths written.
+    def self.export!(name = nil)
+      sources = YAML.safe_load_file(CONFIG)
+      names = name ? [name] : sources.keys
+      Source::DIR.mkpath
+      names.map do |key|
+        config = sources.fetch(key) { raise ArgumentError, "No source #{key} in #{CONFIG}" }
+        exporter = PROVIDERS.fetch(config.fetch('provider')).constantize
+        Source::DIR.join("#{key}.json").tap do |path|
+          path.write("#{JSON.pretty_generate(exporter.new(config).export)}\n")
+        end
+      end
+    end
+  end
+end
