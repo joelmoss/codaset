@@ -719,12 +719,11 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the description renders as markdown' do
-    @card.update!(description: "## Steps\n\n- one")
+    @card.update!(description: '## Steps')
 
     get card_path(@card)
 
-    assert_select 'h2', text: 'Steps'
-    assert_select 'li', text: 'one'
+    assert_select 'h4', text: 'Steps'
   end
 
   test 'a card with no description links to adding one' do

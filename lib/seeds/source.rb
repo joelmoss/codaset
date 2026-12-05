@@ -61,43 +61,64 @@ module Seeds
 
     private
 
+      # One transaction per ticket, so a ticket that fails part way leaves nothing behind: its
+      # URL is not in the project, and the next run imports it whole. Its status and outcome are
+      # looked up before anything is written, so a mapping that names neither fails first.
       def seed_ticket(ticket)
         created_at = Time.zone.parse(ticket.fetch('created_at'))
         closed_at = ticket['closed_at'] && Time.zone.parse(ticket['closed_at'])
         status = statuses.fetch(ticket.fetch('status'))
+        outcome = closed_at && outcomes.fetch(ticket.fetch('outcome'))
         creator = person(ticket.fetch('author'))
-
-        description = [ticket['body'].presence&.strip, "Imported from #{ticket['url']}"]
-        card = Card.create!(
-          title: ticket.fetch('title'), type: ticket.fetch('type'), creator:, organisation:,
-          project:, assignee: ticket['assignee'] && person(ticket['assignee']),
-          description: description.compact.join("\n\n"), state: status.done? ? nil : status.id
-        )
-        # Stamps written with update_columns deliberately: none of the callbacks a create, a move
-        # or a close runs should run again for a date.
-        # rubocop:disable Rails/SkipsModelValidations
-        card.update_columns(created_at:, updated_at: created_at)
-        card.transitions.update_all(created_at:, updated_at: created_at)
-
         closer = person(ticket['closed_by'] || @data.fetch('owner'))
-        if card.current_state != status.id
-          card.transition_to!(status.id, metadata: { actor_id: closer.id, source: 'seed' })
-          moved_at = closed_at || created_at
-          card.transitions.where(most_recent: true)
-              .update_all(created_at: moved_at, updated_at: moved_at)
-        end
-        return if closed_at.nil?
+        description = [ticket['body'].presence&.rstrip, "Imported from #{ticket['url']}"]
 
-        outcome = outcomes.fetch(ticket.fetch('outcome'))
-        if card.closed? # by its status, on arrival
-          card.update_columns(outcome_id: outcome.id) if card.outcome_id != outcome.id
-        else
-          card.update!(closed_at:, closed_by: closer, outcome:)
-          card.record_event!('close', actor_id: closer.id)
+        Card.transaction do
+          card = Card.create!(
+            title: ticket.fetch('title'), type: ticket.fetch('type'), creator:, organisation:,
+            project:, assignee: ticket['assignee'] && person(ticket['assignee']),
+            description: description.compact.join("\n\n"), state: status.done? ? nil : status.id
+          )
+          # Stamps written with update_columns deliberately: none of the callbacks a create, a
+          # move or a close runs should run again for a date.
+          # rubocop:disable Rails/SkipsModelValidations
+          card.update_columns(created_at:, updated_at: created_at)
+          card.transitions.update_all(created_at:, updated_at: created_at)
+
+          if card.current_state != status.id
+            card.transition_to!(status.id, metadata: { actor_id: closer.id, source: 'seed' })
+            moved_at = closed_at || created_at
+            card.transitions.where(most_recent: true)
+                .update_all(created_at: moved_at, updated_at: moved_at)
+          end
+          next if closed_at.nil?
+
+          close(card, outcome:, closer:)
+          # Last, because closing saves through callbacks and stamps both with now.
+          card.update_columns(closed_at:, updated_at: closed_at)
+          card.events.update_all(created_at: closed_at)
+          # rubocop:enable Rails/SkipsModelValidations
         end
-        # Last, because closing saves through callbacks and stamps both with now.
-        card.update_columns(closed_at:, updated_at: closed_at)
-        card.events.update_all(created_at: closed_at)
+      end
+
+      # A card its status closed on arrival keeps that close, with the ticket's own outcome on
+      # both the card and the close event it recorded, so the two never disagree. Any other is
+      # closed here.
+      def close(card, outcome:, closer:)
+        if !card.closed?
+          card.update!(closed_at: Time.current, closed_by: closer, outcome:)
+          card.record_event!('close', actor_id: closer.id)
+          return
+        end
+        return if card.outcome_id == outcome.id
+
+        # A CardEvent is append-only, and read-only as a record, so this writes in SQL: the
+        # seeder is still writing the card's first history, not rewriting a real one.
+        event = card.events.find_by!(action: 'close')
+        details = event.details.merge('outcome_id' => outcome.id, 'outcome_name' => outcome.name)
+        # rubocop:disable Rails/SkipsModelValidations
+        card.update_columns(outcome_id: outcome.id)
+        card.events.where(id: event.id).update_all(details:)
         # rubocop:enable Rails/SkipsModelValidations
       end
 
@@ -141,14 +162,20 @@ module Seeds
         end
       end
 
-      # On the source's workflow alone.
+      # Uses the source's workflow as its default. A new project uses that workflow alone; an
+      # existing one keeps the others it uses, because cards may be on them: a workflow renamed in
+      # the source's config is a new workflow, and dropping the old one would take its cards off
+      # every board of the project (ADR 0004).
       def project
         return @project if @project
 
-        @project = Project.find_or_create_by!(name: @data.fetch('project'), organisation:)
+        name = @data.fetch('project')
+        @project = Project.find_by(name:, organisation:)
+        created = @project.nil?
+        @project ||= Project.create!(name:, organisation:)
         ProjectWorkflow.find_or_create_by!(project: @project, workflow:)
         @project.update!(default_workflow: workflow)
-        @project.project_workflows.where.not(workflow:).delete_all
+        @project.project_workflows.where.not(workflow:).delete_all if created
         @project
       end
 

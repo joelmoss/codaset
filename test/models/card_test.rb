@@ -351,12 +351,13 @@ class CardTest < ActiveSupport::TestCase
     assert_equal [*expected, :state].map(&:to_s).sort, Sync::LockChannel::FIELDS.sort
   end
 
-  test 'a description keeps its inner spaces, which markdown indents with; a title does not' do
+  test 'a description keeps the spaces markdown indents with, first line too; a title not' do
     card = Card.create!(title: '  Two   spaces  ', type: :bug, creator: users(:one),
                         organisation: organisations(:acme),
-                        description: "  ```\n  def x\n    1\n  end\n  ```  ")
+                        description: "\n  \n    bin/dev test\n      --verbose\n\n")
 
     assert_equal 'Two spaces', card.title
-    assert_equal "```\n  def x\n    1\n  end\n  ```", card.description
+    assert_equal "    bin/dev test\n      --verbose", card.description
+    assert_nil Card.new(description: " \n\t").description
   end
 end

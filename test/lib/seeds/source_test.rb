@@ -81,6 +81,34 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     assert_equal 4, Project.find_by!(name: 'Upstream app').cards.count
   end
 
+  test 'a ticket closed by its status takes its own outcome, on the card and in its history' do
+    Seeds::Source.new(data(tickets: [ticket(1, status: 'Done', outcome: "Won't do",
+                                               closed_at: '2026-02-01T10:00:00Z')])).seed!
+
+    assert_equal "Won't do", card(1).outcome.name
+    assert_equal(["Won't do"], card(1).events.map { it.details['outcome_name'] })
+  end
+
+  test 'a ticket that fails part way leaves no card, so the next run imports it whole' do
+    broken = ticket(1, status: 'Done', outcome: 'Shipped', closed_at: '2026-02-01T10:00:00Z')
+
+    assert_raises(KeyError) { Seeds::Source.new(data(tickets: [broken])).seed! }
+    assert_not Card.exists?(title: 'Ticket 1')
+  end
+
+  test 'seeding an existing project keeps the workflows its cards are on' do
+    Seeds::Source.new(data).seed!
+    project = Project.find_by!(name: 'Upstream app')
+    old = project.default_workflow
+    renamed = data.deep_dup.tap { it['workflow']['name'] = 'Upstream tickets' }
+
+    Seeds::Source.new(renamed).seed!
+
+    assert_equal ['Upstream issues', 'Upstream tickets'], project.reload.workflows.map(&:name).sort
+    assert_equal 'Upstream tickets', project.default_workflow.name
+    assert_equal old, card(1).workflow
+  end
+
   test "a source named like Codaset's own organisation gets one of its own" do
     Seeds::Source.new(data.merge('organisation' => Organisation.codaset.name)).seed!
 
