@@ -81,6 +81,13 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     assert_equal 4, Project.find_by!(name: 'Upstream app').cards.count
   end
 
+  test "a source named like Codaset's own organisation gets one of its own" do
+    Seeds::Source.new(data.merge('organisation' => Organisation.codaset.name)).seed!
+
+    assert_empty Organisation.codaset.projects.where(name: 'Upstream app')
+    assert_not_predicate Project.find_by!(name: 'Upstream app').organisation, :codaset?
+  end
+
   test 'refuses a file in another format' do
     assert_raises(ArgumentError) { Seeds::Source.new(data.merge('format' => 2)) }
   end
