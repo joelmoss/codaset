@@ -1,0 +1,48 @@
+# The real seed set's sources, each exported to db/seeds/real/<key>.json by `bin/dev seeds:export`
+# (or `bin/dev "seeds:export[<key>]"`) and loaded by `bin/dev db:seed`. See Seeds::Exporters for
+# what every source takes, and the provider's exporter for its `map`.
+
+workroom:
+  provider: github
+  repo: joelmoss/workroom
+  organisation: Workroom
+  project: Workroom
+  owner: joelmoss
+  people:
+    joelmoss: joel.moss
+  # So the made-up set's "start here" account sees it too.
+  members: [margaret.hamilton]
+  # The workflow the repo's labels describe: an issue is filed for triage, may wait on more
+  # information, and is then made ready for a coding agent or for a person. Nothing on GitHub says
+  # an issue is being worked on, so In progress starts empty rather than guessed at.
+  workflow:
+    name: Workroom issues
+    statuses:
+      - { name: Needs triage, category: triage }
+      - { name: Needs info, category: waiting }
+      - { name: Ready for agent, category: not_started }
+      - { name: Ready for human, category: not_started, colour: teal }
+      - { name: In progress, category: in_progress }
+      - { name: Done, category: done, closes: Done }
+    outcomes:
+      - { name: Done, success: true }
+      - { name: Won't do, success: false }
+      - { name: Duplicate, success: false }
+  map:
+    status:
+      labels:
+        needs-info: Needs info
+        needs-triage: Needs triage
+        ready-for-human: Ready for human
+        ready-for-agent: Ready for agent
+      default: Needs triage
+      completed: Done
+    type:
+      # flaky is a kind of bug and idea a kind of feature; remote, wontfix and the rest have no
+      # home in Codaset and are dropped.
+      labels: { bug: bug, flaky: bug, enhancement: feature, idea: feature }
+      default: chore
+    outcome:
+      COMPLETED: Done
+      NOT_PLANNED: Won't do
+      DUPLICATE: Duplicate

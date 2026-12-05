@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+class Seeds::SourceTest < ActiveSupport::TestCase
+  def data(tickets: self.tickets)
+    {
+      'format' => 1, 'organisation' => 'Upstream', 'project' => 'Upstream app',
+      'owner' => 'owner.one', 'members' => ['watcher.one'],
+      'workflow' => {
+        'name' => 'Upstream issues',
+        'statuses' => [{ 'name' => 'Triage', 'category' => 'triage' },
+                       { 'name' => 'Ready', 'category' => 'not_started' },
+                       { 'name' => 'Done', 'category' => 'done', 'closes' => 'Done' }],
+        'outcomes' => [{ 'name' => 'Done', 'success' => true },
+                       { 'name' => "Won't do", 'success' => false }]
+      },
+      'tickets' => tickets
+    }
+  end
+
+  def tickets
+    [ticket(1, status: 'Ready'),
+     ticket(2, status: 'Done', outcome: 'Done', closed_at: '2026-02-01T10:00:00Z'),
+     ticket(3, status: 'Ready', outcome: "Won't do", closed_at: '2026-03-01T10:00:00Z')]
+  end
+
+  def ticket(number, status:, outcome: nil, closed_at: nil)
+    { 'url' => "https://example.com/issues/#{number}", 'title' => "Ticket #{number}",
+      'body' => "Body\n\n    indented", 'type' => 'bug', 'status' => status, 'outcome' => outcome,
+      'author' => 'author.one', 'assignee' => nil, 'closed_by' => nil,
+      'created_at' => '2026-01-01T10:00:00Z', 'closed_at' => closed_at }
+  end
+
+  def card(number)
+    Card.find_by!(title: "Ticket #{number}")
+  end
+
+  test 'a ticket starts in its status, with its own stamps and its source at the end' do
+    Seeds::Source.new(data).seed!
+
+    open = card(1)
+    assert_equal 'Ready', open.status.name
+    assert_not_predicate open, :closed?
+    assert_equal Time.zone.parse('2026-01-01T10:00:00Z'), open.created_at
+    assert_equal "Body\n\n    indented\n\nImported from https://example.com/issues/1",
+                 open.description
+    assert_equal 'author.one@codaset.app', open.creator.email_address
+    assert_equal 'Upstream issues', open.project.default_workflow.name
+  end
+
+  test 'a ticket closed as done moves to Done when it closed; another closes where it stands' do
+    Seeds::Source.new(data).seed!
+    closed_at = Time.zone.parse('2026-02-01T10:00:00Z')
+
+    done = card(2)
+    assert_equal([%w[Triage 2026-01-01], %w[Done 2026-02-01]],
+                 done.transitions.reorder(:sort_key)
+                     .map { [Status.find(it.to_state).name, it.created_at.to_date.iso8601] })
+    assert_equal ['Done', closed_at, closed_at],
+                 [done.outcome.name, done.closed_at, done.updated_at]
+    assert_equal [closed_at], done.events.pluck(:created_at)
+
+    wont = card(3)
+    assert_equal ['Ready', "Won't do", 'owner.one@codaset.app'],
+                 [wont.status.name, wont.outcome.name, wont.closed_by.email_address]
+  end
+
+  test 'its organisation has the owner, the named members and the people its tickets name' do
+    Seeds::Source.new(data).seed!
+
+    assert_equal %w[author.one owner.one watcher.one],
+                 Organisation.find_by!(name: 'Upstream').members.map { it.email_address[/\A[^@]+/] }
+                             .sort
+  end
+
+  test 'seeding again adds only tickets not already seeded' do
+    Seeds::Source.new(data).seed!
+    Seeds::Source.new(data(tickets: [*tickets, ticket(4, status: 'Triage')])).seed!
+
+    assert_equal 4, Project.find_by!(name: 'Upstream app').cards.count
+  end
+
+  test 'refuses a file in another format' do
+    assert_raises(ArgumentError) { Seeds::Source.new(data.merge('format' => 2)) }
+  end
+end

@@ -52,5 +52,5 @@
 
 .claude/settings.local.json
 
-# Local snapshot of github.com/joelmoss/workroom issues, read by db/seeds/workroom.rb.
-/db/seeds/workroom_issues.json
+# The real seed set: tickets exported from real projects (`bin/dev seeds:export`).
+/db/seeds/real/
