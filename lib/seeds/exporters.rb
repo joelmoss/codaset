@@ -15,7 +15,7 @@ module Seeds
   # as a Hash, registered in PROVIDERS. Seeds::Source needs nothing new.
   module Exporters
     CONFIG = Rails.root.join('db/seeds/sources.yml')
-    PROVIDERS = { 'github' => 'Seeds::Exporters::Github' }.freeze
+    PROVIDERS = { 'github' => Github }.freeze
 
     # Exports the named source, or every source, and answers the paths written.
     def self.export!(name = nil)
@@ -24,7 +24,7 @@ module Seeds
       Source::DIR.mkpath
       names.map do |key|
         config = sources.fetch(key) { raise ArgumentError, "No source #{key} in #{CONFIG}" }
-        exporter = PROVIDERS.fetch(config.fetch('provider')).constantize
+        exporter = PROVIDERS.fetch(config.fetch('provider'))
         Source::DIR.join("#{key}.json").tap do |path|
           path.write("#{JSON.pretty_generate(exporter.new(config).export)}\n")
         end

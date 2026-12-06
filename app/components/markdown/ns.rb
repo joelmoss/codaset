@@ -14,8 +14,11 @@ module Components
   # text is typed into a textarea, where a new line means one, and much of it comes from GitHub.
   #
   # Its headings sit two levels down, so a "# Context" is an h3 inside the card page's h2
-  # "Description" section rather than an h1 beside the card's title. Only real tags are matched:
-  # a heading written in a code block, or as raw HTML, is escaped to `&lt;h1&gt;` by then.
+  # "Description" section rather than an h1 beside the card's title. Shifted on the parsed
+  # document, so only markdown's own headings move, never text that merely looks like one.
+  #
+  # An image is rendered as a link to it, never loaded: loading it would tell whoever serves it
+  # who opened the card, and when. The link reads as the image's alt text, else its address.
   #
   # One converter, shared: Commonmarker checks the options when it is built, and an instance holds
   # no state, so a constant is safe across threads.
@@ -28,7 +31,6 @@ module Components
                                 })
 
     HEADING_LEVELS_DOWN = 2
-    HEADING_TAG = %r{<(/?)h([1-6])\b}
 
     prop :source, String, :positional
 
@@ -40,9 +42,25 @@ module Components
     private
 
       def html
-        RENDERER.to_html(@source).gsub(HEADING_TAG) do
-          "<#{Regexp.last_match(1)}h#{[Regexp.last_match(2).to_i + HEADING_LEVELS_DOWN, 6].min}"
+        document = RENDERER.parse(@source)
+        nodes = []
+        document.walk { nodes << it }
+        nodes.each do |node|
+          case node.type
+          when :heading then node.header_level = [node.header_level + HEADING_LEVELS_DOWN, 6].min
+          when :image then link_in_place_of(node)
+          end
         end
+        RENDERER.to_html(document)
+      end
+
+      def link_in_place_of(image)
+        link = Commonmarker::Node.new(:link, url: image.url, title: image.title)
+        alt = image.each.to_a
+        alt.each { link.append_child(it) }
+        link.append_child(Commonmarker::Node.new(:text, content: image.url)) if alt.empty?
+        image.insert_before(link)
+        image.delete
       end
   end
 end

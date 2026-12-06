@@ -28,6 +28,14 @@ class Components::MarkdownTest < ActiveSupport::TestCase
     assert_equal "<h1>\n", html.at_css('pre').text
   end
 
+  test 'an image is a link to it, never loaded' do
+    html = render_module(Components::Markdown.new('![a diagram](https://x.test/d.png) ![](https://x.test/e.png)'))
+
+    assert_empty html.css('img')
+    assert_equal([['https://x.test/d.png', 'a diagram'], ['https://x.test/e.png', 'https://x.test/e.png']],
+                 html.css('a').map { [it['href'], it.text] })
+  end
+
   test 'escapes raw HTML and drops script links, so nothing written in the text runs' do
     html = render_module(Components::Markdown.new(<<~MARKDOWN))
       <script>alert(1)</script>

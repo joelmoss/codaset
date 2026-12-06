@@ -89,6 +89,23 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     assert_equal(["Won't do"], card(1).events.map { it.details['outcome_name'] })
   end
 
+  test 'an open ticket in a status that closes cards is closed by it, as a move there would be' do
+    Seeds::Source.new(data(tickets: [ticket(1, status: 'Done')])).seed!
+
+    assert_equal ['Done', Time.zone.parse('2026-01-01T10:00:00Z')],
+                 [card(1).outcome&.name, card(1).closed_at]
+  end
+
+  test 'a workflow missing a status added to its definition since is reported before any ticket' do
+    Seeds::Source.new(data).seed!
+    grown = data(tickets: [*tickets, ticket(4, status: 'Blocked')]).deep_dup
+    grown['workflow']['statuses'] << { 'name' => 'Blocked', 'category' => 'waiting' }
+
+    error = assert_raises(ArgumentError) { Seeds::Source.new(grown).seed! }
+    assert_match(/no Blocked.*replant/, error.message)
+    assert_not Card.exists?(title: 'Ticket 4')
+  end
+
   test 'a ticket that fails part way leaves no card, so the next run imports it whole' do
     broken = ticket(1, status: 'Done', outcome: 'Shipped', closed_at: '2026-02-01T10:00:00Z')
 
