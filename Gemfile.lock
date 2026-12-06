@@ -7,14 +7,14 @@ GIT
 
 GIT
   remote: https://github.com/joelmoss/proscenium-ui.git
-  revision: 64f6e691e4cc4bf512e0a9ea96243905eb63d02d
+  revision: 5e0fb7193f29295ff18a9d97ce5880d64c7a0421
   specs:
     proscenium-ui (0.2.1)
       countries (~> 8.1.0)
       literal (~> 1.9.0)
       phonelib (~> 0.10.8)
       proscenium (>= 0.26)
-      proscenium-phlex (~> 0.6.0)
+      proscenium-phlex (~> 0.8)
       rails (>= 7.2.0, < 9.0)
 
 GEM
@@ -286,12 +286,12 @@ GEM
     proscenium (0.28.1-x86_64-linux-gnu)
       ffi (~> 1.17.0)
       rails (>= 8.0.0, < 9.0)
-    proscenium-phlex (0.6.2)
+    proscenium-phlex (0.8.0)
       phlex-rails (>= 1.2, < 3.0)
       phlexible (>= 3.1.0)
       prism
-      proscenium (~> 0.24)
-      rails (>= 7.1.0, < 9.0)
+      proscenium (~> 0.26)
+      rails (>= 7.2.0, < 9.0)
       require-hooks (~> 0.2)
     public_suffix (7.1.0)
     puma (8.1.4)
@@ -622,7 +622,7 @@ CHECKSUMS
   proscenium (0.28.1-arm64-darwin) sha256=415fa81295483623daca30ecd9d5a5bce2f1419403cec627785fc1bc54f1ff7e
   proscenium (0.28.1-x86_64-darwin) sha256=515b0f418f3410696724aa42749e81e8247e1f877fd4a9db041358422785215e
   proscenium (0.28.1-x86_64-linux-gnu) sha256=d25d59a4e6f34aa62f0767ba4c06681c99996438172b5c48ee6720ab92a7ab41
-  proscenium-phlex (0.6.2) sha256=fd74e23b10ae85c16f41c0e16f176b7c7638017770591292c05e059e1c3602af
+  proscenium-phlex (0.8.0) sha256=e1befdfdf7a545c7b31b157013ed5cbf39f8ee35373c916f8b52687708b06599
   proscenium-ui (0.2.1)
   public_suffix (7.1.0) sha256=065ce917c650e71ed3b79f29f950cc64bcec8bf360baf664e0d850a8f3d79db9
   puma (8.1.4) sha256=71859def3f0e055cd10307b608eb629b58d318b38af2e6fbb3aa6f8846c4b912
