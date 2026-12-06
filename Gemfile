@@ -28,9 +28,6 @@ gem 'solid_cache', '~> 1.0'
 gem 'literal'
 gem 'phlex'
 gem 'phlexible'
-# Phlex's `refract` (1.1.0, the latest) references Prism::MissingNode, which Prism 2 removed, so
-# the Proscenium runtime server fails to boot on Prism 2. Lift this once refract supports it.
-gem 'prism', '< 2'
 gem 'proscenium-phlex'
 gem 'proscenium-ui', github: 'joelmoss/proscenium-ui'
 gem 'responders'
@@ -76,7 +73,7 @@ group :test do
   gem 'minitest-focus'
   gem 'minitest-spec-rails'
   gem 'playwright-ruby-client', '~> 1.65.0'
-  gem 'webmock', '~> 3.36'
+  gem 'webmock', '~> 4.2'
   gem 'with_model'
 end
 
