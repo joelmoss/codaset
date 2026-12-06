@@ -38,7 +38,7 @@ rng = Random.new(20_240_527)
 people = %w[
   ada.lovelace grace.hopper alan.turing katherine.johnson linus.torvalds
   margaret.hamilton dennis.ritchie barbara.liskov ken.thompson radia.perlman
-].map { |handle| User.find_or_create_by!(email_address: "#{handle}@codaset.app") }
+].map { Seeds.user(it) }
 
 # --- Organisations --------------------------------------------------------------------------------
 
@@ -189,12 +189,18 @@ category_pool = [
   *([:done] * 19)
 ]
 
+# The organisations this set makes, its people's personal ones among them. The real set's cards
+# (db/seeds/real) live elsewhere, so reading only these keeps the two sets apart.
+synthetic_organisations = [*organisations, *people.map(&:personal_organisation)]
+
 # Titles repeat across hundreds of cards, and a board test that cannot name the card it just
 # dragged is not a test. The counter runs across every card in the file, including the ones the
 # blocks below add, so no two cards ever read the same. It resumes from the highest suffix already
-# in the table rather than from zero: delete a few cards and re-seed, and the top-up blocks below
-# still run even though the main loop does not — starting at zero would reissue live titles.
-sequence = Card.pluck(:title).filter_map { it[/#(\d+)\z/, 1]&.to_i }.max || 0
+# among this set's cards rather than from zero: delete a few cards and re-seed, and the top-up
+# blocks below still run even though the main loop does not — starting at zero would reissue live
+# titles.
+sequence = Card.where(organisation: synthetic_organisations).pluck(:title)
+               .filter_map { it[/#(\d+)\z/, 1]&.to_i }.max || 0
 next_title = lambda { |type|
   sequence += 1
   "#{titles.fetch(type).sample(random: rng)} ##{sequence}"
@@ -202,7 +208,6 @@ next_title = lambda { |type|
 
 # Counted in the organisations this set makes, so the cards of the real set (db/seeds/real) never
 # stand in for these.
-synthetic_organisations = [*organisations, *people.map(&:personal_organisation)]
 needed = card_target - Card.where(organisation: synthetic_organisations).count
 needed = 0 if needed.negative?
 
@@ -310,8 +315,8 @@ end
 # --- Content that stresses the layout -------------------------------------------------------------
 
 # Real data is not all short. These sit in the crowded column so they are one click from the board,
-# and they are found by title rather than topped up by count — `strip_attributes` collapses runs of
-# whitespace on save, so the stress is length, not padding.
+# and they are found by title rather than topped up by count — Card collapses runs of whitespace in
+# a title on save (a description keeps them, as markdown), so the stress is length, not padding.
 [
   ['Investigate why the nightly reconciliation job occasionally reports a negative outstanding ' \
    'balance for organisations that closed a billing period mid-month', :bug,
@@ -351,7 +356,7 @@ end
 initech = organisations[2]
 initech_admin = initech.creator
 ben, priya = %w[ben.okafor priya.shah].map do |handle|
-  User.find_or_create_by!(email_address: "#{handle}@codaset.app").tap do |user|
+  Seeds.user(handle).tap do |user|
     OrganisationMembership.find_or_create_by!(user:, organisation: initech)
   end
 end

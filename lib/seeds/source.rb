@@ -55,6 +55,7 @@ module Seeds
     end
 
     def seed!
+      check_workflow!
       seeded = project.cards.pluck(:description).filter_map { it&.[](SOURCE_LINE, 1) }.to_set
       @data.fetch('tickets').each { seed_ticket(it) if seeded.exclude?(it.fetch('url')) }
     end
@@ -68,7 +69,10 @@ module Seeds
         created_at = Time.zone.parse(ticket.fetch('created_at'))
         closed_at = ticket['closed_at'] && Time.zone.parse(ticket['closed_at'])
         status = statuses.fetch(ticket.fetch('status'))
-        outcome = closed_at && outcomes.fetch(ticket.fetch('outcome'))
+        # A closed ticket closes with its own outcome. An open one in a status that closes the cards
+        # arriving in it is closed by that status, as a move there would close it.
+        outcome = closed_at ? outcomes.fetch(ticket.fetch('outcome')) : status.closes_with_outcome
+        closed_at ||= created_at if outcome
         creator = person(ticket.fetch('author'))
         closer = person(ticket['closed_by'] || @data.fetch('owner'))
         description = [ticket['body'].presence&.rstrip, "Imported from #{ticket['url']}"]
@@ -77,54 +81,51 @@ module Seeds
           card = Card.create!(
             title: ticket.fetch('title'), type: ticket.fetch('type'), creator:, organisation:,
             project:, assignee: ticket['assignee'] && person(ticket['assignee']),
-            description: description.compact.join("\n\n"), state: status.done? ? nil : status.id
+            description: description.compact.join("\n\n"), state: status.done? ? nil : status.id,
+            created_at:, updated_at: created_at
           )
-          # Stamps written with update_columns deliberately: none of the callbacks a create, a
-          # move or a close runs should run again for a date.
+          # The rows a create, a move and a close write for themselves are stamped now, so they
+          # are restamped with the ticket's own dates, in SQL: none of those callbacks should run
+          # again for a date.
           # rubocop:disable Rails/SkipsModelValidations
-          card.update_columns(created_at:, updated_at: created_at)
           card.transitions.update_all(created_at:, updated_at: created_at)
 
           if card.current_state != status.id
-            card.transition_to!(status.id, metadata: { actor_id: closer.id, source: 'seed' })
+            # A system move, so a status that closes the cards arriving in it does not close this
+            # one itself: the outcome worked out above closes it, below.
+            card.record_transition!(status.id, metadata: { actor_id: closer.id, source: 'seed' })
             moved_at = closed_at || created_at
             card.transitions.where(most_recent: true)
                 .update_all(created_at: moved_at, updated_at: moved_at)
           end
-          next if closed_at.nil?
+          next if outcome.nil?
 
-          close(card, outcome:, closer:)
-          # Last, because closing saves through callbacks and stamps both with now.
+          result = Card::Close.call(card:, actor: closer, outcome:)
+          raise "Closing #{ticket['url']} failed: #{result.message}" if result.refused?
+
           card.update_columns(closed_at:, updated_at: closed_at)
           card.events.update_all(created_at: closed_at)
           # rubocop:enable Rails/SkipsModelValidations
         end
       end
 
-      # A card its status closed on arrival keeps that close, with the ticket's own outcome on
-      # both the card and the close event it recorded, so the two never disagree. Any other is
-      # closed here.
-      def close(card, outcome:, closer:)
-        if !card.closed?
-          card.update!(closed_at: Time.current, closed_by: closer, outcome:)
-          card.record_event!('close', actor_id: closer.id)
-          return
-        end
-        return if card.outcome_id == outcome.id
+      # Seeding reuses the workflow it made the first time, by name, and never edits it: a status
+      # or an outcome added to the source's definition since is not there for its tickets. Said
+      # here, before any ticket, rather than as a KeyError part way through.
+      def check_workflow!
+        definition = @data.fetch('workflow')
+        missing = [*definition.fetch('statuses').pluck('name') - statuses.keys,
+                   *definition.fetch('outcomes').pluck('name') - outcomes.keys]
+        return if missing.empty?
 
-        # A CardEvent is append-only, and read-only as a record, so this writes in SQL: the
-        # seeder is still writing the card's first history, not rewriting a real one.
-        event = card.events.find_by!(action: 'close')
-        details = event.details.merge('outcome_id' => outcome.id, 'outcome_name' => outcome.name)
-        # rubocop:disable Rails/SkipsModelValidations
-        card.update_columns(outcome_id: outcome.id)
-        card.events.where(id: event.id).update_all(details:)
-        # rubocop:enable Rails/SkipsModelValidations
+        raise ArgumentError, "Workflow #{workflow.name.inspect} has no #{missing.join(', ')}, " \
+                             'added to its definition since it was seeded: run ' \
+                             '`bin/dev db:seed:replant` to seed it afresh'
       end
 
       def person(handle)
         @people ||= {}
-        @people[handle] ||= User.find_or_create_by!(email_address: "#{handle}@codaset.app")
+        @people[handle] ||= Seeds.user(handle)
       end
 
       # Its members are its owner, the extra members the source names, and everyone its tickets do.
@@ -151,7 +152,7 @@ module Seeds
       def workflow
         @workflow ||= begin
           definition = @data.fetch('workflow')
-          Workflow.find_by(organisation:, name: definition.fetch('name')) ||
+          Workflow.find_by(organisation:, name: definition.fetch('name'), archived_at: nil) ||
             Workflow::Template.new(
               key: :seed, name: definition.fetch('name'), blurb: nil, stages: [],
               statuses: definition.fetch('statuses').map do |status|
@@ -162,20 +163,18 @@ module Seeds
         end
       end
 
-      # Uses the source's workflow as its default. A new project uses that workflow alone; an
-      # existing one keeps the others it uses, because cards may be on them: a workflow renamed in
+      # A new project starts on the source's workflow alone. An existing one takes it as its
+      # default and keeps the others it uses, because cards may be on them: a workflow renamed in
       # the source's config is a new workflow, and dropping the old one would take its cards off
       # every board of the project (ADR 0004).
       def project
         return @project if @project
 
-        name = @data.fetch('project')
-        @project = Project.find_by(name:, organisation:)
-        created = @project.nil?
-        @project ||= Project.create!(name:, organisation:)
+        @project = Project.find_or_create_by!(name: @data.fetch('project'), organisation:) do |new|
+          new.default_workflow = workflow
+        end
         ProjectWorkflow.find_or_create_by!(project: @project, workflow:)
         @project.update!(default_workflow: workflow)
-        @project.project_workflows.where.not(workflow:).delete_all if created
         @project
       end
 
