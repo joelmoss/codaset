@@ -85,3 +85,28 @@ posthouse:
   members: *members
   workflow: { name: Posthouse issues, statuses: *triage_statuses, outcomes: *triage_outcomes }
   map: *triage_map
+
+# Harley Therapy's Shortcut workspace has two workflows, so it is two sources naming one project:
+# each adds its own workflow to it. Each workflow mirrors Shortcut's (see Seeds::Exporters::Shortcut).
+harley_therapy_engineering:
+  provider: shortcut
+  workspace: harleytherapy
+  shortcut_workflow: Engineering
+  organisation: &harley_therapy Harley Therapy
+  project: *harley_therapy
+  owner: joelmoss
+  people: *people
+  members: *members
+
+harley_therapy_everyone:
+  provider: shortcut
+  workspace: harleytherapy
+  shortcut_workflow: Everyone
+  organisation: *harley_therapy
+  project: *harley_therapy
+  owner: joelmoss
+  people: *people
+  members: *members
+  # Cancelled is a done state in Shortcut, so its stories are completed there; here they close as
+  # Won't do.
+  outcomes: { Cancelled: Won't do }

@@ -15,7 +15,7 @@ module Seeds
   # as a Hash, registered in PROVIDERS. Seeds::Source needs nothing new.
   module Exporters
     CONFIG = Rails.root.join('db/seeds/sources.yml')
-    PROVIDERS = { 'github' => Github }.freeze
+    PROVIDERS = { 'github' => Github, 'shortcut' => Shortcut }.freeze
 
     # Exports the named source, or every source, and answers the paths written.
     def self.export!(name = nil)
