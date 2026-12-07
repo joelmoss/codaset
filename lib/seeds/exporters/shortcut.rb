@@ -25,11 +25,19 @@ module Seeds
     # updated. Shortcut does not say who closed a story, so a closed card is closed by the source's
     # owner, and a story's first owner is its card's assignee. `people` maps a member's mention
     # name to a handle.
+    #
+    # A story's comments, replies included, become its card's, oldest first; a deleted one is left
+    # out. A comment with no author Shortcut knows of, as an integration writes, is the
+    # `shortcut` handle's. The story search answers comment ids but not comments, so each story
+    # with any is read again on its own: thousands of requests for a large workspace, at
+    # Shortcut's limit of 200 a minute, so a 429 waits as long as it is told to and tries again.
     class Shortcut
       API = URI('https://api.app.shortcut.com/api/v3/')
       CATEGORIES = { 'backlog' => 'triage', 'unstarted' => 'not_started',
                      'started' => 'in_progress', 'done' => 'done' }.freeze
       ARCHIVED = [false, true].freeze
+      UNKNOWN_AUTHOR = 'shortcut'
+      RETRIES = 5
       OUTCOMES = [{ 'name' => 'Done', 'success' => true },
                   { 'name' => "Won't do", 'success' => false }].freeze
 
@@ -99,8 +107,20 @@ module Seeds
             author: person(story['requested_by_id']),
             assignee: story.fetch('owner_ids', []).first&.then { person(it) },
             closed_by: nil,
-            created_at: story.fetch('created_at'), closed_at:
+            created_at: story.fetch('created_at'), closed_at:,
+            comments: comments(story)
           }
+        end
+
+        def comments(story)
+          story.fetch('comments', [])
+               .reject { it['deleted'] || it['text'].blank? }
+               .sort_by { [it.fetch('created_at'), it.fetch('id')] }
+               .map do |comment|
+                 author = @mention_names[comment['author_id']]
+                 { author: author ? handle(author) : UNKNOWN_AUTHOR, body: comment.fetch('text'),
+                   created_at: comment.fetch('created_at') }
+               end
         end
 
         def person(id) = id && handle(@mention_names.fetch(id))
@@ -116,7 +136,14 @@ module Seeds
                                                includes_description: true)
             end
           end
-          { 'workflows' => workflows, 'members' => request(:get, 'members'), 'stories' => stories }
+          { 'workflows' => workflows, 'members' => request(:get, 'members'),
+            'stories' => stories.map { with_comments(it) } }
+        end
+
+        def with_comments(story)
+          return story if story.fetch('comment_ids', []).empty?
+
+          story.merge('comments' => request(:get, "stories/#{story.fetch('id')}").fetch('comments'))
         end
 
         def request(verb, path, body = nil)
@@ -128,12 +155,30 @@ module Seeds
           request['Shortcut-Token'] = token
           request['Content-Type'] = 'application/json'
           request.body = body.to_json if body
-          response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { it.request(request) }
+          response = send_request(request, "#{verb.upcase} #{path}")
           if !response.is_a?(Net::HTTPSuccess)
             raise "Shortcut #{verb.upcase} #{path} failed: #{response.code} #{response.body}"
           end
 
           JSON.parse(response.body)
+        end
+
+        # On one connection, kept open for the whole export. Rate limited, it waits as long as
+        # Shortcut says to, else a minute, and tries again.
+        def send_request(request, label)
+          RETRIES.times do
+            response = connection.request(request)
+            return response if !response.is_a?(Net::HTTPTooManyRequests)
+
+            wait = response['Retry-After'].to_i.nonzero? || 60
+            warn "Shortcut rate limited #{label}; waiting #{wait}s"
+            sleep wait
+          end
+          raise "Shortcut #{label} still rate limited after #{RETRIES} tries"
+        end
+
+        def connection
+          @connection ||= Net::HTTP.start(API.host, API.port, use_ssl: true)
         end
     end
   end
