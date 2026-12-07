@@ -77,7 +77,7 @@ module Components
 
       def render_reason(action)
         p(class: :@reason, id: reason_id(action)) do
-          span(class: :@lock, aria: { hidden: true })
+          span(class: :@lock, aria: { hidden: 'true' })
           span { action.reason }
         end
       end
@@ -111,7 +111,7 @@ module Components
           end
           if !action.allowed?
             p(class: %i[@reason @move_reason], id:) do
-              span(class: :@lock, aria: { hidden: true })
+              span(class: :@lock, aria: { hidden: 'true' })
               span { action.reason }
             end
           end

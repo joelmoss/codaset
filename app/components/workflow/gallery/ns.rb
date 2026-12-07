@@ -40,12 +40,12 @@ module Components
         statuses = workflow.statuses.select { it.archived_at.nil? }.sort_by { [it.position, it.id] }
         span(class: :@strip, aria: { label: "Statuses: #{statuses.map(&:name).join(', ')}" }) do
           statuses.first(STRIP).each do |status|
-            span(class: :@chip, data: { colour: status.colour }, aria: { hidden: true }) do
+            span(class: :@chip, data: { colour: status.colour }, aria: { hidden: 'true' }) do
               status.name
             end
           end
           if statuses.size > STRIP
-            span(class: :@chip, data: { colour: 'grey' }, aria: { hidden: true }) do
+            span(class: :@chip, data: { colour: 'grey' }, aria: { hidden: 'true' }) do
               "+#{statuses.size - STRIP}"
             end
           end

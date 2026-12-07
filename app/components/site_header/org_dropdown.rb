@@ -13,7 +13,7 @@ module Components
           span(data_caret: true, aria_label: 'Switch organisation')
         else
           span { 'Select organisation' }
-          span(data_caret: true, aria_hidden: true)
+          span(data_caret: true, aria_hidden: 'true')
         end
       end
     end
@@ -25,7 +25,7 @@ module Components
           # is created with them. See User#create_personal_organisation!.
           @organisations.each { |org| render_option(org) }
 
-          li(role: 'separator', aria_hidden: true)
+          li(role: 'separator', aria_hidden: 'true')
 
           li(role: 'none') do
             a(href: view_context.new_organisation_path,
@@ -51,7 +51,7 @@ module Components
               role: 'menuitem',
               data_edit: true,
               aria_label: "Edit #{org.name}") do
-              span(data_cog: true, aria_hidden: true)
+              span(data_cog: true, aria_hidden: 'true')
             end
           end
         end

@@ -15,6 +15,7 @@ require:
   - ./lib/rubocop/cop/codaset/phlex_rails_helpers_include.rb
   - ./lib/rubocop/cop/codaset/phlex_tag_helper.rb
   - ./lib/rubocop/cop/codaset/symbol_form_field_name.rb
+  - ./lib/rubocop/cop/codaset/bare_aria_hidden.rb
 
 AllCops:
   TargetRubyVersion: 4.0
@@ -99,6 +100,11 @@ Codaset/InlineStyleAttribute:
   Include: &phlex
     - "app/views/**/*.rb"
     - "app/components/**/*.rb"
+
+Codaset/BareAriaHidden:
+  Description: Phlex renders `aria-hidden` set to true as a bare attribute, which hides nothing.
+  Enabled: true
+  Include: *phlex
 
 Codaset/PhlexPlainHeredoc:
   Description: Phlex prose is one bare heredoc delimited by `_`, not stacked `plain` calls.

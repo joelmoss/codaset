@@ -14,7 +14,7 @@ module Components
           span(data_caret: true, aria_label: 'Switch project')
         else
           span { 'Select project' }
-          span(data_caret: true, aria_hidden: true)
+          span(data_caret: true, aria_hidden: 'true')
         end
       end
     end
@@ -28,7 +28,7 @@ module Components
             @projects.each { |project| render_option(project) }
           end
 
-          li(role: 'separator', aria_hidden: true)
+          li(role: 'separator', aria_hidden: 'true')
 
           li(role: 'none') do
             a(href: view_context.new_organisation_project_path(@organisation),
@@ -51,7 +51,7 @@ module Components
             role: 'menuitem',
             data_edit: true,
             aria_label: "Edit #{project.name}") do
-            span(data_cog: true, aria_hidden: true)
+            span(data_cog: true, aria_hidden: 'true')
           end
         end
       end
