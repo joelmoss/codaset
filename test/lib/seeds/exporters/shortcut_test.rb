@@ -79,4 +79,21 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
 
     assert_equal %w[wile.coyote roadrunner], ticket.values_at(:author, :assignee)
   end
+
+  test "a story's comments, oldest first, none deleted, an integration's as shortcut's" do
+    commented = story(1, state: 11).merge('comments' => [
+                                            { 'id' => 3, 'author_id' => 'u2', 'text' => 'Reply',
+                                              'created_at' => '2026-01-03T00:00:00Z' },
+                                            { 'id' => 2, 'author_id' => 'u1', 'text' => 'First',
+                                              'created_at' => '2026-01-02T00:00:00Z' },
+                                            { 'id' => 4, 'author_id' => 'u1', 'text' => 'Gone',
+                                              'deleted' => true,
+                                              'created_at' => '2026-01-04T00:00:00Z' },
+                                            { 'id' => 5, 'author_id' => nil, 'text' => 'Bot',
+                                              'created_at' => '2026-01-05T00:00:00Z' }
+                                          ])
+
+    assert_equal([%w[wile.coyote First], %w[roadrunner Reply], %w[shortcut Bot]],
+                 export(commented)[:tickets].first[:comments].map { it.values_at(:author, :body) })
+  end
 end
