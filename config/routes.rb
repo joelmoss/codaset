@@ -60,6 +60,8 @@ Rails.application.routes.draw do
         get :relocation
         patch :relocate
       end
+      # Commenting, each write a command (Card::AddComment and the rest).
+      resources :comments, only: %i[create update destroy]
     end
 
     # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.

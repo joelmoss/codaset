@@ -145,6 +145,14 @@ Finishing a card. Orthogonal to [Position](#position): a closed card keeps its s
 it was closed is an **Outcome**, and reopening restores it exactly. Nothing in the workflow is
 terminal — closing is what says a card is done, not reaching a particular status.
 
+## Comment
+
+What somebody said about a card, in markdown, shown on its page oldest first. Anyone who can see
+the card may comment; only a comment's author may edit or delete it, and an edit marks it
+**edited**. A comment is not part of the card's history: it changes nothing about the card, so it
+is not an event, Undo never reaches it, and the board never shows it. Comments are imported from a
+source's tickets with the tickets (`db/seeds/`).
+
 ## Signal
 
 What a write broadcasts to connected browsers: "stream X is now at id Y", a few dozen bytes. Never

@@ -24,9 +24,13 @@ module Seeds
     # `outcome` is keyed by GitHub's close reason. An issue closed before GitHub recorded reasons
     # has none, and is read as completed. GitHub does not say who closed an issue in this listing,
     # so a closed card is closed by the source's owner.
+    #
+    # An issue's comments become its card's, oldest first. One by an account since deleted has no
+    # author, and is GitHub's own `ghost`'s, as GitHub shows it.
     class Github
       FIELDS = %w[number url title body state stateReason labels createdAt closedAt author
-                  assignees].freeze
+                  assignees comments].freeze
+      DELETED_AUTHOR = 'ghost'
 
       def initialize(config)
         @config = config
@@ -75,8 +79,17 @@ module Seeds
             author: handle(issue.dig('author', 'login')),
             assignee: issue['assignees'].first&.then { handle(it['login']) },
             closed_by: nil,
-            created_at: issue['createdAt'], closed_at: closed ? issue['closedAt'] : nil
+            created_at: issue['createdAt'], closed_at: closed ? issue['closedAt'] : nil,
+            comments: comments(issue)
           }
+        end
+
+        def comments(issue)
+          issue.fetch('comments', []).reject { it['body'].blank? }.sort_by { it['createdAt'] }
+               .map do |comment|
+                 { author: handle(comment.dig('author', 'login') || DELETED_AUTHOR),
+                   body: comment['body'], created_at: comment['createdAt'] }
+               end
         end
 
         # The value of the first label in the mapping's order that the issue carries.
