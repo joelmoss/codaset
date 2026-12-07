@@ -6,7 +6,9 @@
 // - Opening Edit puts the caret at the end of the text; Cancel or Escape puts the text back and
 //   closes it, returning focus to Edit.
 // - A sent form's buttons stand down until the page comes back, so a second click posts nothing
-//   twice.
+//   twice. A page the browser brings back from its back/forward cache has them standing down
+//   still, so they are stood up again then.
+// - Escape while an IME is composing is the IME's, to cancel the conversion, never the edit's.
 //
 // Listeners sit on the element rather than its children, so a comment that arrives in a morph is
 // covered without binding anything.
@@ -19,6 +21,7 @@ class CardComments extends HTMLElement {
     this.addEventListener('reset', this.onReset)
     // `toggle` does not bubble, so it is caught on the way down.
     this.addEventListener('toggle', this.onToggle, true)
+    window.addEventListener('pageshow', this.onPageshow)
 
     if (!IS_MAC) {
       for (const hint of this.querySelectorAll('[data-other]')) hint.textContent = hint.dataset.other
@@ -30,6 +33,7 @@ class CardComments extends HTMLElement {
     this.removeEventListener('submit', this.onSubmit)
     this.removeEventListener('reset', this.onReset)
     this.removeEventListener('toggle', this.onToggle, true)
+    window.removeEventListener('pageshow', this.onPageshow)
   }
 
   onKeydown = event => {
@@ -40,6 +44,9 @@ class CardComments extends HTMLElement {
       event.preventDefault()
       field.form.requestSubmit()
     } else if (event.key === 'Escape' && field.closest('details[open]')) {
+      // keyCode 229 too: Safari has ended the composition by the time the key reaches here.
+      if (event.isComposing || event.keyCode === 229) return
+
       event.preventDefault()
       field.form.reset()
     }
@@ -58,6 +65,12 @@ class CardComments extends HTMLElement {
     // the delete form, so the edit form is found by where the button sits.
     const owner = event.submitter?.closest('form') ?? form
     owner.dataset.sending = 'true'
+  }
+
+  onPageshow = event => {
+    if (!event.persisted) return
+
+    for (const form of this.querySelectorAll('form[data-sending]')) delete form.dataset.sending
   }
 
   onReset = event => {

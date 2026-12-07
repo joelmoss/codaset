@@ -19,6 +19,10 @@ module Components
 
     TONES = 6
 
+    # A sent form's mark is the script's (ns.js), so a refetch landing before the page leaves
+    # must not take it off and let a second click post again.
+    SENDING = { sync_client_attrs: 'data-sending' }.freeze
+
     prop :card, ::Card
     prop :comments, _Array(::Comment)
     prop :viewer, ::User
@@ -72,7 +76,8 @@ module Components
       def render_edit(comment, id)
         details(id: "#{id}_edit", class: :@edit) do
           summary(class: :@edit_toggle) { I18n.t('cards.comments.edit') }
-          form(id: "#{id}_edit_form", action: path(comment), method: 'post', class: :@form) do
+          form(id: "#{id}_edit_form", action: path(comment), method: 'post', class: :@form,
+               data: SENDING) do
             hidden_fields('patch')
             label(for: "#{id}_body", class: :@visually_hidden) do
               I18n.t('cards.comments.edit_label')
@@ -88,7 +93,8 @@ module Components
               end
             end
           end
-          form(id: "#{id}_delete", action: path(comment), method: 'post', hidden: true) do
+          form(id: "#{id}_delete", action: path(comment), method: 'post', hidden: true,
+               data: SENDING) do
             hidden_fields('delete')
           end
         end
@@ -96,7 +102,7 @@ module Components
 
       def render_composer
         form(id: 'new_comment', action: view_context.card_comments_path(@card), method: 'post',
-             class: %i[@form @composer]) do
+             class: %i[@form @composer], data: SENDING) do
           hidden_fields
           label(for: 'new_comment_body', class: :@visually_hidden) do
             I18n.t('cards.comments.new_label')
@@ -124,13 +130,15 @@ module Components
 
       def render_monogram(author)
         tone = author.id.delete('-').to_i(16) % TONES
-        span(class: :@monogram, data: { tone: }, aria: { hidden: true }) { initials(author) }
+        # 'true' spelled out: a bare `aria-hidden` is an empty value, which hides nothing.
+        span(class: :@monogram, data: { tone: }, aria: { hidden: 'true' }) { initials(author) }
       end
 
-      # "joel.moss@…" is JM; "joel@…" is J.
+      # "joel.moss@…" is JM; "joel@…" is J; "_@…", which has no word to take one from, is _.
       def initials(user)
-        user.email_address.split('@').first.split(/[._+-]+/).compact_blank.first(2)
-            .map { it[0].upcase }.join
+        local = user.email_address.split('@').first.to_s
+        letters = local.split(/[._+-]+/).compact_blank.first(2).map { it[0].upcase }.join
+        letters.presence || local[0] || '?'
       end
 
       def hidden_fields(method = nil)

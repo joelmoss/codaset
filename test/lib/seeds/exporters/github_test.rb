@@ -66,4 +66,27 @@ class Seeds::Exporters::GithubTest < ActiveSupport::TestCase
                                                                  ['2026-01-03T00:00:00Z']],
                  export(commented)[1][:comments].map { it.values_at(:author, :body, :created_at) })
   end
+
+  test 'an issue listed with 100 comments, all the listing gives, has them all read again' do
+    listed = issue(1).merge('comments' => Array.new(100) do
+      { 'author' => { 'login' => 'octo' }, 'body' => 'Listed',
+        'createdAt' => '2026-01-02T00:00:00Z' }
+    end)
+    every = Array.new(101) do |i|
+      { author: { login: 'octo' }, body: "Comment #{i}", createdAt: '2026-01-02T00:00:00Z' }.to_json
+    end
+    ok = Struct.new(:success?).new(true)
+    # Hand-rolled, as minitest 6 has no `stub`: `gh issue list` answers the listing, `gh api` the
+    # whole thread.
+    original = Open3.method(:capture3)
+    Open3.define_singleton_method(:capture3) do |*args|
+      [args[1] == 'api' ? every.join("\n") : [listed].to_json, '', ok]
+    end
+
+    tickets = Seeds::Exporters::Github.new(CONFIG).export[:tickets]
+
+    assert_equal 101, tickets.first[:comments].size
+  ensure
+    Open3.define_singleton_method(:capture3, original)
+  end
 end

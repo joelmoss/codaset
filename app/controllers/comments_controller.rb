@@ -29,7 +29,16 @@ class CommentsController < ApplicationController
   private
 
     def set_card = @card = Card.visible_to(Current.user).find(params[:card_id])
-    def set_comment = @comment = @card.comments.find(params[:id])
+
+    # Found by id alone, so a comment deleted meanwhile is said to be gone rather than a 404, and
+    # one on another card is the command's to refuse.
+    def set_comment
+      @comment = ::Comment.find_by(id: params[:id])
+      return if @comment
+
+      flash[:alert] = t('commands.refused.comment_gone')
+      redirect_to at_comments, status: :see_other
+    end
 
     def body_param = params.expect(comment: [:body])[:body].to_s
 

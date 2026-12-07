@@ -41,8 +41,9 @@ module Seeds
   # is already in the project is left alone, so a fresh export adds only the tickets filed since.
   # A change to a ticket already seeded is not applied; `db:seed:replant` picks those up. Comments
   # are the exception: every ticket's comments are added to its card, new or not, unless the card
-  # has one by the same author at the same moment, so a fresh export brings in the comments made
-  # since on every ticket.
+  # has one by the same author, at the same moment, saying the same thing, so a fresh export brings
+  # in the comments made since on every ticket. The body is in that because a source stamps to the
+  # second, and one person can comment twice in one.
   class Source
     FORMAT = 1
     DIR = Rails.root.join('db/seeds/real')
@@ -121,8 +122,9 @@ module Seeds
       # Comment refuses, is skipped.
       def seed_comments
         cards = cards_by_url
-        existing = ::Comment.where(card_id: cards.values).pluck(:card_id, :author_id, :created_at)
-                            .to_set { |card_id, author_id, at| [card_id, author_id, stamp(at)] }
+        existing = ::Comment.where(card_id: cards.values)
+                            .pluck(:card_id, :author_id, :created_at, :body)
+                            .to_set { |card, author, at, body| [card, author, stamp(at), body] }
         rows = @data.fetch('tickets').flat_map do |ticket|
           card_id = cards[ticket.fetch('url')]
           next [] if card_id.nil?
@@ -131,7 +133,7 @@ module Seeds
             body = ::Comment.normalize_value_for(:body, comment.fetch('body').to_s)
             created_at = Time.zone.parse(comment.fetch('created_at'))
             author_id = person(comment.fetch('author')).id
-            next if body.blank? || existing.include?([card_id, author_id, stamp(created_at)])
+            next if body.blank? || existing.include?([card_id, author_id, stamp(created_at), body])
 
             { card_id:, author_id:, body:, created_at:, updated_at: created_at }
           end
@@ -171,9 +173,9 @@ module Seeds
       end
 
       # Its members are its owner, the extra members the source names, and everyone its tickets
-      # do, their comments' authors included.
-      # Found among ordinary organisations only: a source named "Codaset" must not land in the one
-      # holding Codaset's templates (Organisation.codaset), nor in somebody's personal one.
+      # do, their comments' authors included. Found among ordinary organisations only: a source
+      # named "Codaset" must not land in the one holding Codaset's templates (Organisation.codaset),
+      # nor in somebody's personal one.
       def organisation
         return @organisation if @organisation
 

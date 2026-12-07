@@ -82,4 +82,27 @@ describe('card-comments', () => {
 
     expect([remove.dataset.sending, edit.dataset.sending]).toEqual(['true', 'true'])
   })
+
+  test('Escape while an IME is composing cancels the conversion, not the edit', () => {
+    render()
+    const details = document.getElementById('comment_1_edit')
+    details.open = true
+    const field = document.getElementById('comment_1_body')
+    field.value = 'かんじ'
+
+    key(field, { key: 'Escape', isComposing: true })
+
+    expect(field.value).toBe('かんじ')
+    expect(details.open).toBe(true)
+  })
+
+  test('a page brought back from the back/forward cache can send again', () => {
+    render()
+    const form = document.getElementById('new_comment')
+    form.dataset.sending = 'true'
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    expect(form.dataset.sending).toBeUndefined()
+  })
 })
