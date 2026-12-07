@@ -48,4 +48,13 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "#comment_#{comment.id}_edit", 0, "nobody else's comment offers an Edit"
   end
+
+  test 'a comment deleted meanwhile is said to be gone, not a 404' do
+    comment = mine
+    comment.destroy!
+    patch card_comment_path(@card, comment), params: { comment: { body: 'Too late' } }
+
+    assert_redirected_to card_path(@card, anchor: 'comments')
+    assert_equal I18n.t('commands.refused.comment_gone'), flash[:alert]
+  end
 end

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Comments on a card, as its actor, who must be able to see it (Card::Command). A blank body is
-# refused as `invalid`, with the error left on the comment the result answers, so a form can show
-# it. Takes no lock: a comment writes nothing of the card (Comment).
+# Comments on a card, as its actor, who must be able to see it (Card::Command), and answers the
+# comment. A body blank once trimmed is refused as `invalid`, with the model's message. Takes no
+# lock: a comment writes nothing of the card (Comment).
 class Card::AddComment < Card::Command
   prop :body, String
 

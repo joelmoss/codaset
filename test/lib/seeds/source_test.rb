@@ -161,6 +161,18 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     assert_equal %w[First Later], card(1).comments.oldest_first.pluck(:body)
   end
 
+  test 'two comments by one author in the same second are two, however they arrive' do
+    at = '2026-01-02T10:00:00Z'
+    first = ticket(1, status: 'Ready').merge('comments' => [comment('author.one', 'One', at)])
+    Seeds::Source.new(data(tickets: [first])).seed!
+    both = ticket(1, status: 'Ready')
+           .merge('comments' => [comment('author.one', 'One', at),
+                                 comment('author.one', 'Two', at)])
+    Seeds::Source.new(data(tickets: [both])).seed!
+
+    assert_equal %w[One Two], card(1).comments.order(:body).pluck(:body)
+  end
+
   test 'refuses a file in another format' do
     assert_raises(ArgumentError) { Seeds::Source.new(data.merge('format' => 2)) }
   end

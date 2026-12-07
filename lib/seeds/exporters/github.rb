@@ -26,11 +26,17 @@ module Seeds
     # so a closed card is closed by the source's owner.
     #
     # An issue's comments become its card's, oldest first. One by an account since deleted has no
-    # author, and is GitHub's own `ghost`'s, as GitHub shows it.
+    # author, and is GitHub's own `ghost`'s, as GitHub shows it. The listing asks for an issue's
+    # first 100 comments and no more, so an issue it answers with 100 has its comments read again
+    # in full, a page at a time.
     class Github
       FIELDS = %w[number url title body state stateReason labels createdAt closedAt author
                   assignees comments].freeze
       DELETED_AUTHOR = 'ghost'
+      LISTED_COMMENTS = 100
+      # The REST answer, in the listing's shape.
+      COMMENT_JQ = '.[] | { author: (if .user then { login: .user.login } else null end), ' \
+                   'body, createdAt: .created_at }'
 
       def initialize(config)
         @config = config
@@ -60,7 +66,17 @@ module Seeds
                                             '--json', FIELDS.join(','))
           raise "gh issue list --repo #{repo} failed: #{err.strip}" if !status.success?
 
-          JSON.parse(out)
+          JSON.parse(out).map { with_every_comment(it) }
+        end
+
+        def with_every_comment(issue)
+          return issue if issue.fetch('comments', []).size < LISTED_COMMENTS
+
+          path = "repos/#{repo}/issues/#{issue.fetch('number')}/comments"
+          out, err, status = Open3.capture3('gh', 'api', '--paginate', path, '--jq', COMMENT_JQ)
+          raise "gh api #{path} failed: #{err.strip}" if !status.success?
+
+          issue.merge('comments' => out.lines.map { JSON.parse(it) })
         end
 
         def ticket(issue, map)
