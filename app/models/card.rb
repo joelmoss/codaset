@@ -32,6 +32,9 @@ class Card < ApplicationRecord
   # Append-only, so nothing destroys a row through here; deleting the card cascades in the database.
   has_many :events, class_name: 'CardEvent', inverse_of: :card, dependent: nil
 
+  # What people have said about it (Comment). Deleting the card cascades in the database.
+  has_many :comments, inverse_of: :card, dependent: nil
+
   # A card's position is one STATUS in a workflow (ADR 0004). The status id is what Stateful
   # records in `transitions.to_state`, so the history of a card is the list of statuses it moved
   # through, and the workflow it is on is the one its status belongs to.

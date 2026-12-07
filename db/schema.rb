@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_014239) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -57,6 +57,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_014239) do
     t.index ["outcome_id"], name: "index_cards_on_outcome_id"
     t.index ["project_id"], name: "index_cards_on_project_id"
     t.index ["type"], name: "index_cards_on_type"
+  end
+
+  create_table "comments", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "card_id", null: false
+    t.uuid "author_id", null: false
+    t.text "body", null: false
+    t.datetime "edited_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_comments_on_author_id"
+    t.index ["card_id", "created_at"], name: "index_comments_on_card_id_and_created_at"
   end
 
   create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -288,6 +299,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_014239) do
   add_foreign_key "cards", "users", column: "assignee_id"
   add_foreign_key "cards", "users", column: "closed_by_id"
   add_foreign_key "cards", "users", column: "creator_id"
+  add_foreign_key "comments", "cards", on_delete: :cascade
+  add_foreign_key "comments", "users", column: "author_id"
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"

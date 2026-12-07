@@ -34,6 +34,7 @@ module Views
             div(class: :@layout) do
               div(class: :@body) do
                 render_description
+                render Components::Card::Comments.new(card: @card, comments:, viewer: Current.user)
                 render_history
               end
               render_meta_aside
@@ -280,6 +281,8 @@ module Views
       end
 
       def card_events = @card_events ||= @card.events.includes(:actor).to_a
+
+      def comments = @comments ||= @card.comments.oldest_first.includes(:author).to_a
 
       def actors_by_id
         @actors_by_id ||= begin

@@ -23,12 +23,14 @@ module Seeds
   #       "url": "…", "title": "…", "body": "…", "type": "bug|feature|chore",
   #       "status": "Done", "outcome": "Done",  // outcome only when closed
   #       "author": "joel.moss", "assignee": null, "closed_by": null,
-  #       "created_at": "…", "closed_at": null
+  #       "created_at": "…", "closed_at": null,
+  #       "comments": [{ "author": "joel.moss", "body": "…", "created_at": "…" }]  // oldest first
   #     }]
   #   }
   #
   # People are handles; each is the user `<handle>@codaset.app`, created when missing. A status
-  # also takes `colour`, else its category's.
+  # also takes `colour`, else its category's. `comments` is optional, so a file exported before
+  # comments were is still format 1.
   #
   # A ticket starts in its status when it was filed, and every stamp is its own: a card's age, its
   # moves and its close read as they happened at the source. Done is the exception, because filing
@@ -37,7 +39,10 @@ module Seeds
   #
   # Re-seeding is safe. Each card's description ends with the ticket's URL, and a ticket whose URL
   # is already in the project is left alone, so a fresh export adds only the tickets filed since.
-  # A change to a ticket already seeded is not applied; `db:seed:replant` picks those up.
+  # A change to a ticket already seeded is not applied; `db:seed:replant` picks those up. Comments
+  # are the exception: every ticket's comments are added to its card, new or not, unless the card
+  # has one by the same author at the same moment, so a fresh export brings in the comments made
+  # since on every ticket.
   class Source
     FORMAT = 1
     DIR = Rails.root.join('db/seeds/real')
@@ -56,8 +61,9 @@ module Seeds
 
     def seed!
       check_workflow!
-      seeded = project.cards.pluck(:description).filter_map { it&.[](SOURCE_LINE, 1) }.to_set
+      seeded = cards_by_url.keys.to_set
       @data.fetch('tickets').each { seed_ticket(it) if seeded.exclude?(it.fetch('url')) }
+      seed_comments
     end
 
     private
@@ -109,6 +115,42 @@ module Seeds
         end
       end
 
+      # Every ticket's comments its card lacks, in bulk and with their own stamps. Inserted rather
+      # than created: nobody has a page open on seeds to signal, and a large workspace has tens of
+      # thousands of comments. So the body is normalised here, as Comment would; a blank one, which
+      # Comment refuses, is skipped.
+      def seed_comments
+        cards = cards_by_url
+        existing = ::Comment.where(card_id: cards.values).pluck(:card_id, :author_id, :created_at)
+                            .to_set { |card_id, author_id, at| [card_id, author_id, stamp(at)] }
+        rows = @data.fetch('tickets').flat_map do |ticket|
+          card_id = cards[ticket.fetch('url')]
+          next [] if card_id.nil?
+
+          ticket.fetch('comments', []).filter_map do |comment|
+            body = ::Comment.normalize_value_for(:body, comment.fetch('body').to_s)
+            created_at = Time.zone.parse(comment.fetch('created_at'))
+            author_id = person(comment.fetch('author')).id
+            next if body.blank? || existing.include?([card_id, author_id, stamp(created_at)])
+
+            { card_id:, author_id:, body:, created_at:, updated_at: created_at }
+          end
+        end
+        # rubocop:disable-next Rails/SkipsModelValidations -- the normalising and checks are above
+        rows.each_slice(1_000) { ::Comment.insert_all!(it) }
+      end
+
+      # A moment as a key, to the microsecond the database keeps.
+      def stamp(time) = time.utc.iso8601(6)
+
+      # The project's imported cards by the ticket URL their description ends with.
+      def cards_by_url
+        project.cards.pluck(:description, :id).each_with_object({}) do |(description, id), urls|
+          url = description&.[](SOURCE_LINE, 1)
+          urls[url] = id if url
+        end
+      end
+
       # Seeding reuses the workflow it made the first time, by name, and never edits it: a status
       # or an outcome added to the source's definition since is not there for its tickets. Said
       # here, before any ticket, rather than as a KeyError part way through.
@@ -128,7 +170,8 @@ module Seeds
         @people[handle] ||= Seeds.user(handle)
       end
 
-      # Its members are its owner, the extra members the source names, and everyone its tickets do.
+      # Its members are its owner, the extra members the source names, and everyone its tickets
+      # do, their comments' authors included.
       # Found among ordinary organisations only: a source named "Codaset" must not land in the one
       # holding Codaset's templates (Organisation.codaset), nor in somebody's personal one.
       def organisation
@@ -140,7 +183,8 @@ module Seeds
           org.creator = owner
         end
         handles = [@data['owner'], *@data['members'],
-                   *@data['tickets'].flat_map { it.values_at('author', 'assignee', 'closed_by') }]
+                   *@data['tickets'].flat_map { it.values_at('author', 'assignee', 'closed_by') },
+                   *@data['tickets'].flat_map { it.fetch('comments', []).pluck('author') }]
         handles.compact.uniq.each do |handle|
           OrganisationMembership.find_or_create_by!(user: person(handle), organisation:)
         end

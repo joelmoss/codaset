@@ -133,6 +133,34 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     assert_not_predicate Project.find_by!(name: 'Upstream app').organisation, :codaset?
   end
 
+  def comment(author, body, at) = { 'author' => author, 'body' => body, 'created_at' => at }
+
+  test "a ticket's comments land on its card, by their authors, with their own stamps" do
+    commented = ticket(1, status: 'Ready').merge(
+      'comments' => [comment('commenter.one', "Seen it\n\n    trace", '2026-01-02T10:00:00.123Z'),
+                     comment('author.one', '  ', '2026-01-03T10:00:00Z')]
+    )
+    Seeds::Source.new(data(tickets: [commented])).seed!
+
+    comment = card(1).comments.sole
+    assert_equal ["Seen it\n\n    trace", 'commenter.one@codaset.app'],
+                 [comment.body, comment.author.email_address]
+    assert_equal Time.zone.parse('2026-01-02T10:00:00.123Z'), comment.created_at
+    assert_not_predicate comment, :edited?
+    assert_includes Organisation.find_by!(name: 'Upstream').members, comment.author
+  end
+
+  test 'seeding again adds the comments made since, on cards already seeded too' do
+    first = comment('author.one', 'First', '2026-01-02T10:00:00.5Z')
+    Seeds::Source.new(data(tickets: [ticket(1, status: 'Ready').merge('comments' => [first])]))
+                 .seed!
+    later = ticket(1, status: 'Ready')
+            .merge('comments' => [first, comment('author.one', 'Later', '2026-01-04T10:00:00Z')])
+    Seeds::Source.new(data(tickets: [later])).seed!
+
+    assert_equal %w[First Later], card(1).comments.oldest_first.pluck(:body)
+  end
+
   test 'refuses a file in another format' do
     assert_raises(ArgumentError) { Seeds::Source.new(data.merge('format' => 2)) }
   end

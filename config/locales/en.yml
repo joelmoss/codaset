@@ -98,6 +98,8 @@ en:
       undone: "Undone."
       relocated: "Moved. It's in %{status}."
       relocated_and_closed: "Moved. It's in %{status}, which closed it as %{outcome}."
+    comments:
+      deleted: "Comment deleted."
     workflows:
       archived: "%{workflow} archived."
       linked: "%{workflow} linked into %{organisation}."
@@ -147,6 +149,22 @@ en:
       undo: "Undo"
       undo_label: "Undo: %{message}"
       relocate: "Move to another project or workflow"
+    comments:
+      title: "Comments"
+      empty: "No comments yet. Start the conversation below."
+      ago: "%{time} ago"
+      edited: "edited"
+      edit: "Edit"
+      edit_label: "Edit your comment"
+      save: "Save"
+      cancel: "Cancel"
+      delete: "Delete"
+      new_label: "Add a comment"
+      placeholder: "Add a comment. Markdown works."
+      hint: "⌘ Enter to send"
+      hint_other: "Ctrl Enter to send"
+      submit: "Comment"
+      you: "you"
     timeline:
       close: "Closed as"
       close_undo: "Undone, closed as"
@@ -196,6 +214,9 @@ en:
     removed_status: "a removed status"
     refused:
       not_visible: "That card isn't one you can see."
+      not_comment_author: "Only the person who wrote a comment can change it."
+      comment_gone: "That comment has been deleted."
+      comment_not_on_card: "That comment isn't on this card."
       already_there: "It's already in %{status}."
       closed: "This card is closed. Reopen it before moving it."
       not_allowed: "%{from} can't go straight to %{to} in this workflow."

@@ -51,4 +51,19 @@ class Seeds::Exporters::GithubTest < ActiveSupport::TestCase
 
     assert_equal %w[octo.cat stranger], [tickets[1][:author], tickets[2][:author]]
   end
+
+  test "an issue's comments, oldest first, by handle, a deleted account's as ghost's" do
+    commented = issue(1).merge('comments' => [
+                                 { 'author' => nil, 'body' => 'Orphan',
+                                   'createdAt' => '2026-01-03T00:00:00Z' },
+                                 { 'author' => { 'login' => 'octo' }, 'body' => 'First',
+                                   'createdAt' => '2026-01-02T00:00:00Z' },
+                                 { 'author' => { 'login' => 'octo' }, 'body' => '',
+                                   'createdAt' => '2026-01-04T00:00:00Z' }
+                               ])
+
+    assert_equal([['octo.cat', 'First', '2026-01-02T00:00:00Z'], %w[ghost Orphan] +
+                                                                 ['2026-01-03T00:00:00Z']],
+                 export(commented)[1][:comments].map { it.values_at(:author, :body, :created_at) })
+  end
 end
