@@ -18,14 +18,14 @@ module Components
             render_org_selector
 
             if @organisation&.persisted?
-              div(class: :@slash, aria_hidden: true) { '/' }
+              div(class: :@slash, aria_hidden: 'true') { '/' }
               render_project_selector
             end
           end
 
           div class: :@actions do
             a(:button, href: new_card_href, class: :@create_card) do
-              span(class: :@create_icon, aria_hidden: true) { '+' }
+              span(class: :@create_icon, aria_hidden: 'true') { '+' }
               span(class: :@create_label) { 'Create card' }
             end
             render SiteHeader::UserMenu.new(user: Current.user)

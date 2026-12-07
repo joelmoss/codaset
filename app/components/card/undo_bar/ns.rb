@@ -44,7 +44,7 @@ module Components
             I18n.t('cards.panel.undo')
           end
         end
-        span(class: :@timer, data: { target: 'timer' }, aria: { hidden: true })
+        span(class: :@timer, data: { target: 'timer' }, aria: { hidden: 'true' })
       end
     end
   end

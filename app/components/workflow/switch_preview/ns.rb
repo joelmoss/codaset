@@ -41,7 +41,7 @@ module Components
       def render_row(row)
         tr do
           td { status_label(row.from) }
-          td(class: :@arrow, aria: { hidden: true }) { '→' }
+          td(class: :@arrow, aria: { hidden: 'true' }) { '→' }
           td { status_label(row.to) }
           td(class: :@count) { row.count.to_s }
         end
@@ -49,7 +49,7 @@ module Components
 
       def status_label(status)
         span(class: :@status) do
-          span(class: :@dot, data: { colour: status.colour }, aria: { hidden: true })
+          span(class: :@dot, data: { colour: status.colour }, aria: { hidden: 'true' })
           plain status.label
         end
       end

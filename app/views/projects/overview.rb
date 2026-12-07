@@ -64,7 +64,7 @@ module Views
         section(id: "overview-#{category}", class: :@column, data: { category: }) do
           h2(class: :@column_title) do
             span(class: :@swatch, data: { colour: Status::DEFAULT_COLOURS.fetch(category.to_sym) },
-                 aria: { hidden: true })
+                 aria: { hidden: 'true' })
             plain Status.human_category(category)
             span(class: :@count) { cards.size.to_s }
           end

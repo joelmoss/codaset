@@ -154,7 +154,7 @@ module Components
 
       def key_item(kind, text)
         span(class: :@key_item) do
-          svg(width: 30, height: 10, viewBox: '0 0 30 10', aria: { hidden: true }) do |s|
+          svg(width: 30, height: 10, viewBox: '0 0 30 10', aria: { hidden: 'true' }) do |s|
             s.g(data: { edge: kind }) do
               s.path(d: 'M1,5 L23,5', data: { part: 'line' })
               s.path(d: 'M29,5 L22,1.4 L22,8.6 Z', data: { part: 'head' })

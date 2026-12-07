@@ -30,7 +30,7 @@ module Components
         super do
           ul(role: 'none') do
             li(role: 'none', data_email: true) { obfuscated_email }
-            li(role: 'separator', aria_hidden: true)
+            li(role: 'separator', aria_hidden: 'true')
             li(role: 'none') { sign_out_form }
           end
         end

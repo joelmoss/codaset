@@ -61,7 +61,7 @@ module Components
 
       def icon_svg(name)
         svg(viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
-            stroke_width: 1.6, aria: { hidden: true }) do |s|
+            stroke_width: 1.6, aria: { hidden: 'true' }) do |s|
           s.path(d: ICONS.fetch(name), stroke_linecap: 'round', stroke_linejoin: 'round')
         end
       end

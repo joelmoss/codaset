@@ -97,7 +97,7 @@ module Components
           header(class: :@column_header) do
             h3(class: :@column_title) do
               span(class: :@swatch, data: { colour: status.colour },
-                   aria: { hidden: true })
+                   aria: { hidden: 'true' })
               plain status.name
             end
             over_limit = over_limit?(column) ? 'true' : nil
