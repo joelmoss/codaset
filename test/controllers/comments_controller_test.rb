@@ -57,4 +57,14 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to card_path(@card, anchor: 'comments')
     assert_equal I18n.t('commands.refused.comment_gone'), flash[:alert]
   end
+
+  test 'a comment on another card reads as gone here, and is left alone' do
+    other = Card.create!(title: 'Other', type: :feature, creator: users(:one),
+                         organisation: organisations(:acme), state: statuses(:acme_plan_doing).id)
+    theirs = other.comments.create!(author: users(:two), body: 'Elsewhere')
+    delete card_comment_path(@card, theirs)
+
+    assert_equal I18n.t('commands.refused.comment_gone'), flash[:alert]
+    assert Comment.exists?(theirs.id)
+  end
 end

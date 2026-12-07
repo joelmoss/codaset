@@ -30,10 +30,10 @@ class CommentsController < ApplicationController
 
     def set_card = @card = Card.visible_to(Current.user).find(params[:card_id])
 
-    # Found by id alone, so a comment deleted meanwhile is said to be gone rather than a 404, and
-    # one on another card is the command's to refuse.
+    # Among the card's own comments, so this says nothing of a comment on another card; one deleted
+    # meanwhile, or never on this card, is said to be gone rather than a 404.
     def set_comment
-      @comment = ::Comment.find_by(id: params[:id])
+      @comment = @card.comments.find_by(id: params[:id])
       return if @comment
 
       flash[:alert] = t('commands.refused.comment_gone')
