@@ -36,9 +36,14 @@ module Components
         end
       end
 
+      # The chips show the first few statuses and a count of the rest, so they are hidden from
+      # screen readers, which read every status from text of their own instead. Text, not an
+      # `aria-label` on the strip: a span may not be named, so a label there is not reliably read.
+      # In the <label>, it is part of the radio's name, as the visible chips are for everyone else.
       def render_strip(workflow)
         statuses = workflow.statuses.select { it.archived_at.nil? }.sort_by { [it.position, it.id] }
-        span(class: :@strip, aria: { label: "Statuses: #{statuses.map(&:name).join(', ')}" }) do
+        span(class: :@visually_hidden) { "Statuses: #{statuses.map(&:name).join(', ')}" }
+        span(class: :@strip) do
           statuses.first(STRIP).each do |status|
             span(class: :@chip, data: { colour: status.colour }, aria: { hidden: 'true' }) do
               status.name
