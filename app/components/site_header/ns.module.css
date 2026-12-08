@@ -56,8 +56,10 @@
     display: inline-flex;
   }
 
+  /* The hand fills less of its square than a full-bleed mark would, so 28px rather than 24px
+     matches the avatar and buttons beside it without making the header any taller. */
   .mark {
-    height: 24px;
+    height: 28px;
   }
 }
 
