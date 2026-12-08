@@ -6,26 +6,44 @@ require 'tmpdir'
 # public/images/mark.svg. Run it whenever the mark changes — the outputs are committed, so nothing
 # rasterises at boot or request time.
 #
+# The source mark is the hand alone on a transparent background, coloured by its <style> block,
+# which switches to the dark palette under `prefers-color-scheme: dark`. It is served verbatim as
+# icon.svg. A raster cannot follow the colour scheme, so every PNG and the ICO set the hand on a
+# Forest tile instead, recoloured to its on-Forest tones; the tile reads on light and dark tabs
+# alike, and the pip, cut out of the front card, shows the Forest through.
+#
 # Rasterisation uses macOS `sips`, the only SVG-capable converter guaranteed present on a stock dev
-# machine (no ImageMagick or librsvg dependency). The ICO is assembled by hand: a 6-byte header, a
-# 16-byte directory entry per image, then the PNG payloads concatenated. PNG-in-ICO is understood
-# by every browser still shipping.
+# machine (no ImageMagick or librsvg dependency). sips renders masks at the viewBox's resolution and
+# ignores `clip-rule`, which is why the mark is plain paths with every hole drawn anticlockwise. It
+# also applies the machine's own dark mode, which is why each raster's palette is fixed here rather
+# than left to the mark's media query. The ICO is assembled by hand: a 6-byte header, a 16-byte
+# directory entry per image, then the PNG payloads concatenated. PNG-in-ICO is understood by every
+# browser still shipping.
 module Favicons
   SOURCE = Rails.public_path.join('images/mark.svg')
   DEST = Rails.public_path
 
-  # Standalone PNGs, keyed by pixel size. 180 is the only apple-touch-icon iOS asks for; 192 and
-  # 512 are the sizes referenced by public/site.webmanifest.
-  PNGS = { 180 => 'apple-touch-icon.png', 192 => 'icon-192.png', 512 => 'icon.png' }.freeze
+  # The tile every raster sits on, and the hand's tones on it, by the mark's class names: the front
+  # card (Cream), the middle card (Mist) and the back card (Fern).
+  FOREST = '#0e5c48'
+  ON_FOREST = { p: '#f4efe4', s: '#9fd4bf', t: '#5aa98c' }.freeze
 
-  # Sizes embedded in favicon.ico. 48 is used by Windows taskbar pins and some feed readers.
+  # Each standalone PNG: its pixel size, the share of the tile the mark's box fills, and the tile's
+  # corner radius as a share of its side. 180 is the only apple-touch-icon iOS asks for, and iOS
+  # rounds its corners itself. 192 and 512 are the sizes public/site.webmanifest references. Android
+  # crops the maskable icon to its own shape, so it is full bleed, and its hand stays inside the
+  # circular safe zone of ~80% diameter, which a 60% scale clears with room to spare.
+  PNGS = {
+    'apple-touch-icon.png' => { size: 180, scale: 0.64, radius: 0 },
+    'icon-192.png' => { size: 192, scale: 0.64, radius: 0.22 },
+    'icon.png' => { size: 512, scale: 0.64, radius: 0.22 },
+    'icon-maskable.png' => { size: 512, scale: 0.6, radius: 0 }
+  }.freeze
+
+  # Sizes embedded in favicon.ico. 48 is used by Windows taskbar pins and some feed readers. Its
+  # hand fills more of the tile than the PNGs' do, so the cards stay apart at 16px.
   ICO_SIZES = [16, 32, 48].freeze
-
-  # Android maskable icons are cropped to an arbitrary shape, so the mark has to sit inside a
-  # circular safe zone of ~80% diameter. A 60% linear scale clears it with room to spare.
-  MASKABLE_SIZE = 512
-  MASKABLE_SCALE = 0.6
-  MASKABLE_BACKGROUND = '#000'
+  ICO_TILE = { scale: 0.84, radius: 0.22 }.freeze
 
   module_function
 
@@ -35,12 +53,13 @@ module Favicons
     svg = SOURCE.read
 
     Dir.mktmpdir do |tmp|
-      PNGS.each { |size, name| rasterise resize(svg, size), DEST.join(name), tmp }
-      rasterise maskable(svg), DEST.join('icon-maskable.png'), tmp
+      PNGS.each do |name, png|
+        rasterise resize(tile(svg, **png.except(:size)), png[:size]), DEST.join(name), tmp
+      end
 
       images = ICO_SIZES.to_h do |size|
         path = File.join(tmp, "ico-#{size}.png")
-        rasterise resize(svg, size), path, tmp
+        rasterise resize(tile(svg, **ICO_TILE), size), path, tmp
         [size, File.binread(path)]
       end
       write_ico images, DEST.join('favicon.ico')
@@ -49,7 +68,7 @@ module Favicons
     # The SVG favicon is the source mark served verbatim — modern browsers prefer it over the ICO.
     DEST.join('icon.svg').write(svg)
 
-    [*PNGS.values, 'icon-maskable.png', 'favicon.ico', 'icon.svg']
+    [*PNGS.keys, 'favicon.ico', 'icon.svg']
   end
 
   # Returns +svg+ with explicit pixel dimensions on the root element, so sips rasterises at the
@@ -61,18 +80,20 @@ module Favicons
     end
   end
 
-  # Wraps the mark in a full-bleed background and shrinks it into the maskable safe zone.
-  def maskable(svg)
-    viewbox = root_element(svg)[/viewBox="([^"]*)"/, 1] || '0 0 36 36'
+  # Sets the mark on a Forest tile whose corners are rounded by +radius+ of its side, recoloured to
+  # the on-Forest tones and shrunk about its centre to +scale+ of the tile.
+  def tile(svg, scale:, radius:)
+    viewbox = root_element(svg)[/viewBox="([^"]*)"/, 1] || abort("#{SOURCE} has no viewBox")
     _, _, width, height = viewbox.split.map(&:to_f)
-    inner = svg[%r{<svg\b[^>]*>(.*)</svg>}m, 1]
-    inset = ->(extent) { extent * (1 - MASKABLE_SCALE) / 2 }
+    inner = svg[%r{<svg\b[^>]*>(.*)</svg>}m, 1].sub(%r{<style>.*?</style>}m, '')
+    style = ON_FOREST.map { |name, fill| ".#{name}{fill:#{fill}}" }.join
+    inset = ->(extent) { extent * (1 - scale) / 2 }
 
     <<~SVG
-      <svg xmlns="http://www.w3.org/2000/svg" width="#{MASKABLE_SIZE}" height="#{MASKABLE_SIZE}"
-           viewBox="#{viewbox}">
-        <rect width="#{width}" height="#{height}" fill="#{MASKABLE_BACKGROUND}"/>
-        <g transform="translate(#{inset[width]} #{inset[height]}) scale(#{MASKABLE_SCALE})">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="#{viewbox}">
+        <style>#{style}</style>
+        <rect width="#{width}" height="#{height}" rx="#{width * radius}" fill="#{FOREST}"/>
+        <g transform="translate(#{inset[width]} #{inset[height]}) scale(#{scale})">
           #{inner}
         </g>
       </svg>
