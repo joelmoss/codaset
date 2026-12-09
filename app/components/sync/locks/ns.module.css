@@ -6,7 +6,7 @@
  */
 sync-locks label[data-sync-locked]::after {
   content: ' — someone else is editing this';
-  color: var(--color-muted, #6b7280);
+  color: var(--text-2);
   font-size: 0.85em;
   font-weight: 400;
 }

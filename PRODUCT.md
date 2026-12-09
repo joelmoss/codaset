@@ -47,7 +47,8 @@ web
 ## Brand Commitments
 
 - Names: **Codaset**, **Develop with Style**.
-- Assets: the Codaset mark (`public/images/mark.svg`).
+- Assets: the Codaset mark (`public/images/mark.svg`), a hand of three cards, and its palette:
+  Forest, Mint, Cream, Mist and Fern (see `DESIGN.md`).
 - Voice: utility language. Say what happened and the one next step; never claim more than is
   true.
 

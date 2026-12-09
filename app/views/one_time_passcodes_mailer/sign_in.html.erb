@@ -1,10 +1,16 @@
-<p>Use this code to sign in:</p>
+<p style="margin: 0 0 12px;">Use this code to sign in:</p>
 
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 4px;"><%= @code %></p>
+<p style="margin: 0 0 24px; padding: 14px 0; background: #f3efe6; border-radius: 8px; color: #0e5c48; font-size: 32px; font-weight: 700; letter-spacing: 6px; text-align: center;"><%= @code %></p>
 
-<p>
-  Or use this secure link:
-  <%= link_to "Sign in", @magic_url %>
-</p>
+<p style="margin: 0 0 10px;">Or use this secure link:</p>
 
-<p>This code and link expire in <%= @expires_in_minutes %> minutes.</p>
+<%# The button's fill and padding sit on a table cell, since desktop Outlook ignores both on a link. %>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 24px;">
+  <tr>
+    <td bgcolor="#0e5c48" style="border-radius: 7px; padding: 9px 18px;">
+      <%= link_to "Sign in", @magic_url, style: 'color: #f4efe4; font-weight: 600; text-decoration: none;' %>
+    </td>
+  </tr>
+</table>
+
+<p style="margin: 0; color: #56574f; font-size: 13px;">This code and link expire in <%= @expires_in_minutes %> minutes.</p>

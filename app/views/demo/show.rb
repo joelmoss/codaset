@@ -158,8 +158,8 @@ module Views
             end
             tbody do
               [
-                ['light', 'Burnt orange (#cc5a1f)', 'Warm parchment (#fbfaf6)'],
-                ['dark',  'Soft orange (#F08A4B)',  'Near-black (#111116)']
+                ['light', 'Forest (#0e5c48)', 'Page, --bg-0 (#f3efe6)'],
+                ['dark',  'Mint (#5fd0a8)',   'Page, --bg-0 (#0c0e0d)']
               ].each do |theme, accent, bg|
                 tr do
                   td { theme }
@@ -333,7 +333,9 @@ module Views
             end
             footer do
               button(type: 'button',
-                     data: { action: 'close-modal', target: 'modalExample' }) { 'Cancel' }
+                     data: { action: 'close-modal', target: 'modalExample', variant: 'quiet' }) do
+                'Cancel'
+              end
               whitespace
               button(type: 'button', autofocus: true,
                      data: { action: 'close-modal', target: 'modalExample' }) { 'Confirm' }

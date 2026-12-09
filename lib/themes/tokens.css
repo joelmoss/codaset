@@ -12,8 +12,12 @@
  * as `--shadow-*-light` / `--shadow-*-dark` named pairs and the active one is
  * aliased per scheme.
  *
- * Note: the unforced default's `--accent` / `--accent-2` deliberately differ from
- * the forced-light palette — see the override block at the bottom of the file.
+ * The palette is the Codaset mark's. The greys stay close to neutral (warm in light
+ * mode, to sit with Cream) so the green is kept for the few things that carry it: the
+ * mark, links, focus rings and the current selection. The accent is Forest in light
+ * mode and Mint in dark, exactly as the mark itself switches:
+ *
+ *   Forest #0e5c48   Mint #5fd0a8   Cream #f4efe4   Mist #9fd4bf   Fern #5aa98c
  */
 
 @layer base;
@@ -63,53 +67,70 @@
   --icon-card-type-feature: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z'/%3E%3Cpath d='M5 3v4'/%3E%3Cpath d='M19 17v4'/%3E%3Cpath d='M3 5h4'/%3E%3Cpath d='M17 19h4'/%3E%3C/svg%3E");
   --icon-card-type-chore: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E");
 
-  --bg-0: light-dark(#f6f5f1, #0b0b0e);
-  --bg-1: light-dark(#fbfaf6, #111116);
-  --bg-2: light-dark(#ffffff, #15151c);
-  --bg-3: light-dark(#f3f2ec, #1c1c25);
-  --bg-4: light-dark(#e9e7df, #232331);
+  /* The mark's own colours, the same in both schemes. Everything else derives from them or sits
+     beside them; a page that is Forest in both schemes (the landing page) uses these directly. */
+  --forest: #0e5c48;
+  --mint: #5fd0a8;
+  --cream: #f4efe4;
+  --mist: #9fd4bf;
+  --fern: #5aa98c;
 
-  --line-1: light-dark(rgba(20, 18, 12, 0.06), rgba(255, 255, 255, 0.06));
-  --line-2: light-dark(rgba(20, 18, 12, 0.1), rgba(255, 255, 255, 0.1));
-  --line-3: light-dark(rgba(20, 18, 12, 0.16), rgba(255, 255, 255, 0.16));
+  --bg-0: light-dark(#f3efe6, #0c0e0d);
+  --bg-1: light-dark(#f8f5ee, #101312);
+  --bg-2: light-dark(#fffdf8, #141716);
+  --bg-3: light-dark(#ede8dc, #191d1c);
+  --bg-4: light-dark(#e3ddcf, #212524);
 
-  --text-1: light-dark(#1a1813, #ecedf2);
-  --text-2: light-dark(#5b574d, #a6a8b3);
-  --text-3: light-dark(#8b8678, #74767f);
-  --text-4: light-dark(#b8b3a4, #51535b);
+  --line-1: light-dark(rgba(28, 29, 25, 0.07), rgba(235, 245, 240, 0.06));
+  --line-2: light-dark(rgba(28, 29, 25, 0.11), rgba(235, 245, 240, 0.1));
+  --line-3: light-dark(rgba(28, 29, 25, 0.18), rgba(235, 245, 240, 0.16));
 
-  --accent: light-dark(#f08a4b, #f08a4b);
-  --accent-2: light-dark(#f08a4b, #f0b25c);
-  --accent-soft: light-dark(rgba(204, 90, 31, 0.1), rgba(240, 138, 75, 0.14));
-  --accent-line: light-dark(rgba(204, 90, 31, 0.28), rgba(240, 138, 75, 0.32));
-  --on-accent: #ffffff;
-  /* Link text for reading pages. --accent's light value reads at about 2.3:1 on
-     --bg-0, too faint for text; this darker orange is about 5.3:1. Dark mode keeps --accent's. */
-  --link: light-dark(#a9481a, #f08a4b);
+  --text-1: light-dark(#1c1d19, #eceeed);
+  --text-2: light-dark(#56574f, #a9aeab);
+  --text-3: light-dark(#828277, #747a77);
+  --text-4: light-dark(#b4b2a6, #505654);
 
-  /* Neutral default button: mid-gray background, darker/lighter than the page rather
-     than near-black/near-white — dark-on-light in light mode, light-on-dark in dark
-     mode. Dark side is lighter than `--text-2`'s dark value so the button reads
-     clearly against the near-black page bg. Links, focus rings, and status colors
-     are untouched and keep `--accent`. */
-  --accent-button: light-dark(#5b574d, #c9cad2);
+  /* Forest on light, Mint on dark: at least 5.9:1 on every surface, so the accent is also the
+     link colour and no darker reading variant is needed. --accent-2 is a lighter second green
+     beside it: the middle card of the light-mode mark (#3f8f74) on light, Mist on dark. */
+  --accent: light-dark(var(--forest), var(--mint));
+  --accent-2: light-dark(#3f8f74, var(--mist));
+  --accent-soft: light-dark(rgba(14, 92, 72, 0.09), rgba(95, 208, 168, 0.13));
+  --accent-line: light-dark(rgba(14, 92, 72, 0.3), rgba(95, 208, 168, 0.36));
+  /* Text on --accent: Cream on Forest, near-black on Mint. */
+  --on-accent: light-dark(var(--cream), #0c0e0d);
+  --link: var(--accent);
+
+  /* The default button is a neutral ink fill, not the accent: on every button the green stopped
+     meaning anything. Secondary actions use `data-variant="quiet"`, which stays outlined. */
+  --accent-button: light-dark(#3a3b35, #d3d6d4);
   --on-accent-button: var(--bg-0);
 
-  --st-backlog: light-dark(#8b8678, #74767f);
-  --st-todo: light-dark(#5b574d, #a6a8b3);
+  /* The knob of a switch, which sits on --line-3 when off and --accent when on. */
+  --knob: light-dark(#fffdf8, var(--cream));
+
+  /* Card type icons. The feature sparkle is the orange it has always been, now its own token rather
+     than the accent: in the brand's green it sat beside a done status and read as one. Amber would
+     have matched the in-progress category instead. */
+  --type-bug: var(--danger);
+  --type-feature: var(--status-orange);
+  --type-chore: var(--text-3);
+
+  --st-backlog: light-dark(#828277, #747a77);
+  --st-todo: light-dark(#56574f, #a9aeab);
   --st-doing: light-dark(#c87a1c, #f0a13a);
   --st-review: light-dark(#2e6cd1, #6ca8ff);
-  --st-done: light-dark(#2f8a47, #5fc97a);
+  --st-done: light-dark(#3a7f2a, #8fcf6c);
   --st-deploy: light-dark(#0d8599, #45c4d4);
   --st-paused: light-dark(#5b6b86, #98a6c0);
 
   /* The ten colours a workflow status can take (Status::COLOURS). Element CSS reads them through
      `--status-colour`, which `[data-colour]` sets below; nothing names a status colour by hand. */
-  --status-grey: light-dark(#8b8678, #8d8f99);
+  --status-grey: light-dark(#828277, #8f9592);
   --status-slate: light-dark(#5b6b86, #98a6c0);
   --status-blue: light-dark(#2e6cd1, #6ca8ff);
   --status-teal: light-dark(#0d8599, #45c4d4);
-  --status-green: light-dark(#2f8a47, #5fc97a);
+  --status-green: light-dark(#3a7f2a, #8fcf6c);
   --status-amber: light-dark(#c87a1c, #f0a13a);
   --status-orange: light-dark(#d4622a, #f08a4b);
   --status-red: light-dark(#c43c3c, #f06464);
@@ -119,17 +140,17 @@
   --danger: light-dark(#b91c1c, #f06464);
   /* Text on --danger: white in light mode (about 6.5:1), near-black in dark mode, where white on
      #f06464 is only about 3.1:1. */
-  --on-danger: light-dark(#ffffff, #0b0b0e);
-  --overlay: light-dark(rgba(20, 18, 12, 0.45), rgba(0, 0, 0, 0.6));
+  --on-danger: light-dark(#ffffff, #0c0e0d);
+  --overlay: light-dark(rgba(28, 29, 25, 0.45), rgba(2, 8, 6, 0.66));
 
   --shadow-card-light:
-    0 0 0 0.5px rgba(20, 18, 12, 0.04), 0 1px 0 rgba(20, 18, 12, 0.02) inset;
+    0 0 0 0.5px rgba(28, 29, 25, 0.04), 0 1px 0 rgba(28, 29, 25, 0.02) inset;
   --shadow-card-dark:
     0 0 0 0.5px rgba(255, 255, 255, 0.04),
     0 1px 0 rgba(255, 255, 255, 0.03) inset;
   --shadow-dropdown-light:
-    0 1px 2px rgba(20, 18, 12, 0.06), 0 8px 24px rgba(20, 18, 12, 0.1),
-    0 16px 40px rgba(20, 18, 12, 0.08);
+    0 1px 2px rgba(28, 29, 25, 0.06), 0 8px 24px rgba(28, 29, 25, 0.1),
+    0 16px 40px rgba(28, 29, 25, 0.08);
   --shadow-dropdown-dark:
     0 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5),
     0 12px 28px rgba(0, 0, 0, 0.55), 0 24px 48px rgba(0, 0, 0, 0.45);
@@ -148,10 +169,6 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-
-  /* Forced light uses a more saturated accent than the unforced default. */
-  --accent: #cc5a1f;
-  --accent-2: #e08a3a;
 }
 
 :root[data-theme="dark"] {

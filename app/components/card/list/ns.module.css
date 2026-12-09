@@ -122,19 +122,19 @@
   cursor: help;
 
   &[data-type="bug"] {
-    background: var(--danger);
+    background: var(--type-bug);
     -webkit-mask-image: var(--icon-card-type-bug);
     mask-image: var(--icon-card-type-bug);
   }
 
   &[data-type="feature"] {
-    background: var(--accent);
+    background: var(--type-feature);
     -webkit-mask-image: var(--icon-card-type-feature);
     mask-image: var(--icon-card-type-feature);
   }
 
   &[data-type="chore"] {
-    background: var(--text-3);
+    background: var(--type-chore);
     -webkit-mask-image: var(--icon-card-type-chore);
     mask-image: var(--icon-card-type-chore);
   }
