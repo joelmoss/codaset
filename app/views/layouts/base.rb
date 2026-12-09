@@ -7,6 +7,12 @@ class Views::Layouts::Base < Phlex::HTML
 
   self.abstract_class = true
 
+  # The browser chrome's tint, which a meta tag cannot take from a CSS variable: `--bg-0` of each
+  # scheme in lib/themes/tokens.css, and `--forest` for a page that is Forest in both (the landing
+  # page names it with `theme_colour`). Keep these in step with tokens.css.
+  THEME_COLOURS = { 'light' => '#f3efe6', 'dark' => '#0c0e0d' }.freeze
+  FOREST = '#0e5c48'
+
   include Phlexible::Rails::ControllerVariables
   include Phlex::Rails::Helpers::CSPMetaTag
   include Phlex::Rails::Helpers::CSRFMetaTags
@@ -33,7 +39,7 @@ class Views::Layouts::Base < Phlex::HTML
   end
 
   # A view (or its controller) can force `data-theme` on `<html>` to override the OS-preferred
-  # color scheme — e.g. the landing page forces dark mode.
+  # color scheme. No page does today.
   def html_attributes
     attrs = { lang: I18n.locale.to_s }
     attrs[:data] = { theme: } if theme
@@ -77,12 +83,16 @@ class Views::Layouts::Base < Phlex::HTML
 
       # Tints the browser/OS chrome (Android address bar, iOS PWA status bar, Safari tab strip) to
       # match `--bg-0` from lib/themes/tokens.css. A forced theme skips the media queries so the
-      # chrome tint doesn't fight the OS preference when the page itself doesn't.
-      if theme
-        meta name: 'theme-color', content: theme == 'dark' ? '#0b0b0e' : '#f6f5f1'
+      # chrome tint doesn't fight the OS preference when the page itself doesn't, and a page of one
+      # colour in both schemes names that colour.
+      if (colour = @view.try(:theme_colour))
+        meta name: 'theme-color', content: colour
+      elsif theme
+        meta name: 'theme-color', content: THEME_COLOURS.fetch(theme)
       else
-        meta name: 'theme-color', content: '#f6f5f1', media: '(prefers-color-scheme: light)'
-        meta name: 'theme-color', content: '#0b0b0e', media: '(prefers-color-scheme: dark)'
+        THEME_COLOURS.each do |scheme, tint|
+          meta name: 'theme-color', content: tint, media: "(prefers-color-scheme: #{scheme})"
+        end
       end
 
       # Icons are generated from public/images/mark.svg by `rake favicons` — see lib/tasks.

@@ -150,8 +150,7 @@
   font-style: italic;
   color: var(--text-2);
 
-  /* --link, not the global --accent: the accent's light value is about 2.3:1 on the panel, too
-     faint for text, which is what --link exists for. */
+  /* --link: the colour for link text on reading pages, which is the accent itself. */
   a {
     color: var(--link);
     font-style: normal;
@@ -250,19 +249,19 @@
   mask-position: center;
 
   &[data-type="bug"] {
-    background: var(--danger);
+    background: var(--type-bug);
     -webkit-mask-image: var(--icon-card-type-bug);
     mask-image: var(--icon-card-type-bug);
   }
 
   &[data-type="feature"] {
-    background: var(--accent);
+    background: var(--type-feature);
     -webkit-mask-image: var(--icon-card-type-feature);
     mask-image: var(--icon-card-type-feature);
   }
 
   &[data-type="chore"] {
-    background: var(--text-3);
+    background: var(--type-chore);
     -webkit-mask-image: var(--icon-card-type-chore);
     mask-image: var(--icon-card-type-chore);
   }

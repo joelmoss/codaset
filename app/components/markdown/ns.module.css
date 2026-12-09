@@ -45,7 +45,7 @@
     border-bottom: 1px solid var(--line-1);
   }
 
-  /* --link rather than the global --accent, which is too faint for text on the panel. */
+  /* --link: the colour for link text on reading pages, which is the accent itself. */
   a {
     color: var(--link);
     text-decoration: underline;

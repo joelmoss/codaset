@@ -45,6 +45,8 @@ module Favicons
   ICO_SIZES = [16, 32, 48].freeze
   ICO_TILE = { scale: 0.84, radius: 0.22 }.freeze
 
+  ON_FOREST_SVG = 'images/mark-on-forest.svg'
+
   module_function
 
   def generate
@@ -68,7 +70,10 @@ module Favicons
     # The SVG favicon is the source mark served verbatim — modern browsers prefer it over the ICO.
     DEST.join('icon.svg').write(svg)
 
-    [*PNGS.keys, 'favicon.ico', 'icon.svg']
+    # The hand in its on-Forest tones, for pages set on Forest themselves (the landing page).
+    DEST.join(ON_FOREST_SVG).write(on_forest(svg))
+
+    [*PNGS.keys, 'favicon.ico', 'icon.svg', ON_FOREST_SVG]
   end
 
   # Returns +svg+ with explicit pixel dimensions on the root element, so sips rasterises at the
@@ -86,12 +91,11 @@ module Favicons
     viewbox = root_element(svg)[/viewBox="([^"]*)"/, 1] || abort("#{SOURCE} has no viewBox")
     _, _, width, height = viewbox.split.map(&:to_f)
     inner = svg[%r{<svg\b[^>]*>(.*)</svg>}m, 1].sub(%r{<style>.*?</style>}m, '')
-    style = ON_FOREST.map { |name, fill| ".#{name}{fill:#{fill}}" }.join
     inset = ->(extent) { extent * (1 - scale) / 2 }
 
     <<~SVG
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="#{viewbox}">
-        <style>#{style}</style>
+        <style>#{on_forest_style}</style>
         <rect width="#{width}" height="#{height}" rx="#{width * radius}" fill="#{FOREST}"/>
         <g transform="translate(#{inset[width]} #{inset[height]}) scale(#{scale})">
           #{inner}
@@ -99,6 +103,12 @@ module Favicons
       </svg>
     SVG
   end
+
+  # Returns +svg+ with its own palette, and the dark-scheme switch in it, replaced by the fixed
+  # on-Forest tones: the hand as it looks on the tile, without the tile.
+  def on_forest(svg) = svg.sub(%r{<style>.*?</style>}m, "<style>#{on_forest_style}</style>")
+
+  def on_forest_style = ON_FOREST.map { |name, fill| ".#{name}{fill:#{fill}}" }.join
 
   def root_element(svg) = svg[/<svg\b[^>]*>/] || abort("#{SOURCE} has no <svg> root element")
 

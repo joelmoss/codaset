@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>.p{fill:#f4efe4}.s{fill:#9fd4bf}.t{fill:#5aa98c}</style>
+  <defs>
+    <clipPath id="around-middle"><path transform="rotate(0 0 30)" d="M-60 -60H100V100H-60ZM-3.8 4.488A3.712 3.712 0 0 0 -7.512 8.2V20.8A3.712 3.712 0 0 0 -3.8 24.512H3.8A3.712 3.712 0 0 0 7.512 20.8V8.2A3.712 3.712 0 0 0 3.8 4.488Z"/></clipPath>
+    <clipPath id="around-front"><path transform="rotate(21 0 30)" d="M-60 -60H100V100H-60ZM-4.75 0.238A4.262 4.262 0 0 0 -9.012 4.5V20.25A4.262 4.262 0 0 0 -4.75 24.512H4.75A4.262 4.262 0 0 0 9.012 20.25V4.5A4.262 4.262 0 0 0 4.75 0.238Z"/></clipPath>
+  </defs>
+  <g transform="translate(14.647 3.461) scale(0.9257)">
+    <g clip-path="url(#around-front)"><g clip-path="url(#around-middle)"><path class="t" transform="rotate(-21 0 30)" d="M-3.8 6H3.8A2.2 2.2 0 0 1 6 8.2V20.8A2.2 2.2 0 0 1 3.8 23H-3.8A2.2 2.2 0 0 1 -6 20.8V8.2A2.2 2.2 0 0 1 -3.8 6Z"/></g></g>
+    <g clip-path="url(#around-front)"><path class="s" transform="rotate(0 0 30)" d="M-3.8 6H3.8A2.2 2.2 0 0 1 6 8.2V20.8A2.2 2.2 0 0 1 3.8 23H-3.8A2.2 2.2 0 0 1 -6 20.8V8.2A2.2 2.2 0 0 1 -3.8 6Z"/></g>
+    <path class="p" transform="rotate(21 0 30)" d="M-4.75 1.75H4.75A2.75 2.75 0 0 1 7.5 4.5V20.25A2.75 2.75 0 0 1 4.75 23H-4.75A2.75 2.75 0 0 1 -7.5 20.25V4.5A2.75 2.75 0 0 1 -4.75 1.75ZM-1.35 9.675A1.35 1.35 0 0 0 -2.7 11.025V13.725A1.35 1.35 0 0 0 -1.35 15.075H1.35A1.35 1.35 0 0 0 2.7 13.725V11.025A1.35 1.35 0 0 0 1.35 9.675Z"/>
+  </g>
+</svg>
