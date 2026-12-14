@@ -17,6 +17,15 @@ class RuboCop::Cop::Codaset::InlineMessageTest < Minitest::Test
     RUBY
   end
 
+  def test_flags_a_string_given_to_a_flash_setter
+    assert_offense(<<~RUBY)
+      flash.notice = 'Saved.'
+                     ^^^^^^^^ #{msg}
+      flash.now.alert = "\#{card} is closed"
+                        ^^^^^^^^^^^^^^^^^^^ #{msg}
+    RUBY
+  end
+
   def test_flags_a_string_notice_or_alert_option
     assert_offense(<<~RUBY)
       redirect_to cards_path, notice: 'Card moved.'
@@ -41,6 +50,8 @@ class RuboCop::Cop::Codaset::InlineMessageTest < Minitest::Test
     assert_no_offenses(<<~RUBY)
       flash[:notice] = t('flash.cards.moved')
       flash.now[:alert] = result.message
+      flash.notice = t('flash.cards.moved')
+      flash.now.alert = result.message
       flash[:notice] = [flash[:notice], *warnings].compact.join(' ')
       redirect_to cards_path, notice: t('flash.cards.moved'), alert: I18n.t('x')
       mail to: email_address
@@ -52,6 +63,8 @@ class RuboCop::Cop::Codaset::InlineMessageTest < Minitest::Test
     assert_no_offenses(<<~RUBY)
       flash[:undo] = 'card-123'
       session[:notice] = 'x'
+      session.notice = 'x'
+      flash.keep = 'x'
       search(subject: 'bugs')
       params.expect(card: [:title])
     RUBY
