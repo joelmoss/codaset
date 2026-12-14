@@ -28,7 +28,7 @@ module RuboCop
         MSG = 'Call `view_context.%<helper>s` instead of including ' \
               '`Phlex::Rails::Helpers::%<name>s`. (An output or builder helper, which only the ' \
               'adapter can render, belongs in `AllowedHelpers` instead.)'
-        RESTRICT_ON_SEND = %i[include].freeze
+        RESTRICT_ON_SEND = %i[include helpers].freeze
 
         # @!method phlex_rails_helper(node)
         def_node_matcher :phlex_rails_helper, <<~PATTERN
@@ -36,6 +36,9 @@ module RuboCop
         PATTERN
 
         def on_send(node)
+          if node.method?(:helpers) && (node.receiver.nil? || node.receiver.self_type?)
+            return add_offense(node, message: 'Use `view_context` instead of `helpers`.')
+          end
           return if !node.receiver.nil?
 
           node.arguments.each do |argument|
