@@ -14,9 +14,9 @@ module RuboCop
       #
       # An association does the same when its owner is destroyed with `dependent: :nullify`,
       # `:delete_all` or `:delete`: Rails writes the rows in one statement. So this also flags
-      # those options on an association to cards — one named `cards` or `card`, or with
-      # `class_name: 'Card'`. Make the write a command and have the association restrict, as
-      # Project's `has_many :cards` does for Projects::Destroy.
+      # those options on an association to cards (`has_many`, `has_one` or `belongs_to`) — one
+      # named `cards` or `card`, or with `class_name: 'Card'`. Make the write a command and have
+      # the association restrict, as Project's `has_many :cards` does for Projects::Destroy.
       #
       # RuboCop has no types, so this flags the call on any model. Where a bulk write is deliberate
       # and safe — rows nobody signals on, taken under a lock that already serialises it — it
@@ -43,14 +43,14 @@ module RuboCop
           update_all update_columns update_column delete_all
           insert_all insert_all! upsert_all
         ].freeze
-        ASSOCIATIONS = %i[has_many has_one].freeze
+        ASSOCIATIONS = %i[has_many has_one belongs_to].freeze
         RESTRICT_ON_SEND = (BULK_WRITES + ASSOCIATIONS).freeze
         BULK_DEPENDENTS = %i[nullify delete_all delete].freeze
         CARD_NAMES = %i[cards card].freeze
 
         # @!method association(node)
         def_node_matcher :association, <<~PATTERN
-          (send nil? {:has_many :has_one} (sym $_) ... (hash $...))
+          (send nil? {:has_many :has_one :belongs_to} (sym $_) ... (hash $...))
         PATTERN
 
         def on_send(node)
