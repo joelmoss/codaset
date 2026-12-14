@@ -12,9 +12,13 @@ module RuboCop
         def_node_matcher :message?, <<~PATTERN
           {
             (send (send _ :errors) :[] _)
+            (send (send (send _ :errors) :[] _) {:first :last})
+            (send (send (send _ :errors) :[] _) :[] (int _))
             (send (send nil? :flash) :[] _)
+            (send (send (send nil? :flash) :[] _) :[] {(str "message") (sym :message)})
             (send _ :reason)
             (send (send _ :refusal) :message)
+            (send {(lvar :result) (ivar :@result) (send nil? :result)} :message)
           }
         PATTERN
 
