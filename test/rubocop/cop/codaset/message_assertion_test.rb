@@ -19,6 +19,25 @@ class RuboCop::Cop::Codaset::MessageAssertionTest < Minitest::Test
     RUBY
   end
 
+  def test_rejects_wrapped_messages_but_not_undo_metadata
+    assert_offense(<<~RUBY)
+      result = perform
+      assert_equal 'Closed', result.message
+                   ^^^^^^^^ #{msg}
+      assert_equal 'Moved', flash[:undo]['message']
+                   ^^^^^^^ #{msg}
+      assert_equal 'Invalid', record.errors[:name].first
+                   ^^^^^^^^^ #{msg}
+      assert_equal 'Invalid', record.errors[:name][0]
+                   ^^^^^^^^^ #{msg}
+    RUBY
+    assert_no_offenses(<<~RUBY)
+      assert_equal 'move', flash[:undo]['action']
+      assert_match /invalid/, error.message
+      assert_equal I18n.t('commands.refused.closed'), result.message
+    RUBY
+  end
+
   def test_accepts_keys_and_unrelated_values
     assert_no_offenses(<<~RUBY)
       assert_equal :closed, result.reason
