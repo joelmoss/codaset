@@ -141,7 +141,8 @@ asserts the current behaviour so a future change to it is a visible one.
 Shipped. `collection` is `Card.visible_to(Current.user)`, and `Card.visible_to` is the scope the
 whole sync layer's stream naming is derived from — `Sync::Streams` is written as its exact dual and
 tested against it directly, so a card is published to precisely the people the scope would let read
-it. The orphan case the entry called a product decision was settled as creator-or-assignee.
+it. Personal organisations superseded the original creator-or-assignee rule for orphan cards.
+Every card now belongs to an organisation, and membership determines who can see it.
 
 ### Extending sync to organisations and projects
 
