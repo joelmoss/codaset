@@ -20,7 +20,6 @@ require 'test_helper'
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Must be set before the driver boots, and the server boots with the first test.
   ENV['CABLE_ADAPTER'] ||= 'async'
-  ENV['WIP'] ||= '1'
 
   driven_by :playwright, options: {
     browser_type: :chromium,
