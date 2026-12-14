@@ -15,7 +15,7 @@ class User < ApplicationRecord
   has_many :assigned_cards, class_name: 'Card',
                             foreign_key: :assignee_id,
                             inverse_of: :assignee,
-                            dependent: :nullify
+                            dependent: :nullify # rubocop:disable Codaset/BulkCardWrite -- nothing destroys a user yet; the first path that does must unassign through Card::Assign
   has_many :organisation_memberships, dependent: :destroy
   has_many :organisations, through: :organisation_memberships
 

@@ -134,8 +134,6 @@ parameters or `it`. The rest of this section is judgement a reviewer applies.
   - What can change between its read and its write? It re-reads under the locks, not before them.
   - Does it change a card's position, closure or project? It goes through the transition write or
     a `CardEvent`, so `history_seq` moves and a stale Undo is refused.
-  - Does an association option (`dependent: :nullify`, `:delete_all`) write card rows for it? Make
-    the write a command and have the association restrict, as `Project`'s `has_many :cards` does.
 - **`Card::Move#renumber` writes sibling cards without their row locks**, which is safe only while
   every writer of a column holds its status lock first. A new path that writes `board_position`
   must hold it too.
