@@ -1,0 +1,14 @@
+# Codaset vocabulary
+
+- **Organisation**: the access boundary. A personal organisation is a tenant too. A project
+  groups work inside it. A card can have no project, but always has an organisation.
+- **Workflow**: a team's process. **Status** is a card's position in it. A **stage** groups
+  statuses. A **category** gives a status meaning across workflows, regardless of its name.
+- **Board position**: order among cards at one status. A **transition** changes status.
+  A **relocation** changes project or workflow and may leave the status alone.
+- **Final** describes a Done status. **Closed** describes a card with an **outcome** (why
+  it closed). A finished card can still be open.
+- **Linked copy**: locally owned workflow offered updates from a source. A duplicate is
+  independent from the outset. Detaching ends the link.
+- **Signal**: notice that a stream changed. **Fragment**: the viewer's replacement HTML.
+  An edit marker is advisory. Database row locks, in contrast, serialize writes.
