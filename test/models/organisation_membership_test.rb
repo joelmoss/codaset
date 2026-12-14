@@ -9,7 +9,7 @@ class OrganisationMembershipTest < ActiveSupport::TestCase
       organisation: organisations(:acme)
     )
     assert_not(duplicate.valid?)
-    assert_includes(duplicate.errors[:user_id], 'has already been taken')
+    assert duplicate.errors.of_kind?(:user_id, :taken)
   end
 
   test 'whoever creates an organisation joins it as its admin; anyone else joins as a member' do
