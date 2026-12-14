@@ -60,6 +60,7 @@ Rails/StrongParametersExpect:
 Style/HashSyntax:
   # `{ user:, role: }`, never `{ user: user, role: role }`.
   EnforcedShorthandSyntax: always
+
 Style/CaseEquality:
   Enabled: false
 Style/Documentation:
