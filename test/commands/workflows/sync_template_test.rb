@@ -60,6 +60,20 @@ class Workflows::SyncTemplateTest < ActiveSupport::TestCase
     assert_equal Workflow::Template.keys.index_with(:unchanged), Workflow::Template.sync!
   end
 
+  # Two deploys' hooks can run at once. The command compares the definition only once it holds the
+  # workflow's lock, so the one that waited sees the other's sync and records nothing.
+  test 'a sync that lands while another waits for the lock is not applied twice' do
+    other = -> { Workflow::Template.sync!([changed_definition]) }
+
+    result = interleaving(Workflow, other) do
+      Workflows::SyncTemplate.call(workflow: @template, actor: nil, template: changed_definition)
+    end
+
+    # Only the refusal can be asserted: the simulated sync shares this test's connection, so the
+    # refusal rolls it back too, where another server's would have committed.
+    assert_equal :unchanged, result.reason
+  end
+
   test 'stages, roles and allowed moves sync too, once' do
     editorial = Workflow::Template.fetch(:editorial)
     statuses = editorial.statuses.map do |status|

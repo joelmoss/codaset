@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Applies Workflow::Template edits to Codaset's template workflow after each successful deploy.
-# Hatchbox runs this once, on one server, after the build has run migrations. The task does nothing
-# when the templates already match, so it is safe on every deploy and safe to run again by hand.
+# Applies Workflow::Template edits to Codaset's template workflows after each successful deploy, by
+# which time the build has run migrations. Hatchbox's docs differ on whether this hook runs on one
+# server or on each, and either is safe: the sync compares each template under its workflow's lock
+# and does nothing when it already matches, so it can also be run again by hand.
 set -euo pipefail
 
 cd "${RELEASE_DIR:-$PWD}"
