@@ -94,8 +94,6 @@ email (such as `margaret.hamilton@codaset.dev`) at `/session/new`; development p
 with seed accounts. On the maintainer's machine, a dev server an agent starts cannot reach the
 database until Postgres.app's permission dialog is approved: every DB-backed page fails with
 "Postgres.app failed to verify 'trust' authentication" until then, so ask for that approval first.
-`.claude/launch.json` holds only the main checkout's entry; a worktree preview needs a temporary
-one.
 
 **Every deploy must run `bin/rails workflows:sync_templates`, after migrations.** Editing a
 definition in `Workflow::Template` changes no workflow by itself: the task applies each definition
