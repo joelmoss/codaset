@@ -21,7 +21,7 @@ class OneTimePasscode < ApplicationRecord
     code = SecureRandom.random_number(1_000_000).to_s.rjust(6, '0')
 
     create!(
-      email_address: email_address,
+      email_address:,
       code_digest: BCrypt::Password.create(code),
       expires_at: EXPIRES_IN.from_now,
       ip_address: request.remote_ip.to_s,
@@ -75,8 +75,8 @@ class OneTimePasscode < ApplicationRecord
     update!(used_at: Time.current)
 
     OneTimePasscode
-      .where(email_address: email_address)
-      .where.not(id: id)
+      .where(email_address:)
+      .where.not(id:)
       .delete_all
   end
 

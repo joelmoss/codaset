@@ -796,8 +796,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     end
 
     def in_project(title, status, project)
-      Card.create!(title: title, type: :feature, creator: users(:one),
-                   organisation_id: project.organisation_id, project: project, state: status.id)
+      Card.create!(title:, type: :feature, creator: users(:one),
+                   organisation_id: project.organisation_id, project:, state: status.id)
     end
 
     def create_card_in(title, status)

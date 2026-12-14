@@ -22,7 +22,7 @@ class OneTimePasscodesController < ApplicationController
   )
 
   def create
-    otp = OneTimePasscode.generate_for(email_address: params[:email_address], request: request)
+    otp = OneTimePasscode.generate_for(email_address: params[:email_address], request:)
     encrypted_code = OneTimePasscode.encrypt_code(otp.code)
     OneTimePasscodesMailer.sign_in(otp, encrypted_code).deliver_later
 

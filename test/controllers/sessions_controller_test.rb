@@ -82,9 +82,9 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     otp = create_otp(email_address: @user.email_address)
     token = otp.generate_token_for(:magic_link)
 
-    get magic_session_path(token: token)
+    get magic_session_path(token:)
     sign_out
-    get magic_session_path(token: token)
+    get magic_session_path(token:)
 
     assert_redirected_to verify_session_path
   end
@@ -148,7 +148,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
     def request_code(email_address)
       perform_enqueued_jobs do
-        post one_time_passcodes_path, params: { email_address: email_address }
+        post one_time_passcodes_path, params: { email_address: }
       end
 
       OneTimePasscode.order(:created_at).last
@@ -165,7 +165,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     def create_otp(email_address:, code: '123456', **attributes)
       OneTimePasscode.create!(
         {
-          email_address: email_address,
+          email_address:,
           code_digest: BCrypt::Password.create(code),
           expires_at: 15.minutes.from_now
         }.merge(attributes)

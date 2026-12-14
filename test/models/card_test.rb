@@ -43,7 +43,7 @@ class CardTest < ActiveSupport::TestCase
       type: :feature,
       creator: users(:one),
       organisation: organisations(:acme),
-      project: project
+      project:
     )
     assert_predicate card, :valid?
   end
@@ -54,7 +54,7 @@ class CardTest < ActiveSupport::TestCase
   test 'a project with no organisation of its own falls back to personal, and mismatches' do
     project = Project.create!(name: 'Marketing site', organisation: organisations(:acme))
     card = Card.new(title: 'Unfiled project', type: :feature, creator: users(:one),
-                    project: project)
+                    project:)
 
     assert_not card.valid?
     assert_equal users(:one).personal_organisation, card.organisation
@@ -74,7 +74,7 @@ class CardTest < ActiveSupport::TestCase
       type: :feature,
       creator: users(:one),
       organisation: organisations(:acme),
-      project: project
+      project:
     )
 
     assert_not card.valid?

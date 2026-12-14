@@ -104,7 +104,7 @@ class OneTimePasscodeTest < ActiveSupport::TestCase
     def create_otp(code: '123456', email_address: 'person@example.com', **attributes)
       OneTimePasscode.create!(
         {
-          email_address: email_address,
+          email_address:,
           code_digest: BCrypt::Password.create(code),
           expires_at: 15.minutes.from_now
         }.merge(attributes)
