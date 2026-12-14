@@ -247,7 +247,9 @@ module ModelConcerns::Stateful
     # The row lock that serialises the write. A host whose writes take more locks than its own row,
     # in an order of their own (Card: ADR 0005), overrides this to take them here. A host that does
     # not keeps no order beyond its own row, which is why this one lock is not LockOrder's.
-    def lock_for_transition!(_to_state) = lock! # rubocop:disable Codaset/LockOutsideLockOrder
+    def lock_for_transition!(_to_state)
+      lock! # rubocop:disable Codaset/LockOutsideLockOrder -- single-row default; Card overrides it
+    end
 
     def reject_unreachable!(to_state)
       from_state = current_state
