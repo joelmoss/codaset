@@ -41,7 +41,41 @@ class RuboCop::Cop::Codaset::BulkCardWriteTest < Minitest::Test
     RUBY
   end
 
+  def test_flags_bulk_dependents_on_card_associations
+    assert_offense(<<~RUBY)
+      has_many :cards, dependent: :nullify
+                       ^^^^^^^^^^^^^^^^^^^ #{dependent_msg('nullify')}
+      has_many :cards, inverse_of: :project, dependent: :delete_all
+                                             ^^^^^^^^^^^^^^^^^^^^^^ #{dependent_msg('delete_all')}
+      has_one :card, dependent: :delete
+                     ^^^^^^^^^^^^^^^^^^ #{dependent_msg('delete')}
+      has_many :assigned_cards, class_name: 'Card', dependent: :nullify
+                                                    ^^^^^^^^^^^^^^^^^^^ #{dependent_msg('nullify')}
+    RUBY
+  end
+
+  def test_accepts_card_associations_that_restrict_or_destroy
+    assert_no_offenses(<<~RUBY)
+      has_many :cards, dependent: :restrict_with_exception
+      has_many :cards, dependent: :destroy
+      has_many :created_cards, class_name: 'Card', dependent: :restrict_with_error
+      has_many :cards
+    RUBY
+  end
+
+  def test_accepts_bulk_dependents_on_other_associations
+    assert_no_offenses(<<~RUBY)
+      has_many :comments, dependent: :delete_all
+      has_many :cards, class_name: 'Comment', dependent: :nullify
+      has_many :events, class_name: 'CardEvent', dependent: :delete_all
+    RUBY
+  end
+
   private
+
+    def dependent_msg(option)
+      format(RuboCop::Cop::Codaset::BulkCardWrite::DEPENDENT_MSG, option:)
+    end
 
     # The project's own Ruby, parsed as `bin/rubocop` parses it (TargetRubyVersion 4.0).
     def target_ruby_version = 4.0
