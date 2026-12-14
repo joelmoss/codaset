@@ -4,7 +4,7 @@ source 'https://rubygems.org', cooldown: 2
 
 gem 'bcrypt', '~> 3.1.7'
 gem 'bootsnap', require: false
-gem 'pg', '~> 1.1'
+gem 'pg', '~> 1.7'
 gem 'rails', '~> 8.1.3'
 
 # 8.0.3 fixes seven advisories published 2026-11-13 (GHSA-m5xw-3hrw-qcmf and others).
