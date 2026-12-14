@@ -11,6 +11,7 @@ require:
   - ./lib/rubocop/cop/codaset/bulk_card_write.rb
   - ./lib/rubocop/cop/codaset/position_write_in_controller.rb
   - ./lib/rubocop/cop/codaset/errors_add_message.rb
+  - ./lib/rubocop/cop/codaset/inline_message.rb
   - ./lib/rubocop/cop/codaset/inline_style_attribute.rb
   - ./lib/rubocop/cop/codaset/phlex_plain_heredoc.rb
   - ./lib/rubocop/cop/codaset/phlex_rails_helpers_include.rb
@@ -103,6 +104,13 @@ Codaset/ErrorsAddMessage:
   Include:
     - "app/**/*.rb"
     - "lib/**/*.rb"
+
+Codaset/InlineMessage:
+  Description: Flashes and mail subjects come from config/locales/en.yml, by key.
+  Enabled: true
+  Include:
+    - "app/controllers/**/*.rb"
+    - "app/mailers/**/*.rb"
 
 Codaset/InlineStyleAttribute:
   Description: The content security policy refuses inline style attributes.
