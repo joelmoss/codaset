@@ -1,0 +1,26 @@
+# How a card moves
+
+The [vocabulary](CONTEXT.md) distinguishes position, ordering and closure. A board shows one
+workflow in the team's chosen status order. Overview combines workflows by category. Neither
+category order nor status names tell you which step comes next.
+
+## What to offer
+
+Advance means “find my next useful step”. Look ahead in board order, skipping Triage, Waiting
+and destinations this viewer cannot enter. If all candidates are blocked, explain the nearest
+one. If there are no candidates, there is no next step to offer.
+
+Pause offers each Waiting status from In progress. Resume means “return to the step I paused”.
+A refusal there deserves an explanation, not a different destination. Fall back to Advance
+only if the return destination no longer exists as a live In progress step in this workflow.
+
+Move to shows all live statuses, with the current one marked separately from refusals. A closed
+card must be reopened before moving. The [server decides](docs/adr/0003-rules-run-only-on-the-server.md)
+for this viewer, including when Undo asks to make the reverse move.
+
+## What counts
+
+Cards share a column order across projects. A limit instead counts open cards in one project
+at that status. Cards without a project count together. A warning still allows a move. A blocking
+limit prevents a move but doesn't prevent filing a new card. System moves preserve work when a
+status disappears; they aren't a person's choice to enter a status and should never auto-close it.

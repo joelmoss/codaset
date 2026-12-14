@@ -1,0 +1,12 @@
+# 5. One lock order and a card history number
+
+Accepted. Ordinary moves and bulk changes can deadlock if one holds a card while waiting for a
+column the other holds. Take workflows, projects, statuses, then cards, in ID order at each level.
+Lock both ends of a move. Bulk changes lock all affected statuses before walking cards. Recheck
+membership in the affected set under lock: a concurrent relocation might have kept the status.
+Renumbering siblings relies on every writer holding the column lock.
+
+An optimistic row version would invalidate Undo after harmless edits and miss transitions that
+don't save the card row. Instead capture the history number under lock. Moves (including system
+moves), closes, reopens and relocations invalidate older undo tokens. Reorders, edits and
+assignments do not. Undo adds history rather than erasing it.
