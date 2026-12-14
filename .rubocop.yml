@@ -16,7 +16,7 @@ require:
   - ./lib/rubocop/cop/codaset/message_assertion.rb
   - ./lib/rubocop/cop/codaset/inline_style_attribute.rb
   - ./lib/rubocop/cop/codaset/phlex_plain_heredoc.rb
-  - ./lib/rubocop/cop/codaset/phlex_rails_helpers_include.rb
+  - ./lib/rubocop/cop/codaset/phlex_rails_helpers.rb
   - ./lib/rubocop/cop/codaset/phlex_tag_helper.rb
   - ./lib/rubocop/cop/codaset/symbol_form_field_name.rb
   - ./lib/rubocop/cop/codaset/bare_aria_hidden.rb
@@ -159,8 +159,8 @@ Codaset/PhlexPlainHeredoc:
     - XML
     - YAML
 
-Codaset/PhlexRailsHelpersInclude:
-  Description: Call value-returning Rails helpers through view_context, not a Phlex::Rails include.
+Codaset/PhlexRailsHelpers:
+  Description: Call value-returning Rails helpers through view_context instead of helpers or an include.
   Enabled: true
   Include: *phlex
   # Output and builder-yielding helpers (phlex-rails `register_output_helper` and

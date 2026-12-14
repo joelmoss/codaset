@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Codaset
-      # Flags `include Phlex::Rails::Helpers::*` for helpers that only return a value — route
+      # Flags the `helpers` proxy and `Phlex::Rails::Helpers` imports for value helpers like route
       # helpers, `time_ago_in_words`, `asset_url` — in Phlex views and components. Call those
       # through `view_context` instead (`view_context.card_path(card)`), which is the project's one
       # seam for Rails helpers. (The user's "use view_context, not helpers, in views" preference.)
@@ -24,7 +24,7 @@ module RuboCop
       #
       #   # good — an output helper, which only the adapter can render
       #   include Phlex::Rails::Helpers::FormWith
-      class PhlexRailsHelpersInclude < Base
+      class PhlexRailsHelpers < Base
         MSG = 'Call `view_context.%<helper>s` instead of including ' \
               '`Phlex::Rails::Helpers::%<name>s`. (An output or builder helper, which only the ' \
               'adapter can render, belongs in `AllowedHelpers` instead.)'
