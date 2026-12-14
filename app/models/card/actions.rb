@@ -29,7 +29,11 @@ class Card::Actions
 
   def initialize(card, actor:)
     @card = card
-    @rules = Workflow::Rules.new(card.workflow, actor:)
+    current = card.status
+    return if card.closed? || current.nil?
+
+    @rules = Workflow::Rules.new(current.workflow, actor:)
+    @current = statuses.find { it.id == current.id }
   end
 
   def primary
@@ -39,7 +43,7 @@ class Card::Actions
   end
 
   def pauses
-    @pauses ||= if open? && @card.status&.in_progress?
+    @pauses ||= if @current&.in_progress?
                   statuses.select(&:waiting?).map { action(:pause, it) }
                 else
                   []
@@ -52,34 +56,31 @@ class Card::Actions
 
   private
 
-    def open? = !@card.closed? && !@card.status.nil?
+    def open? = !@current.nil?
 
     def resume
       return if !open?
 
-      target = @card.resume_status
+      previous = @card.resume_status(current: @current)
+      target = statuses.find { it.id == previous.id && it.in_progress? } if previous
       target && action(:resume, target)
     end
 
     def advance
       return if !open?
 
-      index = statuses.index(@card.status)
-      candidates = statuses.drop(index ? index + 1 : statuses.size)
+      candidates = statuses.drop(statuses.index(@current) + 1)
                            .reject { it.triage? || it.waiting? }
                            .map { action(:advance, it) }
       candidates.find(&:allowed?) || candidates.first
     end
 
     def action(verb, status)
-      @current_id ||= @card.current_state
-      @refusals ||= @rules.refusals(@card, occupancy:)
-      Action.new(verb:, status:, refusal: @refusals[status.id], current: status.id == @current_id)
+      @refusals ||= @rules.refusals(@card, occupancy:, from: @current.id)
+      Action.new(verb:, status:, refusal: @refusals[status.id], current: status == @current)
     end
 
-    def statuses
-      @statuses ||= @card.workflow.statuses.active.in_board_order.includes(:stage).to_a
-    end
+    def statuses = @rules.live_statuses
 
     # Open cards per status, counted as a card limit counts them, this card left out.
     def occupancy
