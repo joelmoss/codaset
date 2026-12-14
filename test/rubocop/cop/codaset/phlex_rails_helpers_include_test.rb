@@ -40,6 +40,14 @@ class RuboCop::Cop::Codaset::PhlexRailsHelpersIncludeTest < Minitest::Test
     RUBY
   end
 
+  def test_rejects_the_helpers_proxy
+    assert_offense(<<~RUBY)
+      helpers.card_path(card)
+      ^^^^^^^ Use `view_context` instead of `helpers`.
+    RUBY
+    assert_no_offenses('view_context.card_path(card)')
+  end
+
   def test_leaves_other_includes_alone
     assert_no_offenses(<<~RUBY)
       include Phlexible::Rails::AElement
