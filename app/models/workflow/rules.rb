@@ -48,12 +48,12 @@ class Workflow::Rules
     return refused(:status_missing) if to.nil? || to.archived?
     return refused(:closed) if card.closed?
 
-    entry_refusal(card, to) || limit_result(to, occupancy)
+    entry_refusal(card, to) || limit_result(to, occupancy) || ok
   end
 
   # The status's card limit alone, for a card counting toward it again without moving: reopened
   # where it is (Card::Reopen).
-  def check_limit(status, occupancy:) = limit_result(@statuses.fetch(status.id), occupancy)
+  def check_limit(status, occupancy:) = limit_result(@statuses.fetch(status.id), occupancy) || ok
 
   # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
   # out its own status (a reorder). The panel supplies counts by status; the board counts locally.
@@ -79,7 +79,7 @@ class Workflow::Rules
         return refused(:not_allowed, from: label_of(from), to: to.label)
       end
 
-      entry_refusal(card, to) || (limit_result(to, occupancy) if occupancy && to.card_limit)
+      entry_refusal(card, to) || limit_result(to, occupancy)
     end
 
     def entry_refusal(card, to)
@@ -92,7 +92,7 @@ class Workflow::Rules
     end
 
     def limit_result(to, occupancy)
-      return ok if occupancy.nil? || to.card_limit.nil? || occupancy < to.card_limit
+      return if occupancy.nil? || to.card_limit.nil? || occupancy < to.card_limit
 
       args = { status: to.name, limit: to.card_limit }
       return refused(:limit_reached, **args) if to.card_limit_blocks
