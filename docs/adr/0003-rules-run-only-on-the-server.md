@@ -26,10 +26,16 @@ renders, for each card, the statuses that viewer may move it to and the reason e
 refused. The board reads that data to grey out columns and show reasons during a drag, with no
 request; the server checks the move again when it arrives.
 
-Every write goes through a command: one object per action (move a card, close a card, add a status,
-switch a workflow). Web forms, the board, the JSON API, MCP and the CLI all call the same commands,
-and nothing writes through a controller's `update(params)`. Each command changes only the fields it
-names.
+A write that needs more than a save goes through a command: one object per action (move a card,
+close a card, add a status, switch a workflow). That is any write that must check workflow rules,
+take locks, record history, or change only some fields of a record others may be editing. Web
+forms, the board, the JSON API, MCP and the CLI all call the same commands, and each command
+changes only the fields it names. Creating a record, or renaming a simple one such as a project or
+an organisation, stays an ordinary controller save.
+
+_Amended 2026-12-14_: this said every write goes through a command. The code never did that for
+creates and simple renames, which need none of the above, so the rule now says when a command is
+needed.
 
 ## Consequences
 
