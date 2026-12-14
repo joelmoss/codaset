@@ -96,8 +96,8 @@ only. Closing is separate from position: a closed card keeps its status and reco
 
 **Only `Workflow::Rules` decides whether a move is allowed**, on the server (ADR 0003). Every move,
 close, reopen, relocation, assignment and undo goes through a command in `app/commands/card/` that
-asks it; never set a position with `state=` or `transition_to!` from a controller. Statuses,
-outcomes, roles and workflows are archived, never destroyed, because history refers to them.
+asks it. Statuses, outcomes, roles and workflows are archived, never destroyed, because history
+refers to them.
 
 **Controllers** get the REST actions from `ControllerConcerns::Crud` and declare `collection`,
 `creatable_params` and `updatable_params`; `params[:validate_only]` validates without saving.
