@@ -30,7 +30,15 @@ module RuboCop
         TRANSITIONS = %i[
           transition_to! record_transition! record_initial_transition! arrive! state=
         ].freeze
-        RESTRICT_ON_SEND = (TRANSITIONS + SAVES + SINGLE).freeze
+        RESTRICT_ON_SEND = (TRANSITIONS + HASH_WRITES + SINGLE_ATTRIBUTE_WRITES).freeze
+
+        def_node_matcher :controller_store?, <<~PATTERN
+          {
+            (send {nil? self} {:session :flash :cookies :params})
+            (send (send {nil? self} :flash) :now)
+            (send (send {nil? self} :cookies) {:signed :encrypted :permanent})
+          }
+        PATTERN
 
         def on_send(node)
           if TRANSITIONS.include?(node.method_name)
@@ -38,6 +46,8 @@ module RuboCop
 
             add_offense(node, message: format(MSG, call: node.method_name))
           else
+            return if node.method?(:[]=) && controller_store?(node.receiver)
+
             write = attribute_write(node, 'state')
             add_offense(write, message: format(MSG, call: 'state:')) if write
           end

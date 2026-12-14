@@ -39,6 +39,22 @@ class RuboCop::Cop::Codaset::PositionWriteInControllerTest < Minitest::Test
     RUBY
   end
 
+  def test_distinguishes_controller_storage_from_indexed_record_writes
+    assert_no_offenses(<<~RUBY)
+      session[:state] = value
+      flash[:state] = value
+      flash.now['state'] = value
+      self.cookies.signed[:state] = value
+      params[:state] = value
+    RUBY
+    assert_offense(<<~RUBY)
+      card[:state] = value
+      ^^^^^^^^^^^^^^^^^^^^ #{msg('state:')}
+      @card['state'] = value
+      ^^^^^^^^^^^^^^^^^^^^^^ #{msg('state:')}
+    RUBY
+  end
+
   def test_accepts_commands_and_reads
     assert_no_offenses(<<~RUBY)
       Card::Move.call(card:, status:, actor: Current.user)
