@@ -18,6 +18,7 @@ require:
   - ./lib/rubocop/cop/codaset/phlex_tag_helper.rb
   - ./lib/rubocop/cop/codaset/symbol_form_field_name.rb
   - ./lib/rubocop/cop/codaset/bare_aria_hidden.rb
+  - ./lib/rubocop/cop/codaset/pui_class_name.rb
 
 AllCops:
   TargetRubyVersion: 4.0
@@ -155,6 +156,11 @@ Codaset/PhlexRailsHelpersInclude:
     - EmailField
     - FormWith
     - StylesheetLinkTag
+
+Codaset/PuiClassName:
+  Description: "`pui-` is Proscenium UI's namespace; use a CSS module class."
+  Enabled: true
+  Include: *phlex
 
 Codaset/PhlexTagHelper:
   Description: Use Phlex element methods, not the Rails tag helper.
