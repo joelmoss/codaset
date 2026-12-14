@@ -95,14 +95,8 @@ with seed accounts. On the maintainer's machine, a dev server an agent starts ca
 database until Postgres.app's permission dialog is approved: every DB-backed page fails with
 "Postgres.app failed to verify 'trust' authentication" until then, so ask for that approval first.
 
-**Every deploy must run `bin/rails workflows:sync_templates`, after migrations.** Editing a
-definition in `Workflow::Template` changes no workflow by itself: the task applies each definition
-to Codaset's template workflow as a new version, which every organisation's linked copy is then
-offered, and does nothing when they already match, so it is safe to run on every deploy.
-`bin/docker-entrypoint` runs it after `db:prepare`, and the seeds run it. Production deploys
-through Hatchbox (CI's `deploy` job calls its webhook), and this repo holds no release step for it
-— only `.hatchbox/pre-build`, which installs JS dependencies before the build — so the task has
-to be added on the Hatchbox side, to run after migrations.
+**An edit to `Workflow::Template` reaches workflows only through `bin/rails
+workflows:sync_templates`**, which every deploy runs after migrations (`.hatchbox/post-deploy`).
 
 ## Health Stack
 

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Applies Workflow::Template edits to Codaset's template workflow after each successful deploy.
+# Hatchbox runs this once, on one server, after the build has run migrations. The task does nothing
+# when the templates already match, so it is safe on every deploy and safe to run again by hand.
+set -euo pipefail
+
+cd "${RELEASE_DIR:-$PWD}"
+bin/rails workflows:sync_templates
