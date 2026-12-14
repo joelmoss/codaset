@@ -208,24 +208,7 @@ class CardTest < ActiveSupport::TestCase
     assert_equal ['Build · Doing', 'Plan · Doing'], cards.map(&:status_label).sort
   end
 
-  # --- Resume and finishing ------------------------------------------------------------------
-
-  test 'resume names the In progress status a paused card came from' do
-    card = acme_card(state: statuses(:acme_build_doing).id)
-    assert_nil card.resume_status
-
-    card.update!(state: statuses(:acme_on_hold).id)
-    assert_equal statuses(:acme_build_doing), card.resume_status
-  end
-
-  test 'resume offers no status of a workflow the card has since left' do
-    card = acme_card(state: statuses(:acme_build_doing).id)
-    waiting = workflows(:acme_editorial).statuses.create!(name: 'Parked', category: 'waiting',
-                                                          colour: 'grey', position: 99)
-    card.record_transition!(waiting.id)
-
-    assert_nil card.reload.resume_status
-  end
+  # --- Finishing -----------------------------------------------------------------------------
 
   test 'a card in a final Done status has finished its workflow' do
     card = acme_card(state: statuses(:acme_plan_done).id)

@@ -248,17 +248,6 @@ class Card < ApplicationRecord
 
   def closed? = closed_at.present?
 
-  # The In progress status a Waiting card was paused from, which "Resume" returns it to (see
-  # Card::Actions, which offers it with Advance and Pause). nil when it did not come from one, that
-  # status has since been archived, or it belongs to a workflow the card has since left.
-  def resume_status(current: status)
-    return if closed? || !current&.waiting?
-
-    previous = transitions.where(most_recent: nil).reorder(sort_key: :desc).first&.status
-    previous if previous&.in_progress? && !previous.archived? &&
-                previous.workflow_id == current.workflow_id
-  end
-
   # In a final status and not closed (ADR 0004): the card page offers to close it. An offer, never
   # an automatic close — the outcome is the closer's to give, unless the status itself closes the
   # cards that arrive in it (see `transition_to!`).

@@ -17,7 +17,7 @@
 #   than silently dropping the button. With no such status at all, there is no Advance.
 # - **Resume** returns a Waiting card to the In progress status it was paused from, and stands in
 #   for Advance. A Resume the rules refuse is shown refused; it falls back to Advance only when
-#   there is nothing to resume to (Card#resume_status).
+#   there is nothing to resume to.
 # - **Card limits** count as Card::Move counts them (Card.counted_with), so a full column that
 #   blocks is refused here exactly as the move would be.
 class Card::Actions
@@ -29,17 +29,24 @@ class Card::Actions
 
   def initialize(card, actor:)
     @card = card
-    current = card.status
-    return if card.closed? || current.nil?
+    return if card.closed?
+
+    # Read both ends of the last move together. A later move must not change where Resume goes.
+    current_id, previous_id = card.transitions.reorder(sort_key: :desc).limit(2).pluck(:to_state)
+    current = current_id ? Status.find_by(id: current_id) : card.status
+    return if current.nil?
 
     @rules = Workflow::Rules.new(current.workflow, actor:)
     @current = statuses.find { it.id == current.id }
+    return if !@current&.waiting?
+
+    @resume_target = statuses.find { it.id == previous_id && it.in_progress? }
   end
 
   def primary
     return @primary if defined?(@primary)
 
-    @primary = resume || advance
+    @primary = @resume_target ? action(:resume, @resume_target) : advance
   end
 
   def pauses
@@ -51,23 +58,15 @@ class Card::Actions
   end
 
   def moves
-    @moves ||= open? ? statuses.map { action(:move, it) } : []
+    @moves ||= live_source? ? statuses.map { action(:move, it) } : []
   end
 
   private
 
-    def open? = !@current.nil?
-
-    def resume
-      return if !open?
-
-      previous = @card.resume_status(current: @current)
-      target = statuses.find { it.id == previous.id && it.in_progress? } if previous
-      target && action(:resume, target)
-    end
+    def live_source? = !@current.nil?
 
     def advance
-      return if !open?
+      return if !live_source?
 
       candidates = statuses.drop(statuses.index(@current) + 1)
                            .reject { it.triage? || it.waiting? }
