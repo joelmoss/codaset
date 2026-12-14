@@ -22,11 +22,12 @@
 # client, which counts its own columns.
 class Workflow::Rules
   Result = ApplicationCommand::Result
+  attr_reader :live_statuses
 
   def initialize(workflow, actor:)
     @workflow = workflow
-    @statuses = workflow.statuses.includes(:stage).index_by(&:id)
-    @live = @statuses.values.reject(&:archived?)
+    @statuses = workflow.statuses.in_board_order.includes(:stage).index_by(&:id)
+    @live_statuses = @statuses.values.reject(&:archived?).freeze
     @allowed = workflow.restricted? ? allowed_moves : nil
     @admitting_roles = admitting_roles
     @held_role_ids = held_role_ids(actor)
@@ -36,10 +37,7 @@ class Workflow::Rules
   # move breaks. Card::Move adopts it as its own answer.
   def check(card, status, occupancy: nil)
     to = @statuses[status.is_a?(Status) ? status.id : status]
-    reason = refusal(card, to)
-    return reason if reason
-
-    limit_result(to, occupancy)
+    decision(card, to, card.current_state, occupancy) || ok
   end
 
   # A card arriving from another workflow (Card::Relocate): no move within this workflow is being
@@ -60,22 +58,19 @@ class Workflow::Rules
   # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
   # out its own status (a reorder). The panel supplies counts by status; the board counts locally.
   # Read the source once: a card loaded without `with_current_state` queries on every read.
-  def refusals(card, occupancy: nil)
-    from = card.current_state
-    @live.each_with_object({}) do |status, refused|
+  def refusals(card, occupancy: nil, from: card.current_state)
+    live_statuses.each_with_object({}) do |status, refused|
       next if status.id == from
 
-      result = refusal(card, status, from:)
-      if occupancy && status.card_limit
-        result ||= limit_result(status, occupancy.fetch(status.id, 0))
-      end
+      result = decision(card, status, from, occupancy&.fetch(status.id, 0))
       refused[status.id] = result if result&.refused?
     end
   end
 
   private
 
-    def refusal(card, to, from: card.current_state)
+    # No result means allowed without warnings. Avoid allocating an OK per card per column.
+    def decision(card, to, from, occupancy)
       return refused(:status_missing) if to.nil? || to.archived?
       return refused(:already_there, status: to.name) if to.id == from
       return refused(:closed) if card.closed?
@@ -84,7 +79,7 @@ class Workflow::Rules
         return refused(:not_allowed, from: label_of(from), to: to.label)
       end
 
-      entry_refusal(card, to)
+      entry_refusal(card, to) || (limit_result(to, occupancy) if occupancy && to.card_limit)
     end
 
     def entry_refusal(card, to)

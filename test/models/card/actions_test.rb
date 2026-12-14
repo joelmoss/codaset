@@ -140,6 +140,29 @@ class Card::ActionsTest < ActiveSupport::TestCase
 
   # --- Move to ----------------------------------------------------------------------------------
 
+  test 'a new destination cannot appear allowed before the panel has its rules' do
+    story = card(statuses(:acme_plan_todo))
+    panel = actions(story)
+    target = Status.create!(workflow: story.workflow, name: 'Approval', category: :in_progress,
+                            colour: 'blue', position: 90, requires_assignee: true)
+
+    assert_not_includes panel.moves.map(&:status), target
+    fresh = actions(story).moves.find { it.status == target }
+    assert_equal :assignee_required, fresh.refusal.reason
+  end
+
+  test 'a concurrent move cannot change the source partway through a panel render' do
+    story = card(statuses(:acme_plan_todo))
+    panel = actions(story)
+    move = Card::Move.call(card: Card.find(story.id), to: statuses(:acme_plan_doing),
+                           actor: users(:one))
+    assert_predicate move, :ok?
+
+    assert_equal statuses(:acme_plan_todo), panel.moves.find(&:current?).status
+    assert_equal statuses(:acme_plan_doing), panel.primary.status
+    assert_empty panel.pauses
+  end
+
   test 'the panel query count does not grow with the number of destinations' do
     story = card(statuses(:acme_plan_todo))
     initial = panel_queries(story)
