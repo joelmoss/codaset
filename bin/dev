@@ -18,19 +18,20 @@
 #    app's sync layer exists to prevent.
 #
 # 2. **.env.local is loaded.** WIP gates every route in config/routes.rb, and RAILS_CADDY_DEV
-#    selects the HTTPS dev server. Dotenv deliberately skips `.env.local` in the test environment,
-#    so `bin/dev test` loads it here instead — without which the suite produces a pile of bogus
-#    "undefined method card_path" route-helper errors.
+#    selects the HTTPS dev server. Tests enable the gated routes in test/test_helper.rb.
 #
 # Background jobs do NOT need a separate process in development: Sidekiq runs embedded inside Puma
 # (see config/puma.rb). `bin/jobs` is for production, or for running a worker standalone.
 require 'dotenv'
+require 'fileutils'
+
+env_files = %w[.env .env.local].select { File.file?(it) }
 
 # Without a REDIS_URL from the shell or the env files, run a native redis-server per checkout on a
 # Unix socket in tmp/, so each checkout (and each workroom) is isolated without juggling ports or
 # database numbers. It outlives this process and is reused by the next; nothing is saved to disk.
 # scripts/workroom_teardown stops a workroom's before deleting it.
-if !ENV.key?('REDIS_URL') && !Dotenv.parse('.env.local', '.env').key?('REDIS_URL')
+if !ENV.key?('REDIS_URL') && !Dotenv.parse(*env_files.reverse).key?('REDIS_URL')
   sock = File.expand_path('tmp/redis.sock')
   # macOS caps Unix socket paths at 104 bytes.
   raise "Redis socket path is over 103 bytes: #{sock}" if sock.bytesize > 103
@@ -40,6 +41,7 @@ if !ENV.key?('REDIS_URL') && !Dotenv.parse('.env.local', '.env').key?('REDIS_URL
       raise 'redis-server not found — brew install redis'
     end
 
+    FileUtils.mkdir_p('tmp')
     log = File.expand_path('tmp/redis.log')
     system('redis-server', '--port', '0', '--unixsocket', sock, '--daemonize', 'yes',
            '--save', '', '--appendonly', 'no', '--logfile', log, exception: true)
@@ -57,4 +59,4 @@ end
 # `bin/setup` and a bare `bin/dev` both mean "start the server".
 argv = ARGV.empty? ? ['server'] : ARGV
 
-exec 'bundle', 'exec', 'dotenv', '-f', '.env,.env.local', './bin/rails', *argv
+exec 'bundle', 'exec', 'dotenv', '-f', env_files.join(','), './bin/rails', *argv
