@@ -16,6 +16,8 @@ class RuboCop::Cop::Codaset::PositionWriteInControllerTest < Minitest::Test
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg('record_transition!')}
       card&.record_initial_transition!(status.id)
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg('record_initial_transition!')}
+      card.arrive!(status.id, metadata: {})
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg('arrive!')}
     RUBY
   end
 

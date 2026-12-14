@@ -8,9 +8,9 @@ module RuboCop
       # Stateful's own graph only checks "a live status of this card's workflow". Whether a person
       # may make the move — restricted movement, entry rules, card limits — is Workflow::Rules' to
       # say, and only a command in app/commands/ asks it, under the one lock order (ADR 0005). So a
-      # controller never calls `transition_to!`, `record_transition!` or
-      # `record_initial_transition!`, never assigns `state=`, and never passes `state:` to a save.
-      # It calls the command (Card::Move, Card::Close, ...) instead.
+      # controller never calls `transition_to!`, `record_transition!`, `record_initial_transition!`
+      # or Card#arrive! (which writes through `record_transition!`), never assigns `state=`, and
+      # never passes `state:` to a save. It calls the command (Card::Move, Card::Close, ...).
       #
       # @example
       #   # bad
@@ -23,7 +23,9 @@ module RuboCop
       class PositionWriteInController < Base
         MSG = 'A controller moves a card through its command (Card::Move, Card::Close, ...), ' \
               'which asks Workflow::Rules; `%<call>s` skips them (ADR 0003).'
-        TRANSITIONS = %i[transition_to! record_transition! record_initial_transition! state=].freeze
+        TRANSITIONS = %i[
+          transition_to! record_transition! record_initial_transition! arrive! state=
+        ].freeze
         SAVES = %i[update update! assign_attributes attributes= new create create! build].freeze
         RESTRICT_ON_SEND = (TRANSITIONS + SAVES).freeze
 
