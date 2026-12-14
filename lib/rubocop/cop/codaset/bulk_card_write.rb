@@ -5,7 +5,7 @@ module RuboCop
     module Codaset
       # Flags a write that goes straight to SQL past the model (ADR 0005).
       #
-      # `update_all`, `update_columns`, `delete_all` and `insert_all`/`upsert_all` run no
+      # `update_all`, `update_column(s)`, `delete_all` and `insert_all`/`upsert_all` run no
       # callbacks. On a card that skips everything its save does: the transition write and its
       # history number (Card#lock_for_transition!), and the sync signal every open page refetches
       # on — and the UPDATE locks each row it touches, outside the one lock order. Across the review
