@@ -40,7 +40,7 @@ silently go nowhere.
   `bun test` outside the sandbox: it fails with "the proscenium daemon exited with status 1",
   which looks like a broken Rails boot and is not.
 - **System tests are not in `bin/ci`**; `test/application_system_test_case.rb` explains their
-  setup. When bumping Playwright, bump the npm package and the gem together (see the Gemfile).
+  setup.
 - **If a system test run dies before its teardown**, every later test class fails at fixture load
   with `Foreign key violations found in your fixture data`. It is not your change: run
   `RAILS_ENV=test bin/rails db:test:prepare`.
