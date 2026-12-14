@@ -3,9 +3,9 @@
 require 'test_helper'
 require 'rubocop'
 require 'rubocop/minitest/assert_offense'
-require Rails.root.join('lib/rubocop/cop/codaset/phlex_rails_helpers_include')
+require Rails.root.join('lib/rubocop/cop/codaset/phlex_rails_helpers')
 
-class RuboCop::Cop::Codaset::PhlexRailsHelpersIncludeTest < Minitest::Test
+class RuboCop::Cop::Codaset::PhlexRailsHelpersTest < Minitest::Test
   include RuboCop::Minitest::AssertOffense
 
   def test_flags_including_the_route_helpers
@@ -61,7 +61,7 @@ class RuboCop::Cop::Codaset::PhlexRailsHelpersIncludeTest < Minitest::Test
     def target_ruby_version = 4.0
     def parser_engine = :parser_prism
 
-    def cop_class = RuboCop::Cop::Codaset::PhlexRailsHelpersInclude
+    def cop_class = RuboCop::Cop::Codaset::PhlexRailsHelpers
 
     # The project's own setting, so the test exercises what `bin/rubocop` runs with.
     def cop_config
