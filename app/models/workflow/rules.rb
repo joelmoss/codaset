@@ -58,26 +58,30 @@ class Workflow::Rules
   def check_limit(status, occupancy:) = limit_result(@statuses.fetch(status.id), occupancy)
 
   # Every live status this card may not move to, as `{ status_id => refused Result }`, leaving
-  # out limits and its own status — which is a reorder, never a move. Refusals rather than
-  # permissions because they are the minority on most boards, and they are what the page carries.
-  def refusals(card)
+  # out its own status (a reorder). The panel supplies counts by status; the board counts locally.
+  # Read the source once: a card loaded without `with_current_state` queries on every read.
+  def refusals(card, occupancy: nil)
+    from = card.current_state
     @live.each_with_object({}) do |status, refused|
-      next if status.id == card.current_state
+      next if status.id == from
 
-      result = refusal(card, status)
-      refused[status.id] = result if result
+      result = refusal(card, status, from:)
+      if occupancy && status.card_limit
+        result ||= limit_result(status, occupancy.fetch(status.id, 0))
+      end
+      refused[status.id] = result if result&.refused?
     end
   end
 
   private
 
-    def refusal(card, to)
+    def refusal(card, to, from: card.current_state)
       return refused(:status_missing) if to.nil? || to.archived?
-      return refused(:already_there, status: to.name) if to.id == card.current_state
+      return refused(:already_there, status: to.name) if to.id == from
       return refused(:closed) if card.closed?
 
-      if @allowed&.exclude?([card.current_state, to.id])
-        return refused(:not_allowed, from: label_of(card.current_state), to: to.label)
+      if @allowed&.exclude?([from, to.id])
+        return refused(:not_allowed, from: label_of(from), to: to.label)
       end
 
       entry_refusal(card, to)

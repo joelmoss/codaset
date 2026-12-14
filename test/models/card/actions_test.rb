@@ -109,6 +109,17 @@ class Card::ActionsTest < ActiveSupport::TestCase
 
   # --- Move to ----------------------------------------------------------------------------------
 
+  test 'the panel query count does not grow with the number of destinations' do
+    story = card(statuses(:acme_plan_todo))
+    initial = panel_queries(story)
+    24.times do |index|
+      Status.create!(workflow: story.workflow, name: "Limited #{index}", category: :in_progress,
+                     position: 40 + index, colour: 'red', card_limit: 1, card_limit_blocks: true)
+    end
+
+    assert_operator panel_queries(story), :<=, initial + 3
+  end
+
   test 'move to lists every live status in board order, marking the current one' do
     story = card(statuses(:acme_plan_doing))
     statuses(:acme_plan_todo).update!(requires_assignee: true)
@@ -119,4 +130,18 @@ class Card::ActionsTest < ActiveSupport::TestCase
     assert_equal :assignee_required,
                  moves.find { it.status == statuses(:acme_plan_todo) }.refusal.reason
   end
+
+  private
+
+    def panel_queries(story)
+      count = 0
+      counter = ->(event) { count += 1 if event.payload[:sql].match?(/\bSELECT\b/i) }
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+        panel = actions(Card.find(story.id))
+        panel.primary
+        panel.pauses
+        panel.moves.each { it.status.label }
+      end
+      count
+    end
 end

@@ -72,14 +72,9 @@ class Card::Actions
     end
 
     def action(verb, status)
-      current = status.id == @card.current_state
-      refusal = current ? nil : refusal_for(status)
-      Action.new(verb:, status:, refusal:, current:)
-    end
-
-    def refusal_for(status)
-      result = @rules.check(@card, status, occupancy: occupancy.fetch(status.id, 0))
-      result if result.refused?
+      @current_id ||= @card.current_state
+      @refusals ||= @rules.refusals(@card, occupancy:)
+      Action.new(verb:, status:, refusal: @refusals[status.id], current: status.id == @current_id)
     end
 
     def statuses
@@ -88,8 +83,8 @@ class Card::Actions
 
     # Open cards per status, counted as a card limit counts them, this card left out.
     def occupancy
-      @occupancy ||= Card.counted_with(@card).where.not(id: @card.id)
-                         .joins(:transitions).merge(Transition.most_recent)
-                         .group('transitions.to_state').count
+      Card.counted_with(@card).where.not(id: @card.id)
+          .joins(:transitions).merge(Transition.most_recent)
+          .group('transitions.to_state').count
     end
 end
