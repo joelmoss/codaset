@@ -17,6 +17,8 @@ module Workflows
 
     def perform
       definition = @template.definition
+      # Compared under the workflow's lock, which Workflows::Command#run takes (and reloads) before
+      # `perform`, so two deploys syncing at once apply a definition once.
       refuse!(:unchanged) if ::Workflow::Template.definition_of(@workflow) == definition
 
       record(template: @template.name)
