@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'attribute_writes'
+
 module RuboCop
   module Cop
     module Codaset
@@ -21,13 +23,14 @@ module RuboCop
       #   # good
       #   Card::Move.call(card:, status:, actor: Current.user)
       class PositionWriteInController < Base
+        include AttributeWrites
+
         MSG = 'A controller moves a card through its command (Card::Move, Card::Close, ...), ' \
               'which asks Workflow::Rules; `%<call>s` skips them (ADR 0003).'
         TRANSITIONS = %i[
           transition_to! record_transition! record_initial_transition! arrive! state=
         ].freeze
-        SAVES = %i[update update! assign_attributes attributes= new create create! build].freeze
-        RESTRICT_ON_SEND = (TRANSITIONS + SAVES).freeze
+        RESTRICT_ON_SEND = (TRANSITIONS + SAVES + SINGLE).freeze
 
         def on_send(node)
           if TRANSITIONS.include?(node.method_name)
@@ -35,23 +38,11 @@ module RuboCop
 
             add_offense(node, message: format(MSG, call: node.method_name))
           else
-            state_pair = state_pair_in(node)
-            add_offense(state_pair, message: format(MSG, call: 'state:')) if state_pair
+            write = attribute_write(node, 'state')
+            add_offense(write, message: format(MSG, call: 'state:')) if write
           end
         end
         alias on_csend on_send
-
-        private
-
-          def state_pair_in(node)
-            node.arguments.each do |argument|
-              next if !argument.hash_type?
-
-              pair = argument.pairs.find { it.key.sym_type? && it.key.value == :state }
-              return pair if pair
-            end
-            nil
-          end
       end
     end
   end

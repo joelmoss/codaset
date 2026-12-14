@@ -19,9 +19,25 @@ class RuboCop::Cop::Codaset::BoardPositionWriteTest < Minitest::Test
     RUBY
   end
 
+  def test_flags_counter_changes_even_when_saved_later
+    assert_offense(<<~RUBY)
+      card.increment!(:board_position)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+      card.decrement!('board_position')
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+      card.increment(:board_position).save!
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+      card.decrement(:board_position).save!
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+      Card.update_counters(id, board_position: 2)
+                               ^^^^^^^^^^^^^^^^^ #{msg}
+    RUBY
+  end
+
   def test_allows_ordering_and_unrelated_writes
     assert_no_offenses(<<~RUBY)
       Card.order(board_position: :asc)
+      card.increment(:votes)
       card.update!(title: card.board_position.to_s)
     RUBY
   end
