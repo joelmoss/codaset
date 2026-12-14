@@ -41,6 +41,17 @@ class Card::ActionsTest < ActiveSupport::TestCase
     assert_equal statuses(:acme_plan_doing), advance.status
   end
 
+  test 'advance skips Waiting, Triage and archived statuses even between ordinary steps' do
+    story = card(statuses(:acme_plan_todo))
+    statuses(:acme_plan_doing).update!(archived_at: Time.current)
+    statuses(:acme_triage).update!(position: 3)
+    statuses(:acme_on_hold).update!(position: 3)
+
+    panel = actions(story.reload)
+    assert_equal statuses(:acme_plan_done), panel.primary.status
+    assert_not_includes panel.moves.map(&:status), statuses(:acme_plan_doing)
+  end
+
   test 'advance with nowhere it may go is shown refused, with the nearest status and its reason' do
     project = editorial_project
     story = card(statuses(:editorial_legal_review), workflow_project: project)
@@ -72,6 +83,26 @@ class Card::ActionsTest < ActiveSupport::TestCase
     assert_nil panel.primary
     assert_empty panel.pauses
     assert_empty panel.moves
+  end
+
+  test 'a card without a position has no actions even when its workflow has destinations' do
+    story = Card.new(project: @project, organisation: organisations(:acme), creator: users(:one))
+    def story.current_state = nil
+
+    panel = actions(story)
+    assert_nil panel.primary
+    assert_empty panel.moves
+    assert_empty panel.pauses
+  end
+
+  test 'a limit warning still lets the panel offer Advance' do
+    target = statuses(:acme_plan_todo)
+    target.update!(card_limit: 1, card_limit_blocks: false)
+    card(target)
+
+    advance = actions(card(statuses(:acme_triage))).primary
+    assert_equal target, advance.status
+    assert_predicate advance, :allowed?
   end
 
   # --- Pause and Resume -------------------------------------------------------------------------
