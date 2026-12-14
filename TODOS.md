@@ -1,8 +1,5 @@
 # TODOS
 
-Outstanding work captured during planning. Pull from this list before starting a new
-focused PR; cross items off when shipped.
-
 Organised by component, then by priority (P0 at the top). P0 blocks the next release, P1 should
 land this cycle, P2 is important once P0/P1 are clear, P3 waits on adoption or usage data, P4 is
 someday.
@@ -49,8 +46,6 @@ read as secondary.
   something the list does not (FINDING-021).
 - Replace the ad-hoc rem spacing values in `app/views/cards/show.module.css` (0.15, 0.35, 0.4,
   0.45rem) with multiples of `--space`.
-- Move the two `rgba()` literals in the shared button shadow (`lib/themes/elements.css`) into a
-  token, as DESIGN.md asks.
 
 **Why:** Deferred from design review run 2 (2026-11-14).
 
@@ -138,102 +133,3 @@ anonymise the creator.
 asserts the current behaviour so a future change to it is a visible one.
 
 **Effort:** M · **Priority:** P3 · **Depends on:** a product answer for the orphaned work
-
-## Completed
-
-### Scope `CardsController#collection` to cards visible to the current user
-
-Shipped. `collection` is `Card.visible_to(Current.user)`, and `Card.visible_to` is the scope the
-whole sync layer's stream naming is derived from — `Sync::Streams` is written as its exact dual and
-tested against it directly, so a card is published to precisely the people the scope would let read
-it. The orphan case the entry called a product decision was settled as creator-or-assignee.
-
-### Extending sync to organisations and projects
-
-Shipped as T19. Both are `Syncable` and signal on streams of their own (`org:<id>`, `project:<id>`)
-rather than fanning out through the cards they contain — an organisation with ten thousand cards
-would otherwise pay ten thousand stream entries to change one word.
-
-### Convert remaining model-validation messages to locale keys
-
-Already done — the entry's premise ("other models likely still inline strings") was a guess, and
-verifying it found nothing to sweep. Every `errors.add` in `app/` passes a symbol:
-
-- `Card#type` `:unsupported_state`, `#organisation_id` `:unauthorised`,
-  `#project` `:requires_organisation` / `:organisation_mismatch`
-- `Stateful#state` `:unreachable`
-- `Crud` `:moved_by_someone_else`
-
-All six resolve in `config/locales/en.yml`. No inline flash message strings (the only `flash[]`
-writes are a development-only OTP code), and no `message:` options anywhere in `app/`.
-
-### Remove the N+1 on `current_state` in card lists
-
-Done, and extended. `Stateful.with_current_state` folds the status id into the row;
-`Card.with_current_status` adds the status's name, stage and category alongside it, so a list
-rendering "Build · Doing" per row costs one query rather than two per card.
-
-### The `type` x `state` graph hazard
-
-Gone rather than fixed: card type no longer selects a workflow, so there is no per-type graph for a
-type change to strand a card in. `Card#type_supports_state` and its locale key are deleted.
-
-### One WebSocket per browser, not one per tab
-
-> Presence was removed on 2026-09-17, and with it the `hello`/replay handshake described below.
-> `<sync-stream>` still follows per browser; the rest of this entry is the record of how it got
-> there, not a description of the code.
-
-Done, by routing `<sync-presence>` through leader election rather than the SharedWorker the entry
-offered as the alternative. Two facts settled the fork:
-
-- Action Cable connects lazily. `ensureActiveConnection` fires from `subscriptions.add` and nowhere
-  else, so a tab that subscribes to nothing opens no WebSocket. `<sync-stream>` was already a
-  follower in duplicate tabs; presence was the only thing still holding a socket open in each.
-- The entry's stated Con — "presence is per-connection by design" — does not bite. The roster
-  de-duplicates by user, so counting browsers instead of tabs renders identically, and the
-  heartbeat is server-side `periodically`, so a backgrounded leader cannot let anyone age out.
-
-The one thing it did need beyond wiring: a tab that opens *after* the last broadcast holds no
-subscription to ask with, so `Leader` gained a `hello`/replay of its last message. Gap detection
-covers everything after you start listening; nothing covered what happened before.
-
-Verified in real Chromium, two tabs in one browser context: the second renders the roster, two
-locks are held (board and presence, one each), and the roster still says one person.
-
-### Share one fetched fragment across tabs
-
-Done. The leader publishes the fragment it rendered; a follower takes it when the URL matches
-instead of asking the server for a byte-identical answer.
-
-The entry asked for the ordering argument to be re-made rather than assumed, so: sequencer.js's
-rule is that an id is only ever adopted for content this tab actually rendered. A pushed fragment
-keeps that — `heads` and `html` travel together exactly as they do out of a fetch, and the
-sequencer still morphs before it adopts. What needed checking was that the HTML is the HTML this
-tab would have asked for. Same browser already means same session and same viewer, so the URL is
-the only variable left, and two board tabs on different phases share a subscription (and therefore
-a leader) while needing entirely different fragments. Mismatches are dropped.
-
-The fallback is the existing path rather than new machinery: a follower waits 150ms for a fragment
-and otherwise fetches. A silent leader, a failed fetch, a tab that died mid-flight all land in the
-same place, so there is nothing to starve on and no liveness protocol to get wrong. A leader also
-publishes only after its own morph succeeded, so it never recommends a render it could not use.
-
-### Soft-lock UI for fields someone else is editing
-
-Done. `Sync::Lock` (an expiring set per card), `Sync::LockChannel`, and a
-`<sync-locks>` element that claims a field on focus, releases it on blur, refreshes while you stay
-in it, and marks the labels of fields other people hold.
-
-The entry's own Con was that a lock is decoration and decoration has to earn its complexity. It
-earns it on the row of the conflict table nothing else covers: baseline diffing already protects
-two people editing *different* fields, and has nothing to say when they want the same one. That
-still resolves last-write-wins — this only makes it visible first.
-
-Advisory throughout, exactly as the entry demanded. No controller consults a lock, nothing is
-disabled, no submit is blocked, and the marker sits on the label rather than the control so it
-cannot read as "you may not type here".
-
-Keyed on the person rather than the connection, so a second tab never locks you out of a field you
-already hold. A closing tab releases everything it held instead of waiting out the TTL, because a
-closed tab blurs nothing and a stale lock is worse than no lock.

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-# One object per action (ADR 0003). The web app, and later the API, MCP server and CLI, all call
-# the same commands, and nothing writes through a controller's `update(params)`. Each command
-# changes only the fields it names.
+# One object per action that needs more than a save. Each command changes only the fields it names.
 #
 #   result = Workflows::RenameStatus.call(workflow:, actor:, status_id:, name: 'Building')
 #   result.ok?       # => true, or false when refused

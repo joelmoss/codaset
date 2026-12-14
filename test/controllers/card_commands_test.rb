@@ -34,7 +34,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
                                  headers: SYNC
 
     assert_response :success
-    # The client adopts a head only from a fragment it rendered — see docs/realtime-sync-plan.md.
+    # The client adopts a head only from a fragment it rendered (see sequencer.test.js).
     assert_nil response.headers['X-Sync-Heads']
     assert_nil flash[:undo], 'the bar is the response, not a flash for a page nobody loads'
     assert_select 'card-undo[data-remote] p', text: I18n.t('flash.cards.moved', status: 'Editing')

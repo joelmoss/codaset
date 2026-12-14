@@ -6,7 +6,7 @@
 # Each takes the card and the actor it acts for explicitly — the API will call these with no
 # session, so nothing here reads `Current` — and refuses an actor who cannot see the card, which
 # is Card.visible_to's rule. The card's own save and transition signal its board and its page
-# after the transaction (docs/realtime-sync-plan.md), so a command needs nothing extra for that.
+# after the transaction through Sync::Buffer.
 #
 # Move, Relocate, Close and Reopen answer, as their result's value, the Card::UndoToken that takes
 # them back — a reorder, which there is nothing to undo, answers nil.

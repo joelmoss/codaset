@@ -1,15 +1,14 @@
 # frozen_string_literal: true
 
 # A named set of statuses a card moves through, with the outcomes it can be closed with. Owned by
-# one organisation; a personal workflow is simply one owned by a user's personal organisation. See
-# ADR 0004 and the Workflows section of CONTEXT.md.
+# one organisation; a personal workflow is one owned by a user's personal organisation.
 #
 # A card's position is one of these statuses, recorded as the status id in `transitions.to_state`
 # (see Card). Movement is free by default; a restricted workflow allows only its `allowed_moves`.
 # Statuses add entry rules (roles, an assignee) and card limits. All of it is judged in one place,
 # on the server — Workflow::Rules, per ADR 0003.
 #
-# Statuses, outcomes and workflows are archived, never destroyed, so history can still name them.
+# Archiving preserves names for history. Workflows::RemoveOutcome deletes unused outcomes.
 class Workflow < ApplicationRecord
   include ModelConcerns::Syncable
 

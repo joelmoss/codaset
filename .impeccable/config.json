@@ -7,7 +7,7 @@
         "rule": "overused-font",
         "value": "inter",
         "createdAt": "2026-11-16T21:18:01.660Z",
-        "reason": "Project design system: DESIGN.md sets Inter Variable (--font-sans) as the one typeface for the app"
+        "reason": "lib/themes/tokens.css defines --font-sans as Inter Variable"
       }
     ]
   },
