@@ -127,6 +127,29 @@ class Card::ActionsTest < ActiveSupport::TestCase
     assert_equal statuses(:acme_build_doing), resume.status
   end
 
+  test 'a concurrent move out of Waiting cannot change the captured Resume destination' do
+    doing = statuses(:acme_build_doing)
+    waiting = statuses(:acme_on_hold)
+    story = card(doing)
+    assert_predicate Card::Move.call(card: story, to: waiting, actor: users(:one)), :ok?
+    panel = actions(story.reload)
+
+    move = Card::Move.call(card: Card.find(story.id), to: doing, actor: users(:one))
+    assert_predicate move, :ok?
+    assert_equal waiting, panel.moves.find(&:current?).status
+    assert_equal :resume, panel.primary.verb
+    assert_equal doing, panel.primary.status
+  end
+
+  test 'resume offers no status of a workflow the card has since left' do
+    story = card(statuses(:acme_build_doing))
+    waiting = workflows(:acme_editorial).statuses.create!(name: 'Parked', category: 'waiting',
+                                                          colour: 'grey', position: 99)
+    story.record_transition!(waiting.id)
+
+    assert_nil actions(story.reload).primary
+  end
+
   test 'resume falls back to advance when the status it was paused from is archived' do
     paused = card(statuses(:acme_plan_doing))
     Card::Move.call(card: paused, to: statuses(:acme_on_hold), actor: users(:one))
