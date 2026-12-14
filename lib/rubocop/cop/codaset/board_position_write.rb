@@ -11,7 +11,7 @@ module RuboCop
         include AttributeWrites
 
         MSG = 'Write board_position through Card::Move or Card::Relocate under the status locks.'
-        RESTRICT_ON_SEND = (SAVES + SINGLE + %i[board_position=]).freeze
+        RESTRICT_ON_SEND = (HASH_WRITES + SINGLE_ATTRIBUTE_WRITES + %i[board_position=]).freeze
 
         def on_send(node)
           write = node.method?(:board_position=) ? node : attribute_write(node, 'board_position')

@@ -6,9 +6,11 @@ module RuboCop
       # Literal attribute writes shared by the controller and column-lock checks. A read, an
       # order clause or a hash in an unrelated method isn't a write.
       module AttributeWrites
-        SAVES = %i[update update! update_columns assign_attributes attributes= new create! create
-                   build update_counters].freeze
-        SINGLE = %i[
+        HASH_WRITES = %i[
+          update update! update_columns assign_attributes attributes= new create! create
+          build update_counters
+        ].freeze
+        SINGLE_ATTRIBUTE_WRITES = %i[
           []= write_attribute update_attribute update_attribute! update_column
           increment increment! decrement decrement! increment_counter decrement_counter
         ].freeze
@@ -16,7 +18,7 @@ module RuboCop
         private
 
           def attribute_write(node, name)
-            if SINGLE.include?(node.method_name)
+            if SINGLE_ATTRIBUTE_WRITES.include?(node.method_name)
               return node if attribute_key?(node.first_argument, name)
 
               return
