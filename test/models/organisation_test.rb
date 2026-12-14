@@ -6,7 +6,7 @@ class OrganisationTest < ActiveSupport::TestCase
   test 'requires a creator' do
     org = Organisation.new(name: 'Initech')
     assert_not(org.valid?)
-    assert_includes(org.errors[:creator], "can't be blank")
+    assert org.errors.added?(:creator, :blank)
   end
 
   test "Codaset's organisation owns the templates, and nobody created it" do
