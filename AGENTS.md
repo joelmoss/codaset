@@ -128,7 +128,8 @@ parameters or `it`. The rest of this section is judgement a reviewer applies.
 - **Use a command when a write needs more than a save**: when it must check workflow rules, take
   locks, record history, or change only some fields of a record others may be editing. A command
   is one `ApplicationCommand` per action, in `app/commands/`, and changes only the fields it names.
-  Creating a record or renaming a simple one, such as a project, is an ordinary save through Crud.
+  Creating a record, or renaming a simple one such as a project or an organisation, is an ordinary
+  save through Crud.
 - **Every write that touches a card joins the one lock order** (ADR 0005): workflows → projects →
   statuses → cards, by id, through `lock_in_order!`. Ask of each new write path:
   - What can change between its read and its write? It re-reads under the locks, not before them.
