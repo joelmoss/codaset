@@ -142,8 +142,8 @@ parameters or `it`. The rest of this section is judgement a reviewer applies.
 
 ### Messages and views
 
-- **Messages live in `config/locales/en.yml`**, referred to by key (flashes, refusal reasons,
-  warnings, validation errors, mailer subjects). Tests assert the key, not the wording.
+- **Tests assert a message's locale key, not its wording**: `result.reason`, `errors.added?`, or
+  `I18n.t(key)` for a flash.
 - **Call Rails helpers through `view_context`** (`view_context.card_path(card)`), not `helpers`.
 - **Don't coin `pui-*` names**: `pui-` belongs to Proscenium UI. Selecting its custom elements
   (`pui-dropdown-container`) is fine; use a CSS module class for your own.
