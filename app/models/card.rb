@@ -392,7 +392,7 @@ class Card < ApplicationRecord
       note_positions(project_id, to_state)
     end
 
-    # A card limit is judged on a move (WORKFLOW.md), and a new card is not one, so it never
+    # A card limit is judged on a move, and creating a card is not a move, so it never
     # refuses a creation; past it, blocking or not, the card is created with the warning a move
     # would carry, which the card form shows (`placement_warnings`). Counted under the status
     # lock, like a move's.

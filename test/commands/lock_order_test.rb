@@ -136,7 +136,7 @@ class LockOrderCommandsTest < ActiveSupport::TestCase
     end
   end
 
-  # A card limit is judged on a move (WORKFLOW.md), and a new card is not one, but it does arrive
+  # A card limit is judged on a move, and a new card is not one, but it does arrive
   # in the status: it is created, with the warning a move past the limit would show.
   test 'creating a card into a full status warns, whether or not its limit blocks' do
     backlog = status_named(@delivery, 'Backlog')

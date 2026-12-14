@@ -20,7 +20,7 @@
 #   workflow is recorded, with who and when" holds by construction rather than by each command
 #   remembering to;
 # - signals the organisation's board and organisation streams, so every board, card page and
-#   editor showing the workflow refetches its own render (docs/realtime-sync-plan.md).
+#   editor showing the workflow refetches its own render.
 #
 # A subclass names its parameters as props, implements `perform`, and calls `record(**details)`
 # with what its history entry reads with (see config/locales/en.yml `workflow_events`).
