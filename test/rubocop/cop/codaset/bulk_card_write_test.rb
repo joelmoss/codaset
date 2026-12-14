@@ -49,6 +49,8 @@ class RuboCop::Cop::Codaset::BulkCardWriteTest < Minitest::Test
                                              ^^^^^^^^^^^^^^^^^^^^^^ #{dependent_msg('delete_all')}
       has_one :card, dependent: :delete
                      ^^^^^^^^^^^^^^^^^^ #{dependent_msg('delete')}
+      belongs_to :card, dependent: :delete
+                        ^^^^^^^^^^^^^^^^^^ #{dependent_msg('delete')}
       has_many :assigned_cards, class_name: 'Card', dependent: :nullify
                                                     ^^^^^^^^^^^^^^^^^^^ #{dependent_msg('nullify')}
     RUBY
@@ -60,6 +62,8 @@ class RuboCop::Cop::Codaset::BulkCardWriteTest < Minitest::Test
       has_many :cards, dependent: :destroy
       has_many :created_cards, class_name: 'Card', dependent: :restrict_with_error
       has_many :cards
+      belongs_to :card, dependent: :destroy
+      belongs_to :card, inverse_of: :comments
     RUBY
   end
 
