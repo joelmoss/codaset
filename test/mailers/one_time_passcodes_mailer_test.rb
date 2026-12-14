@@ -21,7 +21,7 @@ class OneTimePasscodesMailerTest < ActionMailer::TestCase
 
     def create_otp(email_address:, code: '123456')
       OneTimePasscode.create!(
-        email_address: email_address,
+        email_address:,
         code_digest: BCrypt::Password.create(code),
         expires_at: 15.minutes.from_now
       )

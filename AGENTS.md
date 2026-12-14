@@ -118,8 +118,8 @@ parameters or `it`. The rest of this section is judgement a reviewer applies.
 
 ### Ruby
 
-- **Modern Ruby where it reads better**: hash value shorthand, pattern matching over nested
-  conditionals, endless methods for one-expression methods only.
+- **Modern Ruby where it reads better**: pattern matching over nested conditionals, and endless
+  methods for one-expression methods only.
 - **Comments fill the line length**, about 99 characters, not 80.
 - **A non-trivial shared module or class gets a docstring**; Stateful sets the bar.
 

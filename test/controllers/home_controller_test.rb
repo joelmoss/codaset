@@ -74,7 +74,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
     Card.create!(title: 'Has org and project', type: :feature, creator: users(:one),
                  assignee: users(:one), organisation: organisations(:acme),
-                 project: project)
+                 project:)
 
     get root_path
 

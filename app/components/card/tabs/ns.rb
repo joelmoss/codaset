@@ -27,7 +27,7 @@ module Components
       nav(class: :@base, role: 'tablist') { TABS.each { |tab| render_tab(tab) } }
 
       render Components::Card::List.new(@cards,
-                                        empty_label: empty_label,
+                                        empty_label:,
                                         show_state: @active != 'triage',
                                         show_assignee: @active != 'assigned',
                                         show_creator: @active != 'created')

@@ -104,11 +104,11 @@ class Card::Relocate < Card::Command
       rules = Workflow::Rules.new(@status.workflow, actor: @actor)
       metadata = { **@metadata, actor_id: @actor.id }
       if @status.workflow_id == @card.workflow.id
-        adopt(rules.check(@card, @status, occupancy: occupancy))
+        adopt(rules.check(@card, @status, occupancy:))
         @card.update!(board_position: last_position)
         @card.transition_to!(@status.id, metadata:)
       else
-        adopt(rules.check_entry(@card, @status, occupancy: occupancy))
+        adopt(rules.check_entry(@card, @status, occupancy:))
         @card.update!(board_position: last_position)
         @card.arrive!(@status.id, metadata: metadata.merge(source: 'relocate'))
       end
