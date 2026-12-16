@@ -19,4 +19,4 @@ Use the five canonical triage labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single context with a root glossary and ADRs. See `docs/agents/domain.md`.
+Before exploring domain behaviour, follow `docs/agents/domain.md`.
