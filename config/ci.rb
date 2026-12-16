@@ -14,12 +14,8 @@ CI.run do
   step 'Tests: JS (bun)', 'bun test'
   step 'Tests: Seeds', 'env RAILS_ENV=test bin/rails db:seed:replant'
 
-  # System tests are deliberately NOT in the default path. They drive two real browsers against a
-  # real WebSocket, which is exactly what makes them worth having and exactly what makes them the
-  # slowest and least stable thing here — and CI has no Chromium. Run them locally with
-  # `bin/dev test:system`; turn this on once they have proven stable and CI runs
-  # `./node_modules/.bin/playwright install chromium` as a setup step.
-  # step "Tests: System", "bin/dev test:system"
+  # GitHub Actions installs Chromium and runs system tests in a separate job. To keep local
+  # checks fast, browser tests are opt-in: run `bin/dev test:system`.
 
   # Optional: set a green GitHub commit status to unblock PR merge.
   # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.
