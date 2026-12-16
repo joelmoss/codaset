@@ -16,6 +16,8 @@ module ControllerConcerns::Authentication
 
   private
 
+    def private_access = Rails.application.config.x.access.policy
+
     def authenticated?
       resume_session
     end
@@ -25,19 +27,22 @@ module ControllerConcerns::Authentication
     end
 
     def resume_session
-      Current.session ||= find_session_by_cookie
-    end
-
-    def find_session_by_cookie
-      Session.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
+      Current.session ||= Session.resume(cookies.signed[:session_id])
     end
 
     def request_authentication
+      return head :not_found if private_access
+
       session[:return_to_after_authenticating] = request.url
       redirect_to new_session_path
     end
 
     def redirect_if_authenticated
+      if private_access
+        return head :not_found if !private_access.enabled?
+
+        response.set_header('X-Robots-Tag', 'noindex')
+      end
       redirect_to root_path if authenticated?
     end
 

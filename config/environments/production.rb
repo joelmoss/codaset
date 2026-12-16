@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 require 'active_support/core_ext/integer/time'
+require_relative '../../lib/private_access'
 
 Rails.application.configure do
+  config.x.access.policy = PrivateAccess.new(ENV)
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Code is not reloaded between requests.

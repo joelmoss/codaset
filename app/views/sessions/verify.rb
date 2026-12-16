@@ -8,10 +8,11 @@ module Views
     def view_template
       h1 { 'Check your email' }
 
-      if one_time_passcode
+      email = controller.session[:pending_otp_email]
+      if email
         p do
           plain 'Enter the code we sent to '
-          strong { one_time_passcode.email_address }
+          strong { email }
           plain '.'
         end
       end
@@ -31,11 +32,11 @@ module Views
         form.submit 'Sign in'
       end
 
-      if one_time_passcode
+      if email
         br
 
         button_to 'Resend code', view_context.one_time_passcodes_path,
-                  params: { email_address: one_time_passcode.email_address },
+                  params: { email_address: email },
                   form: { data: { as: 'link' } }
         plain ' or '
         a(href: view_context.new_session_url) { 'use a different email' }
@@ -47,12 +48,6 @@ module Views
     end
 
     private
-
-      def one_time_passcode
-        return @one_time_passcode if defined?(@one_time_passcode)
-
-        @one_time_passcode = OneTimePasscode.find_by(id: controller.session[:pending_otp_id])
-      end
 
       def render_dev_otp_reveal
         return if !Rails.env.development?

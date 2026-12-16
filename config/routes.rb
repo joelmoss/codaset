@@ -12,8 +12,8 @@ Rails.application.routes.draw do
   # 500. Can be used by load balancers and uptime monitors to verify that the app is live.
   get 'up' => 'rails/health#show', as: :rails_health_check
 
-  # Sidekiq's dashboard, behind HTTP Basic auth and outside the WIP gate, because production runs
-  # without WIP. The login lives under `sidekiq_web` (username, password) in the credentials; with
+  # Sidekiq's dashboard has independent HTTP Basic auth. The login lives under
+  # `sidekiq_web` (username, password) in the credentials; with
   # no password set, every request is refused.
   mount(Rack::Auth::Basic.new(Sidekiq::Web, 'Sidekiq') do |username, password|
     expected = Rails.application.credentials.sidekiq_web || {}
@@ -22,7 +22,7 @@ Rails.application.routes.draw do
        ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
   end => '/sidekiq')
 
-  if ENV.key?('WIP')
+  if Rails.env.production? || ENV.key?('WIP')
     resource :session, only: %i[new create destroy] do
       get :verify
       get 'verify/:token', to: 'sessions#create', as: :magic

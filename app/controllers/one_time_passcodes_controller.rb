@@ -22,12 +22,17 @@ class OneTimePasscodesController < ApplicationController
   )
 
   def create
-    otp = OneTimePasscode.generate_for(email_address: params[:email_address], request:)
-    encrypted_code = OneTimePasscode.encrypt_code(otp.code)
-    OneTimePasscodesMailer.sign_in(otp, encrypted_code).deliver_later
+    email = normalized_email
+    if !private_access || private_access.allows?(email)
+      otp = OneTimePasscode.generate_for(email_address: email, request:)
+      encrypted_code = OneTimePasscode.encrypt_code(otp.code)
+      OneTimePasscodesMailer.sign_in(otp, encrypted_code).deliver_later
+      flash[:dev_otp_code] = otp.code if Rails.env.development?
+    end
 
-    session[:pending_otp_id] = otp.id
-    flash[:dev_otp_code] = otp.code if Rails.env.development?
+    # Keep the same session shape for both outcomes, replacing any earlier pending code.
+    session[:pending_otp_id] = otp&.id || SecureRandom.uuid
+    session[:pending_otp_email] = email.first(254)
     redirect_to verify_session_path, notice: I18n.t('authentication.code_sent')
   end
 

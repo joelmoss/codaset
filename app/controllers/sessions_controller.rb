@@ -21,6 +21,7 @@ class SessionsController < ApplicationController
 
     otp.with_lock do # rubocop:disable Codaset/LockOutsideLockOrder -- a passcode row, no card; nothing else locks one
       raise InvalidAuthentication if !otp.verifiable?
+      raise InvalidAuthentication if private_access && !private_access.allows?(otp.email_address)
 
       if valid_credential?(otp)
         user = User.find_or_create_by!(email_address: otp.email_address)
@@ -32,6 +33,7 @@ class SessionsController < ApplicationController
 
     if authenticated
       session.delete(:pending_otp_id)
+      session.delete(:pending_otp_email)
       redirect_to after_authentication_url
     else
       redirect_to verify_session_path, alert: invalid_code_message
@@ -43,6 +45,7 @@ class SessionsController < ApplicationController
 
   def destroy
     session.delete(:pending_otp_id)
+    session.delete(:pending_otp_email)
     terminate_session
     redirect_to new_session_path, status: :see_other
   end

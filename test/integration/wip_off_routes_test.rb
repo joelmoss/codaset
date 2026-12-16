@@ -3,9 +3,7 @@
 require 'test_helper'
 require 'open3'
 
-# With WIP unset (production today), only these routes answer: the public pages and the health
-# check. Everything else stays behind the WIP gate. Checked in a subprocess, because the suite
-# itself runs with WIP set (eng R18).
+# Development and test keep the WIP gate. Check it in a subprocess because the suite sets WIP.
 class WipOffRoutesTest < ActiveSupport::TestCase
   EXPECTED = ['GET /', 'GET /up'].sort.freeze
 
