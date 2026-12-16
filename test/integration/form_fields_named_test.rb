@@ -18,7 +18,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # Route spec => why it is not visited.
   SKIPPED = {
     '/up' => 'health check, no HTML',
-    '/session/verify/:token' => 'magic link: signs in and redirects, renders nothing'
+    '/session/verify/link' => 'magic link: signs in and redirects, renders nothing'
   }.freeze
 
   # Visited signed out, by their own test below.

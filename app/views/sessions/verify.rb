@@ -11,7 +11,7 @@ module Views
       email = controller.session[:pending_otp_email]
       if email
         p do
-          plain 'Enter the code we sent to '
+          plain 'If this address has access, enter the code sent to '
           strong { email }
           plain '.'
         end

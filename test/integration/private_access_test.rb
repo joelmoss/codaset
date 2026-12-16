@@ -98,6 +98,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
 
     _, link = request_credentials(@email)
     get link
+    assert_includes request.filtered_path, 'token=[FILTERED]'
     assert_redirected_to root_path
     follow_redirect!
     assert_select 'a[role=tab]', text: /Assigned to me/
@@ -120,6 +121,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_response :success
       assert_select 'strong', email
+      assert_select 'p', text: /If this address has access/
       assert_select 'button', 'Resend code'
       assert_select 'input[name=email_address][value=?]', email
       assert_includes response.headers['X-Robots-Tag'], 'noindex'

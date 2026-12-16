@@ -90,6 +90,6 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
         ip_address: '127.0.0.1',
         user_agent: 'system-test'
       )
-      session.visit "/session/verify/#{otp.generate_token_for(:magic_link)}"
+      session.visit magic_session_path(token: otp.generate_token_for(:magic_link))
     end
 end

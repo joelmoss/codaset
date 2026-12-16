@@ -5,7 +5,7 @@ class OneTimePasscodesController < ApplicationController
   CREATE_RATE_LIMIT_STORE = Rails.env.test? ? RATE_LIMIT_STORE : cache_store
 
   allow_unauthenticated_access only: :create
-  before_action :redirect_if_authenticated, only: :create
+  before_action :prepare_sign_in, only: :create
 
   rate_limit(
     to: 5, within: 3.minutes, only: :create, name: 'ip', store: CREATE_RATE_LIMIT_STORE,
@@ -23,7 +23,7 @@ class OneTimePasscodesController < ApplicationController
 
   def create
     email = normalized_email
-    if !private_access || private_access.allows?(email)
+    if PrivateAccess.allows?(email)
       otp = OneTimePasscode.generate_for(email_address: email, request:)
       encrypted_code = OneTimePasscode.encrypt_code(otp.code)
       OneTimePasscodesMailer.sign_in(otp, encrypted_code).deliver_later

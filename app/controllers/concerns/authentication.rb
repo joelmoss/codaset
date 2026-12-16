@@ -16,8 +16,6 @@ module ControllerConcerns::Authentication
 
   private
 
-    def private_access = Rails.application.config.x.access.policy
-
     def authenticated?
       resume_session
     end
@@ -31,15 +29,15 @@ module ControllerConcerns::Authentication
     end
 
     def request_authentication
-      return head :not_found if private_access
+      return head :not_found if PrivateAccess.current
 
       session[:return_to_after_authenticating] = request.url
       redirect_to new_session_path
     end
 
-    def redirect_if_authenticated
-      if private_access
-        return head :not_found if !private_access.enabled?
+    def prepare_sign_in
+      if (policy = PrivateAccess.current)
+        return head :not_found if !policy.enabled?
 
         response.set_header('X-Robots-Tag', 'noindex')
       end

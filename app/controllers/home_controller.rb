@@ -10,7 +10,7 @@ class HomeController < ApplicationController
   private
 
     def request_authentication
-      return super if !private_access
+      return super if !PrivateAccess.current
 
       @layout = Views::Layouts::Base
       render Views::Pages::LandingPage.new

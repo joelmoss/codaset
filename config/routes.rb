@@ -22,10 +22,11 @@ Rails.application.routes.draw do
        ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
   end => '/sidekiq')
 
-  if Rails.env.production? || ENV.key?('WIP')
+  if Rails.application.config.x.access.policy || ENV.key?('WIP')
     resource :session, only: %i[new create destroy] do
       get :verify
-      get 'verify/:token', to: 'sessions#create', as: :magic
+      # Rails filters token query parameters in request logs, but not URL path segments.
+      get 'verify/link', to: 'sessions#create', as: :magic
     end
     resources :one_time_passcodes, only: :create
 

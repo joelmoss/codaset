@@ -7,7 +7,7 @@ module Views
 
     def view_template
       h1 { 'Sign in' }
-      p { "We'll email you a sign-in code, even if you've not yet signed up!" }
+      p { 'Enter your email address to request a sign-in code.' }
 
       form_with url: view_context.one_time_passcodes_path do |form|
         whitespace
