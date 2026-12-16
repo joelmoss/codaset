@@ -1,6 +1,6 @@
 # How a card moves
 
-The [vocabulary](CONTEXT.md) distinguishes position, ordering and closure. A board shows one
+The [vocabulary](GLOSSARY.md) distinguishes position, ordering and closure. A board shows one
 workflow in the team's chosen status order. Overview combines workflows by category. Neither
 category order nor status names tell you which step comes next.
 

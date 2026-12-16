@@ -1,6 +1,6 @@
 # Codaset
 
-Codaset tracks software work for small teams. See [product](PRODUCT.md), [vocabulary](CONTEXT.md),
+Codaset tracks software work for small teams. See [product](PRODUCT.md), [vocabulary](GLOSSARY.md),
 [workflows](WORKFLOW.md), [sync](docs/sync.md), [design](DESIGN.md) and [decisions](docs/adr/).
 
 ## Local setup

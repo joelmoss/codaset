@@ -19,5 +19,5 @@ comparable across workflows.
 ## Product Principles
 
 Preserve history, make decisions understandable and reflect live changes for each viewer.
-Use the [same terms](CONTEXT.md) throughout. Show real features only. No customer names,
+Use the [same terms](GLOSSARY.md) throughout. Show real features only. No customer names,
 testimonials or usage figures have been approved for publication.
