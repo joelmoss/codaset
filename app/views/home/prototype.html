@@ -1,0 +1,247 @@
+<!doctype html>
+<!-- Throwaway: which of three ?variant= layouts makes mixed-workflow work easiest to manage? -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your cards · Codaset prototype</title>
+<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/elements.css">
+<style>
+body{font-size:1.1rem}
+main{max-width:100rem;margin:auto;padding:2rem 4vw 9rem}
+.line,search,nav{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.line{justify-content:space-between}
+header{padding:1rem 4vw;background:var(--bg-1);border-bottom:1px solid var(--line-2)}
+header b{font-size:1.25rem;display:flex;align-items:center;gap:.65rem}
+summary{color:var(--text-2);cursor:pointer}
+header details{background:none;border:none;padding:0;margin:0}
+header details[open]{flex-basis:100%}
+#compact{display:none}
+h1{font-size:2rem;letter-spacing:-.03em;margin:0}
+h2{font-size:1.15rem;margin:1.6rem 0 .55rem}
+button,select,input,summary{min-height:44px}
+summary{align-content:center}
+nav{gap:.3rem;margin:1.3rem 0;border-bottom:1px solid var(--line-3)}
+nav button,.title,.quiet{background:none;color:var(--text-2);border:0;box-shadow:none;padding:.5rem .85rem}
+nav button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 -2px var(--accent)}
+nav button:hover,.title:hover,.quiet:hover{color:var(--accent);background:var(--accent-soft)}
+search{align-items:end}
+label{display:grid;gap:.35rem;font-size:1rem;font-weight:550}
+search label:first-child{flex:1 1 18rem}
+input,select,textarea{min-width:0;width:100%;font:inherit}
+small,.muted,#count{font-size:1rem;color:var(--text-2);font-weight:400}
+#count{margin:1.3rem 0 .6rem}
+ul{list-style:none;padding:0;margin:0}
+li{display:grid;grid-template-columns: minmax(0,2fr) 1fr 1fr 6rem;align-items:center;gap:1rem;padding:.65rem 1rem;background:var(--bg-2);border-bottom:1px solid var(--line-2)}
+.title{font:inherit;font-weight:600;text-align:left;color:var(--text-1);white-space:normal;overflow-wrap:anywhere;justify-content:start;display:block;padding:0;width:100%;line-height:1.4}
+.title:hover{background:none;text-decoration:underline}
+small{display:block}
+a{display:inline-flex;align-items:center;gap:.35rem;overflow-wrap:anywhere;font-size:.98rem}
+.age{text-align:right;font-variant-numeric:tabular-nums}
+.groups details{margin-top:.8rem;border-top:1px solid var(--line-3)}
+.groups summary{font-weight:600;color:var(--text-1)}
+.groups li{grid-template-columns:2fr 1fr 6rem}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem}
+.board h2{margin:.65rem 0;display:flex;gap:.5rem;align-items:baseline}
+.board h2 small{display:inline}
+.board li{display:flex;align-items:stretch;flex-direction:column;gap:.75rem;margin-bottom:.8rem;padding:1rem;border-radius:var(--radius)}
+.board .age{display:flex;justify-content:space-between;align-items:center}
+.board .title{min-height:44px}
+footer{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--text-1);color:var(--bg-0);padding:.35rem;border-radius:3rem;display:flex;align-items:center;text-align:center;font-size:1rem;white-space:nowrap}
+footer button{background:none;border:0;color:inherit;box-shadow:none;width:44px;padding:.6rem}
+footer button:hover{background:var(--text-2)}
+dialog{width:min(40rem,94vw);padding:1.6rem;background:var(--bg-2);color:var(--text-1);border:1px solid var(--line-3);border-radius:var(--radius);overscroll-behavior:contain}
+dialog::backdrop{background:color-mix(in srgb,var(--forest) 35%,transparent);overscroll-behavior:contain;overflow:hidden}
+dialog h2{margin:0}
+form{display:grid;gap:1rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+footer :focus-visible{outline-color:var(--bg-0);outline-offset:-3px}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  main{padding-top:1rem}header{gap:0}
+  search label{flex:1 1 40%;min-width:0}
+  nav{display:none}#compact{display:grid;margin:1rem 0 .6rem}
+  search{gap:.5rem}search label:first-child{flex-basis:100%}
+  header details{font-size:.92rem}summary{min-height:36px}
+  li,.groups li{grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+  li>div:first-child{grid-column:1/-1}.age{text-align:left}
+  .board{display:block}input,textarea,select{font-size:16px}
+}
+</style>
+<header class="line"><b><img src="/mark.svg" width="30" alt="">Codaset</b>
+<details><summary>Local changes only · Imported 16 Dec, 08:00</summary>
+<p>Edits stay in Codaset. A full reset replaces every card and discards your changes. This prototype uses sample data and resets on reload.</p></details></header>
+<main>
+<div class="line"><h1>Your cards</h1><button id="add">New card</button></div>
+<nav aria-label="Show cards"></nav>
+<label id="compact">View<select id="view"></select></label>
+<search>
+<label>Search all cards<input type="search" id="query" placeholder="Title, description or reference"></label>
+<label>Organisation<select id="org"><option value="">Both</option><option>Develop with Style</option><option>Harley Therapy</option></select></label>
+<label>Project<select id="project"></select></label>
+<button class="quiet" id="clear">Clear filters</button>
+</search>
+<div id="count" role="status"></div>
+<div id="results"></div>
+</main>
+<dialog id="editor" aria-labelledby="heading"><form method="dialog">
+<h2 id="heading">Edit card</h2><div id="context"></div>
+<label>Title<input id="subject" required autofocus></label>
+<label>Description<textarea id="description" rows="3"></textarea></label>
+<label>Workflow<select id="workflow"></select></label>
+<label>Move to<select id="move"></select></label>
+<label>Assignee<select id="owner"><option>You</option><option>Alex</option><option>Unassigned</option></select></label>
+<label>Outcome<select id="outcome"><option>Open</option><option>Done</option><option>Won’t do</option></select></label>
+<div id="history" class="muted"></div>
+<div class="line"><button class="quiet" type="button" id="cancel">Cancel</button><button>Save in Codaset</button></div>
+</form></dialog>
+<dialog id="original" aria-labelledby="sourceHeading"><h2 id="sourceHeading"></h2><p id="snapshot"></p><p class="muted">Synthetic source preview · Read only</p><form method="dialog"><button>Back</button></form></dialog>
+<footer><button aria-label="Previous layout" id="prev"><svg viewBox="0 0 24 24" width="20"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<span id="variant"></span>
+<button aria-label="Next layout" id="next"><svg viewBox="0 0 24 24" width="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></footer>
+<script type="module">
+const $=id=>document.getElementById(id)
+const categories=['Triage','Waiting','Not started','In progress','Done']
+const flows={
+ 'GitHub Issues':{'Needs triage':0,'Needs info':1,'Ready for agent':2,'Ready for human':2,'In progress':3,Done:4},
+ Engineering:{Triage:0,'Planning/Spec':0,'Ready for Development':2,'In Development':3,Paused:1,'Ready for Review':3,Complete:4,'In Prod!':4},
+ Everyone:{Unstarted:2,Started:3,'Ready for Review':3,Done:4,Cancelled:4}
+}
+const cards=[
+ ['Restore saved filters after sign-in','Codaset','In progress','joelmoss/codaset#42'],
+ ['Keep appointment times in the client’s time zone','Platform','Paused','sc-1042'],
+ ['Compare board and list keyboard shortcuts','Codaset','Ready for human','',0,'You',true],
+ ['Review the weekly booking report','No project','Ready for Review','sc-1086',2],
+ ['Retry interrupted workspace builds','Workroom','Ready for agent','joelmoss/workroom#42'],
+ ['Check focus order on the calendar','Hue','Complete','sc-1100',1,'You',true],
+ ['Trace a missing invoice receipt','London','Triage','sc-1111'],
+ ['Collect examples of bounced mail','Posthouse','Needs info','joelmoss/posthouse#21',0,'Alex',true],
+ ['Shorten the cancellation form','London','Ready for Development','sc-1197',1,'Unassigned'],
+ ['Review empty search results','No project','Triage','sc-1150',1,'Unassigned'],
+ ['Document the export format','Workroom','Done','joelmoss/workroom#53',0,'You',true],
+ ['Check receipt wording','No project','Cancelled','sc-1198',2,'Alex',true]
+].map(([title,project,status,ref,f=ref.startsWith('sc-')?1:0,owner='You',mine=false],i)=>({
+ title,project,status,ref,owner,mine,flow:Object.keys(flows)[f],age:[3,12,29,46,120,190,285,500,600,720,1440,2950][i],
+ description:'',outcome:closure(status),events:[],source:`${title} · ${status} · ${owner}`
+}))
+function closure(s){return s==='Cancelled'?'Won’t do':['Done','In Prod!'].includes(s)?'Done':'Open'}
+const org=c=>c.flow==='GitHub Issues'?'Develop with Style':'Harley Therapy'
+const cat=c=>categories[flows[c.flow][c.status]]
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const options=(id,list)=>$(id).replaceChildren(...list.map(x=>new Option(x,x)))
+const views=['Assigned to me','Created by me','All open','Triage','Waiting','Ready','In progress','Recently updated','Closed']
+let view=views[0],layout=Math.max(0,'ABC'.indexOf(new URL(location).searchParams.get('variant')||'A')),editing
+const layouts=['A · List','B · Project groups','C · Category board']
+const nav=document.querySelector('nav')
+const base=()=>cards.filter(c=>!$('org').value||org(c)===$('org').value)
+function projects(){options('project',['All projects',...new Set(base().map(c=>c.project))])}
+projects()
+function select(v){view=v;$('query').value='';render()}
+$('view').onchange=()=>select($('view').value)
+for(const v of views){
+ const b=document.createElement('button');b.onclick=()=>select(v);nav.append(b)
+}
+function ref(c){
+ if(!c.ref)return ''
+ const shortcut=c.ref.startsWith('sc-')
+ const path=shortcut?'M3 4h10l3 3-9 9-4-4 6-6M21 20H11l-3-3 9-9 4 4-6 6':'M12 2a10 10 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0'
+ return `<a href="#source-${cards.indexOf(c)}" data-source="${cards.indexOf(c)}" aria-label="Preview ${shortcut?'Shortcut':'GitHub'} source ${c.ref}"><svg width="15" viewBox="0 0 24 24"><path d="${path}" stroke="currentColor" fill="none" stroke-width="2"/></svg>${c.ref}</a>`
+}
+function row(c){
+ const time=c.age<1?'Just now':c.age<60?`${c.age}m`:c.age<1440?`${Math.floor(c.age/60)}h`:`${Math.floor(c.age/1440)}d`
+ return `<li><div><button class="title" data-id="${cards.indexOf(c)}">${esc(c.title)}</button>${ref(c)}</div>
+ ${layout===1?'':`<div>${c.project}<small>${org(c)}</small></div>`}
+ <div>${c.status}<small>${c.flow}${c.outcome==='Open'?'':' · Closed: '+c.outcome}</small></div>
+ <div class="age">${time}<small>${c.owner}</small></div></li>`
+}
+const list=cs=>`<ul role="list">${cs.map(row).join('')}</ul>`
+function VariantA(cs){return list(cs)}
+function VariantB(cs){return [...new Set(cs.map(c=>c.project))].map(p=>{
+ const group=cs.filter(c=>c.project===p)
+ return `<details open><summary>${p} · ${org(group[0])} (${group.length})</summary>${list(group)}</details>`
+}).join('')}
+function VariantC(cs){return categories.map(k=>{
+ const group=cs.filter(c=>cat(c)===k)
+ return `<section><h2>${k} <small>${group.length}</small></h2>${list(group)}</section>`
+}).join('')}
+function render(msg=''){
+ const q=$('query').value.trim().toLowerCase()
+ const scope=base().filter(c=>$('project').value==='All projects'||c.project===$('project').value)
+ function matches(c,v){
+   if(v==='Recently updated')return true
+   if(v==='Closed')return c.outcome!=='Open'
+   if(c.outcome!=='Open')return false
+   if(v===views[0])return c.owner==='You'
+   if(v===views[1])return c.mine
+   if(v==='Ready')return cat(c)==='Not started'&&c.status.startsWith('Ready')
+   return v==='All open'||cat(c)===v
+ }
+ ;[...nav.children].forEach((b,i)=>{
+   b.textContent=views[i]+' '+scope.filter(c=>matches(c,views[i])).length
+   b.setAttribute('aria-pressed',!q&&view===views[i])
+ })
+ $('view').replaceChildren(...views.map((v,i)=>new Option(nav.children[i].textContent,v)))
+ if(q)$('view').prepend(new Option('Search results',''))
+ $('view').value=q?'':view
+ const cs=scope.filter(c=>q?[c.title,c.description,c.ref].some(t=>t.toLowerCase().includes(q)):matches(c,view)).sort((a,b)=>a.age-b.age)
+ $('variant').textContent='Prototype '+layouts[layout]
+ $('count').textContent=msg+(q?'Search · Open and closed':view)+' · '+cs.length+' results · Latest activity first'
+ $('results').className=['rows','groups','board'][layout]
+ $('results').innerHTML=cs.length?[VariantA,VariantB,VariantC][layout](cs):'<p>No matching cards. Clear filters or try another view.</p>'
+}
+function openCard(c){
+ editing=c
+ $('heading').textContent=c?'Edit card':'New card'
+ $('context').innerHTML=c?`${org(c)} / ${c.project} ${ref(c)}`:'Choose a project and workflow'
+ $('subject').value=c?.title||''
+ $('description').value=c?.description||''
+ options('workflow',c?[c.flow]:[...new Set(base().filter(x=>$('project').value==='All projects'||x.project===$('project').value).map(x=>x.project+' / '+x.flow))])
+ $('workflow').disabled=!!c
+ $('workflow').onchange=()=>{options('move',Object.keys(flows[c?.flow||$('workflow').value.split(' / ')[1]]));$('move').onchange()}
+ $('workflow').onchange()
+ if(c)$('move').value=c.status
+ $('owner').value=c?.owner||'You'
+ $('outcome').value=c?.outcome||'Open'
+ $('history').textContent=c?.events.join(' · ')||''
+ $('editor').showModal()
+}
+$('move').onchange=()=>{$('outcome').value=closure($('move').value)}
+$('cancel').onclick=()=>$('editor').close()
+$('add').onclick=()=>openCard(null)
+document.addEventListener('click',e=>{
+ const link=e.target.closest('[data-source]')
+ if(link){
+   e.preventDefault()
+   const c=cards[link.dataset.source]
+   $('sourceHeading').textContent=c.ref;$('snapshot').textContent=c.source;$('original').showModal()
+ }else if(e.target.matches('[data-id]'))openCard(cards[e.target.dataset.id])
+})
+$('editor').querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ const [project,flow]=$('workflow').value.split(' / ')
+ const c=editing||{project,flow,ref:'',mine:true,events:[]}
+ if(!editing)cards.push(c)
+ const old={...c}
+ Object.assign(c,{title:$('subject').value,description:$('description').value,status:$('move').value,owner:$('owner').value,outcome:$('outcome').value})
+ if(['title','description','status','owner','outcome'].some(k=>old[k]!==c[k])){
+   c.age=-Date.now();c.events.unshift(`${c.status} (${c.outcome})`)
+ }
+ $('editor').close()
+ render(`Saved in Codaset: ${c.title} · ${c.status} (${c.outcome}). `)
+ const target=document.querySelector(`[data-id="${cards.indexOf(c)}"]`)||nav.querySelector('[aria-pressed=true]')||$('query')
+ target.focus()
+}
+$('query').oninput=()=>render()
+$('org').onchange=()=>{projects();render()}
+$('project').onchange=()=>render()
+$('clear').onclick=()=>{$('org').value='';projects();select('All open')}
+function cycle(n){
+ layout=(layout+n+3)%3
+ const url=new URL(location);url.searchParams.set('variant','ABC'[layout]);history.replaceState(null,'',url)
+ render()
+}
+$('prev').onclick=()=>cycle(-1)
+$('next').onclick=()=>cycle(1)
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]')||e.altKey||e.metaKey||e.ctrlKey)return
+ if(['ArrowLeft','ArrowRight'].includes(e.key))cycle(e.key==='ArrowLeft'?-1:1)
+})
+render()
+</script></html>
