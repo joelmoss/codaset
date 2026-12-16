@@ -1,4 +1,5 @@
-Use `bin/dev` for Rails, including `bin/dev test`. Run `bin/rubocop -A` and `bun test` for the code you touch.
+Use `bin/dev` for Rails, including `bin/dev test`.
+Pass only changed Ruby files to `bin/rubocop -A`. Run `bun test` for the code you touch.
 
 Use a command when a write needs rules, locks, history or protection from concurrent edits.
 An ordinary save is enough for a simple create or rename.
