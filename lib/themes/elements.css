@@ -391,7 +391,8 @@ textarea::placeholder {
 input:disabled,
 textarea:disabled,
 select:disabled,
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -533,7 +534,7 @@ button + button {
   margin-left: 0.5rem;
 }
 
-button:hover:not(:disabled),
+button:hover:not(:disabled, [aria-disabled="true"]),
 input[type="submit"]:hover:not(:disabled),
 input[type="button"]:hover:not(:disabled),
 input[type="reset"]:hover:not(:disabled),
@@ -541,7 +542,7 @@ a[data-variant-button]:hover {
   filter: brightness(1.08);
 }
 
-button:active:not(:disabled),
+button:active:not(:disabled, [aria-disabled="true"]),
 input[type="submit"]:active:not(:disabled),
 input[type="button"]:active:not(:disabled),
 input[type="reset"]:active:not(:disabled),

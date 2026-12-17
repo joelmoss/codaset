@@ -165,4 +165,36 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
     assert_selector 'h1', text: "#{@platform.name} — Delivery"
     assert_link 'Edit workflow', href: workflow_path(@delivery)
   end
+
+  test 'the move preview follows the status chosen and holds Move card until it differs' do
+    card = Card.create!(title: 'Fix login', type: :bug, creator: ada, organisation: @organisation,
+                        project: @platform, state: status(@triage, 'Fixing').id,
+                        starting_workflow_id: @triage.id)
+    sign_in(page, ada)
+    visit relocation_card_path(card)
+    assert_selector '[data-relocation-to]', text: /\Afixing\z/i
+    assert_selector 'button[aria-disabled=true]', text: 'Move card'
+
+    select 'Fixed (Done)', from: 'Status in Bug triage'
+
+    assert_selector '[data-relocation-to]', text: /\Afixed\z/i
+    assert_no_selector 'button[aria-disabled]', text: 'Move card'
+    click_button 'Move card'
+    assert_equal 'Fixed', card.reload.status.name
+  end
+
+  test 'Move card and Cancel sit on one line' do
+    card = Card.create!(title: 'Fix login', type: :bug, creator: ada, organisation: @organisation,
+                        project: @platform, state: status(@triage, 'Fixing').id,
+                        starting_workflow_id: @triage.id)
+    sign_in(page, ada)
+    visit relocation_card_path(card)
+
+    centres = evaluate_script(<<~JS)
+      [...document.querySelectorAll('form[data-relocation-preview] :is(button[type=submit], a)')]
+        .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 })
+    JS
+    assert_equal 2, centres.size
+    assert_in_delta centres.first, centres.last, 0.5
+  end
 end

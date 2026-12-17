@@ -227,6 +227,29 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select 'select[name=status_id] option[selected][value=?]',
                   status_named(@delivery, 'Building').id
+    # Server-rendered for the preselected status, and each option carries what the script shows.
+    assert_select '[data-relocation-summary][aria-live=polite] [data-relocation-to]',
+                  text: status_named(@delivery, 'Building').label
+    assert_select 'select[name=status_id] option[data-label][data-colour]',
+                  count: @delivery.statuses.active.count
+  end
+
+  # Submitting the card's own place is refused by Card::Relocate; the page says so up front.
+  test 'the move page holds its submit back until the destination differs from where it is' do
+    fixing = card('Fixing it', status_named(@triage, 'Fixing'))
+
+    get relocation_card_path(fixing)
+
+    assert_select 'form[data-relocation-preview][data-current-status=?]', fixing.current_state
+    assert_select 'button[type=submit][aria-disabled=true][aria-describedby=relocation-unchanged]',
+                  text: 'Move card'
+    assert_select '#relocation-unchanged:not([hidden])',
+                  text: /different project, workflow or status/
+
+    get relocation_card_path(fixing, project_id: @platform.id, workflow_id: @delivery.id)
+
+    assert_select 'button[type=submit][aria-disabled]', count: 0
+    assert_select '#relocation-unchanged[hidden]'
   end
 
   test 'moving a card to another workflow goes through the command' do

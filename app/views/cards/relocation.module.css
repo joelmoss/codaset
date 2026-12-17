@@ -30,7 +30,9 @@
     color: var(--text-2);
   }
 
-  & button {
+  /* Direct children only: the buttons in .actions sit on one line with Cancel, and the row
+     takes the spacing instead. */
+  & > button {
     justify-self: start;
     margin-top: calc(var(--space) / 2);
   }
@@ -72,4 +74,15 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space) / 2);
+  margin-top: calc(var(--space) / 2);
+}
+
+.hint {
+  margin: calc(var(--space) / 2) 0 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+
+  &[hidden] {
+    display: none;
+  }
 }
