@@ -8,10 +8,11 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older run. Runs on master never cancel, so a run
-# that has reached the deploy job always finishes.
+# A new push to a pull request cancels its older run. Each master commit gets a group of its
+# own, so no master run is cancelled or replaced while waiting; the deploy job's own group and
+# head check keep deploys in order.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # An explicit bash runs each script with -eo pipefail, so a failing command in a pipe fails
