@@ -21,7 +21,8 @@
 # - **Card limits** count as Card::Move counts them (Card.counted_with), so a full column that
 #   blocks is refused here exactly as the move would be.
 class Card::Actions
-  Action = Data.define(:verb, :status, :refusal, :current) do
+  Action = Data.define(:verb, :status, :result, :current) do
+    def refusal = result&.refused? ? result : nil
     def allowed? = refusal.nil?
     def current? = current
     def reason = refusal&.message
@@ -29,6 +30,7 @@ class Card::Actions
 
   def initialize(card, actor:)
     @card = card
+    @actor = actor
     return if card.closed?
 
     # Read both ends of the last move together. A later move must not change where Resume goes.
@@ -61,6 +63,17 @@ class Card::Actions
     @moves ||= live_source? ? statuses.map { action(:move, it) } : []
   end
 
+  def closure
+    if @card.closed?
+      status = @card.status
+      rules = Workflow::Rules.new(@card.workflow, actor: @actor)
+      result = rules.check_limit(status, occupancy: occupancy.fetch(status.id, 0))
+      Action.new(verb: :reopen, status: nil, result:, current: false)
+    elsif @card.workflow.outcomes.active.exists?
+      Action.new(verb: :close, status: nil, result: nil, current: false)
+    end
+  end
+
   private
 
     def live_source? = !@current.nil?
@@ -75,8 +88,8 @@ class Card::Actions
     end
 
     def action(verb, status)
-      @refusals ||= @rules.refusals(@card, occupancy:, from: @current.id)
-      Action.new(verb:, status:, refusal: @refusals[status.id], current: status == @current)
+      @decisions ||= @rules.decisions(@card, occupancy:, from: @current.id)
+      Action.new(verb:, status:, result: @decisions[status.id], current: status == @current)
     end
 
     def statuses = @rules.live_statuses

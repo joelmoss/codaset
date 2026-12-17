@@ -68,6 +68,7 @@ group :test do
   # `./node_modules/.bin/playwright install chromium` after — a version skew between them fails at
   # driver launch, and a missing browser build fails on the first `visit`.
   gem 'capybara-playwright-driver', '~> 0.5.15'
+  gem 'json_schemer', '~> 2.5', require: false
   gem 'maxitest'
   gem 'minitest'
   gem 'minitest-focus'

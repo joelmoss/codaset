@@ -1,0 +1,719 @@
+openapi: 3.1.0
+info:
+  title: Codaset private API
+  version: 1.0.0
+  description: |
+    All discovery operations require read. Scopes are upper bounds, subject to current
+    membership and workflow roles. Use IDs, never display names, to identify resources.
+    Reads describe a disposable dataset. After replacement discard stored IDs, cursors
+    and Undo tokens and read context again. Never replay a mutation on another dataset.
+    Send the observed dataset ID on writes; retain the same idempotency key for retries
+    of the same operation only. Re-read on a conflict. Retry transient errors with backoff.
+servers:
+  - url: https://codaset.app
+security:
+  - bearer: []
+paths:
+  /api/v1/context:
+    get:
+      operationId: getContext
+      summary: Identify the operator, permissions and current dataset
+      parameters:
+        - $ref: '#/components/parameters/Client'
+      responses:
+        '200':
+          description: Current private context
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Context' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/organisations:
+    get:
+      operationId: listOrganisations
+      summary: List current memberships including the personal organisation
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Visible organisations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrganisationPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/organisations/{organisation_id}/members:
+    get:
+      operationId: listMembers
+      summary: List assignable members of one visible organisation
+      parameters:
+        - name: organisation_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Assignable people
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      summary: List visible projects and the workflows each uses
+      parameters:
+        - $ref: '#/components/parameters/Organisation'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Visible projects
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/workflows:
+    get:
+      operationId: listWorkflows
+      summary: List visible active workflows
+      parameters:
+        - $ref: '#/components/parameters/Organisation'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Workflow summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/workflows/{id}:
+    get:
+      operationId: getWorkflow
+      summary: Read live statuses in board order, outcomes and the operator's roles
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/Client'
+      responses:
+        '200':
+          description: Workflow detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards:
+    get:
+      operationId: listCards
+      summary: List visible cards by descending activity and ID
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum: [assigned, created, open, triage, waiting, ready, in-progress, recent, closed]
+            default: open
+        - name: search
+          in: query
+          description: Match title, description or reference across open and closed cards, ignoring view.
+          schema: { type: string, minLength: 1 }
+        - $ref: '#/components/parameters/Organisation'
+        - name: project_id
+          in: query
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/Id'
+              - const: none
+        - name: workflow_id
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: status_id
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/Category' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/CardType' }
+        - name: assignee_id
+          in: query
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/Id'
+              - enum: [me, none]
+        - name: creator_id
+          in: query
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/Id'
+              - const: me
+        - name: active_since
+          in: query
+          description: >-
+            Include activity at or after this RFC 3339 timestamp. An impossible calendar date,
+            such as 2026-02-30, is `invalid_filter`.
+          schema: { type: string, format: date-time }
+        - name: closed
+          in: query
+          description: Intersects search and explicit views. When supplied without view, defaults view to recent.
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Card summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/resolve:
+    get:
+      operationId: resolveCard
+      summary: Return visible exact matches, including closed cards
+      description: |
+        Only a single candidate with no next_cursor is unambiguous. Never choose the first
+        of multiple matches. Use the resolved UUID and observed dataset_id for writes.
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: ref
+          in: query
+          required: true
+          description: UUID, provider reference, number or original URL. URL-encode the hash.
+          schema: { type: string, minLength: 1, examples: ['owner/repo#42', 'repo#42', sc-123] }
+      responses:
+        '200':
+          description: All visible candidates, paged by descending activity and ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}:
+    get:
+      operationId: getCard
+      summary: Read a visible card, original field values and server-computed actions
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+      responses:
+        '200':
+          description: Card detail without discussion or activity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/comments:
+    get:
+      operationId: listComments
+      summary: Read discussion oldest first
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Imported and local comments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/activity:
+    get:
+      operationId: listActivity
+      summary: Read card history newest first, including reversals and a single import entry
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Activity without discussion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Configured private operator credential. Send only in Authorization.
+  parameters:
+    CardId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    Client:
+      name: X-Codaset-Client
+      in: header
+      description: Optional attribution label only. Unknown values are ignored.
+      schema: { type: string, examples: [cli, mcp] }
+    Organisation:
+      name: organisation_id
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        Omit for the first page. URL-encode next_cursor unchanged for the same user,
+        dataset, path and filters. Null ends the list. Restart on invalid_cursor.
+      schema: { type: string, minLength: 1 }
+  responses:
+    Unauthorized:
+      description: Missing, invalid, disabled or revoked access (invalid_credentials)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Insufficient permission (insufficient_scope)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Missing or inaccessible resource (not_found)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Concurrent change or stale dataset
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Invalid:
+      description: >-
+        Invalid input (invalid_cursor or invalid_limit for lists). A NUL character in any query
+        value is invalid_filter for the card list, invalid_reference for resolve and
+        invalid_request elsewhere. Or a workflow refusal
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Rate limit reached (rate_limited, retryable). Retry with backoff.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Temporary unavailability or dataset replacement (unavailable)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Id: { type: string, format: uuid }
+    ActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Activity' }
+    Activity:
+      type: object
+      additionalProperties: false
+      required: [id, created_at, actor, action, undo]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        created_at: { type: string, format: date-time }
+        actor:
+          anyOf:
+            - $ref: '#/components/schemas/Person'
+            - type: 'null'
+        action: { enum: [import, create, move, close, reopen, relocate] }
+        undo: { type: boolean }
+        provider: { enum: [github, shortcut] }
+        status_id: { $ref: '#/components/schemas/Id' }
+        status: { type: [string, 'null'] }
+        outcome_id: { type: [string, 'null'], format: uuid }
+        outcome_name: { type: [string, 'null'] }
+        on_arrival: { type: boolean }
+        from_project_id: { type: [string, 'null'], format: uuid }
+        from_project_name: { type: [string, 'null'] }
+        to_project_id: { type: [string, 'null'], format: uuid }
+        to_project_name: { type: [string, 'null'] }
+    CommentPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Comment' }
+    Comment:
+      type: object
+      additionalProperties: false
+      required: [id, card_id, body, created_at, updated_at, edited_at, author, editable]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        card_id: { $ref: '#/components/schemas/Id' }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        edited_at: { type: [string, 'null'], format: date-time }
+        author: { $ref: '#/components/schemas/Person' }
+        editable: { type: boolean, description: Author with comments:write can edit or delete. }
+    CardPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/CardSummary' }
+    CardSummary:
+      type: object
+      required: [id, title, type, organisation_id, organisation, project_id, project, workflow_id,
+                 status_id, status, category, creator_id, assignee_id, assignee, activity_at,
+                 closed, reference, source_url, url]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { type: string }
+        type: { $ref: '#/components/schemas/CardType' }
+        organisation_id: { $ref: '#/components/schemas/Id' }
+        organisation: { type: string }
+        project_id: { type: [string, 'null'], format: uuid }
+        project: { type: [string, 'null'] }
+        workflow_id: { $ref: '#/components/schemas/Id' }
+        status_id: { $ref: '#/components/schemas/Id' }
+        status: { type: string }
+        category: { $ref: '#/components/schemas/Category' }
+        creator_id: { $ref: '#/components/schemas/Id' }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        assignee:
+          anyOf:
+            - $ref: '#/components/schemas/Person'
+            - type: 'null'
+        activity_at: { type: string, format: date-time }
+        closed: { type: boolean }
+        reference: { type: [string, 'null'] }
+        source_url: { type: [string, 'null'], format: uri }
+        url: { type: string, format: uri }
+    CardType: { type: string, enum: [bug, feature, chore] }
+    CardDetail:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, data]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        data: { $ref: '#/components/schemas/Card' }
+    Card:
+      allOf:
+        - $ref: '#/components/schemas/CardSummary'
+        - type: object
+          required: [description, history_seq, creator, workflow, outcome_id, outcome, closed_by,
+                     closed_at, created_at, updated_at, source, comment_count, actions]
+          properties:
+            description: { type: [string, 'null'] }
+            history_seq:
+              type: integer
+              format: int64
+              description: Expected history for movement and closure. For edits use original field values instead.
+            creator: { $ref: '#/components/schemas/Person' }
+            workflow: { type: string }
+            outcome_id: { type: [string, 'null'], format: uuid }
+            outcome: { type: [string, 'null'] }
+            closed_by:
+              anyOf:
+                - $ref: '#/components/schemas/Person'
+                - type: 'null'
+            closed_at:
+              type: [string, 'null']
+              format: date-time
+              description: Null for open cards and unknown closure dates. Use closed for state.
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            source:
+              anyOf:
+                - $ref: '#/components/schemas/CardSource'
+                - type: 'null'
+            comment_count: { type: integer, minimum: 0 }
+            actions:
+              type: array
+              description: Empty without cards:write. Commands recheck eligibility under lock.
+              items: { $ref: '#/components/schemas/CardAction' }
+    CardSource:
+      type: object
+      additionalProperties: false
+      required: [provider, scope, external_id, source_created_at, source_updated_at, source_closed_at]
+      properties:
+        provider: { enum: [github, shortcut] }
+        scope: { type: string }
+        external_id: { type: string }
+        source_created_at: { type: [string, 'null'], format: date-time }
+        source_updated_at: { type: [string, 'null'], format: date-time }
+        source_closed_at: { type: [string, 'null'], format: date-time }
+    CardAction:
+      type: object
+      additionalProperties: false
+      required: [verb, status_id, status, current, allowed, warnings, refusal]
+      properties:
+        verb: { enum: [advance, pause, resume, move, close, reopen] }
+        status_id: { type: [string, 'null'], format: uuid }
+        status: { type: [string, 'null'] }
+        current: { type: boolean, description: Marks the current position rather than a refusal. }
+        allowed: { type: boolean }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Notice' }
+        refusal:
+          anyOf:
+            - $ref: '#/components/schemas/Notice'
+            - type: 'null'
+    Notice:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string, minLength: 1 }
+            message: { type: string, minLength: 1 }
+            retryable: { type: boolean }
+    Named:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+    Person:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name:
+          type: string
+          description: >-
+            Readable. An account's email address, or for a contributor imported from GitHub or
+            Shortcut their handle and source, such as `ada (GitHub)`, `dependabot (GitHub bot)`
+            or `ada (Shortcut)`. Imported contributors have no email address. Two imported
+            contributors can rarely share a handle, so match people by `id`; a name is exact and
+            may contain spaces and parentheses.
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, name, email]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, description: As in Person. }
+        email:
+          type: string
+          format: email
+          description: The signed-in account's own email address.
+    Category:
+      type: string
+      enum: [triage, not_started, in_progress, waiting, done]
+    Scope:
+      type: string
+      enum: [read, 'cards:write', 'comments:write']
+      description: |
+        read lists visible resources. cards:write covers creation, edits, assignments,
+        moves, relocation, closure, reopening and Undo. comments:write covers adding
+        comments and permitted edits and deletions. No scope grants administration.
+    Context:
+      type: object
+      additionalProperties: false
+      required: [user, client, scopes, environment, disposable, dataset_id, imported_at, categories]
+      properties:
+        user: { $ref: '#/components/schemas/Account' }
+        client: { enum: [cli, mcp, null] }
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/Scope' }
+        environment: { type: string }
+        disposable: { type: boolean }
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        imported_at: { type: string, format: date-time }
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+    Page:
+      type: object
+      additionalProperties: false
+      required: [data, dataset_id, next_cursor]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        next_cursor: { type: [string, 'null'], minLength: 1 }
+        data: { type: array, maxItems: 100 }
+    OrganisationPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Organisation' }
+    Organisation:
+      type: object
+      additionalProperties: false
+      required: [id, name, personal, default_workflow_id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        personal: { type: boolean }
+        default_workflow_id: { $ref: '#/components/schemas/Id' }
+    MemberPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Person' }
+    ProjectPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Project' }
+    Project:
+      type: object
+      additionalProperties: false
+      required: [id, name, organisation_id, default_workflow_id, workflow_ids]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        organisation_id: { $ref: '#/components/schemas/Id' }
+        default_workflow_id: { $ref: '#/components/schemas/Id' }
+        workflow_ids:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+    WorkflowPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            data:
+              items: { $ref: '#/components/schemas/Workflow' }
+    Workflow:
+      type: object
+      additionalProperties: false
+      required: [id, name, organisation_id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        organisation_id: { $ref: '#/components/schemas/Id' }
+    WorkflowDetail:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, data]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, name, organisation_id, movement, statuses, outcomes, roles]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            name: { type: string }
+            organisation_id: { $ref: '#/components/schemas/Id' }
+            movement: { type: string, enum: [free, restricted] }
+            statuses:
+              type: array
+              items: { $ref: '#/components/schemas/Status' }
+            outcomes:
+              type: array
+              items: { $ref: '#/components/schemas/Outcome' }
+            roles:
+              type: array
+              items: { $ref: '#/components/schemas/Named' }
+    Status:
+      type: object
+      additionalProperties: false
+      required: [id, name, label, category, final, closes_with_outcome_id, allowed_destination_ids,
+                 entry_roles, requires_assignee, card_limit, card_limit_blocks]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        label: { type: string }
+        category: { $ref: '#/components/schemas/Category' }
+        final: { type: boolean, description: Final does not imply closed. }
+        closes_with_outcome_id: { type: [string, 'null'], format: uuid }
+        allowed_destination_ids:
+          type: [array, 'null']
+          description: Null for free movement. Otherwise the live destinations in board order, before entry and limit checks.
+          items: { $ref: '#/components/schemas/Id' }
+        entry_roles:
+          type: array
+          description: The actor must hold any one of these roles. Empty means no role required.
+          items: { $ref: '#/components/schemas/Named' }
+        requires_assignee: { type: boolean }
+        card_limit:
+          type: [integer, 'null']
+          minimum: 1
+          description: Maximum open cards here per project. Projectless cards count together. Null means unlimited.
+        card_limit_blocks: { type: boolean, description: A configured limit blocks moves when true and warns otherwise. }
+    Outcome:
+      type: object
+      additionalProperties: false
+      required: [id, name, success]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        success: { type: boolean }

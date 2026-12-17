@@ -10,7 +10,7 @@ class CardSource < ApplicationRecord
 
   # Match numbers as whole identifiers: #42 must not also find #420. A repository without its
   # owner can still identify several sources; callers intersect these with the viewer's cards.
-  def self.matching_reference(text)
+  def self.matching_reference(text, exact: false)
     case text
     when /\A\d+\z/ then where(external_id: text)
     when /\Asc-(\d+)\z/i then where(provider: 'shortcut', external_id: Regexp.last_match(1))
@@ -22,7 +22,7 @@ class CardSource < ApplicationRecord
       scope = sanitize_sql_like(repo)
       github.where('scope ILIKE ?', repo.include?('/') ? scope : "%/#{scope}")
     else
-      text.start_with?('https://') ? where(url: text) : none
+      exact || text.start_with?('https://') ? where(url: text) : none
     end
   end
 end

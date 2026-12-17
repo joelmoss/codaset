@@ -23,6 +23,22 @@ Rails.application.routes.draw do
   end => '/sidekiq')
 
   if Rails.application.config.x.access.policy || ENV.key?('WIP')
+    namespace :api, defaults: { format: :json } do
+      namespace :v1 do
+        get :context, to: 'discovery#context'
+        get :organisations, to: 'discovery#organisations'
+        get 'organisations/:organisation_id/members', to: 'discovery#members'
+        get :projects, to: 'discovery#projects'
+        get :workflows, to: 'discovery#workflows'
+        get 'workflows/:id', to: 'discovery#workflow'
+        resources :cards, only: %i[index show] do
+          get :resolve, on: :collection
+          get :comments, on: :member
+          get :activity, on: :member
+        end
+      end
+    end
+
     resource :session, only: %i[new create destroy] do
       get :verify
       # Rails filters token query parameters in request logs, but not URL path segments.

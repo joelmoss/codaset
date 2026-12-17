@@ -10,7 +10,7 @@ require 'test_helper'
 # app/components/sync/runtime/morph.js.
 #
 # Driven by the route table, so a new page is checked without anyone remembering to add it: every
-# GET route must be either visited below or skipped with a reason, or the coverage test fails.
+# page GET must be either visited below or skipped with a reason, or the coverage test fails.
 class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # Inputs that are buttons hold nothing the user typed, so a morph has nothing to lose.
   BUTTON_TYPES = %w[submit reset button image].freeze
@@ -73,7 +73,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
                          organisation: organisations(:acme), project: @project)
   end
 
-  test 'every GET route is either visited or skipped with a reason' do
+  test 'every page GET is either visited or skipped with a reason' do
     unaccounted = page_routes - visited.keys - SIGNED_OUT - SKIPPED.keys
 
     assert_empty unaccounted, <<~MSG
@@ -123,6 +123,9 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
         next if route.verb.to_s.exclude?('GET')
 
         spec = route.path.spec.to_s.delete_suffix('(.:format)')
+        # JSON API responses have no form fields. API integration tests check them against OpenAPI.
+        next if spec.start_with?('/api/') && route.defaults[:format] == :json
+
         spec if !spec.start_with?('/rails/', '/cable', '/sidekiq', '/letter_thief')
       end.uniq
     end

@@ -464,6 +464,7 @@ DEPENDENCIES
   commonmarker (~> 3.0)
   debug
   dotenv
+  json_schemer (~> 2.5)
   letter_thief!
   literal
   maxitest

@@ -20,6 +20,20 @@ addresses, then restart the app. Bookmark `/session/new`. Visitors see the landi
 signed-in users on the list see their dashboard. Any other switch value or an empty list disables
 private access. Production ignores `WIP`.
 
+### Private API
+
+Set `DOGFOOD_OPERATOR_EMAIL` to the allowlisted operator and `DOGFOOD_API_TOKEN` to a fresh
+random secret (at least 32 random bytes, hex encoded). Restart the web service. The operator
+must exist in the current dataset. Clients send `Authorization: Bearer <token>` over HTTPS.
+`DOGFOOD_API_SCOPES` optionally narrows the default `read,cards:write,comments:write` list.
+See the [v1 OpenAPI contract](docs/openapi/v1.yml) for discovery, pagination and errors.
+
+Remove or replace the token and restart to revoke it. Removing the operator from the allowlist
+also retires the token at startup. Reinstating the address requires a fresh token. Switching
+private access off temporarily keeps the token if the address stays on the list. Preserve
+`api_credentials` across dataset resets: its fingerprints prevent retired tokens from working
+again. The active credential resolves the operator afresh on every request.
+
 ## Checks
 
 Run `bin/dev test`, `bun test`, `bin/rubocop` and, for browser flows, `bin/dev test:system`.
