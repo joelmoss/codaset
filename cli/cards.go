@@ -128,27 +128,69 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 	f := cmd.Flags()
 	value := func(name string) string { v, _ := f.GetString(name); return v }
 	on := func(name string) bool { v, _ := f.GetBool(name); return v }
-	for _, key := range []string{"view", "assignee", "creator", "type", "category", "status"} {
-		if v := value(key); v != "" {
-			if key == "assignee" || key == "creator" || key == "status" {
-				key += "_id"
-			}
-			q.Set(key, v)
-		}
+	filters := cardFilters{
+		Org: value("org"), Project: value("project"), NoProject: on("no-project"), AllProjects: on("all-projects"),
+		Workflow: value("workflow"), Status: value("status"), Category: value("category"), Type: value("type"),
+		Assignee: value("assignee"), Unassigned: on("unassigned"), Creator: value("creator"),
+	}
+	if f.Changed("closed") {
+		closed := on("closed")
+		filters.Closed = &closed
 	}
 	if since := value("active-since"); since != "" {
 		if _, err := time.Parse(time.RFC3339, since); err != nil {
 			return api.Invalid("Use an RFC 3339 timestamp for --active-since, such as 2026-05-01T00:00:00Z.")
 		}
-		q.Set("active_since", since)
+		filters.ActiveSince = since
 	}
-	if on("unassigned") {
+	if view := value("view"); view != "" {
+		q.Set("view", view)
+	}
+	var repo api.Repository
+	if cmd.Name() == "list" {
+		repo = api.Repo(ctx, "")
+	}
+	return filters.apply(ctx, a.client, q, repo)
+}
+
+type cardFilters struct {
+	Org         string `json:"org,omitempty" jsonschema:"Organisation name or UUID"`
+	Project     string `json:"project,omitempty" jsonschema:"Project name or UUID"`
+	NoProject   bool   `json:"no_project,omitempty" jsonschema:"Only cards without a project"`
+	AllProjects bool   `json:"all_projects,omitempty" jsonschema:"Ignore repository context"`
+	Workflow    string `json:"workflow,omitempty" jsonschema:"Workflow name or UUID"`
+	Status      string `json:"status,omitempty" jsonschema:"Status UUID"`
+	Category    string `json:"category,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Assignee    string `json:"assignee,omitempty" jsonschema:"User UUID or me"`
+	Unassigned  bool   `json:"unassigned,omitempty"`
+	Creator     string `json:"creator,omitempty" jsonschema:"User UUID or me"`
+	Closed      *bool  `json:"closed,omitempty" jsonschema:"True for closed only or false for open only"`
+	ActiveSince string `json:"active_since,omitempty" jsonschema:"RFC 3339 timestamp"`
+}
+
+func (f cardFilters) apply(ctx context.Context, c *api.Client, q url.Values, repo api.Repository) error {
+	if (f.Project != "" && (f.NoProject || f.AllProjects)) || (f.NoProject && f.AllProjects) {
+		return api.Invalid("Choose one of project, no_project or all_projects.")
+	}
+	if repo.Origin == "explicit" && (f.Org != "" || f.AllProjects) {
+		return api.Invalid("Choose repo or org and all_projects: repo already selects a project.")
+	}
+	if f.Unassigned && f.Assignee != "" {
+		return api.Invalid("Choose assignee or unassigned.")
+	}
+	for key, v := range map[string]string{"assignee_id": f.Assignee, "creator_id": f.Creator, "type": f.Type, "category": f.Category, "status_id": f.Status, "active_since": f.ActiveSince} {
+		if v != "" {
+			q.Set(key, v)
+		}
+	}
+	if f.Unassigned {
 		q.Set("assignee_id", "none")
 	}
-	if f.Changed("closed") {
-		q.Set("closed", strconv.FormatBool(on("closed")))
+	if f.Closed != nil {
+		q.Set("closed", strconv.FormatBool(*f.Closed))
 	}
-	org, err := a.client.ID(ctx, "organisations", value("org"), "")
+	org, err := c.ID(ctx, "organisations", f.Org, "")
 	if err != nil {
 		return err
 	}
@@ -158,21 +200,21 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 	// Workflow names repeat across organisations. Look one up in the organisation that the
 	// project or repository implies when there is no explicit one.
 	scope := org
-	named := value("workflow") != "" && !api.IsUUID(value("workflow"))
+	named := f.Workflow != "" && !api.IsUUID(f.Workflow)
 	var project string
 	switch {
-	case on("no-project"):
+	case f.NoProject:
 		project = "none"
-	case f.Changed("project") && (named || !api.IsUUID(value("project"))):
-		row, err := a.client.Lookup(ctx, "projects", value("project"), org)
+	case f.Project != "" && (named || !api.IsUUID(f.Project)):
+		row, err := c.Lookup(ctx, "projects", f.Project, org)
 		if err != nil {
 			return err
 		}
 		project, scope = row.String("id"), row.String("organisation_id")
-	case f.Changed("project"):
-		project = value("project")
-	case cmd.Name() == "list" && !on("all-projects") && org == "":
-		project, scope, err = a.client.RepoScope(ctx, api.Repo(ctx, ""))
+	case f.Project != "":
+		project = f.Project
+	case !f.AllProjects && org == "":
+		project, scope, err = c.RepoScope(ctx, repo)
 		if err != nil {
 			return err
 		}
@@ -180,7 +222,7 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 	if project != "" {
 		q.Set("project_id", project)
 	}
-	workflow, err := a.client.ID(ctx, "workflows", value("workflow"), scope)
+	workflow, err := c.ID(ctx, "workflows", f.Workflow, scope)
 	if workflow != "" {
 		q.Set("workflow_id", workflow)
 	}
