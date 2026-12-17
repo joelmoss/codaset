@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
 import { adapters } from '@rails/actioncable'
-import { resetConsumer } from '/app/components/sync/runtime/socket.js'
+import { consumer, resetConsumer } from '/app/components/sync/runtime/socket.js'
 import { beginWrite } from '/app/components/sync/runtime/writes.js'
 import '/app/components/sync/stream/ns.js'
 
@@ -185,6 +185,39 @@ describe('<sync-stream>', () => {
     const socket = FakeWebSocket.instances.at(-1)
     socket.emit({ type: 'welcome' })
     socket.emit({
+      identifier: IDENTIFIER,
+      message: { type: 'heads', heads: { 'cards:org:a': '7-0' } }
+    })
+    await tick(120)
+
+    expect(fetches.length).toBe(1)
+    expect(host.querySelector('#card-1').textContent).toBe('after')
+  })
+
+  // During a dataset replacement the server refuses a subscription by closing the socket for a
+  // reconnect rather than rejecting it, so a reset that rolls back leaves the stream live
+  // instead of falling back to the reconcile timer.
+  test('a socket closed for a reconnect subscribes again and catches up', async () => {
+    const host = render({ 'cards:org:a': '1-0' })
+    const first = FakeWebSocket.instances.at(-1)
+    first.emit({ type: 'welcome' })
+    first.emit({ type: 'disconnect', reason: 'server_restart', reconnect: true })
+
+    expect(first.readyState).toBe(FakeWebSocket.CLOSED)
+    const monitor = consumer().connection.monitor
+    expect(monitor.isRunning()).toBe(true)
+    // The monitor's next poll, without waiting out its backoff.
+    monitor.pingedAt = monitor.disconnectedAt = Date.now() - 60_000
+    monitor.reconnectIfStale()
+    await tick(10)
+
+    const second = FakeWebSocket.instances.at(-1)
+    expect(second).not.toBe(first)
+    second.emit({ type: 'welcome' })
+    expect(second.sent.some((f) => f.command === 'subscribe' && f.identifier === IDENTIFIER))
+      .toBe(true)
+    second.emit({ type: 'confirm_subscription', identifier: IDENTIFIER })
+    second.emit({
       identifier: IDENTIFIER,
       message: { type: 'heads', heads: { 'cards:org:a': '7-0' } }
     })

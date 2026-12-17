@@ -146,6 +146,33 @@ describe('@rails/actioncable against Rails 8.1.3.1', () => {
     expect(rejected).toBe(true)
   })
 
+  // ApplicationCable refuses a subscription during a dataset replacement by closing for a
+  // reconnect, because a rejected subscription is forgotten and never subscribed again.
+  test('a disconnect with reconnect keeps retrying; a rejection is never retried', () => {
+    const consumer = createConsumer('ws://test.localhost/cable')
+    const kept = JSON.stringify({ channel: 'SyncChannel', stream: 'cards:org:kept' })
+    const refused = JSON.stringify({ channel: 'SyncChannel', stream: 'cards:org:refused' })
+    consumer.subscriptions.create(JSON.parse(kept), {})
+    consumer.subscriptions.create(JSON.parse(refused), {})
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ type: 'reject_subscription', identifier: refused })
+
+    socket.emit({ type: 'disconnect', reason: 'server_restart', reconnect: true })
+    const monitor = consumer.connection.monitor
+    expect(monitor.isRunning()).toBe(true)
+    // The monitor's next poll, without waiting out its backoff.
+    monitor.pingedAt = monitor.disconnectedAt = Date.now() - 60_000
+    monitor.reconnectIfStale()
+    const reopened = FakeWebSocket.instances.at(-1)
+    expect(reopened).not.toBe(socket)
+    reopened.emit({ type: 'welcome' })
+    expect(reopened.subscribedIdentifiers).toEqual([kept])
+
+    reopened.emit({ type: 'disconnect', reason: 'unauthorized', reconnect: false })
+    expect(monitor.isRunning()).toBe(false)
+  })
+
   test('stale threshold is two missed server pings', () => {
     const consumer = createConsumer('ws://test.localhost/cable')
     // A consumer does not open until something needs it.

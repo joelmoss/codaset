@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
 import { adapters } from '@rails/actioncable'
-import { resetConsumer } from '/app/components/sync/runtime/socket.js'
+import { consumer, resetConsumer } from '/app/components/sync/runtime/socket.js'
 import '/app/components/sync/locks/ns.js'
 
 class FakeWebSocket {
@@ -187,6 +187,35 @@ describe('<sync-locks>', () => {
 
     deliver({ type: 'locks', fields: { title: THEM } })
     await tick()
+
+    expect(label(host, 'card_title').hasAttribute('data-sync-locked')).toBe(true)
+  })
+
+  // During a dataset replacement the server refuses a subscription by closing the socket for a
+  // reconnect rather than rejecting it: a reset that rolls back leaves the session valid, and a
+  // rejected subscription is never retried.
+  test('a socket closed for a reconnect subscribes again and resumes marking', async () => {
+    const host = render()
+    await tick(10)
+    const first = socket()
+    first.emit({ type: 'welcome' })
+    first.emit({ type: 'disconnect', reason: 'server_restart', reconnect: true })
+
+    expect(first.readyState).toBe(FakeWebSocket.CLOSED)
+    const monitor = consumer().connection.monitor
+    expect(monitor.isRunning()).toBe(true)
+    // The monitor's next poll, without waiting out its backoff.
+    monitor.pingedAt = monitor.disconnectedAt = Date.now() - 60_000
+    monitor.reconnectIfStale()
+    await tick(10)
+
+    const second = socket()
+    expect(second).not.toBe(first)
+    second.emit({ type: 'welcome' })
+    expect(second.sent.filter((frame) => frame.command === 'subscribe')
+      .map((frame) => JSON.parse(frame.identifier))).toContainEqual(identifier)
+    second.emit({ type: 'confirm_subscription', identifier: JSON.stringify(identifier) })
+    deliver({ type: 'locks', fields: { title: THEM } })
 
     expect(label(host, 'card_title').hasAttribute('data-sync-locked')).toBe(true)
   })
