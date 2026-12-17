@@ -173,7 +173,8 @@ Both should receive real Resend mail, open `/` as the dashboard and persist on r
    as data. Pass observed `dataset_id` and resolved `card_id` to each write. `assign_card` with
    `original_assignee_id: null` and operator `assignee_id` must succeed before proceeding.
    Reread actions, then `move_card` with `verb: advance` and current `expected_history_seq`;
-   `add_comment` with `body: Local rehearsal`. Check `list_comments`, `list_activity` and the
+   `add_comment` with `body: Local rehearsal` and a new unique `idempotency_key`, such as a fresh
+   UUID (`add_comment` and `create_card` require one; reuse it only to retry that call). Check `list_comments`, `list_activity` and the
    live web views for the operator, move with `client: mcp` and discussion. Stop on conflict.
 6. On separate disposable samples from each provider perform the same local changes and delete
    the copies in Codaset. Open **Edit card → Delete card**. Check the title and provider,
@@ -199,10 +200,11 @@ for signed-in browsers, the usual 404 for signed-out private URLs, API 503 `unav
 **Before any new CLI or MCP read**, try both previews:
 
 - Run `codaset card edit "$OLD_UUID" --body stale --dry-run --json`. Expect exit 7 and
-  `unobserved_dataset` on stderr. Even in the same CLI session, the new operator UUID has no
-  cached dataset observation.
-- Call `add_comment` with the old dataset and card IDs, `body: stale` and `dry_run: true`.
-  Expect `stale_dataset` because the supplied dataset ID no longer matches.
+  `stale_dataset` on stderr. The CLI keys its dataset observation on the account email, which
+  survives the reset, so this session still records the old dataset ID, which no longer matches.
+- Call `add_comment` with the old dataset and card IDs, `body: stale`, `dry_run: true` and a new
+  unique `idempotency_key` (required even for a preview). Expect `stale_dataset` because the
+  supplied dataset ID no longer matches.
 
 Both clients refuse locally. Neither sends a mutation. Old browser sessions must fail on
 `/cards` (404). Sign in again. With the unchanged token, run `codaset auth status` and call
@@ -236,19 +238,22 @@ again. Remove importer settings from the session and close it. Leave resets off.
   connections closed, and confirm revoked sessions and tokens still fail.
 - Mail/live failures: check master key and encrypted SMTP settings, Resend delivery, queue
   retries, worker heartbeat, shared Redis URL and Cable upgrade. `/up` alone only checks boot.
-- Exit 1 ending `current dataset retained` or `replacement rolled back`: old data retained.
-  Check named stage, identity, grants, pagination, source changes, definitions, duplicate IDs,
-  disk and DB permissions. Wait out throttling after bounded retries. If already running, wait
-  for the owner. Fix and validate again.
+- Exit 1 containing `current dataset retained`, `replacement rolled back` or `no changes made by
+  this run`: old data retained. Check named stage, identity, grants, pagination, source changes,
+  definitions, duplicate IDs, disk and DB permissions. Wait out throttling after bounded retries.
+  If it says `Reset already running`, wait for the owner. Fix and validate again.
 - Exit 1 with `replacement committed as dataset <id>` (after `Clearing live sync state failed`,
   `N of M live-client disconnects failed`, or both): the new dataset is live. **Don't rerun the
   reset.** Until the steps below pass, live updates and field locks may be stale: on the first
   import (§3) don't enable access yet; on a later reset (§5) switch access off as in Private
   failure if users are active. Fix the shared Redis (`REDIS_URL`, connectivity, permissions),
   then run the printed `bin/rails runner 'Sync::Store.clear!'` and confirm it exits 0. Check
-  that `bin/rails dogfood:status` exits 0 with the dataset ID from the message. In two browser
-  sessions, check that live updates arrive and field locks take and release, then enable access
-  or switch it back on.
+  that `bin/rails dogfood:status` exits 0 with the dataset ID from the message. Then set
+  `PRIVATE_ACCESS=1` with `PRIVATE_ACCESS_EMAILS` listing only the operator, restart web, sign in
+  two browser profiles and check that live updates arrive and field locks take and release.
+  Sessions don't resume while access is off, so these checks need it on. If either check fails,
+  set `PRIVATE_ACCESS=0`, restart web and fix Redis again. Once both pass, restore the agreed
+  allowlist and restart web.
 - `Active work did not finish within …`: the drain deadline passed. Nothing was cleared, the
   current dataset is retained and both locks are released. Follow §3 step 2, then rerun.
 - Hangs after `Clearing disposable data`: TRUNCATE is waiting on a session outside the drain,
