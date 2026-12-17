@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,6 +46,9 @@ func mcpCommand() *cobra.Command {
 			}
 			if slices.Contains(client.Context.Scopes, "read") {
 				s.registerReads()
+				if !readOnly {
+					s.registerWrites(client.Context.Scopes)
+				}
 			}
 			return server.Run(ctx, &mcp.StdioTransport{})
 		},
@@ -181,8 +185,8 @@ func readTool[I any](s *mcpServer, name, description string, run func(context.Co
 			field.AdditionalProperties.Minimum = new(float64)
 		}
 	}
-	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}
-	registerTool(s, tool, schema, func(ctx context.Context, c *api.Client, in I) (toolOutput, error) {
+	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: hint(false)}}
+	registerTool(s, tool, schema, nil, func(ctx context.Context, c *api.Client, in I) (toolOutput, error) {
 		out, err := run(ctx, c, in)
 		if err != nil {
 			return toolOutput{}, err
@@ -214,7 +218,8 @@ func readTool[I any](s *mcpServer, name, description string, run func(context.Co
 
 // The transport owns validation and authentication. Only successful read handlers
 // record dataset observations; opening a client must not authorise a stale write.
-func registerTool[I any](s *mcpServer, tool *mcp.Tool, schema *jsonschema.Schema, run func(context.Context, *api.Client, I) (toolOutput, error)) {
+// check enforces rules between fields that some hosts can't accept as schema combinators.
+func registerTool[I any](s *mcpServer, tool *mcp.Tool, schema *jsonschema.Schema, check func(I) string, run func(context.Context, *api.Client, I) (toolOutput, error)) {
 	tool.InputSchema = schema
 	resolved, err := schema.Resolve(nil)
 	if err != nil {
@@ -229,8 +234,15 @@ func registerTool[I any](s *mcpServer, tool *mcp.Tool, schema *jsonschema.Schema
 		}
 		var args any
 		var in I
-		if json.Unmarshal(raw, &args) != nil || resolved.Validate(args) != nil || json.Unmarshal(raw, &in) != nil {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber() // Preserve history numbers in mutation fields beyond float64 precision.
+		if json.Unmarshal(raw, &args) != nil || resolved.Validate(args) != nil || decoder.Decode(&in) != nil {
 			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Invalid arguments for " + tool.Name + ". Check its input schema."}
+		}
+		if check != nil {
+			if problem := check(in); problem != "" {
+				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Invalid arguments for " + tool.Name + ": " + problem}
+			}
 		}
 		c, err := api.Open(ctx, "mcp")
 		if err != nil {
@@ -259,6 +271,11 @@ func toolFailure(err error) *mcp.CallToolResult {
 	if failure.Exit == 2 {
 		failure.Next = "Check the tool schema or use a qualified reference or UUID."
 	}
+	if failure.Code == "key_conflict" {
+		failure.Next = "This idempotency key was already used for a different request. Use a new key for a new request, or repeat the original request exactly."
+	} else if failure.Exit == 7 && failure.Code != "stale_dataset" && failure.Code != "unobserved_dataset" {
+		failure.Next = "Read the current record with get_card or list_comments and review the conflict before making changes."
+	}
 	data := api.Record{"error": failure}
 	text := failure.Code + ": " + failure.Error()
 	if p := failure.Candidates; p != nil {
@@ -281,3 +298,5 @@ func toolFailure(err error) *mcp.CallToolResult {
 	r.IsError = true
 	return r
 }
+
+func hint(value bool) *bool { return &value }

@@ -51,6 +51,11 @@ func Invalid(message string) *Error { return Failure(2, "invalid_arguments", mes
 
 func UnobservedDataset(read, key string) *Error {
 	e := Failure(7, "unobserved_dataset", "Read the dataset in this session before writing.")
+	// A first attempt sent no key, so there is nothing to retry yet.
+	if key == "" {
+		e.Next = "Run " + read + " and read the target, then make the change."
+		return e
+	}
 	e.Next = "Run " + read + " and read the target. Before retrying, verify the result and compare the dataset ID with the original. " +
 		"Only if the IDs match, retry the identical request with the original key."
 	e.IdempotencyKey = key
