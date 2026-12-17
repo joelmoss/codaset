@@ -32,6 +32,9 @@ module Views
 
     private
 
+      # Moving the card to the place it already is changes nothing.
+      def unchanged? = @destination == @card.project && @preselected&.id == @card.current_state
+
       # The project and workflow pickers. A GET to this page: picking either redraws the statuses.
       def render_choice
         form(action: view_context.relocation_card_path(@card), method: 'get', class: :@choice,
@@ -58,7 +61,9 @@ module Views
       # Where it lands, and the move. The status select is preselected; the line above it says
       # what will change before the person commits.
       def render_preview
-        form(action: view_context.relocate_card_path(@card), method: 'post', class: :@preview) do
+        form(action: view_context.relocate_card_path(@card), method: 'post', class: :@preview,
+             data: { relocation_preview: true, current_status: @card.current_state,
+                     same_project: (@destination == @card.project).to_s }) do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
@@ -67,21 +72,38 @@ module Views
           label(for: 'relocation-status') { "Status in #{@workflow.name}" }
           select(id: 'relocation-status', name: 'status_id') do
             @statuses.each do |status|
-              option(value: status.id, selected: status == @preselected) do
+              option(value: status.id, selected: status == @preselected,
+                     data: { label: status.label, colour: status.colour }) do
                 "#{status.label} (#{Status.human_category(status.category)})"
               end
             end
           end
 
-          p(class: :@summary) do
+          # Polite and atomic: relocation.js rewrites the destination badge when the status changes,
+          # and the whole line is read once. Server-rendered for the preselected status, so it is
+          # right without the script too.
+          p(class: :@summary, data: { relocation_summary: true },
+            aria: { live: 'polite', atomic: 'true' }) do
             span(class: :@badge, data: { colour: @card.status_colour }) { @card.status_label }
             span(class: :@arrow, aria: { label: 'to' }) { '→' }
-            span(class: :@badge, data: { colour: @preselected&.colour }) { @preselected&.label }
+            span(class: :@badge, data: { colour: @preselected&.colour, relocation_to: true }) do
+              @preselected&.label
+            end
             plain " in #{@destination&.name || 'no project'}, on #{@workflow.name}"
           end
 
+          p(id: 'relocation-unchanged', class: :@hint, hidden: !unchanged?) do
+            'This is where the card is now. Choose a different project, workflow or status to ' \
+              'move it.'
+          end
           div(class: :@actions) do
-            button(type: 'submit') { 'Move card' }
+            # aria-disabled, not disabled: the button stays focusable and its reason is read out.
+            # relocation.js holds the submit back and lifts it once the status changes. Without
+            # the script the submit goes through and Card::Relocate refuses it.
+            button(type: 'submit', aria: { disabled: ('true' if unchanged?),
+                                           describedby: ('relocation-unchanged' if unchanged?) }) do
+              'Move card'
+            end
             a(href: view_context.card_path(@card),
               data: { variant_button: true, variant: 'quiet' }) do
               'Cancel'
