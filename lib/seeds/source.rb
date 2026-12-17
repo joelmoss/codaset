@@ -52,6 +52,26 @@ module Seeds
     # Every source file there is, in name order.
     def self.load_all(dir = DIR) = dir.glob('*.json').sort.each { new(JSON.parse(it.read)).seed! }
 
+    # The reset caller supplies fresh, parsed exports and resolves provider identities. Never
+    # consult development files, seed users or extra memberships on this path.
+    def self.import!(exports, operator:, people:, sources: Exporters.snapshot_sources)
+      validate_identities!(exports, sources:)
+      Dataset.transaction(requires_new: true) do
+        dataset = Dataset.create!(imported_at: Time.current)
+        exports.each_value { Snapshot.new(it, operator:, people:).load!(dataset) }
+        dataset
+      end
+    end
+
+    def self.validate_identities!(exports, sources: Exporters.snapshot_sources)
+      if exports.empty? || exports.keys.to_set != sources.keys.to_set
+        raise ArgumentError, 'missing or unexpected exports'
+      end
+
+      identities = Identities.new
+      exports.each { |key, data| identities.check!(sources.fetch(key), data) }
+    end
+
     def initialize(data)
       if data['format'] != FORMAT
         raise ArgumentError, "Seed format #{data['format'].inspect} is not #{FORMAT}"
@@ -104,13 +124,14 @@ module Seeds
             moved_at = closed_at || created_at
             card.transitions.where(most_recent: true)
                 .update_all(created_at: moved_at, updated_at: moved_at)
+            card.update_columns(activity_at: moved_at)
           end
           next if outcome.nil?
 
           result = Card::Close.call(card:, actor: closer, outcome:)
           raise "Closing #{ticket['url']} failed: #{result.message}" if result.refused?
 
-          card.update_columns(closed_at:, updated_at: closed_at)
+          card.update_columns(closed_at:, updated_at: closed_at, activity_at: closed_at)
           card.events.update_all(created_at: closed_at)
           # rubocop:enable Rails/SkipsModelValidations
         end
@@ -180,10 +201,7 @@ module Seeds
         return @organisation if @organisation
 
         owner = person(@data.fetch('owner'))
-        @organisation = Organisation.where(codaset: false, personal: false)
-                                    .find_or_create_by!(name: @data.fetch('organisation')) do |org|
-          org.creator = owner
-        end
+        @organisation = organisation_for(owner)
         handles = [@data['owner'], *@data['members'],
                    *@data['tickets'].flat_map { it.values_at('author', 'assignee', 'closed_by') },
                    *@data['tickets'].flat_map { it.fetch('comments', []).pluck('author') }]
@@ -191,6 +209,11 @@ module Seeds
           OrganisationMembership.find_or_create_by!(user: person(handle), organisation:)
         end
         @organisation
+      end
+
+      def organisation_for(owner)
+        Organisation.where(codaset: false, personal: false)
+                    .find_or_create_by!(name: @data.fetch('organisation')) { it.creator = owner }
       end
 
       # Built from the definition rather than added to Workflow::Template::ALL, which would offer

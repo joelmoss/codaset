@@ -248,10 +248,7 @@ needed.times do
     description: rng.rand < 0.55 ? descriptions.sample(random: rng) : nil
   )
 
-  # Backdate so the "Created" column and newest-first ordering have a realistic spread. This skips
-  # validations/callbacks deliberately, and transition_to! never touches created_at.
   stamp = rng.rand(0..90).days.ago - rng.rand(0..86_399).seconds
-  card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
 
   workflow = card.workflow
   category = category_pool.sample(random: rng)
@@ -264,22 +261,25 @@ needed.times do
     card.transition_to!(working.id, metadata:) if status.waiting? && working
     card.transition_to!(status.id, metadata:)
   end
-
   # Closure is orthogonal to position, so a closed card keeps the status it had — and it closes
   # LAST, because `closed_card_cannot_move` refuses a move on an already-closed card. `closed_by`
   # is set explicitly, to a member, the way Card::Close sets it from its actor — and
-  # the show page renders "Closed as … by …" from it.
-  next if rng.rand >= 0.12
-  # A status that closes the cards arriving in it already closed this one, and recorded it.
-  next if card.closed?
+  # the show page renders "Closed as … by …" from it. A status that closes the cards arriving in
+  # it has already closed this one, and recorded it.
+  if rng.rand < 0.12 && !card.closed?
+    card.update!(closed_at: [stamp + rng.rand(1..14).days, Time.current].min,
+                 outcome: workflow.outcomes.active.to_a.sample(random: rng),
+                 closed_by: members.sample(random: rng))
+    # Its history says so too, as Card::Close's would. Stamped now, like the moves above it, so
+    # the timeline reads it after them.
+    card.events.create!(action: 'close', actor: card.closed_by,
+                        details: { outcome_id: card.outcome&.id, outcome_name: card.outcome&.name })
+  end
 
-  card.update!(closed_at: [stamp + rng.rand(1..14).days, Time.current].min,
-               outcome: workflow.outcomes.active.to_a.sample(random: rng),
-               closed_by: members.sample(random: rng))
-  # Its history says so too, as Card::Close's would. Stamped now, like the moves above it, so the
-  # timeline reads it after them.
-  card.events.create!(action: 'close', actor: card.closed_by,
-                      details: { outcome_id: card.outcome&.id, outcome_name: card.outcome&.name })
+  # Backdate last, so the "Created" column and the activity ordering have a realistic spread: the
+  # moves and the close above stamp the card now. This skips validations/callbacks deliberately.
+  touched = card.closed_at || stamp
+  card.update_columns(created_at: stamp, updated_at: touched, activity_at: touched) # rubocop:disable Rails/SkipsModelValidations
 end
 
 # --- One crowded column ---------------------------------------------------------------------------
@@ -309,7 +309,7 @@ crowded_scope   = Card.where(project_id: crowded_project.id, closed_at: nil)
     state: crowded_status.id
   )
   stamp = rng.rand(0..60).days.ago - rng.rand(0..86_399).seconds
-  card.update_columns(created_at: stamp, updated_at: stamp) # rubocop:disable Rails/SkipsModelValidations
+  card.update_columns(created_at: stamp, updated_at: stamp, activity_at: stamp) # rubocop:disable Rails/SkipsModelValidations
 end
 
 # --- Content that stresses the layout -------------------------------------------------------------

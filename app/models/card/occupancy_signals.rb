@@ -32,10 +32,6 @@ module Card::OccupancySignals
     # Prepended, so it runs before the transitions' `dependent: :destroy`: after that, the card's
     # status reads as its workflow's entry status rather than the one it was in.
     before_destroy(prepend: true) { note_positions(project_id, current_state) }
-
-    # Positions are per write. Entries already hold their streams by the time the transaction ends.
-    after_commit { @occupancy_positions = nil }
-    after_rollback { @occupancy_positions = nil }
   end
 
   def sync_streams(snapshot)
@@ -46,6 +42,10 @@ module Card::OccupancySignals
 
     # Records that this write changed the count of `project_id` in each of `status_ids`.
     def note_positions(project_id, *status_ids)
+      # A system transition may never save the card. Clear its positions with the transaction,
+      # once the buffered entry has captured the streams, rather than with the card's callbacks.
+      Card.current_transaction.after_commit { @occupancy_positions = nil }
+      Card.current_transaction.after_rollback { @occupancy_positions = nil }
       status_ids.compact.each { occupancy_positions << [project_id, it] }
     end
 

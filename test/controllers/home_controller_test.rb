@@ -83,15 +83,17 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_match project.name, response.body
   end
 
-  test 'lists only cards assigned to the current user, newest first' do
+  test 'lists only cards assigned to the current user, most recent activity first' do
     mine_old = Card.create!(title: 'Mine old', type: :feature, creator: users(:one),
                             organisation: acme, assignee: users(:one))
-    mine_old.update_columns(created_at: 2.minutes.ago, updated_at: 2.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
     mine_new = Card.create!(title: 'Mine new', type: :feature, creator: users(:one),
                             organisation: acme, assignee: users(:one))
     theirs   = Card.create!(title: 'Theirs', type: :feature, creator: users(:two),
                             organisation: acme, assignee: users(:two))
     unassigned = Card.create!(title: 'Unassigned', type: :feature, creator: users(:one))
+    travel 1.minute do
+      Card::AddComment.call(card: mine_old, actor: users(:two), body: 'A question')
+    end
 
     get root_path
 
@@ -100,8 +102,8 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_match mine_old.title, response.body
     assert_no_match(/#{Regexp.escape(theirs.title)}/, response.body)
     assert_no_match(/#{Regexp.escape(unassigned.title)}/, response.body)
-    assert_operator response.body.index(mine_new.title), :<,
-                    response.body.index(mine_old.title)
+    assert_operator response.body.index(mine_old.title), :<,
+                    response.body.index(mine_new.title)
   end
 
   private

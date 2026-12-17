@@ -4,5 +4,8 @@
 
 require_relative 'config/environment'
 
+# Apply the allowlist before serving requests, never during migrations or dataset replacement.
+PrivateAccess.current&.apply!
+
 run Rails.application
 Rails.application.load_server

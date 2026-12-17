@@ -24,7 +24,26 @@ class Card::CommentTest < ActiveSupport::TestCase
     assert_not_predicate result.value, :edited?
   end
 
-  test 'a comment writes nothing of the card, and signals its page but not the board' do
+  test 'discussion still counts as activity without changing Undo after the assignee leaves' do
+    @card.update!(assignee: users(:two))
+    organisation_memberships(:two_acme).destroy!
+    args = { card: @card, actor: users(:one) }
+    travel 1.minute
+    reply = add.value
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    Card::EditComment.call(**args, comment: reply, body: 'Revised')
+    edited = Time.current
+    assert_equal edited, @card.reload.activity_at
+    travel 1.minute
+    Card::EditComment.call(**args, comment: reply, body: 'Revised')
+    assert_equal edited, @card.reload.activity_at
+    Card::DeleteComment.call(**args, comment: reply)
+    assert_equal Time.current, @card.reload.activity_at
+    assert_equal 0, @card.history_seq
+  end
+
+  test 'a comment signals its page and collections ordered by activity' do
     Sync::Buffer.discard!
     Sync::Store.current.clear!
     streams = [Sync::Streams.for_record(@card.id),
@@ -36,7 +55,7 @@ class Card::CommentTest < ActiveSupport::TestCase
     assert_equal seq, @card.reload.history_seq
     card_head, board_head = Sync::Stream.head(streams).values_at(*streams)
     assert_not_nil card_head, "the card's page never heard"
-    assert_nil board_head, 'a board shows no comments, so it has nothing to refetch'
+    assert_not_nil board_head, 'the collection order may have changed'
   end
 
   test 'a blank comment is refused' do

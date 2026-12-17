@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_221223) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -35,6 +35,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
     t.index ["card_id"], name: "index_card_events_on_card_id"
   end
 
+  create_table "card_sources", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "dataset_id", null: false
+    t.uuid "card_id", null: false
+    t.string "provider", null: false
+    t.string "scope", null: false
+    t.string "external_id", null: false
+    t.text "url", null: false
+    t.datetime "source_created_at"
+    t.datetime "source_updated_at"
+    t.datetime "source_closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "initial_status"
+    t.uuid "source_closed_by_id"
+    t.index ["card_id"], name: "index_card_sources_on_card_id", unique: true
+    t.index ["dataset_id"], name: "index_card_sources_on_dataset_id"
+    t.index ["provider", "scope", "external_id"], name: "index_card_sources_on_provider_and_scope_and_external_id", unique: true
+    t.index ["source_closed_by_id"], name: "index_card_sources_on_source_closed_by_id"
+  end
+
   create_table "cards", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "assignee_id"
     t.integer "board_position", default: 0, null: false
@@ -50,6 +70,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
     t.datetime "updated_at", null: false
     t.uuid "outcome_id"
     t.bigint "history_seq", default: 0, null: false
+    t.datetime "activity_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
+    t.boolean "closed_at_unknown", default: false, null: false
+    t.index ["activity_at", "id"], name: "index_cards_on_activity_at_and_id"
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["closed_by_id"], name: "index_cards_on_closed_by_id"
     t.index ["creator_id"], name: "index_cards_on_creator_id"
@@ -66,8 +89,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
     t.datetime "edited_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "source_id"
+    t.datetime "source_updated_at"
+    t.datetime "source_edited_at"
     t.index ["author_id"], name: "index_comments_on_author_id"
     t.index ["card_id", "created_at"], name: "index_comments_on_card_id_and_created_at"
+  end
+
+  create_table "datasets", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.datetime "imported_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "(true)", name: "one_current_dataset", unique: true
   end
 
   create_table "letter_thief_email_messages", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -293,6 +326,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_213305) do
   add_foreign_key "allowed_moves", "workflows"
   add_foreign_key "card_events", "cards", on_delete: :cascade
   add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "card_sources", "cards", on_delete: :cascade
+  add_foreign_key "card_sources", "datasets"
+  add_foreign_key "card_sources", "users", column: "source_closed_by_id"
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "outcomes"
   add_foreign_key "cards", "projects"

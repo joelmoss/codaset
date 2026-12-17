@@ -24,7 +24,7 @@ class Card::Reopen < Card::Command
 
     outcome_id = @card.outcome_id
     @card.record_event!('reopen', actor_id: @actor.id, **(@undo ? { undo: true } : {}))
-    @card.update!(closed_at: nil, outcome: nil, closed_by: nil)
+    @card.update!(closed_at: nil, closed_at_unknown: false, outcome: nil, closed_by: nil)
     undo_token('reopen', outcome_id:)
   end
 

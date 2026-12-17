@@ -101,11 +101,13 @@ module Seeds
                       end
           status = @state_names.fetch(story.fetch('workflow_state_id'))
           {
+            external_id: story.fetch('id'), updated_at: story['updated_at'],
+            source_closed_at: story['completed'] ? story['completed_at'] : nil,
             url: story.fetch('app_url'), title: story.fetch('name'), body: story['description'],
             type: story.fetch('story_type'), status:,
             outcome: closed_at && (story['completed'] ? done_outcome(status) : "Won't do"),
             author: person(story['requested_by_id']),
-            assignee: story.fetch('owner_ids', []).first&.then { person(it) },
+            **assignment(story),
             closed_by: nil,
             created_at: story.fetch('created_at'), closed_at:,
             comments: comments(story)
@@ -117,13 +119,33 @@ module Seeds
                .reject { it['deleted'] || it['text'].blank? }
                .sort_by { [it.fetch('created_at'), it.fetch('id')] }
                .map do |comment|
-                 author = @mention_names[comment['author_id']]
-                 { author: author ? handle(author) : UNKNOWN_AUTHOR, body: comment.fetch('text'),
+                 author = comment_author(comment['author_id'])
+                 { external_id: comment.fetch('id'), updated_at: comment['updated_at'],
+                   parent_id: comment['parent_id'], edited_at: comment['edited_at'],
+                   author:, body: comment.fetch('text'),
                    created_at: comment.fetch('created_at') }
                end
         end
 
-        def person(id) = id && handle(@mention_names.fetch(id))
+        def assignment(story)
+          return { owners: story.fetch('owner_ids').map { person(it) } } if @config['snapshot']
+
+          { assignee: person(story.fetch('owner_ids', []).first) }
+        end
+
+        def comment_author(id)
+          return person(id) if @config['snapshot']
+
+          @mention_names[id]&.then { handle(it) } || UNKNOWN_AUTHOR
+        end
+
+        def person(id)
+          return if id.blank?
+          return { id:, handle: @mention_names[id] } if @config['snapshot']
+
+          handle(@mention_names.fetch(id))
+        end
+
         def handle(name) = @config.fetch('people', {}).fetch(name, name)
 
         # The workflow's stories are read state by state, the archived ones and the rest separately,

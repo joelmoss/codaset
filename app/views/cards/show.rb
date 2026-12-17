@@ -129,13 +129,21 @@ module Views
         div(class: :@meta_card) do
           h2(class: :@section_title) { 'Details' }
           dl(class: :@meta_list) do
+            if (source = @card.source)
+              meta_item('Source') { a(href: source.url, rel: 'noreferrer') { source.reference } }
+            end
             meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
             meta_item('Created by', person_label(@card.creator))
             meta_item('Organisation', @card.organisation.name)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
-            meta_item('Created', timestamp(@card.created_at))
-            meta_item('Updated', timestamp(@card.updated_at))
-            meta_item('Moved here', time_in_state_label)
+            meta_item('Created') do
+              time(datetime: @card.created_at.iso8601) { @card.created_at.to_fs(:long) }
+            end
+            meta_item('Updated', timestamp(@card.activity_at))
+            if !(source && transitions_newest_first.one?)
+              meta_item('Moved here',
+                        time_in_state_label)
+            end
           end
         end
       end
@@ -152,6 +160,7 @@ module Views
 
               render_timeline_item(entry, previous)
             end
+            render_import(@card.source) if @card.source
           end
         end
       end
@@ -163,11 +172,29 @@ module Views
         moves = transitions_newest_first.each_with_index.map do |t, i|
           [t, transitions_newest_first[i + 1]]
         end
+        # A snapshot is placed directly in its starting status. Keep that placement as context
+        # for the first local move, but show the import instead of a fictional creation or move.
+        moves.pop if @card.source
         events = card_events.map { [it, nil] }
         (moves + events).sort_by do |entry, _|
           event = entry.is_a?(CardEvent)
           [entry.created_at, event ? 1 : 0, event ? 0 : entry.sort_key]
         end.reverse
+      end
+
+      def render_import(source)
+        imported = source.dataset.imported_at
+        li(class: :@timeline_item, data: { timeline_entry: 'import' }) do
+          div(class: :@timeline_state) do
+            span(class: :@timeline_verb) { "Imported from #{source.provider_label}" }
+            initial = transitions_newest_first.last
+            render_state_badge(initial.status&.colour,
+                               label: source.initial_status || timeline_label(initial))
+          end
+          div(class: :@timeline_meta) do
+            time(class: :@timeline_time, datetime: imported.iso8601) { imported.to_fs(:long) }
+          end
+        end
       end
 
       def render_timeline_item(transition, previous)
@@ -238,9 +265,11 @@ module Views
         p(class: :@closure_note) do
           plain "Closed as #{@card.outcome&.name || 'closed'}"
           plain " by #{person_label(@card.closed_by)}" if @card.closed_by
-          plain ', '
-          time(datetime: @card.closed_at.iso8601, title: @card.closed_at.to_fs(:long)) do
-            timestamp(@card.closed_at)
+          if (closed = @card.known_closed_at)
+            plain ', '
+            time(datetime: closed.iso8601, title: closed.to_fs(:long)) { timestamp(closed) }
+          else
+            plain '. Closure date unknown.'
           end
         end
       end
@@ -296,11 +325,11 @@ module Views
         actors_by_id[id]&.email_address || 'system'
       end
 
-      def meta_item(label, value, muted: false)
+      def meta_item(label, value = nil, muted: false)
         div(class: :@meta_item) do
           dt(class: :@meta_label) { label }
           dd(class: muted ? %i[@meta_value @meta_value_muted] : :@meta_value) do
-            value.presence || '—'
+            block_given? ? yield : (value.presence || '—')
           end
         end
       end
