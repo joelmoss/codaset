@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   scan_ruby:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
 
     steps:
@@ -35,7 +35,7 @@ jobs:
         run: bin/bundler-audit
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
@@ -64,7 +64,7 @@ jobs:
   # 92 tests that nothing was running. They go through Proscenium's own bundler plugin, which
   # needs bundler on PATH to locate the gem — hence Ruby here as well as bun.
   js_test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
 
     steps:
@@ -86,7 +86,7 @@ jobs:
         run: bun test
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
 
     services:
@@ -127,7 +127,7 @@ jobs:
         run: bin/rails db:test:prepare test
 
   system-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
 
     services:
@@ -202,7 +202,7 @@ jobs:
       github.ref == 'refs/heads/master' &&
       github.event_name == 'push'
     needs: [scan_ruby, lint, js_test, test, system-test]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
