@@ -312,6 +312,54 @@ func TestEmailKeyKeepsEarlierPendingWrite(t *testing.T) {
 	}
 }
 
+// A write in flight under the ID key holds its entry's lock. Moving the cache to the email key
+// must leave that entry, so the write retires its own journal when it succeeds and the next
+// identical command is a new request rather than a replay of the confirmed one.
+func TestEmailKeyLeavesAnInFlightJournal(t *testing.T) {
+	var withEmail atomic.Bool
+	var calls atomic.Int32
+	arrived := make(chan string, 2)
+	release := make(chan struct{})
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/context": func(w http.ResponseWriter, r *http.Request) {
+			body := identity
+			if withEmail.Load() {
+				body = strings.Replace(body, `"name":"Ada"`, `"name":"ada@example.test","email":"ada@example.test"`, 1)
+			}
+			fmt.Fprint(w, body)
+		},
+		"POST " + discussion: func(w http.ResponseWriter, r *http.Request) {
+			arrived <- r.Header.Get("Idempotency-Key")
+			if calls.Add(1) == 1 {
+				<-release
+			}
+			w.WriteHeader(201)
+			fmt.Fprint(w, added)
+		},
+	})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	s.run(0, "status")
+	args := []string{"card", "comment", card, "--body", "Use A4\n"}
+	slow, _, diag := s.start(nil, args...)
+	first := <-arrived
+	withEmail.Store(true)
+	s.run(0, "status") // Another process receives the email while the write is in flight.
+	once.Do(func() { close(release) })
+	if err := slow.Wait(); err != nil {
+		t.Fatal(err, diag)
+	}
+	if paths := s.journal(); len(paths) != 0 {
+		t.Fatalf("confirmed write left pending: %v", paths)
+	}
+	if got := s.run(0, args...); strings.Contains(got, "replayed") {
+		t.Fatal(got)
+	}
+	if again := <-arrived; again == first {
+		t.Fatalf("replayed the confirmed request %q", first)
+	}
+}
+
 // A process that read /context before the email arrived can recreate the ID-keyed cache after
 // another process moved it, and save its journal there. A later run must still replay it.
 func TestStrayJournalUnderTheIDKeyIsReplayed(t *testing.T) {
@@ -350,8 +398,9 @@ func TestStrayJournalUnderTheIDKeyIsReplayed(t *testing.T) {
 	s.run(0, "pending", "discard", first)
 	withEmail.Store(true)
 	s.run(0, "status") // Moves the ID-keyed observation and cache to the email key.
-	if _, err := os.Stat(filepath.Dir(paths[0])); !os.IsNotExist(err) {
-		t.Fatal("expected the ID-keyed cache to have moved")
+	legacy := strings.TrimSuffix(filepath.Dir(filepath.Dir(filepath.Dir(paths[0]))), ".cache")
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) || len(s.journal()) != 0 {
+		t.Fatal("expected the ID-keyed observation to have moved")
 	}
 	// The racing process recreates the old directory and saves its journal there.
 	if os.MkdirAll(filepath.Dir(paths[0]), 0o700) != nil || os.WriteFile(paths[0], stray, 0o600) != nil {
