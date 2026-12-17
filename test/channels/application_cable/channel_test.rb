@@ -58,4 +58,26 @@ class ApplicationCable::ChannelTest < ActionCable::Channel::TestCase
 
     assert_nil Current.session, 'Current.set must unwind after the callback'
   end
+
+  test 'a client that missed its disconnect cannot act on the replacement' do
+    subscribe
+    @session.delete
+    perform :poke
+    assert_nil ProbeChannel.on_action
+  end
+
+  # A reset that is cancelled or fails leaves this subscription open. An action refused during
+  # its drain must not reject the subscription, which would drop every later action silently.
+  test 'an action refused during replacement leaves later actions working' do
+    subscribe
+    operator = ApplicationRecord.connection_db_config.new_connection
+    Dogfood::Maintenance.replace(operator) { perform :poke }
+    assert_nil ProbeChannel.on_action
+    assert_not subscription.rejected?
+
+    perform :poke
+    assert_equal @user.id, ProbeChannel.on_action
+  ensure
+    operator&.disconnect!
+  end
 end

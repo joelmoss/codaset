@@ -59,10 +59,13 @@ module Seeds
       Dataset.transaction(requires_new: true) do
         dataset = Dataset.create!(imported_at: Time.current)
         # Create shared projects with their default workflow before attaching the others.
-        defaults, others = exports.values.partition do |data|
+        defaults, others = exports.partition do |_, data|
           !data.key?('default_workflow') || data['default_workflow'] == data.dig('workflow', 'name')
         end
-        (defaults + others).each { Snapshot.new(it, operator:, people:).load!(dataset) }
+        (defaults + others).each do |key, data|
+          yield key if block_given?
+          Snapshot.new(data, operator:, people:).load!(dataset)
+        end
         dataset
       end
     end

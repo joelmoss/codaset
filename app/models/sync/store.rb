@@ -27,7 +27,8 @@ module Sync
   # They are opaque to callers: compare them for equality, never with String#<=>,
   # which orders "…-10" before "…-2".
   #
-  # **Every method degrades rather than raises.** A store that is down costs live updates and
+  # **Every method degrades rather than raises**, except `clear!` (=> nil), which only an operator
+  # calls and which raises when the store is down. A store that is down costs live updates and
   # nothing else: writes still commit, pages still render. See Sync::Store::Redis for why.
   module Store
     class << self

@@ -86,6 +86,7 @@ module Sync
           @sets.clear
           @set_expiry.clear
         end
+        nil
       end
 
       private

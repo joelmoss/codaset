@@ -16,6 +16,14 @@ class HomeController < ApplicationController
 
   private
 
+    def with_dataset_access(&)
+      if !PrivateAccess.current.enabled? || cookies.signed[:session_id].blank?
+        return request_authentication
+      end
+
+      super
+    end
+
     def sync_stream_names = Sync::Streams.for_user(Current.user)
 
     def request_authentication

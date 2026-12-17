@@ -126,6 +126,23 @@ class Sync::LockChannelTest < ActionCable::Channel::TestCase
     end
   end
 
+  # Holder broadcasts arrive from other tabs' `unsubscribed` while a reset holds TRUNCATE's
+  # locks. Checking visibility then would block a cable worker and a pool connection until commit.
+  test 'a signal arriving during replacement is skipped without reading the database' do
+    subscribe(card_id: @card.id)
+    signal = { 'type' => 'locks', 'fields' => { 'title' => users(:two).id } }
+    operator = ApplicationRecord.connection_db_config.new_connection
+    Dogfood::Maintenance.replace(operator) do
+      assert_no_queries_match(/cards/) { subscription.send(:relay, signal) }
+    end
+    assert_empty transmissions
+
+    subscription.send(:relay, signal)
+    assert_equal [signal], transmissions
+  ensure
+    operator&.disconnect!
+  end
+
   test 'a claim broadcasts the new holder map to everyone on the card' do
     subscribe(card_id: @card.id)
 

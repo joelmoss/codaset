@@ -4,6 +4,7 @@ class Api::V1::BaseController < ActionController::API
   # Placeholder domains Seeds::Source::People gives imported contributors.
   IMPORTED = { 'github.invalid' => 'GitHub', 'shortcut.invalid' => 'Shortcut' }.freeze
 
+  around_action :with_dataset_access
   before_action :authenticate
   before_action { require_scope('read') }
   before_action :refuse_nul_query
@@ -61,6 +62,18 @@ class Api::V1::BaseController < ActionController::API
       render_error(:unprocessable_content, 'invalid_request', 'Send a valid UTF-8 JSON body.')
     rescue ActionController::BadRequest
       render_error(:unprocessable_content, 'invalid_request', 'Send a valid UTF-8 query string.')
+    end
+
+    def with_dataset_access
+      response.headers['Cache-Control'] = 'no-store'
+      Dogfood::Maintenance.with_access do |admitted|
+        if admitted
+          yield
+        else
+          render_error(:service_unavailable, 'unavailable', 'Maintenance in progress.',
+                       retryable: true)
+        end
+      end
     end
 
     def render_page(records, **, &)
@@ -123,7 +136,6 @@ class Api::V1::BaseController < ActionController::API
     end
 
     def authenticate
-      response.headers['Cache-Control'] = 'no-store'
       Current.api_user = PrivateAccess.current&.authenticate(request.headers['Authorization'])
       if Current.api_user
         Current.api_client = request.headers['X-Codaset-Client'].presence_in(%w[cli mcp])

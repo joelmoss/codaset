@@ -15,6 +15,11 @@ module Workflows
   class SyncTemplate < Command
     prop :template, ::Workflow::Template
 
+    # A deploy can overlap a dataset reset. This locks the workflow row and then reads its
+    # statuses, while TRUNCATE locks statuses before workflows: wait out the replacement before
+    # taking any lock, and hold the replacement's drain off until this commits.
+    def call = Dogfood::Maintenance.with_access(wait: true) { super }
+
     def perform
       definition = @template.definition
       # Compared under the workflow's lock, which Workflows::Command#run takes (and reloads) before

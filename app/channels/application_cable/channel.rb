@@ -31,12 +31,30 @@ module ApplicationCable
   # it. `perform_action` is different: its executor wrap comes from the server Worker's `:work`
   # callback, which sits *outside* the method, so overriding it directly is already inside.
   class Channel < ActionCable::Channel::Base
-    set_callback :subscribe, :around, :with_current_session
+    set_callback :subscribe, :around, :subscribe_live
     set_callback :unsubscribe, :around, :with_current_session
 
-    def perform_action(data) = with_current_session { super }
+    # Skip a refused action without calling `reject`: a rejected subscription drops every later
+    # action silently, and a reset that rolls back leaves this subscription open.
+    def perform_action(data) = with_live_session { super }
 
     private
+
+      def subscribe_live(&)
+        reject if !with_live_session(&)
+      end
+
+      # Disconnect delivery is asynchronous. A socket can even finish opening after the
+      # broadcast. Always allow unsubscribe cleanup, but refuse stale subscriptions and actions.
+      # Answers whether the block ran.
+      def with_live_session(&)
+        Dogfood::Maintenance.with_access do |admitted|
+          next false if !admitted || !Session.exists?(connection.current_session.id)
+
+          with_current_session(&)
+          true
+        end
+      end
 
       def with_current_session(&)
         Current.set(session: connection.current_session, &)
