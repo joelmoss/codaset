@@ -17,13 +17,10 @@ module Sync
   # listening to only one would see silence from the other, and silence is indistinguishable from
   # "nothing happened".
   class BoardChannel < ApplicationCable::Channel
-    def subscribed
-      names = Streams.for_user(current_user)
-      names.each { |name| stream_from name }
+    include Invalidations
 
-      # The heads as of subscribe time, so a client that missed a signal while disconnected can
-      # tell immediately rather than waiting for the next write to reveal it.
-      transmit({ type: 'heads', heads: Stream.head(names) })
+    def subscribed
+      stream_invalidations(Streams.for_user(current_user))
     end
   end
 end

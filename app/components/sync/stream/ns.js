@@ -39,6 +39,9 @@ const FRAGMENT_GRACE_MS = 150
 // neither of which this can collide with.
 const FRAGMENT = 'sync-fragment'
 
+// The streams Sync::BoardChannel derives from the viewer's memberships (Sync::Streams.for_user).
+const BOARD_PREFIX = 'cards:org:'
+
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'sync-stream'
@@ -83,6 +86,13 @@ WebComponent.register(
         },
         onStatus: (status) => {
           this.dataset.syncStatus = status
+          if (status === 'gone') {
+            // Other pages may still use this channel. Release the lock as well as
+            // the subscription, or withdraw from the queue if this tab is following.
+            this.leader?.stop()
+            const notice = this.querySelector('#sync-status-gone')
+            if (notice) this.replaceChildren(notice)
+          }
           this.dispatch(':status', { detail: { status } })
         },
         onError: (error) => console.warn('[sync-stream]', error)
@@ -190,8 +200,12 @@ WebComponent.register(
 
       this.subscription?.unsubscribe()
       this.subscription = subscribe(params, {
+        rejected: () => {
+          this.sequencer.resync()
+          this.leader.publish({ type: 'rejected' })
+        },
         received: (data) => {
-          this.sequencer.observe(headsIn(data))
+          this.observeSignal(data)
           // Raw, not normalised. `headsIn` runs at both ends so there is one wire shape rather
           // than two, and a follower cannot be handed something the channel never sent.
           this.leader.publish(data)
@@ -215,7 +229,21 @@ WebComponent.register(
         return
       }
 
-      this.sequencer?.observe(headsIn(data))
+      this.observeSignal(data)
+    }
+
+    observeSignal(data) {
+      // A revoked membership can disappear from the reconnect heads entirely. Only organisation
+      // board heads can tell: the board channel streams nothing else, so a page's `project:` head
+      // is never in the transmit, and its absence says nothing about access.
+      const heads = headsIn(data)
+      if (data?.type === 'rejected' || (data?.type === 'heads' &&
+          Object.keys(this.json('heads')).some((name) => name.startsWith(BOARD_PREFIX) &&
+            !(name in heads)))) {
+        this.sequencer?.resync()
+        return
+      }
+      this.sequencer?.observe(heads)
     }
 
     // **Why accepting another tab's HTML does not break the ordering rule.**

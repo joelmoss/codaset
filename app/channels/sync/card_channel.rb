@@ -7,6 +7,8 @@ module Sync
   # it is checked against Card.visible_to before anything is streamed. A client cannot name a
   # stream, only a card it must already be allowed to open.
   class CardChannel < ApplicationCable::Channel
+    include Invalidations
+
     def subscribed
       card = ::Card.visible_to(current_user).find_by(id: params[:card_id])
       return reject if card.nil?
@@ -15,9 +17,7 @@ module Sync
       # status its panel may refuse for being full. Derived from the card rather than taken from
       # the client, so the same "you can only reach what you may already open" property holds for
       # all of them.
-      names = Streams.for_card_page(card)
-      names.each { |name| stream_from name }
-      transmit({ type: 'heads', heads: Stream.head(names) })
+      stream_invalidations(Streams.for_card_page(card))
     end
   end
 end

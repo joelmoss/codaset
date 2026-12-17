@@ -107,7 +107,11 @@ module Sync
       # What a board subscribes to. The dual of collection_for: one stream per organisation the
       # user belongs to, their personal one included — it is an organisation like any other.
       def for_user(user)
-        user.organisation_ids.map { |id| for_organisation_board(id) }
+        # A cable connection can subscribe again after a membership change with the same User
+        # instance. Read through the relation rather than its cached association ids.
+        OrganisationMembership.where(user_id: user.id).pluck(:organisation_id).map do |id|
+          for_organisation_board(id)
+        end
       end
     end
 

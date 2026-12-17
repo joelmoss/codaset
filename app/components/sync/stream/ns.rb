@@ -8,8 +8,6 @@ module Components
   #     …normal server-rendered markup…
   #   </sync-stream>
   #
-  # Two attributes, both JSON, both plural.
-  #
   # `subscription` is the Action Cable params hash, passed through verbatim. The channel decides
   # what the client may listen to — `Sync::BoardChannel` takes no stream names at all and derives
   # them from the session — so nothing here is a capability and nothing needs signing.
@@ -19,9 +17,8 @@ module Components
   # personal one — and a
   # single-head element would leave them watching one and silently blind to the others.
   #
-  # The refetch URL is not an attribute. The client derives it from `location` plus
-  # `sync_fragment=1`, so the same action, with the same query string, re-renders exactly what is
-  # on screen. See ControllerConcerns::SyncFragment#sync_fragment?.
+  # The client adds `sync_fragment=1` to the current URL by default. Supply `url` when a GET
+  # at that location would render a different page, as after an unsuccessful form submission.
   #
   # A morph replaces this element's *children*, never the element, so the socket and sequencer
   # driving the morph survive it — enforced structurally by `morphStyle: 'innerHTML'` in
@@ -31,9 +28,10 @@ module Components
 
     prop :subscription, Hash
     prop :heads, Hash, default: -> { {} }
+    prop :url, _Nilable(String), default: nil
 
     def view_template(&)
-      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json) do
+      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json, url: @url) do
         render_status
         yield
       end
@@ -72,9 +70,9 @@ module Components
           plain '.'
         end
 
-        p(id: 'sync-status-gone', class: %i[@status @gone]) do
+        p(id: 'sync-status-gone', class: %i[@status @gone], role: 'alert') do
           span(class: :@dot)
-          plain 'This has been deleted. What you see below is no longer live.'
+          plain 'This page was deleted or you no longer have access.'
         end
       end
   end

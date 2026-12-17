@@ -27,7 +27,18 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
 
     sign_in_as(users(:one))
     get root_path
-    assert_select 'a[role=tab]', text: /Assigned to me/
+    assert_select 'nav[data-card-views] a', text: /Assigned to me/
+  end
+
+  test 'an expired dashboard fragment asks the sync client to sign out' do
+    sign_in_as(users(:one))
+    get root_path(sync_fragment: 1)
+    assert_select 'sync-stream'
+    users(:one).sessions.destroy_all
+    get root_path(sync_fragment: 1)
+    assert_response :unauthorized
+    get root_path
+    assert_select 'h1', 'Codaset'
   end
 
   test 'missing or disabled access and empty allowlists fail closed even with a session' do
@@ -179,7 +190,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     post session_path, params: { code: }
     assert_redirected_to root_path
     follow_redirect!
-    assert_select 'a[role=tab]', text: /Assigned to me/
+    assert_select 'nav[data-card-views] a', text: /Assigned to me/
     delete session_path
 
     _, link = request_credentials(@email)
@@ -187,7 +198,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     assert_includes request.filtered_path, 'token=[FILTERED]'
     assert_redirected_to root_path
     follow_redirect!
-    assert_select 'a[role=tab]', text: /Assigned to me/
+    assert_select 'nav[data-card-views] a', text: /Assigned to me/
   end
 
   private

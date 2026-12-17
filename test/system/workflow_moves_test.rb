@@ -132,12 +132,18 @@ class WorkflowMovesTest < ApplicationSystemTestCase
     reviewed = story('Late change', 'Legal review')
     open_board(page, ada)
 
-    # Sever the socket, so the page keeps the moves it rendered while Ada loses the role — through a
-    # bare DELETE, which signals nothing, so the page cannot learn of it even if it reconnects.
-    page.execute_script(<<~JS)
-      globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket.close()
-    JS
-    RoleHolder.where(id: @ada_legal.id).delete_all
+    # A board refresh can still be in flight even after closing its socket. Revoke the role
+    # after the browser accepts the drop but before Rails receives the real move request.
+    revoke = lambda do |route, _request|
+      RoleHolder.connection_pool.with_connection { RoleHolder.where(id: @ada_legal.id).delete_all }
+    ensure
+      route.continue
+    end
+    page.driver.with_playwright_page do |browser|
+      browser.route("**/cards/#{reviewed.id}/move", revoke, times: 1)
+    end
+    assert_not_includes JSON.parse(find("#card-#{reviewed.id}")['data-refused']).keys,
+                        status('Scheduled').id
 
     drag(page, reviewed, to: 'Scheduled')
 

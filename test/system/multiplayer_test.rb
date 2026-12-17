@@ -26,10 +26,29 @@ class MultiplayerTest < ApplicationSystemTestCase
 
   def status(name) = @project.default_workflow.statuses.find_by!(name:)
 
+  test 'membership changes refresh workflow permissions and revoke open detail pages' do
+    card = create_card('Private discussion', 'Backlog')
+    membership = @organisation.organisation_memberships.find_by!(user: bob)
+    sign_in(page, bob)
+    visit workflow_path(card.workflow)
+    assert_selector '[data-read-only]'
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    sign_in(second_session, bob)
+    second_session.visit card_path(card)
+    second_session.assert_selector 'sync-stream[data-sync-status="live"]'
+
+    membership.update!(admin: true)
+    assert_selector 'fieldset[data-editable]:not([disabled])'
+    membership.destroy!
+    assert_selector 'sync-stream[data-sync-status="gone"]'
+    second_session.assert_selector 'sync-stream[data-sync-status="gone"]'
+    second_session.assert_no_text card.title
+  end
+
   # The dropzone of a status's column, which is keyed on the status id.
   def column(name) = "#dropzone-#{status(name).id} [data-card-id]"
 
-  def card(title, status_name)
+  def create_card(title, status_name)
     Card.create!(title:, type: :feature, creator: alice, organisation: @organisation,
                  project: @project, state: status(status_name).id)
   end
@@ -40,8 +59,104 @@ class MultiplayerTest < ApplicationSystemTestCase
     Current.set(session:, &)
   end
 
+  test 'organisation and project tabs follow activity order and assignment counts' do
+    card = create_card('First draft', 'Backlog')
+    create_card('Review', 'Backlog')
+    sign_in(page, alice)
+    visit organisation_path(@organisation, tab: 'created')
+    sign_in(second_session, alice)
+    second_session.visit organisation_project_path(@organisation, @project, tab: 'created')
+    viewers = [page, second_session]
+    viewers.each { it.assert_selector 'tbody tr:first-child a', text: 'Review' }
+
+    assert_predicate Card::AddComment.call(card:, actor: bob, body: 'Update'), :ok?
+    viewers.each { it.assert_selector 'tbody tr:first-child a', text: card.title }
+    assert_predicate Card::Assign.call(card:, actor: bob, assignee: alice), :ok?
+    viewers.each { it.assert_selector 'nav[data-card-views] a', text: /Assigned to me\s*1/ }
+  end
+
+  test 'the grouped list follows assignments, comments, organisation names and closure' do
+    card = create_card('First draft', 'Backlog')
+    other = create_card('Review', 'Backlog')
+    other.update!(assignee: alice)
+    sign_in(page, alice)
+    visit root_path(group: 'project', organisation_id: @organisation.id, project_id: @project.id)
+    assert_selector 'summary', text: 'Board · Acme (1)'
+    assert_no_link card.title
+    assert_selector 'sync-stream[data-sync-status="live"]'
+
+    sign_in(second_session, bob)
+    second_session.visit card_path(other)
+    assert_predicate Card::Assign.call(card:, actor: bob, assignee: alice), :ok?
+    assert_selector 'details li:first-child a', text: card.title
+    assert_selector 'summary', text: 'Board · Acme (2)'
+    find_field('Search all cards').send_keys('draft')
+
+    page.execute_script(<<~JS)
+      const consumer = globalThis[Symbol.for('codaset.sync.consumer')]
+      consumer.connection.webSocket.addEventListener('message', ({ data }) => {
+        const { message } = JSON.parse(data)
+        if (message?.stream) window.signalKeys = Object.keys(message).sort()
+      })
+    JS
+    second_session.fill_in 'Add a comment', with: 'Please take another look'
+    second_session.click_button 'Comment'
+    assert_selector 'details li:first-child a', text: other.title
+    assert_equal %w[head stream], page.evaluate_script('window.signalKeys')
+    assert_field 'Search all cards', with: 'draft'
+
+    @organisation.update!(name: 'Studio')
+    assert_selector 'summary', text: 'Board · Studio (2)'
+    outcome = card.workflow.outcomes.first
+    assert_predicate Card::Close.call(card:, actor: bob, outcome:), :ok?
+    assert_no_link card.title
+    assert_selector 'summary', text: 'Board · Studio (1)'
+    assert_selector 'nav[data-card-views] a', text: /Closed\s*1/
+  end
+
+  test 'a relocation leaves one search and enters another until the viewer loses access' do
+    card = create_card('Print proofs', 'Backlog')
+    create_card('Other work', 'Backlog')
+    Card.create!(title: 'Print personal', type: :feature, creator: bob)
+    filters = { layout: 'board', tab: 'closed', q: 'Print', organisation_id: @organisation.id }
+    sign_in(page, alice)
+    visit root_path(**filters, project_id: @project.id)
+    sign_in(second_session, bob)
+    second_session.visit root_path(**filters, project_id: 'none')
+    assert_link card.title
+    second_session.assert_text 'No matching cards'
+
+    assert_predicate Card::Relocate.call(card:, actor: alice, project: nil), :ok?
+    assert_text 'No matching cards'
+    second_session.assert_selector 'section li', text: 'Print proofs'
+    second_session.assert_no_selector :link, 'Print personal'
+    second_session.assert_selector :select, 'View when search is empty', selected: 'Closed (0)',
+                                                                         visible: :all
+    second_session.assert_selector :field, 'Search all cards', with: 'Print'
+
+    @organisation.organisation_memberships.find_by!(user: bob).destroy!
+    second_session.assert_text 'No matching cards'
+    second_session.assert_no_selector :link, card.title
+    second_session.assert_no_selector "option[value='#{@organisation.id}']", visible: :all
+  end
+
+  test 'a collapsed project stays collapsed when activity moves it to the top' do
+    card = create_card('Quiet work', 'Backlog')
+    Card.create!(title: 'Newest', type: :feature, creator: alice)
+    sign_in(page, alice)
+    visit root_path(group: 'project', tab: 'open')
+    find('summary', text: 'Board · Acme').send_keys(:enter)
+    assert_no_link card.title
+
+    assert_predicate Card::AddComment.call(card:, actor: bob, body: 'News'), :ok?
+    assert_selector 'details:first-of-type summary', text: 'Board · Acme'
+    assert_selector 'summary:focus', text: 'Board · Acme'
+    assert_no_link card.title
+    assert_link 'Newest'
+  end
+
   test "a card moved in one browser appears in the other's, with no reload" do
-    card('Shared work', 'Backlog')
+    create_card('Shared work', 'Backlog')
 
     sign_in(page, alice)
     visit board_path
@@ -63,7 +178,7 @@ class MultiplayerTest < ApplicationSystemTestCase
   end
 
   test 'a second tab in the same browser follows the first instead of subscribing itself' do
-    card('Shared work', 'Backlog')
+    create_card('Shared work', 'Backlog')
 
     sign_in(page, alice)
     visit board_path
@@ -98,7 +213,7 @@ class MultiplayerTest < ApplicationSystemTestCase
   end
 
   test 'a card page follows its own card, and says so when it is deleted' do
-    subject = card('Watch me', 'Backlog')
+    subject = create_card('Watch me', 'Backlog')
 
     sign_in(page, alice)
     visit card_path(subject)
@@ -121,8 +236,8 @@ class MultiplayerTest < ApplicationSystemTestCase
   # did not change, and not the board stream, which a card page does not listen to.
   test 'a card page offers a move into a full column once another card leaves it' do
     status('In progress').update!(card_limit: 1, card_limit_blocks: true)
-    watched = card('Waiting its turn', 'Backlog')
-    occupant = card('In the way', 'In progress')
+    watched = create_card('Waiting its turn', 'Backlog')
+    occupant = create_card('In the way', 'In progress')
     full = "button[name='status_id'][value='#{status('In progress').id}']"
 
     sign_in(page, alice)
@@ -141,7 +256,7 @@ class MultiplayerTest < ApplicationSystemTestCase
   end
 
   test 'a tab that missed everything catches up on reconnect' do
-    card('Before the drop', 'Backlog')
+    create_card('Before the drop', 'Backlog')
 
     sign_in(page, alice)
     visit board_path

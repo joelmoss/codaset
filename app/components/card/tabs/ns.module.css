@@ -1,11 +1,13 @@
 .base {
   display: flex;
+  flex-wrap: wrap;
   gap: calc(var(--space) / 4);
   margin-bottom: var(--space);
 }
 
 .tab {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   padding: calc(var(--space) / 3) calc(var(--space) * 0.75);
   font-size: 0.9rem;

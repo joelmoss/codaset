@@ -213,6 +213,7 @@ en:
   commands:
     removed_status: "a removed status"
     refused:
+      conflict: "That field has changed. Read the card again before retrying."
       not_visible: "That card isn't one you can see."
       not_comment_author: "Only the person who wrote a comment can change it."
       comment_gone: "That comment has been deleted."

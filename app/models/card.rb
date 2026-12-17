@@ -115,7 +115,10 @@ class Card < ApplicationRecord
   # Cards the given user may read and write: anything in an organisation they belong to. That is
   # the whole rule, because every card has an organisation — a card nobody filed anywhere belongs
   # to its creator's personal one, which they are the only member of. See Organisation.
-  scope :visible_to, ->(user) { where(organisation_id: user.organisation_ids) }
+  # A cable connection may retain its User across membership changes. Query current access.
+  scope :visible_to, lambda { |user|
+    where(organisation_id: OrganisationMembership.where(user_id: user.id).select(:organisation_id))
+  }
 
   # Cards whose current status is this one. Every card records a transition when it is created, so
   # this is an ordinary inner join. Returns a relation that stays countable: the board reads a
@@ -141,8 +144,8 @@ class Card < ApplicationRecord
   # Cards whose current status is in this category, whatever workflow they are on — the Triage tab.
   # A subquery rather than a join, so a list can still add `with_current_status`, which joins the
   # same two tables for its own reasons.
-  scope :in_category, lambda { |category|
-    status_ids = Status.where(category:).select(Arel.sql('statuses.id::text'))
+  scope :in_category, lambda { |category, statuses: Status.all|
+    status_ids = statuses.where(category:).select(Arel.sql('statuses.id::text'))
     where(id: Transition.most_recent.where(stateable_type: 'Card', to_state: status_ids)
                         .select(:stateable_id))
   }

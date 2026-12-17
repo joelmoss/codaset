@@ -37,25 +37,25 @@ class CardPanelTest < ApplicationSystemTestCase
   def status_badge = find('header [data-colour]')
 
   test 'details link to the original issue separately from the editable description' do
-    ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
+    card = card_on(project_on(:support), 'Printer on fire', 'Open')
     url = 'https://github.com/example/printing/issues/42'
     dataset = Dataset.create!(imported_at: Time.current)
-    ticket.create_source!(dataset:, provider: 'github', scope: 'example/printing',
-                          external_id: '42', url:)
-    open_card(ticket)
+    card.create_source!(dataset:, provider: 'github', scope: 'example/printing',
+                        external_id: '42', url:)
+    open_card(card)
     within('aside') { assert_link 'example/printing#42', href: url }
   end
 
   test 'an imported closure has one starting point followed by local activity' do
-    ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
+    card = card_on(project_on(:support), 'Printer on fire', 'Open')
     dataset = Dataset.create!(imported_at: 2.days.ago)
-    ticket.update!(closed_at: dataset.imported_at, closed_at_unknown: true,
-                   outcome: ticket.workflow.outcomes.first, created_at: 1.year.ago)
-    ticket.create_source!(dataset:, provider: 'shortcut', scope: 'example', external_id: '42',
-                          initial_status: 'Open', url: 'https://app.shortcut.com/example/story/42')
-    open_card(ticket)
+    card.update!(closed_at: dataset.imported_at, closed_at_unknown: true,
+                 outcome: card.workflow.outcomes.first, created_at: 1.year.ago)
+    card.create_source!(dataset:, provider: 'shortcut', scope: 'example', external_id: '42',
+                        initial_status: 'Open', url: 'https://app.shortcut.com/example/story/42')
+    open_card(card)
 
-    assert_selector "aside time[datetime='#{ticket.created_at.iso8601}']"
+    assert_selector "aside time[datetime='#{card.created_at.iso8601}']"
     assert_text 'Closure date unknown'
     assert_no_text 'Moved here'
     assert_selector '[data-timeline-entry]', count: 1
@@ -72,8 +72,8 @@ class CardPanelTest < ApplicationSystemTestCase
   end
 
   test 'support desk: pause on the customer, resume to Open, advance past Waiting to Resolved' do
-    ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
-    open_card(ticket)
+    card = card_on(project_on(:support), 'Printer on fire', 'Open')
+    open_card(card)
 
     panel.click_on 'Pause in Waiting on customer'
     assert_selector 'header', text: 'waiting on customer'
@@ -86,7 +86,7 @@ class CardPanelTest < ApplicationSystemTestCase
     panel.click_on 'Advance to Resolved'
     assert_selector 'header', text: 'resolved'
     assert_text I18n.t('cards.panel.finished')
-    assert_equal 'Resolved', ticket.reload.status.name
+    assert_equal 'Resolved', card.reload.status.name
   end
 
   test 'staged delivery: advance across a stage; a Done mid-stage is not the end' do
@@ -103,27 +103,27 @@ class CardPanelTest < ApplicationSystemTestCase
   end
 
   test 'undo moves the card back, and history keeps both moves' do
-    ticket = card_on(project_on(:support), 'Refund', 'Open')
-    open_card(ticket)
+    card = card_on(project_on(:support), 'Refund', 'Open')
+    open_card(card)
 
     panel.click_on 'Advance to Resolved'
     within('card-undo') { click_on 'Undo' }
 
     assert_selector 'header', text: 'open'
     assert_text 'Undone, back to'
-    assert_equal(%w[Open Resolved Open], ticket.reload.transitions.map { it.status.name })
+    assert_equal(%w[Open Resolved Open], card.reload.transitions.map { it.status.name })
   end
 
   test 'an undo the rules refuse says why, and moves nothing' do
-    ticket = card_on(project_on(:support), 'Refund', 'Open', assignee: nil)
-    open_card(ticket)
+    card = card_on(project_on(:support), 'Refund', 'Open', assignee: nil)
+    open_card(card)
 
     panel.click_on 'Advance to Resolved'
     assert_selector 'card-undo'
     within('card-undo') { click_on 'Undo' }
 
     assert_text I18n.t('commands.refused.assignee_required', status: 'Open')
-    assert_equal 'Resolved', ticket.reload.status.name
+    assert_equal 'Resolved', card.reload.status.name
   end
 
   test 'a refused move is disabled in the panel with its reason' do

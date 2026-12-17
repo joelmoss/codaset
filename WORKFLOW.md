@@ -1,8 +1,10 @@
 # How a card moves
 
-The [vocabulary](GLOSSARY.md) distinguishes position, ordering and closure. A board shows one
-workflow in the team's chosen status order. Overview combines workflows by category. Neither
-category order nor status names tell you which step comes next.
+The [vocabulary](GLOSSARY.md) distinguishes position, ordering and closure. A workflow board
+shows one workflow in the team's chosen status order. A project's Overview combines its workflows
+by category. On the personal dashboard, Board groups the current results by category across
+projects and workflows, including cards without a project. Neither category order nor status
+names tell you which step comes next.
 
 ## What to offer
 
