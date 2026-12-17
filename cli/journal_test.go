@@ -360,6 +360,50 @@ func TestEmailKeyLeavesAnInFlightJournal(t *testing.T) {
 	}
 }
 
+// An identical write started under the email key while one is in flight under the ID key must
+// wait for it, not send a second request with a new key.
+func TestEmailKeyRefusesAnIdenticalWriteInFlightUnderTheIDKey(t *testing.T) {
+	var withEmail atomic.Bool
+	var calls atomic.Int32
+	release := make(chan struct{})
+	arrived := make(chan struct{}, 2)
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/context": func(w http.ResponseWriter, r *http.Request) {
+			body := identity
+			if withEmail.Load() {
+				body = strings.Replace(body, `"name":"Ada"`, `"name":"ada@example.test","email":"ada@example.test"`, 1)
+			}
+			fmt.Fprint(w, body)
+		},
+		"POST " + discussion: func(w http.ResponseWriter, r *http.Request) {
+			arrived <- struct{}{}
+			if calls.Add(1) == 1 {
+				<-release
+			}
+			w.WriteHeader(201)
+			fmt.Fprint(w, added)
+		},
+	})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	s.run(0, "status")
+	args := []string{"card", "comment", card, "--body", "Use A4\n"}
+	slow, _, diag := s.start(nil, args...)
+	<-arrived
+	withEmail.Store(true)
+	got := s.run(7, append(args, "--json")...)
+	once.Do(func() { close(release) })
+	if err := slow.Wait(); err != nil {
+		t.Fatal(err, diag)
+	}
+	if !strings.Contains(got, "write_in_progress") || calls.Load() != 1 {
+		t.Fatalf("%d requests: %s", calls.Load(), got)
+	}
+	if paths := s.journal(); len(paths) != 0 {
+		t.Fatalf("confirmed write left pending: %v", paths)
+	}
+}
+
 // A process that read /context before the email arrived can recreate the ID-keyed cache after
 // another process moved it, and save its journal there. A later run must still replay it.
 func TestStrayJournalUnderTheIDKeyIsReplayed(t *testing.T) {
