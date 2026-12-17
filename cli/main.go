@@ -49,6 +49,7 @@ Card references can be UUIDs, owner/repo#42, repo#42, sc-1042 or original URLs.
 Bare numbers require a recognised GitHub Issues repository.`
 	root.SilenceErrors = true
 	root.SilenceUsage = true
+	root.AddCommand(mcpCommand())
 	root.AddCommand(a.cards("search <text>", "Search open and closed cards across projects"))
 	card := &cobra.Command{Use: "card", Short: "Inspect cards"}
 	card.AddCommand(a.cards("list", "List cards (default: open in the current repository)"))

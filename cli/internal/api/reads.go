@@ -63,7 +63,7 @@ func (c *Client) list(ctx context.Context, path string, q url.Values, p Paginati
 		if err := c.check(page.DatasetID); err != nil {
 			return Page{}, err
 		}
-		if page.Data == nil {
+		if page.Data == nil || (p.Limit > 0 && len(page.Data) > p.Limit) {
 			return Page{}, invalidResponse()
 		}
 		if all.Data == nil {
@@ -152,7 +152,16 @@ func (c *Client) ID(ctx context.Context, resource, value, org string) (string, e
 var number = regexp.MustCompile(`^#?[0-9]+$`)
 
 func (c *Client) Resolve(ctx context.Context, ref string, repo Repository) (string, error) {
+	return c.ResolvePage(ctx, ref, repo, Pagination{})
+}
+
+// ResolvePage lets an interactive reader browse ambiguous candidates. A continuation
+// cannot identify a unique target, even if there is just one match left.
+func (c *Client) ResolvePage(ctx context.Context, ref string, repo Repository, p Pagination) (string, error) {
 	if uuid.MatchString(ref) {
+		if p.Cursor != "" {
+			return "", Invalid("Use a candidate cursor only with an ambiguous reference.")
+		}
 		return ref, nil
 	}
 	if number.MatchString(ref) {
@@ -161,15 +170,17 @@ func (c *Client) Resolve(ctx context.Context, ref string, repo Repository) (stri
 		}
 		ref = repo.Name + "#" + strings.TrimPrefix(ref, "#")
 	}
-	page, err := c.list(ctx, "cards/resolve", url.Values{"ref": {ref}}, Pagination{})
+	page, err := c.list(ctx, "cards/resolve", url.Values{"ref": {ref}}, p)
 	if err != nil {
 		return "", err
 	}
 	if len(page.Data) == 0 && page.NextCursor == nil {
 		return "", Failure(4, "not_found", "No matching card.")
 	}
-	if len(page.Data) != 1 || page.NextCursor != nil {
-		return "", Failure(2, "ambiguous", "Multiple cards match. Use a qualified reference or UUID.")
+	if len(page.Data) != 1 || page.NextCursor != nil || p.Cursor != "" {
+		failure := Failure(2, "ambiguous", "Multiple cards match. Use a qualified reference or UUID.")
+		failure.Candidates = &page
+		return "", failure
 	}
 	id := page.Data[0].String("id")
 	if !uuid.MatchString(id) {

@@ -6,11 +6,12 @@ import (
 )
 
 type Error struct {
-	Exit      int    `json:"-"`
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	Retryable bool   `json:"retryable"`
-	Next      string `json:"next"`
+	Exit       int    `json:"-"`
+	Code       string `json:"code"`
+	Message    string `json:"message"`
+	Retryable  bool   `json:"retryable"`
+	Next       string `json:"next"`
+	Candidates *Page  `json:"-"`
 }
 
 func (e *Error) Error() string { return e.Message + " " + e.Next }
@@ -27,7 +28,7 @@ func Failure(exit int, code, message string) *Error {
 		8:   "Check CODASET_HOST and retry later.",
 		130: "Run the command again when ready.",
 	}
-	return &Error{exit, code, message, exit == 8, next[exit]}
+	return &Error{Exit: exit, Code: code, Message: message, Retryable: exit == 8, Next: next[exit]}
 }
 
 func Invalid(message string) *Error { return Failure(2, "invalid_arguments", message) }
