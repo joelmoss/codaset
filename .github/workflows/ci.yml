@@ -217,9 +217,9 @@ jobs:
     needs: [scan_ruby, lint, js_test, test, system-test]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    # HATCHBOX_DEPLOY_TOKEN is meant to move into this environment, limited to master, so that
-    # only this job can read it; until then it is a repository secret every job can read.
-    # No deployment record: Hatchbox records the real deployment itself.
+    # HATCHBOX_DEPLOY_TOKEN stays a repository secret on purpose: with one maintainer, an
+    # environment limited to master adds little. Naming production here means it can move
+    # there later with no workflow change. No deployment record: Hatchbox records its own.
     environment:
       name: production
       deployment: false
