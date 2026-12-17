@@ -214,6 +214,30 @@ describe('<sync-stream>', () => {
     expect(host.dataset.syncStatus).toBe('live')
   })
 
+  test('losing a subscribed organisation while disconnected clears its private fragment', async () => {
+    respond = async () => ({ status: 404 })
+    const host = render({ 'cards:org:a': '1-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ identifier: IDENTIFIER, message: { type: 'heads', heads: {} } })
+    await tick(120)
+
+    expect(host.dataset.syncStatus).toBe('gone')
+    expect(host.querySelector('#card-1')).toBeNull()
+  })
+
+  // The board channel streams only organisation boards. A project page also records the project
+  // its render read, and that head never arrives in the transmit, so its absence is no revocation.
+  test('a project head missing from the heads transmit fetches nothing', async () => {
+    render({ 'cards:org:a': '1-0', 'project:p': '3-0' })
+    const socket = FakeWebSocket.instances.at(-1)
+    socket.emit({ type: 'welcome' })
+    socket.emit({ identifier: IDENTIFIER, message: { type: 'heads', heads: { 'cards:org:a': '1-0' } } })
+    await tick(120)
+
+    expect(fetches.length).toBe(0)
+  })
+
   test('a 404 is terminal and reported as gone, not offline', async () => {
     respond = async () => ({ ok: false, status: 404, redirected: false, text: async () => '' })
 
@@ -227,6 +251,43 @@ describe('<sync-stream>', () => {
     await tick(120)
 
     expect(host.dataset.syncStatus).toBe('gone')
+  })
+
+  test('a revoked workflow hands its board subscription to the open dashboard', async () => {
+    // happy-dom has no Web Locks. Queue each subscription behind its current holder.
+    const locks = new Map()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request(name, options, acquire) {
+          const held = (locks.get(name) ?? Promise.resolve()).then(acquire)
+          locks.set(name, held)
+          return held
+        }
+      }
+    })
+    try {
+      const workflow = render({ 'cards:org:a': '1-0' })
+      workflow.setAttribute('url', 'https://example.test/workflows/1')
+      const dashboard = workflow.cloneNode(true)
+      dashboard.setAttribute('url', 'https://example.test/')
+      document.body.append(dashboard)
+      await tick()
+      expect(workflow.leader.isLeader).toBe(true)
+      expect(dashboard.leader.isLeader).toBe(false)
+
+      const accessible = respond
+      respond = (url) => String(url).includes('/workflows/') ? { status: 404 } : accessible()
+      workflow.dispatchEvent(new Event('sync:refresh'))
+      await tick(30)
+      expect(workflow.dataset.syncStatus).toBe('gone')
+
+      signal()
+      await tick(120)
+      expect(dashboard.querySelector('#card-1').textContent).toBe('after')
+    } finally {
+      delete navigator.locks
+    }
   })
 
   test('holds the refetch until this tab\'s own optimistic write settles (T16)', async () => {

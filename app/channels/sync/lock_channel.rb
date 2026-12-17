@@ -28,11 +28,13 @@ module Sync
     FIELDS = [*::Card::EDITABLE_ATTRIBUTES, :state].map(&:to_s).freeze
 
     def subscribed
-      card = ::Card.visible_to(current_user).find_by(id: params[:card_id])
+      card = visible_cards.find_by(id: params[:card_id])
       return reject if card.nil?
 
       @card_id = card.id
-      stream_from stream_name(@card_id)
+      stream_from stream_name(@card_id), coder: ActiveSupport::JSON do |signal|
+        transmit signal if visible_cards.exists?(id: @card_id)
+      end
       broadcast_holders
     end
 
@@ -68,6 +70,8 @@ module Sync
 
       def held = @held ||= Set.new
 
+      def visible_cards = ::Card.visible_to(current_user)
+
       # Identifies this connection's holds, so a second tab of the same person releasing a field
       # does not release theirs. Distinct per subscription.
       def holder = { user_id: current_user.id, connection_id: }
@@ -83,7 +87,7 @@ module Sync
       # claim path is the whole fix and no periodic sweep is needed.
       def permitted_field(data)
         return nil if @card_id.nil?
-        return nil if !::Card.visible_to(current_user).exists?(id: @card_id)
+        return nil if !visible_cards.exists?(id: @card_id)
 
         data['field'].presence_in(FIELDS)
       end

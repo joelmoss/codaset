@@ -81,10 +81,14 @@ class WorkflowsController < ApplicationController
           .group('transitions.to_state').count
     end
 
-    # Named before the workflow is loaded (the head-before-data rule): one `pick` of its
-    # organisation, whose board stream every edit to the workflow signals.
+    # Named before the workflow is loaded (the head-before-data rule). Every edit to the workflow
+    # signals its organisation's board stream, which is one of the viewer's boards. All of them,
+    # not only that one: every BoardChannel page shares one leader tab, and this page may lead for
+    # an open dashboard. Joining an organisation signals only the viewer's personal board, so
+    # without it this page would never see its head keys change and never resubscribe.
     def sync_stream_names
-      organisation_id = workflows.where(id: params[:id]).pick(:organisation_id)
-      organisation_id ? [Sync::Streams.for_organisation_board(organisation_id)] : []
+      return [] if !workflows.exists?(id: params[:id])
+
+      Sync::Streams.for_user(Current.user)
     end
 end

@@ -3,6 +3,9 @@
 class OrganisationsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::CardTabs
+  include ControllerConcerns::SyncFragment
+
+  syncs :show
 
   # The model refuses the write either way; this turns a 422 nobody asked for into a 404 on a page
   # that should not be reachable. The actions are named in the method rather than in `only:`
@@ -17,6 +20,8 @@ class OrganisationsController < ApplicationController
   end
 
   private
+
+    def sync_stream_names = Sync::Streams.for_user(Current.user)
 
     def refuse_personal
       return if !action_name.in?(MANAGEMENT_ACTIONS)

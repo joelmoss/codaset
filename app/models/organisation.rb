@@ -72,19 +72,15 @@ class Organisation < ApplicationRecord
     personal? || members_manage_workflows? || membership.admin?
   end
 
-  # A card page renders this organisation's name, so a rename makes every one of those pages stale.
-  # One entry on the organisation's own stream covers all of them, however many cards it has — see
-  # Sync::Streams.
-  #
-  # Destroying needs nothing extra: `has_many :cards, dependent: :destroy` destroys each card
-  # through the model, so every one signals for itself.
+  # Card pages listen to the organisation itself. Dashboard filters and group headings also show
+  # its name, but listen to the board stream, even when the organisation has no matching cards.
   # Guarded like Project's: a blank id would name the stream `org:`, which nobody subscribes to,
   # and it would be appended and broadcast with no error and no log.
   def sync_streams(snapshot)
     id = snapshot[:id]
     return [] if id.blank?
 
-    [Sync::Streams.for_organisation(id)]
+    [Sync::Streams.for_organisation(id), Sync::Streams.for_organisation_board(id)]
   end
 
   private

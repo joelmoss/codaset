@@ -46,10 +46,7 @@ sync-stream[data-sync-status='gone'] .gone {
   display: flex;
 }
 
-/* The content underneath is now a tombstone: accurate as of the last successful fetch, and never
-   going to update again. Dimmed and inert so nobody acts on it, but left visible — silently
-   blanking the page someone was reading is worse than showing them stale text with a banner. */
+/* A missing fragment can mean access was revoked. */
 sync-stream[data-sync-status='gone'] > *:not(.status) {
-  opacity: 0.45;
-  pointer-events: none;
+  display: none;
 }

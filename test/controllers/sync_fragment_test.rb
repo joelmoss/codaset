@@ -68,6 +68,41 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     assert_equal :head, events.first
   end
 
+  test 'dashboard fragments read membership heads before results and ignore outside assignments' do
+    @card.update!(assignee: users(:one))
+    private_card = Card.new(title: 'Outside work', type: :feature, creator: users(:two),
+                            organisation: organisations(:globex), assignee: users(:one))
+    private_card.save!(validate: false)
+
+    events = trace { get root_path(sync_fragment: 1, tab: 'assigned', group: 'project') }
+
+    assert_response :success
+    assert_equal :head, events.first
+    assert response.body.start_with?('<sync-stream')
+    assert_select 'sync-stream', count: 1 do |streams|
+      heads = JSON.parse(streams.first['heads'])
+      assert_includes heads, "cards:org:#{organisations(:acme).id}"
+      assert_includes heads, "cards:org:#{organisations(:personal_one).id}"
+      assert_not_includes heads, "cards:org:#{organisations(:globex).id}"
+      assert_select 'details a', text: @card.title
+      assert_select 'a', text: private_card.title, count: 0
+    end
+  end
+
+  test 'a rolled back assignment changes neither the dashboard heads nor its results' do
+    get root_path(sync_fragment: 1, layout: 'board')
+    heads = css_select('sync-stream').first['heads']
+    Card.transaction do
+      assert_predicate Card::Assign.call(card: @card, actor: users(:one), assignee: users(:one)),
+                       :ok?
+      raise ActiveRecord::Rollback
+    end
+
+    get root_path(sync_fragment: 1, layout: 'board')
+    assert_equal heads, css_select('sync-stream').first['heads']
+    assert_select 'a', text: @card.title, count: 0
+  end
+
   test 'show depends on the card stream plus the containers whose names it renders' do
     names = nil
     original = Sync::Stream.method(:head)
@@ -177,8 +212,62 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     assert_includes names, "cards:org:#{organisations(:personal_two).id}"
   end
 
+  # Every BoardChannel page shares one leader tab, so a project page may be the one holding the
+  # subscription for an open dashboard. Joining an organisation signals only the viewer's personal
+  # board (OrganisationMembership#sync_streams); a project page must depend on it, and on every
+  # other board, or it never refetches, never sees its head keys change and never resubscribes.
+  test 'project pages depend on every org board the viewer belongs to plus the project' do
+    sign_in_as(users(:two)) # acme + globex
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+
+    [overview_organisation_project_path(organisations(:acme), project),
+     organisation_project_path(organisations(:acme), project)].each do |path|
+      names = nil
+      original = Sync::Stream.method(:head)
+      Sync::Stream.define_singleton_method(:head) do |requested|
+        names = requested
+        original.call(requested)
+      end
+
+      begin
+        get path
+      ensure
+        Sync::Stream.define_singleton_method(:head, original)
+      end
+
+      assert_response :success
+      assert_equal (Sync::Streams.for_user(users(:two)) + ["project:#{project.id}"]).sort,
+                   names.sort
+      assert_includes names, "cards:org:#{organisations(:personal_two).id}"
+    end
+  end
+
+  # The workflow page subscribes to Sync::BoardChannel too, so it can lead for an open dashboard.
+  test 'a workflow page depends on every org board the viewer belongs to' do
+    sign_in_as(users(:two)) # acme + globex
+
+    names = nil
+    original = Sync::Stream.method(:head)
+    Sync::Stream.define_singleton_method(:head) do |requested|
+      names = requested
+      original.call(requested)
+    end
+
+    begin
+      get workflow_path(workflows(:acme_delivery))
+    ensure
+      Sync::Stream.define_singleton_method(:head, original)
+    end
+
+    assert_response :success
+    assert_includes names, "cards:org:#{organisations(:acme).id}"
+    assert_includes names, "cards:org:#{organisations(:globex).id}"
+    assert_includes names, "cards:org:#{organisations(:personal_two).id}"
+  end
+
   test 'actions that do not sync read no heads' do
-    events = trace { get edit_card_path(@card) }
+    # Edit syncs the delete confirmation. A new card has no saved title to follow.
+    events = trace { get new_card_path }
 
     assert_response :success
     assert_not_includes events, :head

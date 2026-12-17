@@ -42,7 +42,7 @@ class Sync::SnapshotTest < ActiveSupport::TestCase
     moved = ->(key) { Sync::Snapshot.new(before: { key => 'old' }, after: { key => 'new' }) }
 
     assert_equal [Sync::Streams.for_project('new')], Project.new.sync_streams(moved['id'])
-    assert_equal [Sync::Streams.for_organisation('new')],
+    assert_equal [Sync::Streams.for_organisation('new'), Sync::Streams.for_organisation_board('new')],
                  Organisation.new.sync_streams(moved['id'])
   end
 end

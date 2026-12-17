@@ -22,9 +22,17 @@ module Components
     prop :cards,  Enumerable, :positional
     prop :active, String
     prop :counts, Hash, default: -> { {} }
+    prop :dashboard, Hash, default: -> { {} }
 
     def view_template
-      nav(class: :@base, role: 'tablist') { TABS.each { |tab| render_tab(tab) } }
+      nav(class: :@base, data: { card_views: true }, aria: { label: 'Card views' }) do
+        if @dashboard.empty?
+          TABS.each { |tab| render_tab(tab[:id], tab[:label]) }
+        else
+          ::Card::DashboardQuery::VIEWS.each { |id, label| render_tab(id, label) }
+        end
+      end
+      return yield if block_given?
 
       render Components::Card::List.new(@cards,
                                         empty_label:,
@@ -35,16 +43,15 @@ module Components
 
     private
 
-      def render_tab(tab)
-        active = tab[:id] == @active
+      def render_tab(id, label)
+        active = id == @active && !@dashboard[:q]
         a(
-          href: tab_path(tab[:id]),
+          href: tab_path(id),
           class: active ? %i[@tab @tab_active] : :@tab,
-          role: 'tab',
-          aria: { selected: active.to_s }
+          aria: { current: active ? 'page' : nil }
         ) do
-          plain tab[:label]
-          count = @counts[tab[:id]]
+          plain label
+          count = @counts[id]
           span(class: :@count) { count } if count
         end
       end
@@ -57,7 +64,7 @@ module Components
         elsif @organisation
           view_context.organisation_path(@organisation, tab:)
         else
-          view_context.root_path(tab:)
+          view_context.root_path(@dashboard.except(:q).merge(tab:))
         end
       end
 

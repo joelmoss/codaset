@@ -8,6 +8,8 @@
 # pairs a user with an organisation they created is made an admin as it is created, however it is
 # created. Everyone else joins as a member.
 class OrganisationMembership < ApplicationRecord
+  include ModelConcerns::Syncable
+
   belongs_to :user
   belongs_to :organisation
 
@@ -16,6 +18,19 @@ class OrganisationMembership < ApplicationRecord
   validates :user_id, uniqueness: { scope: :organisation_id }
 
   before_create :admit_creator_as_admin
+
+  # A viewer joining or leaving a team cannot rely on that team's stream. Their personal board
+  # is always subscribed, so it can prompt a refetch and a fresh set of subscriptions.
+  def sync_streams(snapshot)
+    sides = [snapshot.before, snapshot.after].compact
+    users = sides.filter_map { it['user_id'] }.uniq
+    personal = Organisation.where(personal: true, creator_id: users).pluck(:id)
+    teams = sides.filter_map { it['organisation_id'] }.uniq
+    boards = (personal | teams).map { Sync::Streams.for_organisation_board(it) }
+    boards | teams.map do |id|
+      Sync::Streams.for_organisation(id)
+    end
+  end
 
   private
 
