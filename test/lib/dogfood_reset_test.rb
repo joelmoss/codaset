@@ -290,6 +290,59 @@ class DogfoodResetTest < ActiveSupport::TestCase
     operator&.join
   end
 
+  # dogfood:validate's rehearsal holds access-share locks on the live tables until rollback and
+  # then syncs templates through the maintenance gate. Paused between the two, a reset must not
+  # take the gate and then wait in TRUNCATE for those table locks.
+  test 'a validation rehearsal and a reset that overlap both finish' do
+    github
+    shortcut
+    reset
+    paused = Queue.new
+    proceed = Queue.new
+    validation = start_session do
+      pid = ApplicationRecord.lease_connection.select_value('SELECT pg_backend_pid()')
+      thread = Thread.current
+      pause = lambda do |*, payload|
+        next if Thread.current != thread || payload[:sql] != 'SET LOCAL search_path TO pg_temp'
+
+        paused << pid
+        proceed.pop
+      end
+      ActiveSupport::Notifications.subscribed(pause, 'sql.active_record') do
+        Dogfood::Snapshot.new(output: StringIO.new).validate!
+        'Validated'
+      rescue Dogfood::Snapshot::Invalid => e
+        e.message
+      end
+    end
+    assert paused.pop(timeout: 10), 'The rehearsal never prepared its tables'
+    # pg_locks spans the cluster: wait for this reset's own backend, whatever lock it waits on.
+    pids = Queue.new
+    operator = start_session do
+      pids << ApplicationRecord.lease_connection.select_value('SELECT pg_backend_pid()')
+      reset
+    rescue SystemExit
+      'Reset failed'
+    end
+    pid = pids.pop
+    Timeout.timeout(10) do
+      while @connection.exec_query("SELECT 1 FROM pg_locks WHERE NOT granted AND pid = #{pid}")
+                       .empty?
+        flunk "Backend #{pid} finished without waiting" if !operator.alive?
+        Thread.pass
+      end
+    end
+    proceed << true
+    # The reset captures output until it ends, so report the validation's outcome afterwards.
+    Timeout.timeout(30) { sleep 0.01 while operator.alive? }
+
+    assert_equal 'Validated', validation.value
+    assert_includes operator.value, 'Committed'
+  ensure
+    proceed&.<< true
+    operator&.join
+  end
+
   test 'refuses a second reset during fetch and releases the lock after failed preflight' do
     old = Dataset.create!(imported_at: 1.day.ago)
     stub_request(:post, 'https://api.github.com/graphql').to_return do

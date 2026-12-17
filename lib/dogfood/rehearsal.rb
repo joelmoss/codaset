@@ -3,16 +3,24 @@
 module Dogfood
   # Shadow the live tables on this connection only. Even a rolled-back DELETE would block
   # ordinary writes and a customised workflow must not affect the result of a fresh import.
+  #
+  # LIKE takes access-share locks on the live tables until rollback, and the loader then waits
+  # for maintenance access to sync templates. Take that access first and hold it through
+  # rollback: a reset that took exclusive access in between would wait in TRUNCATE on these
+  # table locks while the loader waited on the reset, a deadlock. The loader's own request
+  # re-enters the lock this session already holds, so it never queues behind a waiting reset.
   class Rehearsal
     def self.run(&)
-      ApplicationRecord.transaction(requires_new: true) do
-        ApplicationRecord.with_connection do |connection|
-          connection.unprepared_statement do
-            new(connection).prepare
-            ApplicationRecord.uncached(&)
+      Maintenance.with_access(wait: true) do
+        ApplicationRecord.transaction(requires_new: true) do
+          ApplicationRecord.with_connection do |connection|
+            connection.unprepared_statement do
+              new(connection).prepare
+              ApplicationRecord.uncached(&)
+            end
           end
+          raise ActiveRecord::Rollback
         end
-        raise ActiveRecord::Rollback
       end
     end
 
