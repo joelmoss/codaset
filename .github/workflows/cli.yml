@@ -23,6 +23,7 @@ defaults:
 
 jobs:
   build:
+    name: Build CLI
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -57,6 +58,7 @@ jobs:
             cli/dist/homebrew/Casks/codaset.rb
 
   install:
+    name: Install CLI on ${{ matrix.runner }}
     needs: build
     strategy:
       fail-fast: false
@@ -81,6 +83,7 @@ jobs:
       - run: python3 smoke.py "$(brew --prefix)/bin/codaset"
 
   release:
+    name: Release CLI
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     needs: install
     runs-on: ubuntu-24.04
