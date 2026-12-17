@@ -27,11 +27,16 @@ type peer struct {
 
 func mcpFixture(t *testing.T, routes map[string]http.HandlerFunc) terminal {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer synthetic" || r.Header.Get("X-Codaset-Client") != "mcp" {
-			t.Error("expected authenticated MCP read")
+		if r.Header.Get("Authorization") != "Bearer synthetic" || r.Header.Get("X-Codaset-Client") != "mcp" {
+			t.Error("expected authenticated MCP request")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if route := routes[r.URL.Path]; route != nil {
+		if route := routes[r.Method+" "+r.URL.Path]; route != nil {
+			route(w, r)
+		} else if r.Method != "GET" {
+			t.Errorf("unexpected mutation: %s %s", r.Method, r.URL)
+			http.NotFound(w, r)
+		} else if route := routes[r.URL.Path]; route != nil {
 			route(w, r)
 		} else if r.URL.Path == "/api/v1/context" {
 			fmt.Fprint(w, strings.Replace(identity, `"cli"`, `"mcp"`, 1))
@@ -505,27 +510,43 @@ func TestMCPRejectsOversizedPage(t *testing.T) {
 }
 
 func TestMCPRegistration(t *testing.T) {
+	reads := strings.Fields("get_context list_organisations list_projects list_members list_workflows get_workflow list_cards search_cards get_card list_comments list_activity")
+	cards := strings.Fields("create_card edit_card assign_card move_card relocate_card close_card reopen_card undo_card_action")
+	comments := strings.Fields("add_comment edit_comment")
 	for _, tc := range []struct {
 		scopes string
 		args   []string
-		count  int
+		want   []string
 	}{
-		{`"read","cards:write","comments:write"`, []string{"--read-only"}, 11},
-		{`"read"`, nil, 11},
-		{`"cards:write"`, []string{"--read-only"}, 0},
+		{`"read","cards:write","comments:write"`, nil, slices.Concat(reads, cards, comments)},
+		{`"read","cards:write"`, nil, slices.Concat(reads, cards)},
+		{`"read","comments:write"`, nil, slices.Concat(reads, comments)},
+		{`"read","cards:write","comments:write"`, []string{"--read-only"}, reads},
+		{`"read"`, nil, reads},
+		{`"cards:write"`, nil, nil},
 	} {
 		body := strings.Replace(strings.Replace(identity, `"cli"`, `"mcp"`, 1), `"read","cards:write"`, tc.scopes, 1)
 		p := mcpFixture(t, map[string]http.HandlerFunc{"/api/v1/context": reply(body)}).connect(tc.args...)
 		response := p.request("tools/list", object{})
 		tools := response["result"].(object)["tools"].([]any)
-		if len(tools) != tc.count {
-			t.Fatal(tools)
-		}
+		var names []string
 		for _, item := range tools {
 			tool := item.(object)
+			name := tool["name"].(string)
+			names = append(names, name)
 			schema := tool["inputSchema"].(object)
-			if tool["annotations"].(object)["readOnlyHint"] != true || schema["additionalProperties"] != false || schema["type"] != "object" {
+			annotations, _ := tool["annotations"].(object)
+			if (annotations["readOnlyHint"] == true) != slices.Contains(reads, name) || schema["additionalProperties"] != false || schema["type"] != "object" {
 				t.Fatal(tool)
+			}
+			if !slices.Contains(reads, name) {
+				props := schema["properties"].(object)
+				required := schema["required"].([]any)
+				if !strings.Contains(tool["description"].(string), "Codaset only") || !slices.Contains(required, any("dataset_id")) ||
+					(name != "create_card" && !slices.Contains(required, any("card_id"))) || props["dry_run"].(object)["type"] != "boolean" ||
+					props["idempotency_key"] == nil || (name == "close_card" && (props["comment"] != nil) != strings.Contains(tc.scopes, "comments:write")) {
+					t.Fatal(tool)
+				}
 			}
 			if tool["name"] == "list_cards" {
 				props := schema["properties"].(object)
@@ -533,6 +554,11 @@ func TestMCPRegistration(t *testing.T) {
 					t.Fatal(schema)
 				}
 			}
+		}
+		slices.Sort(names)
+		slices.Sort(tc.want)
+		if !slices.Equal(names, tc.want) {
+			t.Fatalf("scopes %s %v: got %v, want %v", tc.scopes, tc.args, names, tc.want)
 		}
 		if result := p.request("tools/call", object{"name": "create_card", "arguments": object{}}); result["error"] == nil {
 			t.Fatal(result)
