@@ -3,6 +3,10 @@
 class Transition < ApplicationRecord
   belongs_to :stateable, polymorphic: true
 
+  before_create { metadata['client'] = Current.api_client if Current.api_client }
+
+  def client = metadata['client']
+
   # For a card, `to_state` is the id of the status it moved to. Statuses are archived rather than
   # destroyed, so this always finds one and history can name it. A string column, shared with every
   # other Stateful host, so there is no foreign key — and nothing but a card's rows may be asked.

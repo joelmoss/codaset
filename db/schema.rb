@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_221251) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_224838) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -32,6 +32,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_221251) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_api_credentials_on_token_digest", unique: true
+  end
+
+  create_table "api_mutations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "dataset_id", null: false
+    t.uuid "actor_id", null: false
+    t.string "operation", null: false
+    t.string "key", null: false
+    t.string "fingerprint", null: false
+    t.jsonb "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_api_mutations_on_actor_id"
+    t.index ["dataset_id", "actor_id", "operation", "key"], name: "idx_on_dataset_id_actor_id_operation_key_b7b82607a1", unique: true
+    t.index ["dataset_id"], name: "index_api_mutations_on_dataset_id"
   end
 
   create_table "card_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -333,6 +347,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_221251) do
   add_foreign_key "allowed_moves", "statuses", column: "from_status_id"
   add_foreign_key "allowed_moves", "statuses", column: "to_status_id"
   add_foreign_key "allowed_moves", "workflows"
+  add_foreign_key "api_mutations", "datasets", on_delete: :cascade
+  add_foreign_key "api_mutations", "users", column: "actor_id", on_delete: :cascade
   add_foreign_key "card_events", "cards", on_delete: :cascade
   add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "card_sources", "cards", on_delete: :cascade

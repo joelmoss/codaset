@@ -5,6 +5,7 @@
 class Card::DeleteComment < Card::CommentCommand
   def perform
     reload_comment!
-    @comment.destroy!.tap { @card.note_comment_activity! }
+    @comment.destroy!
+    record_comment_activity('delete_comment', @comment)
   end
 end

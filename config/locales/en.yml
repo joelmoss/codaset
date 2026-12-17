@@ -166,6 +166,11 @@ en:
       submit: "Comment"
       you: "you"
     timeline:
+      edit: "Edited card"
+      assign: "Changed assignee"
+      add_comment: "Added a comment"
+      edit_comment: "Edited a comment"
+      delete_comment: "Deleted a comment"
       close: "Closed as"
       close_undo: "Undone, closed as"
       on_arrival: "on arrival"
@@ -215,6 +220,9 @@ en:
     refused:
       conflict: "That field has changed. Read the card again before retrying."
       renamed_before_delete: "This card was renamed after you opened it. Check it is the one you mean, then delete it again."
+      stale_history: "The card's history has changed. Read the card again before retrying."
+      action_unavailable: "That action is unavailable. Read the card's current actions."
+      pause_destination_needed: "Choose one of the available waiting statuses."
       not_visible: "That card isn't one you can see."
       not_comment_author: "Only the person who wrote a comment can change it."
       comment_gone: "That comment has been deleted."

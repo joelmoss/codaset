@@ -10,13 +10,13 @@
 # was read before that lock, so it is read again by id under it: one deleted or archived meanwhile
 # is refused, never written as a dangling reference or an archived outcome. A card moved on to
 # another workflow meanwhile has outcomes this command holds no lock on, so it is refused too.
-class Card::Close < Card::Command
+class Card::Close < Card::HistoryCommand
   prop :outcome, _Nilable(::Outcome)
   prop :undo, _Boolean, default: false
 
   def perform
     workflow = @card.workflow
-    lock_in_order!(shared: [workflow], cards: [@card])
+    lock_card!(shared: [workflow])
     refuse!(:card_moved) if @card.workflow&.id != workflow&.id
     refuse!(:already_closed) if @card.closed?
     outcome = live_outcome(workflow) || refuse!(:outcome_unavailable)

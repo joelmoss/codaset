@@ -13,6 +13,17 @@ class Card::EditTest < ActiveSupport::TestCase
 
   def edit(**) = Card::Edit.call(card: @card, actor: users(:one), **)
 
+  test 'compares only submitted fields against their originals under lock' do
+    originals = { title: 'Card', description: 'Before' }
+    Card.find(@card.id).update!(description: 'Concurrent')
+
+    assert_predicate edit(title: 'Renamed', originals:), :ok?
+    assert_equal :conflict, edit(description: 'Overwrite', originals:).reason
+    assert_equal :conflict, edit(type: 'bug', originals:).reason
+    assert_equal %w[Renamed Concurrent feature],
+                 @card.reload.values_at(:title, :description, :type)
+  end
+
   test 'changes only the fields it is given' do
     Card.find(@card.id).update!(description: 'Somebody else wrote this')
 

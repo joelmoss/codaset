@@ -78,12 +78,6 @@ class Card::Move < Card::Command
       undo_token('move', status_id: from, reopen: @card.closed?) if !reorder
     end
 
-    # A refusal from the rules is this command's refusal; their warnings are its warnings.
-    def adopt(result)
-      refuse!(result.reason, **result.interpolations) if result.refused?
-      result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
-    end
-
     # The destination's open cards, every project's, in board order, the card itself left out —
     # including any beyond what a board displays, so an anchor resolves against the whole column.
     def column(destination)

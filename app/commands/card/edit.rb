@@ -16,11 +16,18 @@ class Card::Edit < Card::Command
   prop? :type, _Nilable(String)
   prop? :description, _Nilable(String)
   prop? :assignee, _Nilable(_Union(::User, String))
+  prop :originals, _Nilable(Hash), default: nil
 
   def perform
     lock_in_order!(cards: [@card])
+    if @originals
+      fields.each_key do |field|
+        refuse!(:conflict) if !(@originals.key?(field) && @card[field] == @originals[field])
+      end
+    end
     @card.assign_attributes(fields)
     refuse!(:invalid, message: @card.errors.full_messages.to_sentence) if !@card.save
+    record_activity('edit') if fields.keys.any? { @card.saved_change_to_attribute?(it) }
     assign if given?(@assignee)
     @card
   end

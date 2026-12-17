@@ -13,9 +13,22 @@ class Api::V1::BaseController < ActionController::API
     render_error(:not_found, 'not_found', 'Resource not found.')
   end
 
+  # A truncated body, or one that is not UTF-8, must still get an error a client can parse.
+  rescue_from ActionDispatch::Http::Parameters::ParseError, ActionController::BadRequest do
+    render_invalid_body
+  end
+
   rescue_from ActionController::TooManyRequests do
     render_error(:too_many_requests, 'rate_limited', 'Too many requests. Try again later.',
                  retryable: true)
+  end
+
+  # Logging reads the parameters before rescue_from can run, so a body with invalid encoding
+  # raises here instead.
+  def process_action(...)
+    super
+  rescue ActionController::BadRequest
+    render_invalid_body
   end
 
   private
@@ -40,6 +53,14 @@ class Api::V1::BaseController < ActionController::API
       when String then value.include?("\0")
       else false
       end
+    end
+
+    # Rails raises the same BadRequest for either; reading the query string again tells which.
+    def render_invalid_body
+      request.query_parameters
+      render_error(:unprocessable_content, 'invalid_request', 'Send a valid UTF-8 JSON body.')
+    rescue ActionController::BadRequest
+      render_error(:unprocessable_content, 'invalid_request', 'Send a valid UTF-8 query string.')
     end
 
     def render_page(records, **, &)

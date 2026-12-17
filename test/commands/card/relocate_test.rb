@@ -19,6 +19,22 @@ class Card::RelocateTest < ActiveSupport::TestCase
 
   def relocate(card, **) = Card::Relocate.call(card:, actor: users(:one), **)
 
+  test 'a relocation cannot leave an unlocked project even when the status stayed the same' do
+    stale = card
+    assert_predicate relocate(Card.find(stale.id), project: nil), :ok?
+
+    assert_equal :card_moved, relocate(stale, project: @platform).reason
+    assert_nil stale.reload.project
+  end
+
+  test 'an unchanged position cannot issue a relocation token for the preceding action' do
+    moving = card
+    result = relocate(moving, project: @platform, status: moving.status)
+
+    assert_equal :action_unavailable, result.reason
+    assert_nil result.value
+  end
+
   test 'a new card starts on the workflow its creator picked, in its entry status' do
     card = Card.create!(title: 'Ship it', type: :feature, creator: users(:one),
                         project: @platform, organisation: organisations(:acme),
@@ -167,10 +183,12 @@ class Card::RelocateTest < ActiveSupport::TestCase
 
     locks = locks_taken { relocate(card, project: elsewhere, status: statuses(:acme_build_doing)) }
 
+    assert_equal [@platform.id, elsewhere.id].sort, locks[2, 2].map(&:second)
     assert_equal([['workflows', 'FOR SHARE'], ['workflows', 'FOR SHARE'],
-                  ['projects', 'FOR NO KEY UPDATE'], ['statuses', 'FOR NO KEY UPDATE'],
+                  ['projects', 'FOR NO KEY UPDATE'], ['projects', 'FOR NO KEY UPDATE'],
+                  ['statuses', 'FOR NO KEY UPDATE'],
                   ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
-                 locks.first(6).map { [it.first, it.last] })
+                 locks.first(7).map { [it.first, it.last] })
   end
 
   test 'a relocation that keeps the status locks that status before the card' do
@@ -181,8 +199,9 @@ class Card::RelocateTest < ActiveSupport::TestCase
     locks = locks_taken { relocate(card, project: other) }
 
     assert_equal([['workflows', 'FOR SHARE'], ['projects', 'FOR NO KEY UPDATE'],
+                  ['projects', 'FOR NO KEY UPDATE'],
                   ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
-                 locks.first(4).map { [it.first, it.last] })
+                 locks.first(5).map { [it.first, it.last] })
   end
 
   # The status a card keeps is read before the card is locked. Locking the one it has moved to

@@ -240,6 +240,7 @@ module Views
       end
 
       def timeline_row(entry, actor:, kind: 'move', &)
+        actor = "#{actor} via #{entry.client.upcase}" if entry.client
         li(class: :@timeline_item, data: { timeline_entry: kind }) do
           div(class: :@timeline_state, data: { timeline_verb: true }, &)
           div(class: :@timeline_meta) do

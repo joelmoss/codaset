@@ -30,7 +30,7 @@ class WorkflowEditsControllerTest < ActionDispatch::IntegrationTest
          headers: { 'Accept' => 'application/json' }
 
     assert_response :unprocessable_content
-    assert_equal I18n.t('commands.refused.destination_needed'), response.parsed_body['message']
+    assert_equal 'Choose where its cards go.', response.parsed_body['message']
   end
 
   test "a member who doesn't manage the organisation's workflows is refused" do

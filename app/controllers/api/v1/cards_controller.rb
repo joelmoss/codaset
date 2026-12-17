@@ -1,10 +1,51 @@
 # frozen_string_literal: true
 
 class Api::V1::CardsController < Api::V1::BaseController
+  include Api::V1::Mutations
+  include Api::V1::CardActions
+  include Api::V1::CardComments
+
   def index
     render_cards(Api::V1::CardFilters.new(request.query_parameters, Current.user).cards)
   rescue Api::V1::CardFilters::Invalid => e
     render_error(:unprocessable_content, 'invalid_filter', e.message)
+  end
+
+  def show
+    card = Card.visible_to(Current.user).with_current_status.find(params[:id])
+    render json: { dataset_id: dataset.id, data: card_detail(card) }
+  end
+
+  def create
+    mutate('CreateCard', status: :created) do |organisation, body|
+      project = organisation.projects.find(body['project_id']) if body['project_id']
+      assignee = organisation.members.find(body['assignee_id']) if body['assignee_id']
+      card = Card.create!(body.slice('title', 'description', 'type').merge(
+                            organisation:, project:, assignee:, creator: Current.user,
+                            starting_workflow_id: body['workflow_id']
+                          ))
+      mutation_result(card_detail(card), warnings: card.placement_warnings)
+    end
+  end
+
+  def update
+    mutate('EditCard') do |card, body|
+      result = Card::Edit.call(card:, actor: Current.user,
+                               originals: body.fetch('originals').symbolize_keys,
+                               **body.fetch('changes').symbolize_keys)
+      check_command!(result)
+      mutation_result(card_detail(card))
+    end
+  end
+
+  def assign
+    mutate('AssignCard') do |card, body|
+      assignee = card.organisation.members.find(body['assignee_id']) if body['assignee_id']
+      result = Card::Assign.call(card:, actor: Current.user, assignee:,
+                                 original_assignee_id: body.fetch('original_assignee_id'))
+      check_command!(result)
+      mutation_result(card_detail(card))
+    end
   end
 
   def resolve
@@ -22,11 +63,6 @@ class Api::V1::CardsController < Api::V1::BaseController
     raise ActiveRecord::RecordNotFound if !candidates.exists?
 
     render_cards(candidates.with_current_status)
-  end
-
-  def show
-    card = Card.visible_to(Current.user).with_current_status.find(params[:id])
-    render json: { dataset_id: dataset.id, data: card_detail(card) }
   end
 
   def comments
@@ -55,10 +91,12 @@ class Api::V1::CardsController < Api::V1::BaseController
     end
 
     def activity_entry(row, card, actor)
-      data = { id: row.id, created_at: row.created_at, actor: actor && person(actor) }
+      data = { id: row.id, created_at: row.created_at, actor: actor && person(actor),
+               client: row.client }
       if row.is_a?(CardEvent)
-        details = row.details.slice('outcome_id', 'outcome_name', 'on_arrival', 'from_project_id',
-                                    'from_project_name', 'to_project_id', 'to_project_name')
+        details = row.details.slice('comment_id', 'outcome_id', 'outcome_name', 'on_arrival',
+                                    'from_project_id', 'from_project_name', 'to_project_id',
+                                    'to_project_name')
         return data.merge(details).merge(action: row.action, undo: row.undo?)
       end
 
@@ -75,7 +113,7 @@ class Api::V1::CardsController < Api::V1::BaseController
     end
 
     def comment_detail(comment)
-      editable = comment.author_id == Current.user.id &&
+      editable = comment.persisted? && comment.author_id == Current.user.id &&
                  PrivateAccess.current.api_scopes.include?('comments:write')
       comment.slice(:id, :card_id, :body, :created_at, :updated_at, :edited_at)
              .merge(author: person(comment.author), editable:)
@@ -118,9 +156,7 @@ class Api::V1::CardsController < Api::V1::BaseController
       panel = Card::Actions.new(card, actor: Current.user)
       [panel.primary, *panel.pauses, panel.closure, *panel.moves].compact.map do |action|
         refusal = action.refusal
-        warnings = Array(action.result&.warnings).map do |code, args|
-          { code:, message: I18n.t(code, scope: 'commands.warnings', **args) }
-        end
+        warnings = warning_details(Array(action.result&.warnings))
         { verb: action.verb, status_id: action.status&.id, status: action.status&.label,
           current: action.current?, allowed: action.allowed? && !action.current?, warnings:,
           refusal: refusal && { code: refusal.reason, message: refusal.message } }

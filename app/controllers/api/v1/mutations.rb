@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+require 'json_schemer'
+
+module Api::V1::Mutations
+  extend ActiveSupport::Concern
+
+  CONTRACT = JSONSchemer.openapi(YAML.safe_load_file(Rails.root.join('docs/openapi/v1.yml')))
+
+  included do
+    wrap_parameters false
+  end
+
+  private
+
+    def mutate(operation, scope: 'cards:write', status: :ok)
+      require_scope(scope)
+      return if performed?
+
+      body = canonical_ids(request.request_parameters)
+      key = request.headers['Idempotency-Key']
+      schema = CONTRACT.ref("#/components/schemas/#{operation}")
+      if request.media_type != 'application/json' || !schema.valid?(body)
+        return render_error(:unprocessable_content, 'invalid_request',
+                            "Expected a #{operation} JSON body.")
+      end
+      # PostgreSQL cannot store NUL, so it would fail the same way on every retry.
+      if nul?(body)
+        return render_error(:unprocessable_content, 'invalid_request',
+                            'Text cannot contain NUL characters.')
+      end
+      if body['dataset_id'] != dataset.id
+        return render_error(:conflict, 'stale_dataset',
+                            'Read context and resolve the target again.')
+      end
+      if !key&.match?(/\A[!-~]{1,128}\z/)
+        return render_error(:unprocessable_content, 'invalid_key',
+                            'Supply an Idempotency-Key header.')
+      end
+
+      # Recheck visibility even for a replay. Never take a card lock before a command has had
+      # the opportunity to lock its workflow, project and statuses.
+      target = mutation_target(body)
+      result = ApiMutation.run(actor: Current.user, dataset:, operation:, key:, body:,
+                               target: request.path.downcase) do
+        yield(target, body).merge(dataset_id: dataset.id, dry_run: body.fetch('dry_run', false))
+      end
+      render json: result, status:
+    rescue ApiMutation::StaleDataset
+      render_error(:conflict, 'stale_dataset', 'Read context and resolve the target again.')
+    rescue ApiMutation::KeyConflict
+      render_error(:conflict, 'key_conflict', 'Use a new key for a different request.')
+    rescue ApplicationCommand::Refused => e
+      if %i[not_visible not_a_member comment_gone comment_not_on_card].include?(e.reason)
+        return render_error(:not_found, 'not_found', 'Resource not found.')
+      end
+
+      status = case e.reason
+               when :not_comment_author then :forbidden
+               when :conflict, :stale_history, :card_moved, :undo_stale then :conflict
+               else :unprocessable_content
+               end
+      render_error(status, e.reason,
+                   I18n.t(e.reason, scope: 'commands.refused', **e.interpolations))
+    rescue ActiveRecord::RecordInvalid => e
+      render_error(:unprocessable_content, 'invalid', e.record.errors.full_messages.to_sentence)
+    end
+
+    # Commands return refusals; propagate them out of the enclosing receipt transaction so
+    # even a multi-command operation can never commit a partial result.
+    def check_command!(result)
+      raise ApplicationCommand::Refused.new(result.reason, result.interpolations) if result.refused?
+
+      result.value
+    end
+
+    def mutation_target(body)
+      id = request.path_parameters[:card_id] || request.path_parameters[:id]
+      return Current.user.organisations.find(body.fetch('organisation_id')) if !id
+
+      raise ActiveRecord::RecordNotFound if !Api::V1::CardFilters::UUID.match?(id)
+
+      Card.visible_to(Current.user).find(id)
+    end
+
+    # The schema accepts either case, while ids are stored and compared in lowercase. Only id
+    # fields are folded, so text that happens to look like a UUID keeps its case.
+    def canonical_ids(body)
+      body.to_h do |field, value|
+        uuid = field.end_with?('_id') && value.is_a?(String) &&
+               Api::V1::CardFilters::UUID.match?(value)
+        [field, uuid ? value.downcase : value]
+      end
+    end
+
+    def mutation_result(data, warnings: [], effects: [], undo_token: nil)
+      { data:, warnings: warning_details(warnings), effects:, undo_token: }
+    end
+
+    def warning_details(warnings)
+      warnings.map do |code, args|
+        { code:, message: I18n.t(code, scope: 'commands.warnings', **args) }
+      end
+    end
+end

@@ -5,6 +5,7 @@
 # again under the card lock, so one deleted since the page showed it is refused as gone.
 class Card::CommentCommand < Card::Command
   prop :comment, ::Comment
+  prop? :original_body, String
 
   private
 
@@ -17,5 +18,7 @@ class Card::CommentCommand < Card::Command
       lock_in_order!(cards: [@card])
       @comment = ::Comment.find_by(id: @comment.id) || refuse!(:comment_gone)
       refuse!(:not_comment_author) if @comment.author_id != @actor.id
+      conditional = !Literal::Undefined.equal?(@original_body)
+      refuse!(:conflict) if conditional && @comment.body != @original_body
     end
 end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# One entry in a card's history that is not a move: a close, a reopen or a change of project, or
-# the undo of one (ADR 0004: "history keeps both the action and its undo"). Moves are
+# One entry in a card's activity that is not a move: an edit, assignment or comment, a close,
+# a reopen or a change of project, or the undo of one (ADR 0004). Moves are
 # `transitions`, which say where a card is; these say what else happened to it, and the card
 # page's timeline reads both.
 #
@@ -15,7 +15,8 @@
 # Append-only: a row is never changed or removed once written. Only deleting the card itself
 # takes its history with it, which the database's cascade does.
 class CardEvent < ApplicationRecord
-  ACTIONS = %w[close reopen relocate].freeze
+  HISTORY_ACTIONS = %w[close reopen relocate].freeze
+  ACTIONS = (HISTORY_ACTIONS + %w[edit assign add_comment edit_comment delete_comment]).freeze
 
   belongs_to :card
   belongs_to :actor, class_name: 'User', optional: true, inverse_of: false
@@ -24,9 +25,12 @@ class CardEvent < ApplicationRecord
 
   validates :action, inclusion: { in: ACTIONS }
 
-  # Every entry is a step in the card's history, which Undo goes by (Card#advance_history!).
-  # Created through `card.events`, so this is the card the command holds, locked.
-  after_create { card.advance_history! }
+  before_create { details['client'] = Current.api_client if Current.api_client }
+
+  # Edits and assignments do not invalidate Undo (ADR 0005).
+  after_create { card.advance_history! if HISTORY_ACTIONS.include?(action) }
+
+  def client = details['client']
 
   def readonly? = persisted? || super
 

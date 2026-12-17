@@ -12,7 +12,6 @@ class Card::EditComment < Card::CommentCommand
 
     @comment.edited_at = Time.current
     refuse!(:invalid, message: @comment.errors.full_messages.to_sentence) if !@comment.save
-    @card.note_comment_activity!
-    @comment
+    record_comment_activity('edit_comment', @comment)
   end
 end
