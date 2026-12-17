@@ -12,11 +12,11 @@ import (
 )
 
 type write struct {
-	cmd                              *cobra.Command
-	org, project, workflow, assignee string
-	title, kind, body, file          string
-	to, outcome, comment, token, key string
-	dryRun, claim, noProject         bool
+	cmd                                      *cobra.Command
+	org, project, workflow, assignee         string
+	title, kind, body, file                  string
+	to, outcome, comment, token, parent, key string
+	dryRun, claim, noProject                 bool
 }
 
 func (a *app) writes(root, card *cobra.Command) {
@@ -65,6 +65,15 @@ func (a *app) writes(root, card *cobra.Command) {
 	add := a.change(card, "comment <ref>", "Add a comment", api.AddComment, cobra.ExactArgs(1))
 	add.bodyFlags()
 	add.cmd.MarkFlagsOneRequired("body", "body-file")
+	comments := &cobra.Command{Use: "comment", Short: "Manage your Codaset comments"}
+	root.AddCommand(comments)
+	change := a.change(comments, "edit <comment-id>", "Edit your comment", api.EditComment, cobra.ExactArgs(1))
+	change.bodyFlags()
+	change.cmd.MarkFlagsOneRequired("body", "body-file")
+	remove := a.change(comments, "delete <comment-id>", "Delete your comment", api.DeleteComment, cobra.ExactArgs(1))
+	for _, w := range []*write{change, remove} {
+		w.cmd.Flags().StringVar(&w.parent, "card", "", "Parent card reference (default: from card comments)")
+	}
 }
 
 func (a *app) change(group *cobra.Command, use, short, operation string, args cobra.PositionalArgs) *write {
@@ -93,7 +102,7 @@ func (w *write) bodyFlags() {
 func (w *write) run(a *app, operation string) action {
 	return func(ctx context.Context, args []string) error {
 		if strings.TrimSpace(os.Getenv("CODASET_SESSION")) == "" {
-			return api.Failure(7, "missing_session", "Restore CODASET_SESSION for retries. For new work, export CODASET_SESSION=$(codaset session).")
+			return api.Failure(2, "missing_session", "Restore CODASET_SESSION for retries. For new work, export CODASET_SESSION=$(codaset session).")
 		}
 		c := a.client
 		dataset, err := c.ObservedDataset()
@@ -101,7 +110,13 @@ func (w *write) run(a *app, operation string) action {
 			return err
 		}
 		if dataset == "" {
-			return api.UnobservedDataset("codaset auth status", w.key)
+			// Only the original session holds the pending request. From a new one, the rebuilt
+			// request can differ and apply the change twice.
+			e := api.UnobservedDataset("codaset auth status", w.key)
+			e.Next = "Run codaset auth status and read the target. To retry a write from an earlier session, " +
+				"restore that CODASET_SESSION instead and compare the dataset ID with the original: only that " +
+				"session can replay the identical request."
+			return e
 		}
 		if dataset != c.Context.DatasetID {
 			return api.Failure(7, "stale_dataset", "Check the current dataset with codaset auth status before writing.")
@@ -109,9 +124,12 @@ func (w *write) run(a *app, operation string) action {
 		if w.cmd.Flags().Changed("body-file") {
 			var data []byte
 			if w.file == "-" {
-				data, err = io.ReadAll(os.Stdin)
+				data, err = readStdin(ctx)
 			} else {
 				data, err = os.ReadFile(w.file)
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
 			if err != nil {
 				return api.Invalid("Cannot read --body-file. Check the path or stdin.")
@@ -125,15 +143,15 @@ func (w *write) run(a *app, operation string) action {
 				return
 			}
 			switch f.Name {
-			case "idempotency-key", "dry-run":
+			case "idempotency-key", "dry-run", "card":
 			case "body-file", "body":
 				intent["body"] = w.body
 			default:
 				intent[f.Name] = f.Value.String()
 			}
 		})
-		// Resolve only the target here. MutateCLI calls the corresponding
-		// preparation step only when there is no pending request to replay.
+		// Resolve only the target here. MutateCLI calls the preparation step only when there is
+		// no pending request to replay.
 		var prepare func(*api.Mutation) error
 		switch operation {
 		case api.CreateCard:
@@ -146,6 +164,15 @@ func (w *write) run(a *app, operation string) action {
 				w.org, w.project = repo.Organisation, repo.Project
 			}
 			prepare = func(m *api.Mutation) error { return w.create(ctx, c, m.Fields) }
+		case api.EditComment, api.DeleteComment:
+			m.CommentID = strings.ToLower(args[0])
+			if w.parent != "" {
+				m.CardID, err = c.Resolve(ctx, w.parent, api.Repo(ctx, ""))
+			} else if m.CardID, _, err = c.CommentParent(m.CommentID); err == nil && m.CardID == "" {
+				// A deleted comment cannot be read again, but --card still finds its pending request.
+				return api.Invalid("Pass --card with the comment's card, or read codaset card comments <ref> first.")
+			}
+			prepare = func(m *api.Mutation) error { return w.changeComment(ctx, c, m) }
 		default:
 			m.CardID, err = c.Resolve(ctx, args[0], api.Repo(ctx, ""))
 			if len(args) > 1 {
@@ -173,14 +200,36 @@ func (w *write) run(a *app, operation string) action {
 	}
 }
 
+// readStdin stops waiting when Ctrl-C cancels the command. The reader is left behind, which is
+// fine because the process is about to exit.
+func readStdin(ctx context.Context) ([]byte, error) {
+	type read struct {
+		data []byte
+		err  error
+	}
+	done := make(chan read, 1)
+	go func() {
+		data, err := io.ReadAll(os.Stdin)
+		done <- read{data, err}
+	}()
+	select {
+	case r := <-done:
+		return r.data, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 // rememberSaved records what this write itself set, so the next write needs no extra read.
 // Only operations the server checks against expected history (or that start a history) may
 // record the new history_seq: an edit or assignment response can include someone else's later
 // move or close, which the user never saw.
 func (a *app) rememberSaved(w *write, operation string, data api.Record) error {
 	switch operation {
-	case api.AddComment:
+	case api.AddComment, api.EditComment:
 		return a.client.RememberComments([]api.Record{data})
+	case api.DeleteComment:
+		return nil
 	}
 	fields := []string{"title"}
 	if a.json {
@@ -308,6 +357,18 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 		if w.cmd.Flags().Changed("comment") {
 			m.Fields["comment"] = w.comment
 		}
+	}
+	return nil
+}
+
+func (w *write) changeComment(ctx context.Context, c *api.Client, m *api.Mutation) error {
+	row, err := c.OriginalComment(ctx, m.CardID, m.CommentID)
+	if err != nil {
+		return err
+	}
+	m.Fields["original_body"] = row.String("body")
+	if m.Operation == api.EditComment {
+		m.Fields["body"] = w.body
 	}
 	return nil
 }

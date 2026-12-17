@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// A stdio server lives for one caller. CLI callers span processes and must
-// explicitly identify their session: even siblings can be independent agents.
+// A stdio server lives for one caller. CLI callers span processes and must explicitly identify
+// their session: even siblings can be independent agents.
 var stdioSession = rand.Text()
 
 func (c *Client) observationPath() (string, error) {
@@ -198,9 +198,9 @@ func (c *Client) datasetDir(dataset string) (string, error) {
 	return filepath.Join(path+".cache", fmt.Sprintf("%x", sha256.Sum256([]byte(dataset)))), nil
 }
 
-// A retired key can be rejected even when /context reports the current dataset.
-// Require a fresh read, but keep unrelated pending writes: only their own definitive
-// responses can retire them. A replacement dataset uses a different directory.
+// A retired key can be rejected even when /context reports the current dataset. Require a fresh
+// read, but keep unrelated pending writes: only their own definitive responses can retire them.
+// A replacement dataset uses a different directory.
 func (c *Client) invalidate() {
 	old, err := c.ObservedDataset()
 	if err != nil || old == "" || old != c.Context.DatasetID {
@@ -215,8 +215,8 @@ func (c *Client) invalidate() {
 	}
 }
 
-// RememberRead runs only after the entire user-requested read has succeeded.
-// Opening a client or resolving a reference for a write must never refresh it.
+// RememberRead runs only after the entire user-requested read has succeeded. Opening a client or
+// resolving a reference for a write must never refresh it.
 func (c *Client) RememberRead() (bool, error) {
 	old, err := c.ObservedDataset()
 	if err != nil || old == c.Context.DatasetID {
@@ -257,8 +257,8 @@ func cache(path, value string) error {
 	return nil
 }
 
-// Store digests, not a second copy of the card. A fresh GET can supply the exact
-// JSON original only if it still matches what the user saw, including null.
+// Store digests, not a second copy of the card. A fresh GET can supply the exact JSON original
+// only if it still matches what the user saw, including null.
 func (c *Client) cardField(id, field string) (string, error) {
 	if !uuid.MatchString(id) {
 		return "", invalidResponse()
