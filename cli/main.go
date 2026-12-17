@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,17 +42,31 @@ func main() {
 func run(ctx context.Context) int {
 	a := &app{}
 	root := a.cards("codaset", "Show my open assignments")
-	root.Long = `Browse Codaset. With no command, show your open assignments across organisations.
+	root.Long = `Manage Codaset cards. With no command, show your open assignments across organisations.
 
 Set CODASET_TOKEN in the environment. CODASET_HOST defaults to https://codaset.app.
 Use "codaset status" to check the repository inferred from Git origin.
 Card references can be UUIDs, owner/repo#42, repo#42, sc-1042 or original URLs.
-Bare numbers require a recognised GitHub Issues repository.`
+Bare numbers require a recognised GitHub Issues repository.
+
+Changes affect Codaset only. Start each independent terminal or agent with:
+  export CODASET_SESSION=$(codaset session)
+Read first, including after a reset. Preview with --dry-run.
+After an uncertain result, verify before retrying. Use the same --idempotency-key
+only for the identical request. After reset, discard IDs, Undo tokens and retry keys.`
 	root.SilenceErrors = true
 	root.SilenceUsage = true
 	root.AddCommand(mcpCommand())
+	root.AddCommand(&cobra.Command{
+		Use: "session", Short: "Generate a fresh CODASET_SESSION for one caller", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			id := rand.Text()
+			return a.emit(a.result(id), id)
+		},
+	})
 	root.AddCommand(a.cards("search <text>", "Search open and closed cards across projects"))
-	card := &cobra.Command{Use: "card", Short: "Inspect cards"}
+	card := &cobra.Command{Use: "card", Short: "Inspect and change Codaset cards"}
+	a.writes(root, card)
 	card.AddCommand(a.cards("list", "List cards (default: open in the current repository)"))
 	card.AddCommand(a.inspect("view", "Show details, description and available actions"),
 		a.inspect("actions", "Show actions, destinations, warnings and refusals"),
@@ -61,7 +76,7 @@ Bare numbers require a recognised GitHub Issues repository.`
 	root.PersistentFlags().BoolVarP(&a.quiet, "quiet", "q", false, "Suppress human success output")
 	auth := &cobra.Command{Use: "auth", Short: "Inspect authentication"}
 	auth.AddCommand(a.command("status", "Show account, scopes and last import", cobra.NoArgs, a.auth))
-	root.AddCommand(auth)
+	root.AddCommand(auth, a.pending())
 	root.AddCommand(a.directory("org", "organisations"), a.directory("project", "projects"),
 		a.directory("workflow", "workflows"), a.directory("member", "members"))
 	for _, group := range root.Commands() {
@@ -76,7 +91,7 @@ Bare numbers require a recognised GitHub Issues repository.`
 	}
 	var failure *api.Error
 	if ctx.Err() != nil {
-		failure = api.Failure(130, "interrupted", "Interrupted.")
+		failure = api.Interrupted(err)
 	} else if !errors.As(err, &failure) {
 		failure = api.Invalid(err.Error())
 	}
@@ -119,7 +134,7 @@ func (a *app) command(use, short string, args cobra.PositionalArgs, fn action) *
 				return api.Invalid("Specify a non-empty argument.")
 			}
 		}
-		if err := checkReadFlags(cmd); err != nil {
+		if err := checkFlags(cmd); err != nil {
 			return err
 		}
 		c, err := api.Open(cmd.Context(), "cli")
@@ -132,8 +147,9 @@ func (a *app) command(use, short string, args cobra.PositionalArgs, fn action) *
 	return cmd
 }
 
-func checkReadFlags(cmd *cobra.Command) error {
-	for _, name := range []string{"org", "project", "view", "cursor", "assignee", "creator", "workflow", "status", "category", "type", "active-since"} {
+func checkFlags(cmd *cobra.Command) error {
+	for _, name := range []string{"org", "project", "view", "cursor", "assignee", "creator", "workflow", "status", "category", "type", "active-since",
+		"title", "to", "outcome", "token", "body-file", "comment", "card", "idempotency-key"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Changed && strings.TrimSpace(f.Value.String()) == "" {
 			return api.Invalid("Specify a value for --" + name + ".")
 		}
@@ -150,19 +166,32 @@ func (a *app) result(data any) result {
 	return r
 }
 
+func (a *app) observing() bool {
+	return (a.json || !a.quiet) && strings.TrimSpace(os.Getenv("CODASET_SESSION")) != ""
+}
+
 func (a *app) print(r result, text string) error {
-	changed, err := a.client.RememberRead()
+	if !a.observing() {
+		return a.output(r, text)
+	}
+	old, err := a.client.ObservedDataset()
 	if err != nil {
 		if err := a.output(r, text); err != nil {
 			return err
 		}
 		return a.remember(err)
 	}
-	r.DatasetChanged = changed
-	if changed && !a.json && !a.quiet {
+	r.DatasetChanged = old != "" && old != r.DatasetID
+	if err := a.output(r, text); err != nil {
+		return err
+	}
+	if r.DatasetChanged && !a.json {
 		fmt.Fprintln(os.Stderr, "Codaset dataset changed. Discard old IDs, cursors and Undo tokens.")
 	}
-	return a.output(r, text)
+	if old != r.DatasetID {
+		_, err = a.client.RememberRead()
+	}
+	return a.remember(err)
 }
 
 // remember keeps a read successful when its observation cannot be saved. Writes still need
@@ -176,7 +205,11 @@ func (a *app) remember(err error) error {
 	return nil
 }
 
-func (a *app) output(r result, text string) error {
+func (a *app) output(r any, text string) error {
+	return a.emit(r, "Codaset · "+plain(strings.TrimSpace(text)))
+}
+
+func (a *app) emit(r any, text string) error {
 	if a.json {
 		if err := json.NewEncoder(os.Stdout).Encode(r); err != nil {
 			return api.Failure(1, "output", "Cannot write JSON to stdout.")
@@ -184,7 +217,9 @@ func (a *app) output(r result, text string) error {
 		return nil
 	}
 	if !a.quiet {
-		fmt.Println("Codaset · " + plain(strings.TrimSpace(text)))
+		if _, err := fmt.Println(text); err != nil {
+			return api.Failure(1, "output", "Cannot write text to stdout.")
+		}
 	}
 	return nil
 }

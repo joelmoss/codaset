@@ -66,6 +66,15 @@ func summary(row api.Record) string {
 	return fmt.Sprintf("%s  %s  ·  %s / %s  ·  %s", ref, row.String("title"), row.String("organisation"), project, state)
 }
 
+// Only the title is visible in every summary. A JSON reader gets every returned
+// field, but a human-readable list must not refresh unseen edit preconditions.
+func (a *app) rememberSummary(card api.Record, shown ...string) error {
+	if a.json {
+		return a.client.RememberCard(card, "title", "description", "type", "assignee_id", "history_seq")
+	}
+	return a.client.RememberCard(card, append(shown, "title")...)
+}
+
 func (a *app) cards(use, short string) *cobra.Command {
 	var p api.Pagination
 	var cmd *cobra.Command
@@ -89,7 +98,15 @@ func (a *app) cards(use, short string) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return a.page("Cards", page, summary)
+		if err := a.page("Cards", page, summary); err != nil || !a.observing() {
+			return err
+		}
+		for _, card := range page.Data {
+			if err := a.remember(a.rememberSummary(card)); err != nil || a.cacheLost {
+				return err
+			}
+		}
+		return nil
 	})
 	pagination(cmd, &p)
 	if use != "codaset" {

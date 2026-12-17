@@ -26,7 +26,10 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.page(verb, page, event)
+			if err := a.page(verb, page, event); err != nil || !a.observing() || verb != "comments" {
+				return err
+			}
+			return a.remember(a.client.RememberComments(page.Data))
 		}
 		card, err := a.client.Detail(ctx, "cards", id)
 		if err != nil {
@@ -37,7 +40,10 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		}
 		actions := actionText(card, slices.Contains(a.client.Context.Scopes, "cards:write"))
 		if verb == "actions" {
-			return a.print(a.result(card["actions"]), actions)
+			if err := a.print(a.result(card["actions"]), actions); err != nil || !a.observing() {
+				return err
+			}
+			return a.remember(a.client.RememberCard(card, "history_seq"))
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "%s\n%s · %s · %v comments\n", summary(card), card.String("workflow"),
@@ -66,7 +72,16 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 			card[section] = page
 			fmt.Fprintf(&b, "\n%s", pageText(section, page, event))
 		}
-		return a.print(a.result(card), b.String())
+		if err := a.print(a.result(card), b.String()); err != nil || !a.observing() {
+			return err
+		}
+		if err := a.remember(a.client.RememberCard(card, "title", "description", "type", "assignee_id", "history_seq")); err != nil || a.cacheLost {
+			return err
+		}
+		if page, ok := card["comments"].(api.Page); ok {
+			return a.remember(a.client.RememberComments(page.Data))
+		}
+		return nil
 	})
 	cmd.Example = "  codaset card " + verb + " owner/repo#42\n  codaset card " + verb + " sc-1042"
 	if verb != "actions" {

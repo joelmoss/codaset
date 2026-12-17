@@ -52,10 +52,19 @@ type terminal struct {
 func setup(t *testing.T, routes map[string]http.HandlerFunc) terminal {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer synthetic" || r.Header.Get("X-Codaset-Client") != "cli" {
-			t.Error("expected authenticated CLI read")
+		if r.Header.Get("Authorization") != "Bearer synthetic" || r.Header.Get("X-Codaset-Client") != "cli" {
+			t.Error("expected authenticated CLI request")
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if handler := routes[r.Method+" "+r.URL.Path]; handler != nil {
+			handler(w, r)
+			return
+		}
+		if r.Method != "GET" {
+			t.Errorf("unexpected mutation: %s %s", r.Method, r.URL)
+			http.NotFound(w, r)
+			return
+		}
 		if handler := routes[r.URL.Path]; handler != nil {
 			handler(w, r)
 			return
@@ -73,13 +82,30 @@ func setup(t *testing.T, routes map[string]http.HandlerFunc) terminal {
 
 func (s terminal) run(exit int, args ...string) string {
 	s.t.Helper()
+	return s.input("", exit, args...)
+}
+
+func (s terminal) input(stdin string, exit int, args ...string) string {
+	s.t.Helper()
+	return s.invoke("first", stdin, nil, exit, args...)
+}
+
+func (s terminal) invoke(session, stdin string, stdout *os.File, exit int, args ...string) string {
+	s.t.Helper()
 	ctx, cancel := context.WithTimeout(s.t.Context(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Dir = s.dir
 	cmd.Env = []string{"HOME=" + s.dir, "PATH=" + os.Getenv("PATH"), "CODASET_HOST=" + s.host, "CODASET_TOKEN=synthetic", "NO_COLOR=1"}
+	if session != "" {
+		cmd.Env = append(cmd.Env, "CODASET_SESSION="+session)
+	}
 	var out, diag bytes.Buffer
 	cmd.Stdout = &out
+	if stdout != nil {
+		cmd.Stdout = stdout
+	}
 	cmd.Stderr = &diag
 	if err := cmd.Run(); cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != exit {
 		s.t.Fatalf("%v: expected %d, got %v: %s %s", args, exit, err, &out, &diag)
