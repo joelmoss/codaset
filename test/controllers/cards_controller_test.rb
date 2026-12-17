@@ -218,6 +218,16 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/name="card\[state\]"/, response.body)
   end
 
+  # The confirmation that notices a deleted card sits in the closed dialog; edit.js reveals this.
+  test 'edit renders a hidden page notice for a card that disappears' do
+    get edit_card_path(@card)
+
+    notice = response.parsed_body.at_css('main #card-gone[role="alert"][hidden]')
+    assert notice, 'no hidden alert on the page'
+    assert_nil notice.ancestors('dialog').first
+    assert_match 'deleted or you no longer have access', notice['data-message']
+  end
+
   # `state` must stay out of BASELINE_ATTRIBUTES: the form never renders it, so a baseline for it
   # would make every Advance and Pause look unchanged and be dropped by FieldLevelWrites.
   test 'the edit form publishes no baseline for a field it does not render' do
