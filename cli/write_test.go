@@ -3,8 +3,10 @@ package main_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -45,6 +47,59 @@ const workflow = `{"dataset_id":"` + dataset + `","data":{"id":"` + user + `","n
 	"statuses":[{"id":"` + org + `","name":"Later"},{"id":"` + project + `","name":"Ready"}],
 	"outcomes":[{"id":"` + project + `","name":"Success","success":true}],"roles":[]}}`
 
+func TestRelocateToWorkflow(t *testing.T) {
+	routes := directory()
+	routes[cardPath] = reply(detail)
+	routes["/api/v1/workflows/"+user] = reply(workflow)
+	routes["POST "+cardPath+"/relocate"] = mutation(t, history+`,"project_id":null,"status_id":"`+org+`"}`, 200, saved)
+	s := setup(t, routes)
+	s.run(0, "card", "view", card)
+	got := s.run(2, "card", "relocate", card, "--workflow", user, "--json")
+	if !strings.Contains(got, "ambiguous") || !strings.Contains(got, "--to") {
+		t.Error(got)
+	}
+	s.run(0, "card", "relocate", card, "--workflow", user, "--no-project", "--to", "Later")
+}
+
+func TestCloseWithCommentAndUndo(t *testing.T) {
+	reversible := strings.Replace(saved, `"undo_token":null`, `"undo_token":"specific"`, 1)
+	reversible = strings.Replace(reversible, `"effects":[]`, `"effects":[{"code":"closed_on_arrival","message":"Closed automatically"}]`, 1)
+	reversible = strings.Replace(reversible, `"warnings":[]`, `"warnings":[{"code":"limit","message":"Over limit"}]`, 1)
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                       reply(detail),
+		"/api/v1/workflows/" + user:    reply(workflow),
+		"POST " + cardPath + "/close":  mutation(t, history+`,"outcome_id":"`+project+`","comment":"All done"}`, 200, reversible),
+		"POST " + cardPath + "/reopen": mutation(t, history+`}`, 200, saved),
+		"POST " + cardPath + "/undo":   mutation(t, `{"dataset_id":"`+dataset+`","undo_token":"specific"}`, 200, saved),
+	})
+	s.run(0, "card", "view", card)
+	got := s.run(0, "card", "close", card, "--outcome", "Success", "--comment", "All done")
+	for _, want := range []string{"Codaset", "specific", "Over limit", "Closed automatically"} {
+		if !strings.Contains(got, want) {
+			t.Error(got)
+		}
+	}
+	s.run(2, "card", "undo", card)
+	s.run(0, "card", "reopen", card)
+	if got := s.run(0, "card", "undo", card, "--token", "specific", "--quiet"); got != "" {
+		t.Error(got)
+	}
+}
+
+func TestPreviewAtomicClose(t *testing.T) {
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                    reply(detail),
+		"/api/v1/workflows/" + user: reply(workflow),
+		"POST " + cardPath + "/close": mutation(t, history+`,"outcome_id":"`+project+`","comment":"Printed","dry_run":true}`, 200,
+			strings.NewReplacer(`"dry_run":false`, `"dry_run":true`, `"closed":false`, `"closed":true,"outcome":"Success"`).Replace(saved)),
+	})
+	s.run(0, "card", "view", card)
+	got := s.run(0, "card", "close", card, "--outcome", "Success", "--comment", "Printed", "--dry-run")
+	if !strings.Contains(got, "nothing saved") || !strings.Contains(got, "Success") || !strings.Contains(got, "Printed") {
+		t.Error(got)
+	}
+}
+
 const comment = `{"id":"` + org + `","card_id":"` + card + `","body":"Use A4\n","author":{"id":"` + user + `","name":"Ada"},"editable":true}`
 const discussion = cardPath + "/comments"
 
@@ -59,6 +114,41 @@ func TestPostComment(t *testing.T) {
 	got := s.input("Use A4\n", 0, "card", "comment", card, "--body-file", "-")
 	if !strings.Contains(got, "Use A4") || !strings.Contains(got, org) {
 		t.Error(got)
+	}
+}
+
+func TestLostAdvanceResponse(t *testing.T) {
+	for _, explicit := range []bool{false, true} {
+		var historyChanged atomic.Bool
+		requests := make(chan string, 2)
+		s := setup(t, map[string]http.HandlerFunc{
+			cardPath: func(w http.ResponseWriter, r *http.Request) {
+				body := detail
+				if historyChanged.Load() {
+					body = strings.Replace(body, "9007199254740993", "9007199254740994", 1)
+				}
+				fmt.Fprint(w, body)
+			},
+			"POST " + cardPath + "/move": func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				requests <- r.Header.Get("Idempotency-Key") + " " + string(body)
+				if !historyChanged.Swap(true) {
+					panic(http.ErrAbortHandler)
+				}
+				fmt.Fprint(w, saved)
+			},
+		})
+		s.run(0, "card", "view", card)
+		args := []string{"card", "advance", card}
+		if explicit {
+			args = append(args, "--idempotency-key", "advance-once")
+		}
+		s.run(8, args...)
+		s.run(0, "card", "view", card)
+		s.run(0, args...)
+		if first, second := <-requests, <-requests; first != second || explicit && !strings.HasPrefix(first, "advance-once ") {
+			t.Errorf("unsafe retry: %s then %s", first, second)
+		}
 	}
 }
 
@@ -189,6 +279,38 @@ func TestStaleDatasetInvalidatesObservations(t *testing.T) {
 	}
 }
 
+func TestResetRecreatesOperatorWithoutAnObservedDataset(t *testing.T) {
+	const newDataset = "00000000-0000-4000-8000-000000000010"
+	const newOperator = "00000000-0000-4000-8000-000000000011"
+	var reset atomic.Bool
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/context": func(w http.ResponseWriter, r *http.Request) {
+			body := identity
+			if reset.Load() {
+				body = strings.NewReplacer(dataset, newDataset, user, newOperator).Replace(body)
+			}
+			fmt.Fprint(w, body)
+		},
+		cardPath: func(w http.ResponseWriter, r *http.Request) {
+			if reset.Load() {
+				t.Error("looked up the old card before a fresh read")
+			}
+			fmt.Fprint(w, detail)
+		},
+	})
+	s.run(0, "card", "view", card)
+	reset.Store(true)
+	got := s.run(7, "card", "edit", card, "--body", "stale", "--dry-run", "--json")
+	if !strings.Contains(got, `"code":"unobserved_dataset"`) || !strings.Contains(got, "codaset auth status") ||
+		!strings.Contains(got, "dataset ID") || strings.Contains(got, "new key") {
+		t.Fatal(got)
+	}
+	status := s.run(0, "auth", "status")
+	if !strings.Contains(status, newDataset) || !strings.Contains(status, newOperator) {
+		t.Fatal(status)
+	}
+}
+
 func TestResetStopsBeforeResolvingOldReference(t *testing.T) {
 	var reads atomic.Int32
 	var resolutions atomic.Int32
@@ -219,6 +341,66 @@ func TestResetStopsBeforeResolvingOldReference(t *testing.T) {
 	}
 	s.run(0, "card", "view", "codaset#42", "--json")
 	s.run(0, args...)
+}
+
+func TestMoveDestinations(t *testing.T) {
+	actions := `[{"verb":"pause","status":"Later","status_id":"` + org + `"},
+		{"verb":"pause","status":"Blocked","status_id":"` + project + `"},
+		{"verb":"move","status":"Later","status_id":"` + org + `"}]`
+	for _, tc := range []struct {
+		verb, to, extra string
+	}{
+		{"advance", "", ""}, {"resume", "", ""},
+		{"pause", "Blocked", `,"status_id":"` + project + `"`},
+		{"move", "Later", `,"status_id":"` + org + `"`},
+	} {
+		s := setup(t, map[string]http.HandlerFunc{
+			cardPath:                     reply(strings.Replace(detail, "[]", actions, 1)),
+			"/api/v1/workflows/" + user:  reply(strings.Replace(workflow, "Ready", "Blocked", 1)),
+			"POST " + cardPath + "/move": mutation(t, history+`,"verb":"`+tc.verb+`"`+tc.extra+`}`, 200, saved),
+		})
+		s.run(0, "card", "view", card)
+		args := []string{"card", tc.verb, card}
+		if tc.verb == "pause" {
+			if got := s.run(2, args...); !strings.Contains(got, "--to") {
+				t.Error(got)
+			}
+		}
+		if tc.to != "" {
+			args = append(args, "--to", tc.to)
+		}
+		s.run(0, args...)
+	}
+}
+
+func TestStagedDestinations(t *testing.T) {
+	actions := `[{"verb":"move","status":"Build · Doing","status_id":"` + org + `"},
+		{"verb":"move","status":"Ship · Doing","status_id":"` + project + `"},
+		{"verb":"pause","status":"Build · Doing","status_id":"` + org + `"}]`
+	stages := strings.NewReplacer(`"Later"`, `"Doing","label":"Build · Doing"`,
+		`"Ready"`, `"Doing","label":"Ship · Doing"`).Replace(workflow)
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                    reply(strings.Replace(detail, "[]", actions, 1)),
+		"/api/v1/workflows/" + user: reply(stages),
+		"POST " + cardPath + "/move": func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Verb string
+				ID   string `json:"status_id"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil ||
+				!(body.Verb == "pause" && body.ID == org || body.Verb == "move" && body.ID == project) {
+				t.Errorf("wrong destination: %+v", body)
+			}
+			fmt.Fprint(w, saved)
+		},
+		"POST " + cardPath + "/relocate": mutation(t, history+`,"status_id":"`+org+`"}`, 200, saved),
+	})
+	s.run(0, "card", "view", card)
+	s.run(0, "card", "pause", card, "--to", "doing")
+	s.run(2, "card", "move", card, "--to", "Doing")
+	s.run(0, "card", "move", card, "--to", "Ship · Doing")
+	s.run(0, "card", "move", card, "--to", project)
+	s.run(0, "card", "relocate", card, "--workflow", user, "--to", "Build · Doing")
 }
 
 func TestWritesNeedAnExplicitReadSession(t *testing.T) {
@@ -313,5 +495,161 @@ func TestFailedOutputNeverRefreshesObservations(t *testing.T) {
 		fail("card", "actions", card)
 		fail("card", "comments", card)
 		fail("card", "view", card, "--comments")
+		s.run(7, "card", "edit", card, "--title", "Unseen")
+		s.run(7, "card", "advance", card)
+	}
+}
+
+func TestWritesRequireObservedFieldsAndHistory(t *testing.T) {
+	var changed atomic.Bool
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath: func(w http.ResponseWriter, r *http.Request) {
+			body := detail
+			if changed.Load() {
+				body = strings.NewReplacer("Test the printer", "New title", `"assignee_id":null`, `"assignee_id":"`+user+`"`, "9007199254740993", "9007199254740994").Replace(body)
+			}
+			fmt.Fprint(w, body)
+		},
+		"PATCH " + cardPath: mutation(t, `{"dataset_id":"`+dataset+`","changes":{"description":"Ink"},"originals":{"description":null}}`, 200, saved),
+		discussion: func(w http.ResponseWriter, r *http.Request) {
+			row := comment
+			if changed.Load() {
+				row = strings.Replace(row, "A4", "A3", 1)
+			}
+			fmt.Fprint(w, page(row, `null`))
+		},
+	})
+	s.run(0, "status")
+	s.run(7, "card", "edit", card, "--title", "Unseen")
+	s.run(0, "card", "view", card, "--comments")
+	changed.Store(true)
+	s.invoke("second", "", nil, 0, "card", "view", card, "--comments", "--json")
+	s.run(7, "card", "edit", card, "--title", "Mine")
+	s.run(7, "card", "assign", card, "me")
+	s.run(7, "card", "advance", card)
+	s.run(0, "card", "edit", card, "--body", "Ink")
+}
+
+func TestSummaryAndSavedEditOnlyRefreshVisibleFields(t *testing.T) {
+	var edited atomic.Bool
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/cards": reply(page("{"+summary+"}", `null`)),
+		cardPath: func(w http.ResponseWriter, r *http.Request) {
+			body := detail
+			if edited.Load() {
+				body = strings.Replace(body, "Test the printer", "Colour", 1)
+			}
+			fmt.Fprint(w, body)
+		},
+		"PATCH " + cardPath: func(w http.ResponseWriter, r *http.Request) {
+			before, after := "Test the printer", "Colour"
+			if edited.Swap(true) {
+				before, after = "Colour", "Colour printing"
+			}
+			mutation(t, `{"dataset_id":"`+dataset+`","originals":{"title":"`+before+`"},"changes":{"title":"`+after+`"}}`,
+				200, strings.Replace(saved, "Test the printer", after, 1))(w, r)
+		},
+	})
+	s.run(0, "card", "list", "--all-projects")
+	s.run(0, "card", "edit", card, "--title", "Colour")
+	s.run(7, "card", "edit", card, "--body", "Unseen")
+	s.run(0, "card", "edit", card, "--title", "Colour printing")
+}
+
+func TestPreviewEdit(t *testing.T) {
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/resolve": reply(page("{"+summary+"}", `null`)),
+		cardPath:                reply(detail),
+		"PATCH " + cardPath: mutation(t, `{"dataset_id":"`+dataset+`","dry_run":true,
+			"changes":{"description":"## Ink\n","title":"Colour"},
+			"originals":{"description":null,"title":"Test the printer"}}`, 200,
+			`{"dataset_id":"`+dataset+`","data":{`+strings.Replace(summary, "Test the printer", "Colour", 1)+`,
+			"description":"## Ink\n"},"dry_run":true,"warnings":[],"effects":[],"undo_token":null}`),
+	})
+	s.run(0, "card", "view", card)
+	if err := os.WriteFile(filepath.Join(s.dir, "ink.md"), []byte("## Ink\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := s.run(0, "card", "edit", "codaset#42", "--title", "Colour", "--body-file", "ink.md", "--dry-run")
+	for _, want := range []string{"Codaset", "nothing saved", "Colour", "## Ink"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q: %s", want, got)
+		}
+	}
+}
+
+func TestLostCreateUsesOriginalDestinationAfterRename(t *testing.T) {
+	routes := directory()
+	var renamed atomic.Bool
+	routes["/api/v1/projects"] = func(w http.ResponseWriter, r *http.Request) {
+		name := "Codaset"
+		if renamed.Load() {
+			name = "Renamed"
+		}
+		fmt.Fprint(w, page(`{"id":"`+project+`","name":"`+name+`","organisation_id":"`+org+`"},
+			{"id":"`+user+`","name":"Workroom","organisation_id":"`+org+`"}`, `null`))
+	}
+	requests := make(chan string, 3)
+	routes["POST /api/v1/cards"] = func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		requests <- r.Header.Get("Idempotency-Key") + " " + string(body)
+		if !renamed.Swap(true) {
+			panic(http.ErrAbortHandler)
+		}
+		w.WriteHeader(201)
+		fmt.Fprint(w, saved)
+	}
+	s := setup(t, routes)
+	s.git("init", "-q")
+	s.git("remote", "add", "origin", "git@github.com:joelmoss/codaset.git")
+	s.run(0, "status")
+	args := []string{"card", "create", "--title", "Print", "--type", "bug"}
+	s.run(8, args...)
+	s.git("remote", "set-url", "origin", "git@github.com:joelmoss/workroom.git")
+	s.run(0, args...)
+	s.git("remote", "set-url", "origin", "git@github.com:joelmoss/codaset.git")
+	s.run(0, args...)
+	first, other, retry := <-requests, <-requests, <-requests
+	if first != retry || !strings.Contains(first, `"project_id":"`+project+`"`) || !strings.Contains(other, `"project_id":"`+user+`"`) {
+		t.Fatalf("unsafe create retry: %s, %s, %s", first, other, retry)
+	}
+}
+
+func TestCreateFromStdin(t *testing.T) {
+	routes := directory()
+	routes["POST /api/v1/cards"] = mutation(t, `{"dataset_id":"`+dataset+`","organisation_id":"`+org+`",
+		"project_id":"`+project+`","workflow_id":"`+user+`","assignee_id":"`+user+`",
+		"title":"Test the printer","type":"bug","description":"# Test\n\nInk\n"}`, 201, saved)
+	s := setup(t, routes)
+	s.run(0, "status")
+	got := s.input("# Test\n\nInk\n", 0, "card", "create", "--title", "Test the printer", "--type", "bug",
+		"--project", "Codaset", "--workflow", user, "--assignee", "me", "--body-file", "-", "--json")
+	for _, want := range []string{`"environment":"test"`, dataset, `"data":{`, "Codaset", "Test the printer", `"dry_run":false`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q: %s", want, got)
+		}
+	}
+}
+
+func TestClaimAndUnassign(t *testing.T) {
+	for _, tc := range []struct {
+		args             []string
+		original, target string
+		code, exit       int
+		response         string
+	}{
+		{[]string{"assign", card, "me", "--if-unassigned"}, `null`, `"` + user + `"`, 409, 7,
+			`{"error":{"code":"field_conflict","message":"Already assigned","retryable":false}}`},
+		{[]string{"unassign", card}, `"` + project + `"`, `null`, 200, 0, saved},
+	} {
+		s := setup(t, map[string]http.HandlerFunc{
+			cardPath:                       reply(strings.Replace(detail, `"assignee_id":null`, `"assignee_id":"`+project+`"`, 1)),
+			"POST " + cardPath + "/assign": mutation(t, `{"dataset_id":"`+dataset+`","original_assignee_id":`+tc.original+`,"assignee_id":`+tc.target+`}`, tc.code, tc.response),
+		})
+		s.run(0, "card", "view", card)
+		got := s.run(tc.exit, append([]string{"--quiet", "--json", "card"}, tc.args...)...)
+		if tc.exit == 7 && (!strings.Contains(got, "field_conflict") || !strings.Contains(got, `"retryable":false`)) {
+			t.Error(got)
+		}
 	}
 }

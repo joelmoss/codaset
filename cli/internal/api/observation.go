@@ -291,3 +291,22 @@ func (c *Client) RememberCard(card Record, fields ...string) error {
 	}
 	return nil
 }
+
+func (c *Client) CheckOriginal(card Record, field string) error {
+	path, err := c.cardField(card.String("id"), field)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return observationError()
+	}
+	if value, ok := card[field]; !ok || string(data) != digest(value) {
+		code := "field_conflict"
+		if field == "history_seq" {
+			code = "stale_history"
+		}
+		return Failure(7, code, "Missing or changed "+field+". Read codaset card view "+card.String("id")+" before writing.")
+	}
+	return nil
+}

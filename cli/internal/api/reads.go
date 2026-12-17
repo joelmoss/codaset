@@ -121,7 +121,39 @@ func (c *Client) Lookup(ctx context.Context, resource, value, org string) (Recor
 	if err != nil {
 		return nil, err
 	}
+	if resource == "members" {
+		return matchMember(page.Data, value)
+	}
 	return Match(page.Data, value, resource)
+}
+
+// Person names are unique: an email for an account, or "handle (GitHub)", "handle (GitHub bot)"
+// or "handle (Shortcut)" for an imported contributor. Prefer the exact name, then a unique login,
+// which is the part before " (" or "@". Several logins are ambiguous, as one handle can be a
+// person, a bot and a Shortcut user at once.
+func matchMember(members []Record, value string) (Record, error) {
+	row, err := Match(members, value, "members")
+	if err == nil || IsUUID(value) {
+		return row, err
+	}
+	if failure, ok := err.(*Error); !ok || failure.Code != "not_found" {
+		return nil, err
+	}
+	var logins []Record
+	for _, member := range members {
+		name := member.String("name")
+		login, _, ok := strings.Cut(name, " (")
+		if !ok {
+			login, _, _ = strings.Cut(name, "@")
+		}
+		if login != "" && strings.EqualFold(login, value) {
+			logins = append(logins, member)
+		}
+	}
+	if len(logins) == 0 {
+		return nil, err
+	}
+	return Match(logins, "", "members")
 }
 
 // Match accepts a UUID, a name or a workflow label. Omitting a choice is safe
