@@ -38,17 +38,47 @@ func (c *Client) observationPath() (string, error) {
 
 // adopt moves an observation and its pending writes saved under the account ID, before /context
 // sent the email, to the email key. Move the cache first, so a process that finds the new
-// observation also finds the pending writes. Failures leave the legacy files, as a missing
-// observation is safe.
+// observation also finds the pending writes. Move it file by file, never as one directory: a
+// write still in flight under the ID key holds its entry's lock and retires the journal at its
+// own path, so that entry must stay until its lock is free. Failures leave the legacy files, as
+// a missing observation is safe.
 func adopt(legacy, path string) {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		if _, err := os.Stat(legacy); err == nil {
-			if err := os.Rename(legacy+".cache", path+".cache"); err == nil || errors.Is(err, os.ErrNotExist) {
-				os.Rename(legacy, path)
-			}
-		}
-	}
 	adoptPending(legacy+".cache", path+".cache")
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if _, err := os.Stat(legacy); err != nil {
+		return
+	}
+	adoptDigests(legacy+".cache", path+".cache")
+	moveFile(legacy, path)
+}
+
+// adoptDigests moves the saved card and comment digests. Pending entries move only under their
+// locks, in adoptPending.
+func adoptDigests(legacy, cache string) {
+	filepath.WalkDir(legacy, func(old string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == "pending" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if rel, err := filepath.Rel(legacy, old); err == nil {
+			moveFile(old, filepath.Join(cache, rel))
+		}
+		return nil
+	})
+}
+
+// moveFile never replaces a file already under the email key, as a hard link fails if it exists.
+func moveFile(old, path string) {
+	if os.MkdirAll(filepath.Dir(path), 0700) == nil && os.Link(old, path) == nil {
+		os.Remove(old)
+	}
 }
 
 // adoptPending moves pending writes left under the ID-keyed cache, whether or not its observation
