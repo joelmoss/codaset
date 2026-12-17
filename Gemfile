@@ -53,7 +53,7 @@ group :development do
   gem 'rubydex'
   gem 'web-console'
 
-  gem 'mcp', '~> 1.11', require: false
+  gem 'mcp', '~> 1.13', require: false
 end
 
 group :test do
