@@ -631,6 +631,42 @@ func TestCreateFromStdin(t *testing.T) {
 	}
 }
 
+func TestTextCreateRemembersSuppliedFields(t *testing.T) {
+	created := strings.Replace(saved, `"type":"bug"`, `"type":"bug","description":"Ink"`, 1)
+	edits := make(chan string, 3)
+	routes := directory()
+	routes["POST /api/v1/cards"] = func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.WriteHeader(201)
+		if strings.Contains(string(body), `"description"`) {
+			fmt.Fprint(w, created)
+		} else {
+			fmt.Fprint(w, saved)
+		}
+	}
+	routes[cardPath] = reply(strings.Replace(detail, `"description":null`, `"description":"Ink"`, 1))
+	routes["PATCH "+cardPath] = func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		edits <- string(body)
+		fmt.Fprint(w, saved)
+	}
+	s := setup(t, routes)
+	s.run(0, "status")
+	s.run(0, "card", "create", "--title", "Test the printer", "--type", "bug", "--body", "Ink", "--project", "Codaset")
+	s.run(0, "card", "edit", card, "--body", "Toner")
+	s.run(0, "card", "edit", card, "--type", "chore")
+	for _, want := range []string{`"originals":{"description":"Ink"}`, `"originals":{"type":"bug"}`} {
+		if got := <-edits; !strings.Contains(got, want) {
+			t.Errorf("want %s in %s", want, got)
+		}
+	}
+
+	s = setup(t, routes)
+	s.run(0, "status")
+	s.run(0, "card", "create", "--title", "Test the printer", "--type", "bug", "--project", "Codaset")
+	s.run(7, "card", "edit", card, "--body", "Unseen")
+}
+
 func TestClaimAndUnassign(t *testing.T) {
 	for _, tc := range []struct {
 		args             []string
