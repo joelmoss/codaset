@@ -121,6 +121,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install packages
+        # $/ loads this repository's action from the commit being run, not the workspace.
         uses: $/.github/actions/install-packages
 
       - name: Set up Ruby
@@ -163,6 +164,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install packages
+        # $/ loads this repository's action from the commit being run, not the workspace.
         uses: $/.github/actions/install-packages
 
       - name: Set up Ruby
