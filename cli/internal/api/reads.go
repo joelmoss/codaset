@@ -156,8 +156,8 @@ func matchMember(members []Record, value string) (Record, error) {
 	return Match(logins, "", "members")
 }
 
-// Match accepts a UUID, a name or a workflow label. Omitting a choice is safe
-// only with a single destination. A UUID wins even over an identical name.
+// Match accepts a UUID, a name or a workflow label. Omitting a choice is safe only with a single
+// destination. A UUID wins even over an identical name.
 func Match(items []Record, value, what string) (Record, error) {
 	var found Record
 	var matches []string
@@ -201,8 +201,8 @@ func (c *Client) Resolve(ctx context.Context, ref string, repo Repository) (stri
 	return c.ResolvePage(ctx, ref, repo, Pagination{})
 }
 
-// ResolvePage lets an interactive reader browse ambiguous candidates. A continuation
-// cannot identify a unique target, even if there is just one match left.
+// ResolvePage lets an interactive reader browse ambiguous candidates. A continuation cannot
+// identify a unique target, even if there is just one match left.
 func (c *Client) ResolvePage(ctx context.Context, ref string, repo Repository, p Pagination) (string, error) {
 	if uuid.MatchString(ref) {
 		if p.Cursor != "" {

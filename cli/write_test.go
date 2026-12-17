@@ -117,6 +117,65 @@ func TestPostComment(t *testing.T) {
 	}
 }
 
+func TestChangeScopedComment(t *testing.T) {
+	const original = `{"dataset_id":"` + dataset + `","original_body":"Use A4\n"`
+	response := strings.Replace(saved, "{"+summary+"}", comment, 1)
+	s := setup(t, map[string]http.HandlerFunc{
+		discussion:                        reply(page(comment, `null`)),
+		"PATCH " + discussion + "/" + org: mutation(t, original+`,"body":"A3"}`, 200, strings.Replace(response, `Use A4\n`, "A3", 1)),
+		"DELETE " + discussion + "/" + org: mutation(t, original+`}`, 403,
+			`{"error":{"code":"forbidden","message":"Only the author can delete this.","retryable":false}}`),
+	})
+	s.run(0, "status")
+	s.run(2, "comment", "edit", org, "--body", "A3")
+	s.run(7, "comment", "delete", org, "--card", card)
+	s.run(0, "card", "comments", card)
+	got := s.run(5, "comment", "delete", org, "--card", card, "--json")
+	if !strings.Contains(got, `"code":"forbidden"`) {
+		t.Error(got)
+	}
+	s.run(0, "card", "comments", card)
+	s.run(0, "comment", "edit", org, "--body", "A3")
+	s.run(7, "comment", "delete", org, "--card", card)
+}
+
+func TestLostCommentEditWithUppercaseUUIDs(t *testing.T) {
+	const parent = "a0000000-0000-4000-8000-00000000000a"
+	const id = "b0000000-0000-4000-8000-00000000000b"
+	path := "/api/v1/cards/" + parent + "/comments"
+	before := strings.NewReplacer(org, id, card, parent).Replace(comment)
+	after := strings.Replace(before, `Use A4\n`, "A3", 1)
+	for _, retryID := range []string{strings.ToUpper(id), id} {
+		var edited atomic.Bool
+		requests := make(chan string, 2)
+		discuss := func(w http.ResponseWriter, r *http.Request) {
+			row := before
+			if edited.Load() {
+				row = after
+			}
+			fmt.Fprint(w, page(row, `null`))
+		}
+		s := setup(t, map[string]http.HandlerFunc{
+			path: discuss,
+			strings.Replace(path, parent, strings.ToUpper(parent), 1): discuss,
+			"PATCH " + path + "/" + id: func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				requests <- r.Header.Get("Idempotency-Key") + " " + string(body)
+				if !edited.Swap(true) {
+					panic(http.ErrAbortHandler)
+				}
+				fmt.Fprint(w, strings.Replace(saved, "{"+summary+"}", after, 1))
+			},
+		})
+		s.run(0, "card", "comments", parent)
+		s.run(8, "comment", "edit", strings.ToUpper(id), "--card", strings.ToUpper(parent), "--body", "A3")
+		s.run(0, "comment", "edit", retryID, "--card", strings.ToUpper(parent), "--body", "A3")
+		if first, retry := <-requests, <-requests; first != retry || !strings.Contains(first, `"original_body":"Use A4\n"`) {
+			t.Errorf("unsafe retry: %s then %s", first, retry)
+		}
+	}
+}
+
 func TestLostAdvanceResponse(t *testing.T) {
 	for _, explicit := range []bool{false, true} {
 		var historyChanged atomic.Bool
@@ -273,6 +332,7 @@ func TestStaleDatasetInvalidatesObservations(t *testing.T) {
 	}
 	s.run(7, args...)
 	s.run(0, "status", "--json")
+	s.run(2, "comment", "delete", org)
 	s.run(0, args...)
 	if calls.Load() != 2 || <-keys == <-keys {
 		t.Error("expected a new operation after a fresh read")
@@ -407,7 +467,8 @@ func TestWritesNeedAnExplicitReadSession(t *testing.T) {
 	s := setup(t, nil)
 	s.invoke("", "", nil, 0, "status")
 	args := []string{"card", "comment", card, "--body", "Hi"}
-	if got := s.invoke("", "", nil, 7, args...); !strings.Contains(got, "CODASET_SESSION") {
+	// A missing session is a setup error (#164), not a conflict.
+	if got := s.invoke("", "", nil, 2, args...); !strings.Contains(got, "CODASET_SESSION") {
 		t.Fatal(got)
 	}
 	first := strings.TrimSpace(s.run(0, "session"))
@@ -417,7 +478,7 @@ func TestWritesNeedAnExplicitReadSession(t *testing.T) {
 	}
 	s.invoke(first, "", nil, 0, "status")
 	got := s.invoke(second, "", nil, 7, append(args, "--json", "--idempotency-key", "comment-once")...)
-	for _, want := range []string{"unobserved_dataset", "codaset auth status", `"idempotency_key":"comment-once"`, "identical"} {
+	for _, want := range []string{"unobserved_dataset", "codaset auth status", `"idempotency_key":"comment-once"`, "identical", "restore", "CODASET_SESSION"} {
 		if !strings.Contains(got, want) || strings.Contains(got, "new key") {
 			t.Fatal(got)
 		}
@@ -458,6 +519,7 @@ func TestFailedWriteOutputKeepsPendingRequest(t *testing.T) {
 				defer f.Close()
 				diag = s.invoke("first", "", f, 1, args...)
 			}
+			s.run(7, "comment", "delete", org, "--card", card)
 			s.run(0, args...)
 			s.run(0, args...)
 			first, retry, next := <-keys, <-keys, <-keys
@@ -497,6 +559,7 @@ func TestFailedOutputNeverRefreshesObservations(t *testing.T) {
 		fail("card", "view", card, "--comments")
 		s.run(7, "card", "edit", card, "--title", "Unseen")
 		s.run(7, "card", "advance", card)
+		s.run(7, "comment", "delete", org, "--card", card)
 	}
 }
 
@@ -524,6 +587,7 @@ func TestWritesRequireObservedFieldsAndHistory(t *testing.T) {
 	s.run(0, "card", "view", card, "--comments")
 	changed.Store(true)
 	s.invoke("second", "", nil, 0, "card", "view", card, "--comments", "--json")
+	s.run(7, "comment", "delete", org)
 	s.run(7, "card", "edit", card, "--title", "Mine")
 	s.run(7, "card", "assign", card, "me")
 	s.run(7, "card", "advance", card)
