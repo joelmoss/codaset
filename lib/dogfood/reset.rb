@@ -110,11 +110,12 @@ module Dogfood
         Rails.error.report(e, handled: true, source: 'dogfood.reset.clear_sync_store')
       end
 
-      # Try every session: one failure must not leave later tabs connected to old IDs.
+      # Try every session: one failure must not leave later tabs connected to old IDs. The strict
+      # form raises, so a failed publish is counted rather than swallowed by Session's report.
       def disconnect_all(sessions)
         @sessions = sessions.size
         sessions.each do |session|
-          session.disconnect_clients
+          session.disconnect_clients!
         rescue StandardError => e
           @disconnects_failed += 1
           Rails.error.report(e, handled: true, source: 'dogfood.reset.disconnect_clients')

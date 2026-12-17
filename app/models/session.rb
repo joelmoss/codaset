@@ -18,10 +18,15 @@ class Session < ApplicationRecord
   # Best effort: an unreachable pubsub is reported to operators rather than raised, because the
   # caller's deletion or policy change has already been committed.
   def disconnect_clients
-    ActionCable.server.remote_connections.where(current_user: user, current_session: self)
-               .disconnect(reconnect: false)
+    disconnect_clients!
   rescue StandardError => e
     Rails.logger.error("Could not disconnect session #{id}: #{e.class}: #{e.message}")
     Rails.error.report(e, handled: true, source: 'session.disconnect')
+  end
+
+  # Raises when the disconnect cannot be published, for a caller that must count failures.
+  def disconnect_clients!
+    ActionCable.server.remote_connections.where(current_user: user, current_session: self)
+               .disconnect(reconnect: false)
   end
 end

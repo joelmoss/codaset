@@ -514,43 +514,54 @@ class DogfoodResetTest < ActiveSupport::TestCase
     Sync::Store.instance_variable_set(:@current, original) if original
   end
 
-  # Action Cable shares REDIS_URL, so a Redis outage fails the disconnects too.
-  test 'with redis down a committed reset tries every disconnect and warns against a rerun' do
-    github
-    shortcut
-    clients = Array.new(3) do |index|
-      user = User.create!(email_address: "local#{index}@example.org")
-      session = Session.create!(user:)
-      [session.id, ActionCable.server.remote_connections.where(current_user: user,
-                                                               current_session: session)]
-    end.to_h
-    store = Sync::Store.current
-    Sync::Store.instance_variable_set(
-      :@current, Sync::Store::Redis.new(url: 'redis://127.0.0.1:6399/0', pool_size: 1)
-    )
-    disconnect = Session.instance_method(:disconnect_clients)
-    failed = nil
-    Session.define_method(:disconnect_clients) do
-      next disconnect.bind_call(self) if failed
+  # Action Cable shares REDIS_URL, so a Redis outage fails the disconnects too. A publish can
+  # also fail on its own, after the sync store has been cleared.
+  { 'with redis down' => true, 'when only a disconnect publish fails' => false }
+    .each do |state, redis_down|
+    test "#{state} a committed reset tries every disconnect and warns against a rerun" do
+      github
+      shortcut
+      clients = Array.new(3) do |index|
+        user = User.create!(email_address: "local#{index}@example.org")
+        session = Session.create!(user:)
+        [session.id, ActionCable.server.remote_connections.where(current_user: user,
+                                                                 current_session: session)]
+      end.to_h
+      store = Sync::Store.current
+      if redis_down
+        Sync::Store.instance_variable_set(
+          :@current, Sync::Store::Redis.new(url: 'redis://127.0.0.1:6399/0', pool_size: 1)
+        )
+      end
+      # Fail the publish itself, beneath Session#disconnect_clients and its own rescue.
+      channels = clients.to_h { |id, client| ["action_cable/#{client.connection_identifier}", id] }
+      pubsub = ActionCable.server.pubsub
+      broadcast = pubsub.method(:broadcast)
+      failed = nil
+      pubsub.define_singleton_method(:broadcast) do |channel, payload|
+        if !failed && channels.key?(channel)
+          failed = channels.fetch(channel)
+          raise Redis::CannotConnectError, 'confidential cable failure'
+        end
+        broadcast.call(channel, payload)
+      end
 
-      failed = id
-      raise Redis::CannotConnectError, 'confidential cable failure'
+      output = nil
+      assert_error_reported(Redis::CannotConnectError) { output = reset(failure: true) }
+      assert_includes output, "replacement committed as dataset #{Dataset.sole.id}"
+      assert_includes output, "Don't rerun the reset; follow Recovery in docs/dogfooding.md"
+      assert_not_includes output, 'before you rerun'
+      assert_includes output, '1 of 3 live-client disconnects failed'
+      assert_equal redis_down, output.include?('Clearing live sync state failed')
+      assert_equal 2, clients.except(failed).size
+      clients.except(failed).each_value do |client|
+        assert_broadcast_on("action_cable/#{client.connection_identifier}",
+                            type: 'disconnect', reconnect: false)
+      end
+    ensure
+      pubsub.singleton_class.remove_method(:broadcast) if broadcast
+      Sync::Store.instance_variable_set(:@current, store) if store
     end
-
-    output = nil
-    assert_error_reported(Redis::CannotConnectError) { output = reset(failure: true) }
-    assert_includes output, "replacement committed as dataset #{Dataset.sole.id}"
-    assert_includes output, "Don't rerun the reset; follow Recovery in docs/dogfooding.md"
-    assert_not_includes output, 'before you rerun'
-    assert_includes output, '1 of 3 live-client disconnects failed'
-    assert_equal 2, clients.except(failed).size
-    clients.except(failed).each_value do |client|
-      assert_broadcast_on("action_cable/#{client.connection_identifier}",
-                          type: 'disconnect', reconnect: false)
-    end
-  ensure
-    Session.define_method(:disconnect_clients, disconnect) if disconnect
-    Sync::Store.instance_variable_set(:@current, store) if store
   end
 
   test 'a board position that cannot be restored rolls back the replacement' do
