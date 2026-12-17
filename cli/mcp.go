@@ -189,7 +189,18 @@ func readTool[I any](s *mcpServer, name, description string, run func(context.Co
 		}
 		changed, err := c.RememberRead()
 		if err != nil {
-			return toolOutput{}, err
+			// Like the CLI, keep the read. Writes still need the observation, so they will refuse
+			// with dataset_cache; say so with every result since the agent may not keep context.
+			var failure *api.Error
+			if !errors.As(err, &failure) {
+				return toolOutput{}, err
+			}
+			message := "Could not save this read in the user cache directory, so writes will be refused until it is usable."
+			out.text += "\nWarning: " + message
+			if data, ok := out.data.(api.Record); ok {
+				data["warning"] = api.Record{"code": failure.Code, "message": message}
+			}
+			return out, nil
 		}
 		if changed {
 			out.text += "\nDataset changed. Discard old IDs, cursors and Undo tokens."
