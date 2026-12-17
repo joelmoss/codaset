@@ -142,6 +142,53 @@ func TestReplaysAreMarkedAndCanBeDiscarded(t *testing.T) {
 	}
 }
 
+// Discard reads the entry's key before it takes the lock. If the named write is confirmed and a
+// new identical write saves its own journal at the same path in between, discard must keep it.
+func TestDiscardKeepsAReplacementJournal(t *testing.T) {
+	keys := make(chan string, 1)
+	s := setup(t, map[string]http.HandlerFunc{
+		"POST " + discussion: func(w http.ResponseWriter, r *http.Request) {
+			keys <- r.Header.Get("Idempotency-Key")
+			panic(http.ErrAbortHandler)
+		},
+	})
+	s.run(0, "status")
+	s.run(8, "card", "comment", card, "--body", "Use A4\n")
+	first := <-keys
+	paths := s.journal()
+	if len(paths) != 1 {
+		t.Fatal(paths)
+	}
+	entry := paths[0]
+	original, err := os.ReadFile(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := bytes.Replace(original, []byte(first), []byte("REPLACEMENT"), 1)
+	// A FIFO holds discard in its unlocked read until the replacement is in place.
+	if os.Remove(entry) != nil || syscall.Mkfifo(entry, 0o600) != nil {
+		t.Fatal("cannot make the FIFO")
+	}
+	discard, out, diag := s.start(nil, "pending", "discard", first, "--json")
+	fifo, err := os.OpenFile(entry, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fifo.Write(original)
+	staged := filepath.Join(filepath.Dir(entry), ".replacement")
+	if os.WriteFile(staged, replacement, 0o600) != nil || os.Rename(staged, entry) != nil {
+		t.Fatal("cannot save the replacement journal")
+	}
+	fifo.Close()
+	err = discard.Wait()
+	if kept, _ := os.ReadFile(entry); !bytes.Equal(kept, replacement) {
+		t.Fatalf("discarded the replacement journal: %v %s %s", err, out, diag)
+	}
+	if err == nil || !strings.Contains(out.String(), "pending_changed") {
+		t.Fatalf("expected a pending_changed refusal: %v %s %s", err, out, diag)
+	}
+}
+
 func TestOldPendingRequestIsNotReplayedSilently(t *testing.T) {
 	var calls atomic.Int32
 	keys := make(chan string, 3)
