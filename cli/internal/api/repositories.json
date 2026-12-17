@@ -1,0 +1,13 @@
+{
+  "joelmoss/workroom": {"provider": "github", "organisation": "Develop with Style", "project": "Workroom"},
+  "joelmoss/niptuck": {"provider": "github", "organisation": "Develop with Style", "project": "Niptuck"},
+  "joelmoss/codaset": {"provider": "github", "organisation": "Develop with Style", "project": "Codaset"},
+  "joelmoss/proscenium": {"provider": "github", "organisation": "Develop with Style", "project": "Proscenium"},
+  "joelmoss/proscenium-ui": {"provider": "github", "organisation": "Develop with Style", "project": "Proscenium UI"},
+  "joelmoss/posthouse": {"provider": "github", "organisation": "Develop with Style", "project": "Posthouse"},
+  "joelmoss/posthouse-ops": {"provider": "github", "organisation": "Develop with Style", "project": "Posthouse Ops"},
+  "harleytherapy/london": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "London"},
+  "harleytherapy/platform": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Platform"},
+  "harleytherapy/hue": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Hue"},
+  "harleytherapy/oscar": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Oscar"}
+}

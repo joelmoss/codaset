@@ -1,0 +1,169 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"os/exec"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/joelmoss/codaset/cli/internal/api"
+	"github.com/spf13/cobra"
+)
+
+func (a *app) inspect(verb, short string) *cobra.Command {
+	var p api.Pagination
+	var comments, activity, web, source bool
+	cmd := a.command(verb+" <ref>", short, cobra.ExactArgs(1), func(ctx context.Context, args []string) error {
+		id, err := a.client.Resolve(ctx, args[0], api.Repo(ctx, ""))
+		if err != nil {
+			return err
+		}
+		if verb == "comments" || verb == "activity" {
+			page, err := a.client.Discussion(ctx, id, verb, p)
+			if err != nil {
+				return err
+			}
+			return a.page(verb, page, event)
+		}
+		card, err := a.client.Detail(ctx, "cards", id)
+		if err != nil {
+			return err
+		}
+		if web || source {
+			return a.link(ctx, card, source)
+		}
+		actions := actionText(card, slices.Contains(a.client.Context.Scopes, "cards:write"))
+		if verb == "actions" {
+			return a.print(a.result(card["actions"]), actions)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%s\n%s · %s · %v comments\n", summary(card), card.String("workflow"),
+			card.String("type"), card["comment_count"])
+		assignee := card.Object("assignee").String("name")
+		if assignee == "" {
+			assignee = "Unassigned"
+		}
+		fmt.Fprintf(&b, "Assignee: %s · Created by %s on %s\n", assignee,
+			card.Object("creator").String("name"), card.String("created_at"))
+		if outcome := card.String("outcome"); outcome != "" {
+			fmt.Fprintln(&b, "Outcome:", outcome)
+		}
+		fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), actions)
+		if activity && comments && p.Cursor != "" {
+			return api.Invalid("Continue one section at a time with card comments or card activity.")
+		}
+		for _, section := range []string{"comments", "activity"} {
+			if section == "comments" && !comments || section == "activity" && !activity {
+				continue
+			}
+			page, err := a.client.Discussion(ctx, id, section, p)
+			if err != nil {
+				return err
+			}
+			card[section] = page
+			fmt.Fprintf(&b, "\n%s", pageText(section, page, event))
+		}
+		return a.print(a.result(card), b.String())
+	})
+	cmd.Example = "  codaset card " + verb + " owner/repo#42\n  codaset card " + verb + " sc-1042"
+	if verb != "actions" {
+		pagination(cmd, &p)
+	}
+	if verb == "view" {
+		f := cmd.Flags()
+		f.BoolVar(&comments, "comments", false, "Include comments")
+		f.BoolVar(&activity, "activity", false, "Include activity")
+		f.BoolVar(&web, "web", false, "Open Codaset (return URL with --json)")
+		f.BoolVar(&source, "source", false, "Open original tracker (return URL with --json)")
+		cmd.MarkFlagsMutuallyExclusive("web", "source")
+		for _, flag := range []string{"comments", "activity"} {
+			cmd.MarkFlagsMutuallyExclusive("web", "source", flag)
+		}
+	}
+	return cmd
+}
+
+func (a *app) link(ctx context.Context, card api.Record, source bool) error {
+	link := card.String("url")
+	if source {
+		link = card.String("source_url")
+	}
+	if link == "" {
+		return api.Failure(4, "no_source", "This card has no source. Use --web for Codaset.")
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return api.Invalid("Expected an HTTP or HTTPS card link.")
+	}
+	if !a.json {
+		opener := "xdg-open"
+		if runtime.GOOS == "darwin" {
+			opener = "open"
+		}
+		if err := exec.CommandContext(ctx, opener, link).Run(); err != nil {
+			return api.Failure(1, "browser", "Could not open browser. Visit "+link)
+		}
+	}
+	return a.print(a.result(api.Record{"url": link}), link)
+}
+
+// v1 lists no actions without cards:write, which must not read as a card with no legal moves.
+func actionText(card api.Record, canWrite bool) string {
+	var b strings.Builder
+	b.WriteString("Actions:")
+	actions := card.Rows("actions")
+	switch {
+	case len(actions) == 0 && !canWrite:
+		b.WriteString(" not listed, because this token lacks the cards:write scope")
+	case len(actions) == 0:
+		b.WriteString(" none")
+	}
+	for _, action := range actions {
+		fmt.Fprintf(&b, "\n  %s %s", action.String("verb"), action.String("status"))
+		switch {
+		case action["current"] == true:
+			b.WriteString(" (current)")
+		case action["allowed"] != true:
+			fmt.Fprint(&b, " · blocked: ", action.Object("refusal").String("message"))
+		}
+		for _, warning := range action.Rows("warnings") {
+			fmt.Fprint(&b, " · warning: ", warning.String("message"))
+		}
+	}
+	return b.String()
+}
+
+func event(row api.Record) string {
+	if body, ok := row["body"]; ok {
+		return fmt.Sprintf("%s  %s  %s\n%v", row.String("created_at"), row.Object("author").String("name"), row.String("id"), body)
+	}
+	fields := []string{row.String("created_at"), row.Object("actor").String("name")}
+	if row["undo"] == true {
+		fields = append(fields, "undo")
+	}
+	for _, key := range []string{"action", "provider", "status", "outcome_name"} {
+		if value := row.String(key); value != "" {
+			fields = append(fields, value)
+		}
+	}
+	_, from := row["from_project_id"]
+	_, to := row["to_project_id"]
+	if from || to {
+		fields = append(fields, projectName(row, "from")+" → "+projectName(row, "to"))
+	}
+	return strings.Join(fields, " ")
+}
+
+// A relocation's null side is a card without a project, not a missing value.
+func projectName(row api.Record, side string) string {
+	if row[side+"_project_id"] == nil {
+		return "No project"
+	}
+	if name := row.String(side + "_project_name"); name != "" {
+		return name
+	}
+	return row.String(side + "_project_id")
+}

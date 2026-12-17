@@ -1,0 +1,206 @@
+package api
+
+import (
+	"context"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Preserve all v1 fields (including nulls and int64 history numbers) for JSON clients.
+type Record map[string]any
+
+func (r Record) String(key string) string { s, _ := r[key].(string); return s }
+func (r Record) Object(key string) Record { v, _ := r[key].(map[string]any); return v }
+func (r Record) Rows(key string) []Record {
+	values, _ := r[key].([]any)
+	rows := make([]Record, 0, len(values))
+	for _, v := range values {
+		if obj, ok := v.(map[string]any); ok {
+			rows = append(rows, obj)
+		}
+	}
+	return rows
+}
+
+type Pagination struct {
+	Limit  int
+	Cursor string
+	All    bool
+}
+
+type Page struct {
+	Data       []Record `json:"data"`
+	NextCursor *string  `json:"next_cursor"`
+	DatasetID  string   `json:"dataset_id"`
+}
+
+func (c *Client) check(dataset string) error {
+	if dataset == "" {
+		return invalidResponse()
+	}
+	if dataset != c.Context.DatasetID {
+		return Failure(7, "stale_dataset", "The Codaset dataset changed.")
+	}
+	return nil
+}
+
+func (c *Client) list(ctx context.Context, path string, q url.Values, p Pagination) (Page, error) {
+	if p.Limit != 0 {
+		q.Set("limit", strconv.Itoa(p.Limit))
+	}
+	if p.Cursor != "" {
+		q.Set("cursor", p.Cursor)
+	}
+	seen := map[string]bool{p.Cursor: true}
+	var all Page
+	for {
+		var page Page
+		if err := c.get(ctx, path, q, &page); err != nil {
+			return Page{}, err
+		}
+		if err := c.check(page.DatasetID); err != nil {
+			return Page{}, err
+		}
+		if page.Data == nil {
+			return Page{}, invalidResponse()
+		}
+		if all.Data == nil {
+			all = page
+		} else {
+			all.Data = append(all.Data, page.Data...)
+			all.NextCursor = page.NextCursor
+		}
+		if !p.All || page.NextCursor == nil {
+			return all, nil
+		}
+		cursor := *page.NextCursor
+		if seen[cursor] {
+			return Page{}, invalidResponse()
+		}
+		seen[cursor] = true
+		q.Set("cursor", cursor)
+	}
+}
+
+func (c *Client) Cards(ctx context.Context, filters url.Values, p Pagination) (Page, error) {
+	q := url.Values{}
+	for k, v := range filters {
+		q[k] = v
+	}
+	return c.list(ctx, "cards", q, p)
+}
+
+var uuid = regexp.MustCompile(`(?i)^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$`)
+
+func IsUUID(value string) bool { return uuid.MatchString(value) }
+
+func (c *Client) Directory(ctx context.Context, resource, org string, p Pagination) (Page, error) {
+	q := url.Values{}
+	switch resource {
+	case "members":
+		if !uuid.MatchString(org) {
+			return Page{}, Invalid("Specify an organisation with --org.")
+		}
+		resource = "organisations/" + org + "/members"
+	case "projects", "workflows":
+		if org != "" {
+			q.Set("organisation_id", org)
+		}
+	case "organisations":
+	default:
+		return Page{}, Invalid("Unknown directory.")
+	}
+	return c.list(ctx, resource, q, p)
+}
+
+func (c *Client) Lookup(ctx context.Context, resource, value, org string) (Record, error) {
+	page, err := c.Directory(ctx, resource, org, Pagination{Limit: 100, All: true})
+	if err != nil {
+		return nil, err
+	}
+	var found Record
+	for _, item := range page.Data {
+		if strings.EqualFold(item.String("id"), value) {
+			return item, nil
+		}
+		if strings.EqualFold(item.String("name"), value) {
+			if found != nil {
+				return nil, Failure(2, "ambiguous", "Multiple matches in "+resource+". Specify a UUID.")
+			}
+			found = item
+		}
+	}
+	if found == nil {
+		return nil, Failure(4, "not_found", "No matching entry in "+resource+".")
+	}
+	return found, nil
+}
+
+func (c *Client) ID(ctx context.Context, resource, value, org string) (string, error) {
+	if value == "" || uuid.MatchString(value) {
+		return value, nil
+	}
+	item, err := c.Lookup(ctx, resource, value, org)
+	if err != nil {
+		return "", err
+	}
+	return item.String("id"), nil
+}
+
+var number = regexp.MustCompile(`^#?[0-9]+$`)
+
+func (c *Client) Resolve(ctx context.Context, ref string, repo Repository) (string, error) {
+	if uuid.MatchString(ref) {
+		return ref, nil
+	}
+	if number.MatchString(ref) {
+		if repo.Provider != "github" {
+			return "", Failure(2, "ambiguous", "Use owner/repo#number or a Codaset UUID outside a recognised GitHub Issues repository.")
+		}
+		ref = repo.Name + "#" + strings.TrimPrefix(ref, "#")
+	}
+	page, err := c.list(ctx, "cards/resolve", url.Values{"ref": {ref}}, Pagination{})
+	if err != nil {
+		return "", err
+	}
+	if len(page.Data) == 0 && page.NextCursor == nil {
+		return "", Failure(4, "not_found", "No matching card.")
+	}
+	if len(page.Data) != 1 || page.NextCursor != nil {
+		return "", Failure(2, "ambiguous", "Multiple cards match. Use a qualified reference or UUID.")
+	}
+	id := page.Data[0].String("id")
+	if !uuid.MatchString(id) {
+		return "", invalidResponse()
+	}
+	return id, nil
+}
+
+func (c *Client) Detail(ctx context.Context, resource, id string) (Record, error) {
+	if (resource != "cards" && resource != "workflows") || !uuid.MatchString(id) {
+		return nil, Invalid("Specify a card or workflow UUID.")
+	}
+	var detail struct {
+		DatasetID string `json:"dataset_id"`
+		Data      Record `json:"data"`
+	}
+	if err := c.get(ctx, resource+"/"+id, nil, &detail); err != nil {
+		return nil, err
+	}
+	if err := c.check(detail.DatasetID); err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(detail.Data.String("id"), id) {
+		return nil, invalidResponse()
+	}
+	return detail.Data, nil
+}
+
+func (c *Client) Discussion(ctx context.Context, id, section string, p Pagination) (Page, error) {
+	if !uuid.MatchString(id) || (section != "comments" && section != "activity") {
+		return Page{}, Invalid("Specify a card UUID and comments or activity.")
+	}
+	return c.list(ctx, "cards/"+id+"/"+section, url.Values{}, p)
+}

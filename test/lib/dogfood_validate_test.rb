@@ -7,6 +7,24 @@ require_relative '../test_helpers/dogfood_providers'
 class DogfoodValidateTest < ActiveSupport::TestCase
   include DogfoodProviders
 
+  test 'the standalone client recognises exactly the projects a snapshot imports' do
+    sources = Seeds::Exporters.snapshot_sources.values
+    github, shortcut = sources.partition { it.fetch('provider') == 'github' }
+    repos = github.map { it.fetch('repo').split('/').last }
+    assert_equal Dogfood::Snapshot::REPOSITORIES.sort, repos.sort
+    expected = github.to_h do |source|
+      [source.fetch('repo'), source.slice('provider', 'organisation', 'project')]
+    end
+    manifest = JSON.parse(Rails.root.join('cli/internal/api/repositories.json').read)
+    shortcut.each do |source|
+      projects = source.fetch('technical_areas').values.to_h do |project|
+        repo = "#{source.fetch('workspace')}/#{project.downcase}"
+        [repo, source.slice('provider', 'organisation').merge('project' => project)]
+      end
+      assert_equal expected.merge(projects), manifest
+    end
+  end
+
   test 'validates fresh sources against empty tables and keeps the current dataset usable' do
     old = Dataset.create!(imported_at: 1.day.ago)
     operator = User.create!(email_address: 'operator@example.org')
