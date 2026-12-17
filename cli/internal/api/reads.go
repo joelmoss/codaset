@@ -41,6 +41,7 @@ func (c *Client) check(dataset string) error {
 		return invalidResponse()
 	}
 	if dataset != c.Context.DatasetID {
+		c.invalidate()
 		return Failure(7, "stale_dataset", "The Codaset dataset changed.")
 	}
 	return nil
@@ -120,26 +121,39 @@ func (c *Client) Lookup(ctx context.Context, resource, value, org string) (Recor
 	if err != nil {
 		return nil, err
 	}
+	return Match(page.Data, value, resource)
+}
+
+// Match accepts a UUID, a name or a workflow label. Omitting a choice is safe
+// only with a single destination. A UUID wins even over an identical name.
+func Match(items []Record, value, what string) (Record, error) {
 	var found Record
-	for _, item := range page.Data {
-		if strings.EqualFold(item.String("id"), value) {
+	var matches []string
+	for _, item := range items {
+		id, name, label := item.String("id"), item.String("name"), item.String("label")
+		if value != "" && strings.EqualFold(id, value) {
 			return item, nil
 		}
-		if strings.EqualFold(item.String("name"), value) {
-			if found != nil {
-				return nil, Failure(2, "ambiguous", "Multiple matches in "+resource+". Specify a UUID.")
+		if value == "" || strings.EqualFold(name, value) || strings.EqualFold(label, value) {
+			if label != "" {
+				name = label
 			}
+			matches = append(matches, name+" ("+id+")")
 			found = item
 		}
 	}
-	if found == nil {
-		return nil, Failure(4, "not_found", "No matching entry in "+resource+".")
+	switch len(matches) {
+	case 0:
+		return nil, Failure(4, "not_found", "No matching choice for "+what+".")
+	case 1:
+		return found, nil
+	default:
+		return nil, Failure(2, "ambiguous", "Choose "+what+" by UUID: "+strings.Join(matches, ", ")+".")
 	}
-	return found, nil
 }
 
 func (c *Client) ID(ctx context.Context, resource, value, org string) (string, error) {
-	if value == "" || uuid.MatchString(value) {
+	if value == "" || IsUUID(value) {
 		return value, nil
 	}
 	item, err := c.Lookup(ctx, resource, value, org)

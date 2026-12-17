@@ -2,16 +2,18 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 )
 
 type Error struct {
-	Exit       int    `json:"-"`
-	Code       string `json:"code"`
-	Message    string `json:"message"`
-	Retryable  bool   `json:"retryable"`
-	Next       string `json:"next"`
-	Candidates *Page  `json:"-"`
+	Exit           int    `json:"-"`
+	Code           string `json:"code"`
+	Message        string `json:"message"`
+	Retryable      bool   `json:"retryable"`
+	Next           string `json:"next"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	Candidates     *Page  `json:"-"`
 }
 
 func (e *Error) Error() string { return e.Message + " " + e.Next }
@@ -28,10 +30,32 @@ func Failure(exit int, code, message string) *Error {
 		8:   "Check CODASET_HOST and retry later.",
 		130: "Run the command again when ready.",
 	}
-	return &Error{Exit: exit, Code: code, Message: message, Retryable: exit == 8, Next: next[exit]}
+	failure := &Error{Exit: exit, Code: code, Message: message, Retryable: exit == 8, Next: next[exit]}
+	if code == "stale_dataset" {
+		failure.Next = "Discard IDs, cursors and Undo tokens. Read context and the target again. Start a new operation with a new key."
+	}
+	return failure
+}
+
+// Interrupted replaces an error cut short by Ctrl-C, but keeps a pending write's key.
+func Interrupted(err error) *Error {
+	failure := Failure(130, "interrupted", "Interrupted.")
+	var cause *Error
+	if errors.As(err, &cause) && cause.IdempotencyKey != "" {
+		failure.keepKey(cause.IdempotencyKey)
+	}
+	return failure
 }
 
 func Invalid(message string) *Error { return Failure(2, "invalid_arguments", message) }
+
+func UnobservedDataset(read, key string) *Error {
+	e := Failure(7, "unobserved_dataset", "Read the dataset in this session before writing.")
+	e.Next = "Run " + read + " and read the target. Before retrying, verify the result and compare the dataset ID with the original. " +
+		"Only if the IDs match, retry the identical request with the original key."
+	e.IdempotencyKey = key
+	return e
+}
 
 func invalidResponse() *Error {
 	return Failure(1, "invalid_response", "Unexpected response from Codaset.")
@@ -50,8 +74,7 @@ func responseError(res *http.Response) *Error {
 		Error Error `json:"error"`
 	}
 	if json.NewDecoder(res.Body).Decode(&body) == nil && body.Error.Code != "" && body.Error.Message != "" {
-		failure.Code = body.Error.Code
-		failure.Message = body.Error.Message
+		failure = Failure(exit, body.Error.Code, body.Error.Message)
 		failure.Retryable = body.Error.Retryable
 	}
 	return failure

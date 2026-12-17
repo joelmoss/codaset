@@ -10,11 +10,6 @@ import (
 	"testing"
 )
 
-const (
-	cardPath = "/api/v1/cards/" + card
-	detail   = `{"dataset_id":"` + dataset + `","data":{` + summary + `,"description":null,"history_seq":9007199254740993,"actions":[]}}`
-)
-
 func TestUnusableCacheStillShowsReads(t *testing.T) {
 	s := setup(t, map[string]http.HandlerFunc{cardPath: reply(detail)})
 	// Neither the macOS nor the XDG cache directory can be created.
@@ -175,6 +170,10 @@ func TestResetKeepsObservationForTheSameAccount(t *testing.T) {
 	out, diag, exit := s.capture(nil, "auth", "status", "--json")
 	if exit != 0 || !strings.Contains(out, `"dataset_changed":true`) {
 		t.Errorf("reset hid the dataset change: %q %q", out, diag)
+	}
+	// Another session has observed nothing, so it is never told about a change.
+	if out, _, _ := s.capture([]string{"CODASET_SESSION=second"}, "auth", "status", "--json"); strings.Contains(out, "dataset_changed") {
+		t.Error(out)
 	}
 }
 

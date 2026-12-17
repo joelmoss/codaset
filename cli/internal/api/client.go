@@ -75,7 +75,11 @@ func loopback(host string) bool {
 }
 
 func (c *Client) get(ctx context.Context, path string, query url.Values, target any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Context.Host+"/api/v1/"+path, nil)
+	return c.request(ctx, http.MethodGet, path, query, "", nil, target)
+}
+
+func (c *Client) request(ctx context.Context, method, path string, query url.Values, key string, body []byte, target any) error {
+	req, err := http.NewRequestWithContext(ctx, method, c.Context.Host+"/api/v1/"+path, bytes.NewReader(body))
 	if err != nil {
 		return Invalid("Check CODASET_HOST.")
 	}
@@ -83,13 +87,23 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, target 
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("X-Codaset-Client", c.label)
+	if key != "" {
+		// A lost response needs an explicit retry, even with an idempotency key.
+		req.GetBody = nil
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+	}
 	res, err := transport.Do(req)
 	if err != nil {
 		return Failure(8, "network", "Could not reach Codaset.")
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return responseError(res)
+	if res.StatusCode != http.StatusOK && !(method == http.MethodPost && res.StatusCode == http.StatusCreated) {
+		failure := responseError(res)
+		if failure.Code == "stale_dataset" {
+			c.invalidate()
+		}
+		return failure
 	}
 	// A connection lost mid-body is a network failure, which may be retried.
 	data, err := io.ReadAll(res.Body)
