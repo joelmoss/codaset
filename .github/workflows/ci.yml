@@ -189,7 +189,7 @@ jobs:
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: ${{ failure() }}
         with:
           name: screenshots
           path: ${{ github.workspace }}/tmp/screenshots
@@ -198,9 +198,7 @@ jobs:
   # The only way Codaset deploys: once every other job passes on master, ask Hatchbox to deploy this
   # exact commit. Hatchbox's own deploy on push must be off, or a red master would still ship.
   deploy:
-    if: >-
-      github.ref == 'refs/heads/master' &&
-      github.event_name == 'push'
+    if: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
     needs: [scan_ruby, lint, js_test, test, system-test]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
