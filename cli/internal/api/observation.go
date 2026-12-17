@@ -16,9 +16,22 @@ import (
 var stdioSession = rand.Text()
 
 func (c *Client) observationPath() (string, error) {
-	root, err := os.UserCacheDir()
+	path, legacy, err := c.observationKeys()
 	if err != nil {
 		return "", err
+	}
+	if legacy != "" {
+		adopt(legacy, path)
+	}
+	return path, nil
+}
+
+// observationKeys returns the observation path and, once /context sends the email, the path
+// keyed on the account ID that it replaces.
+func (c *Client) observationKeys() (path, legacy string, err error) {
+	root, err := os.UserCacheDir()
+	if err != nil {
+		return "", "", err
 	}
 	session := os.Getenv("CODASET_SESSION")
 	if c.label == "mcp" {
@@ -27,13 +40,49 @@ func (c *Client) observationPath() (string, error) {
 	// A reset recreates the account with a new ID but the same email. Keying on the email keeps
 	// the old observation, so the next read reports the change and writes stay refused until then.
 	dir := filepath.Join(root, "codaset")
-	path := filepath.Join(dir, digest([]string{c.Context.Host, c.Context.User.ID, c.label, session})+".dataset")
+	path = filepath.Join(dir, digest([]string{c.Context.Host, c.Context.User.ID, c.label, session})+".dataset")
 	if email := strings.ToLower(strings.TrimSpace(c.Context.User.Email)); email != "" {
-		legacy := path
+		legacy = path
 		path = filepath.Join(dir, digest([]string{c.Context.Host, "email:" + email, c.label, session})+".dataset")
-		adopt(legacy, path)
 	}
-	return path, nil
+	return path, legacy, nil
+}
+
+// lockLegacyEntry takes the lock of the same pending entry under the ID key, so an identical
+// write in flight there refuses this one, and adopts a journal it left. Its writer holds that
+// lock until it retires the journal, and adopt skips a locked entry, so without this an
+// identical write under the email key would find no journal and send a second request. Only a
+// process that wrote before the email arrived leaves an ID-keyed cache, so skip when none exists.
+func (c *Client) lockLegacyEntry(path string) (func(), error) {
+	_, legacy, err := c.observationKeys()
+	if err != nil || legacy == "" {
+		return func() {}, nil
+	}
+	root, err := c.datasetDir(c.Context.DatasetID)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return nil, observationError()
+	}
+	legacyRoot := filepath.Join(legacy+".cache", filepath.Base(root))
+	if _, err := os.Stat(legacyRoot); errors.Is(err, os.ErrNotExist) {
+		return func() {}, nil
+	}
+	old := filepath.Join(legacyRoot, rel)
+	if os.MkdirAll(filepath.Dir(old), 0700) != nil {
+		return nil, observationError()
+	}
+	unlock, err := lockPending(old)
+	if err != nil {
+		return nil, err
+	}
+	// The caller holds the email-keyed lock, so this is moveEntry without retaking it.
+	if os.Link(old, path) == nil {
+		os.Remove(old)
+	}
+	return unlock, nil
 }
 
 // adopt moves an observation and its pending writes saved under the account ID, before /context

@@ -143,6 +143,11 @@ func (c *Client) MutateCLI(ctx context.Context, m Mutation, intent Record, prepa
 		return err
 	}
 	defer unlock()
+	unlockLegacy, err := c.lockLegacyEntry(path)
+	if err != nil {
+		return err
+	}
+	defer unlockLegacy()
 	data, err := os.ReadFile(path)
 	replay := false
 	switch {
