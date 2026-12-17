@@ -76,7 +76,7 @@ jobs:
       - run: python3 smoke.py "$(brew --prefix)/bin/codaset"
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     needs: install
     runs-on: ubuntu-24.04
     # Protected: deployment rules allow only v* tags, and required reviewers approve each run.
