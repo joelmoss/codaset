@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -44,12 +45,16 @@ func mcpFixture(t *testing.T, routes map[string]http.HandlerFunc) terminal {
 }
 
 func (s terminal) connect(args ...string) *peer {
+	return s.connectWith(nil, args...)
+}
+
+func (s terminal) connectWith(env []string, args ...string) *peer {
 	t := s.t
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, binary, append([]string{"mcp"}, args...)...)
 	cmd.Dir = s.dir
-	cmd.Env = []string{"HOME=" + s.dir, "PATH=" + os.Getenv("PATH"), "CODASET_HOST=" + s.host, "CODASET_TOKEN=synthetic"}
+	cmd.Env = append([]string{"HOME=" + s.dir, "PATH=" + os.Getenv("PATH"), "CODASET_HOST=" + s.host, "CODASET_TOKEN=synthetic"}, env...)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -412,6 +417,37 @@ func TestMCPFailures(t *testing.T) {
 		}
 		if tc.code == "ambiguous" && data["candidates"].(object)["data"].([]any)[0].(object)["id"] != card {
 			t.Fatal(data)
+		}
+	}
+}
+
+func TestMCPUnusableCacheStillReturnsReads(t *testing.T) {
+	s := mcpFixture(t, map[string]http.HandlerFunc{"/api/v1/cards/" + card: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `}}`)})
+	// Neither the macOS nor the XDG cache directory can be created.
+	blocked := filepath.Join(s.dir, "blocked")
+	for _, file := range []string{blocked, filepath.Join(s.dir, "Library")} {
+		if err := os.WriteFile(file, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"--read-only"}, nil} {
+		p := s.connectWith([]string{"XDG_CACHE_HOME=" + blocked}, args...)
+		for _, tc := range []struct {
+			name string
+			args object
+		}{{"get_context", object{}}, {"get_card", object{"ref": card}}, {"get_card", object{"ref": card}}} {
+			response := p.request("tools/call", object{"name": tc.name, "arguments": tc.args})
+			result, ok := response["result"].(object)
+			if !ok || result["isError"] == true {
+				t.Fatalf("%v %s: %v", args, tc.name, response)
+			}
+			data := result["structuredContent"].(object)
+			warning, _ := data["warning"].(object)
+			text := result["content"].([]any)[0].(object)["text"].(string)
+			if data["dataset_id"] != dataset || warning["code"] != "dataset_cache" || !strings.Contains(fmt.Sprint(warning["message"]), "writes will be refused") ||
+				!strings.Contains(text, "writes will be refused") || data["dataset_changed"] != nil {
+				t.Fatalf("%v %s: %v %q", args, tc.name, data, text)
+			}
 		}
 	}
 }
