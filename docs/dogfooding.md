@@ -226,13 +226,14 @@ again. Remove importer settings from the session and close it. Leave resets off.
   deleting sessions and pending codes/links, disconnecting live clients and retiring the token.
   Re-adding requires fresh sign-in and a new token. Removing/replacing just the token also needs
   web restart. Preserve `api_credentials` and `retired_api_keys` across resets.
-- If Redis cannot publish a disconnect during web startup, Puma fails to start and the database
-  rolls back the access changes. Some clients may already have disconnected. Stop any old web
-  processes still serving the previous policy. Set `PRIVATE_ACCESS=0` and keep the intended removals
-  in place. Restore connectivity to the shared `REDIS_URL` and permission to publish, then restart
-  all web processes to retry. Never bypass `PrivateAccess.apply!` or delete sessions by hand.
-  Repeat §2 and verify live connections closed. After reopening, confirm revoked sessions and
-  tokens still fail.
+- If Redis cannot publish a disconnect during web startup, web still starts and the access
+  changes are committed: removed addresses' sessions, codes and links are deleted and their
+  tokens retired. Each failed disconnect is logged as `Could not disconnect session …` and
+  reported as an error, and those clients' live connections may stay open. Restore connectivity
+  to the shared `REDIS_URL` and permission to publish, then restart all web processes. A restart
+  closes every live connection, and a revoked session is refused when it reconnects. Never
+  bypass `PrivateAccess.apply!` or delete sessions by hand. Repeat §2 and verify live
+  connections closed, and confirm revoked sessions and tokens still fail.
 - Mail/live failures: check master key and encrypted SMTP settings, Resend delivery, queue
   retries, worker heartbeat, shared Redis URL and Cable upgrade. `/up` alone only checks boot.
 - Exit 1 ending `current dataset retained` or `replacement rolled back`: old data retained.
