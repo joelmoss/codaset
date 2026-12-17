@@ -17,6 +17,8 @@ module Seeds
         raise ArgumentError, 'unexpected source'
       end
 
+      check_github!(config, data) if provider == 'github' && config['snapshot']
+      check_shortcut!(config, data) if provider == 'shortcut' && config['snapshot']
       key = [provider, scope.downcase]
       data.fetch('tickets').each do |ticket|
         id = ticket.fetch('external_id').to_s
@@ -29,6 +31,36 @@ module Seeds
     end
 
     private
+
+      def check_github!(config, data)
+        destination = %w[organisation project workflow]
+        if data.values_at(*destination) != config.values_at(*destination) || data.key?('projects')
+          raise ArgumentError, 'unexpected GitHub destination'
+        end
+
+        tickets = data.fetch('tickets')
+        counts = data.dig('source', 'counts')
+        comments = tickets.sum { it.fetch('comments').size }
+        return if counts == { 'issues' => tickets.size, 'comments' => comments }
+
+        raise ArgumentError, 'unreconciled GitHub counts'
+      end
+
+      def check_shortcut!(config, data)
+        if data['organisation'] != config['organisation'] || data.key?('project') ||
+           data['projects'] != config.fetch('technical_areas').values ||
+           data['default_workflow'] != config['default_workflow'] ||
+           data.dig('workflow', 'name') != config['shortcut_workflow']
+          raise ArgumentError, 'unexpected Shortcut destination'
+        end
+
+        tickets = data.fetch('tickets')
+        counts = data.dig('source', 'counts')
+        comments = tickets.sum { it.fetch('comments').size }
+        return if counts == { 'stories' => tickets.size, 'comments' => comments }
+
+        raise ArgumentError, 'unreconciled Shortcut counts'
+      end
 
       def check_url!(provider, scope, id, url)
         return if provider == 'github' && url == "https://github.com/#{scope}/issues/#{id}"

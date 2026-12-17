@@ -41,6 +41,9 @@ class Organisation < ApplicationRecord
   # somewhere to start: a linked copy of a template (ADR 0004). Simple to-do for a personal one;
   # a new organisation picks one from the gallery as `starting_template`, Team kanban if not.
   attribute :starting_template, :string
+  # Snapshot imports supply the organisation's own workflow instead of a gallery key.
+  attr_writer :import_template
+
   after_create :create_default_workflow!, if: -> { !codaset? }
   # Both prepended, so they run before the dependents below, and the later one first: a personal
   # organisation is refused before anything is touched.
@@ -89,6 +92,10 @@ class Organisation < ApplicationRecord
     def membership_of(user) = user && organisation_memberships.find_by(user:)
 
     def create_default_workflow!
+      if @import_template && !personal?
+        return @import_template.create_for!(organisation: self, organisation_default: true)
+      end
+
       key = personal? ? :simple_todo : (starting_template.presence || :team_kanban)
       result = Workflows::LinkCopy.call(workflow: Workflow::Template.fetch(key).workflow,
                                         organisation: self, actor: nil, organisation_default: true)

@@ -14,16 +14,38 @@ module Seeds
     end
 
     def load!(dataset)
-      @organisation = organisation_for(@operator)
+      @organisation = organisation_for(@operator, import_template:)
       enrol(@operator)
       check_workflow!
-      project
+      if @data.key?('projects')
+        @projects = shared_projects
+      else
+        project
+      end
       @data.fetch('tickets').each { load_ticket(dataset, it) }
     end
 
     private
 
       attr_reader :organisation
+
+      def shared_projects
+        default = organisation.workflows.active.find_by!(name: @data.fetch('default_workflow'))
+        @data.fetch('projects').index_with do |name|
+          shared = Project.find_or_create_by!(organisation:, name:) do |new_project|
+            new_project.default_workflow = default
+          end
+          ProjectWorkflow.find_or_create_by!(project: shared, workflow:)
+          shared
+        end
+      end
+
+      def project_for(ticket)
+        return project if !@projects
+
+        name = ticket.fetch('project')
+        @projects.fetch(name) if name
+      end
 
       def enrol(user)
         OrganisationMembership.find_or_create_by!(user:, organisation:)
@@ -49,7 +71,8 @@ module Seeds
                            ticket.key?('source_closed_at') ? 'source_closed_at' : 'closed_at')
         outcome = ticket['outcome'] && outcomes.fetch(ticket['outcome'])
         card = Card.create!(
-          organisation:, project:, starting_workflow_id: workflow.id, state: status.id,
+          organisation:, project: project_for(ticket), starting_workflow_id: workflow.id,
+          state: status.id,
           title: ticket.fetch('title'), type: ticket.fetch('type'), description: ticket['body'],
           creator: person(ticket.fetch('author')),
           assignee: assignee(ticket),

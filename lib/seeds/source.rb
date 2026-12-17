@@ -58,7 +58,11 @@ module Seeds
       validate_identities!(exports, sources:)
       Dataset.transaction(requires_new: true) do
         dataset = Dataset.create!(imported_at: Time.current)
-        exports.each_value { Snapshot.new(it, operator:, people:).load!(dataset) }
+        # Create shared projects with their default workflow before attaching the others.
+        defaults, others = exports.values.partition do |data|
+          !data.key?('default_workflow') || data['default_workflow'] == data.dig('workflow', 'name')
+        end
+        (defaults + others).each { Snapshot.new(it, operator:, people:).load!(dataset) }
         dataset
       end
     end
@@ -211,25 +215,31 @@ module Seeds
         @organisation
       end
 
-      def organisation_for(owner)
+      def organisation_for(owner, import_template: nil)
         Organisation.where(codaset: false, personal: false)
-                    .find_or_create_by!(name: @data.fetch('organisation')) { it.creator = owner }
+                    .find_or_create_by!(name: @data.fetch('organisation')) do |org|
+          org.creator = owner
+          org.import_template = import_template
+        end
       end
 
       # Built from the definition rather than added to Workflow::Template::ALL, which would offer
       # it in every organisation's gallery and sync it to production.
       def workflow
-        @workflow ||= begin
-          definition = @data.fetch('workflow')
-          Workflow.find_by(organisation:, name: definition.fetch('name'), archived_at: nil) ||
-            Workflow::Template.new(
-              key: :seed, name: definition.fetch('name'), blurb: nil, stages: [],
-              statuses: definition.fetch('statuses').map do |status|
-                status.symbolize_keys.merge(category: status.fetch('category').to_sym)
-              end,
-              outcomes: definition.fetch('outcomes').map { [it.fetch('name'), it.fetch('success')] }
-            ).create_for!(organisation:)
-        end
+        name = @data.fetch('workflow').fetch('name')
+        @workflow ||= organisation.workflows.active.find_by(name:) ||
+                      import_template.create_for!(organisation:)
+      end
+
+      def import_template
+        definition = @data.fetch('workflow')
+        Workflow::Template.new(
+          key: :seed, name: definition.fetch('name'), blurb: nil, stages: [],
+          statuses: definition.fetch('statuses').map do |status|
+            status.symbolize_keys.merge(category: status.fetch('category').to_sym)
+          end,
+          outcomes: definition.fetch('outcomes').map { [it.fetch('name'), it.fetch('success')] }
+        )
       end
 
       # A new project starts on the source's workflow alone. An existing one takes it as its

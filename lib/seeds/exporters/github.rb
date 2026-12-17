@@ -4,8 +4,8 @@ require 'open3'
 
 module Seeds
   module Exporters
-    # Exports a GitHub repository's issues, open and closed, through the `gh` CLI, so it reads
-    # whatever repositories `gh auth` can.
+    # Snapshots read GitHub's issue connections with an explicit fine-grained token limited to
+    # read-only Issues access on the seven repositories. Only development seeds use `gh auth`.
     #
     # A source's config names the repository and maps its labels onto the source's workflow:
     #
@@ -22,14 +22,16 @@ module Seeds
     #     outcome: { COMPLETED: Done, NOT_PLANNED: Won't do, DUPLICATE: Duplicate }
     #
     # `outcome` is keyed by GitHub's close reason. An issue closed before GitHub recorded reasons
-    # has none, and is read as completed. GitHub does not say who closed an issue in this listing,
-    # so a closed card is closed by the source's owner.
+    # has none, and is read as completed. The listing does not identify a closer.
     #
-    # An issue's comments become its card's, oldest first. One by an account since deleted has no
+    # In development, comments load oldest first. One by an account since deleted has no
     # author, and is GitHub's own `ghost`'s, as GitHub shows it. The listing asks for an issue's
     # first 100 comments and no more, so an issue it answers with 100 has its comments read again
     # in full, a page at a time.
     class Github
+      class Error < StandardError; end
+      class TransientError < Error; end
+
       FIELDS = %w[number url title body state stateReason labels createdAt updatedAt closedAt author
                   assignees comments].freeze
       DELETED_AUTHOR = 'ghost'
@@ -38,17 +40,23 @@ module Seeds
       COMMENT_JQ = '.[] | { author: (if .user then { login: .user.login } else null end), ' \
                    'id: .node_id, body, createdAt: .created_at, updatedAt: .updated_at }'
 
-      def initialize(config)
+      def initialize(config, token: nil)
         @config = config
+        @token = token
       end
 
       # The file's contents, from the issues given or, by default, the repository's.
       def export(issues = fetch)
         map = @config.fetch('map')
+        source = { provider: 'github', name: repo, url: "https://github.com/#{repo}",
+                   exported_at: Time.current.iso8601 }
+        if @config['snapshot']
+          comments = issues.sum { it.fetch('comments').size }
+          source[:counts] = { issues: issues.size, comments: }
+        end
         {
           format: Source::FORMAT,
-          source: { provider: 'github', name: repo, url: "https://github.com/#{repo}",
-                    exported_at: Time.current.iso8601 },
+          source:,
           **@config.slice('organisation', 'project', 'workflow').symbolize_keys,
           owner: handle(@config.fetch('owner')),
           members: @config.fetch('members', []),
@@ -61,6 +69,8 @@ module Seeds
         def repo = @config.fetch('repo')
 
         def fetch
+          return Reader.new(repo, @token).issues if @config['snapshot']
+
           out, err, status = Open3.capture3('gh', 'issue', 'list', '--repo', repo,
                                             '--state', 'all', '--limit', '100000',
                                             '--json', FIELDS.join(','))
@@ -94,6 +104,7 @@ module Seeds
                     end,
             outcome: closed ? map.fetch('outcome').fetch(reason) : nil,
             author: person(issue['author']),
+            **metadata(issue, labels),
             **assignment(issue.fetch('assignees')),
             closed_by: nil,
             created_at: issue['createdAt'], closed_at: closed ? issue['closedAt'] : nil,
@@ -101,8 +112,19 @@ module Seeds
           }
         end
 
+        def metadata(issue, labels)
+          return {} if !@config['snapshot']
+
+          { reference: "#{repo}##{issue.fetch('number')}",
+            labels:, milestone: issue['milestone'], parent: issue.dig('parent', 'url'),
+            children: issue.fetch('subIssues', []).pluck('url'),
+            blocking: issue.fetch('blocking', []).pluck('url'),
+            blocked_by: issue.fetch('blockedBy', []).pluck('url') }
+        end
+
         def comments(issue)
-          issue.fetch('comments', []).reject { it['body'].blank? }.sort_by { it['createdAt'] }
+          issue.fetch('comments', []).reject { it['body'].blank? }
+               .sort_by { [it['createdAt'], it['id'].to_s] }
                .map do |comment|
                  author = person(comment['author'])
                  author ||= handle(DELETED_AUTHOR) if !@config['snapshot']
