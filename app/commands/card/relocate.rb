@@ -25,7 +25,7 @@
 # submitted (a form, the API) gets the same refusals: an id that is named but is not there is
 # `project_missing` or `status_missing`, never "no project" or "keep its status" — that would
 # quietly detach the card from its project. A blank id is none.
-class Card::Relocate < Card::Command
+class Card::Relocate < Card::HistoryCommand
   prop :project, _Nilable(_Union(::Project, String))
   prop :status, _Nilable(_Union(::Status, String)), default: nil
   # Recorded on the transition beside the actor — Card::Undo names the relocation it undoes.
@@ -70,8 +70,8 @@ class Card::Relocate < Card::Command
     end
 
     # The one lock order (LockOrder, ADR 0005): the workflows the card leaves and joins, shared, so
-    # neither can be archived or have its rules edited meanwhile; the destination project, so it
-    # cannot stop using the workflow meanwhile; the status the card leaves and the one it lands in,
+    # neither can be archived or have its rules edited meanwhile; both projects, so neither can
+    # stop using its workflow meanwhile; the status the card leaves and the one it lands in,
     # so a relocation and a move take turns rather than deadlock and the occupancy a card limit is
     # judged on is the status's real one; then the card. Keeping its status, both are the one the
     # card has. That is read before the card is locked. A card somebody moved meanwhile into a
@@ -80,9 +80,19 @@ class Card::Relocate < Card::Command
     # destination uses the workflow is read after, under the locks.
     def lock_destination
       source = @card.status
+      source_project_id = @card.project_id
       destination = @status || source
-      lock_in_order!(shared: [@card.workflow, @status&.workflow], projects: [@project],
-                     statuses: [source, destination], cards: [@card])
+      begin
+        lock_card!(shared: [@card.workflow, @status&.workflow],
+                   projects: [@card.project, @project], statuses: [source, destination])
+      rescue ActiveRecord::RecordNotFound => e
+        # A project deleted while this waited: the source's deletion detached the card.
+        raise if e.model != 'Project'
+
+        refuse!(:card_moved) if source_project_id && !::Project.exists?(source_project_id)
+        refuse!(:project_missing)
+      end
+      refuse!(:card_moved) if @card.project_id != source_project_id
       refuse!(:status_missing) if @status&.archived?
       refuse!(:card_moved) if [source&.id, destination&.id].exclude?(@card.current_state)
     end
@@ -90,7 +100,7 @@ class Card::Relocate < Card::Command
     # Only the project changes, if it does — an arrival in the destination project at the card's
     # own status.
     def keep_status
-      return if @card.project_id == @project&.id
+      refuse!(:action_unavailable) if @card.project_id == @project&.id
 
       if !@card.closed?
         @status = @card.status
@@ -127,11 +137,6 @@ class Card::Relocate < Card::Command
                   to_project_id: @project&.id, to_project_name: @project&.name }
       details[:undo] = true if @metadata.key?(:undo_of)
       @card.events.create!(action: 'relocate', actor_id: @actor.id, details:)
-    end
-
-    def adopt(result)
-      refuse!(result.reason, **result.interpolations) if result.refused?
-      result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
     end
 
     # The destination's open cards in the destination project — a card limit counts one project's

@@ -24,6 +24,22 @@ class CardBoardConcurrencyTest < ActiveSupport::TestCase
     @project&.destroy!
   end
 
+  test 'only one agent can claim an unassigned card even for the same operator' do
+    actor = users(:one)
+    claim = lambda do
+      Card::Assign.call(card: Card.find(@card.id), actor:, assignee: actor,
+                        original_assignee_id: nil)
+    end
+    @card.with_lock do
+      start_worker(&claim)
+      wait_for_worker_to_block
+      assert_predicate claim.call, :ok?
+    end
+
+    assert_equal :conflict, worker_result.reason
+    assert_equal actor, @card.reload.assignee
+  end
+
   test 'a reorder waiting for a card lets its ordinary transition finish' do
     @card.with_lock do
       start_worker do

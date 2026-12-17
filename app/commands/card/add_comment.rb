@@ -9,7 +9,6 @@ class Card::AddComment < Card::Command
     lock_in_order!(cards: [@card])
     comment = ::Comment.new(card: @card, author: @actor, body: @body)
     refuse!(:invalid, message: comment.errors.full_messages.to_sentence) if !comment.save
-    @card.note_comment_activity!
-    comment
+    record_comment_activity('add_comment', comment)
   end
 end

@@ -31,9 +31,19 @@ Rails.application.routes.draw do
         get :projects, to: 'discovery#projects'
         get :workflows, to: 'discovery#workflows'
         get 'workflows/:id', to: 'discovery#workflow'
-        resources :cards, only: %i[index show] do
+        resources :cards, only: %i[index show create] do
+          patch '', on: :member, action: :update
+          post :assign, on: :member
+          post :move, on: :member
+          post :relocate, on: :member
+          post :close, on: :member
+          post :reopen, on: :member
+          post :undo, on: :member
           get :resolve, on: :collection
           get :comments, on: :member
+          post :comments, on: :member, action: :add_comment
+          patch 'comments/:comment_id', on: :member, action: :edit_comment
+          delete 'comments/:comment_id', on: :member, action: :delete_comment
           get :activity, on: :member
         end
       end

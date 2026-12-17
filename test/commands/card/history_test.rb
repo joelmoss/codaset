@@ -13,6 +13,23 @@ class Card::HistoryTest < ActiveSupport::TestCase
 
   def entries = @card.events.oldest_first.map { [it.action, it.actor, it.details] }
 
+  test 'combined form edits and discussion record each change once without invalidating Undo' do
+    actor = users(:two)
+    inputs = { card: @card, actor: }
+    seq = @card.history_seq
+    2.times do
+      Card::Edit.call(**inputs, title: 'Updated', assignee: users(:one))
+    end
+    comment = Card::AddComment.call(**inputs, body: 'Discuss').value
+    2.times { Card::EditComment.call(**inputs, comment:, body: 'Revised') }
+    Card::DeleteComment.call(**inputs, comment:)
+
+    reference = { 'comment_id' => comment.id }
+    assert_equal [['edit', actor, {}], ['assign', actor, {}], ['add_comment', actor, reference],
+                  ['edit_comment', actor, reference], ['delete_comment', actor, reference]], entries
+    assert_equal seq, @card.reload.history_seq
+  end
+
   test 'a close records its outcome and who closed it, and a reopen who reopened it' do
     Card::Close.call(card: @card, outcome: outcomes(:acme_shipped), actor: users(:two))
     Card::Reopen.call(card: @card, actor: users(:one))

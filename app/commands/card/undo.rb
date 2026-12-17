@@ -41,7 +41,7 @@ class Card::Undo < Card::Command
   private
 
     # Everything the command it runs will lock, taken first, in the one order (LockOrder, ADR 0005):
-    # the workflows, the project it goes back to, the status the card is in and the one it goes
+    # the workflows, both projects, the status the card is in and the one it goes
     # back to, then the card. The inner command asking for them again is immediate; asking for one
     # not taken here would be an inversion.
     def undo_move
@@ -57,10 +57,16 @@ class Card::Undo < Card::Command
 
     def undo_relocate
       back_to = ::Status.find_by(id: @status_id)
-      lock_in_order!(shared: [@card.workflow, back_to&.workflow],
-                     projects: [::Project.find_by(id: @project_id.presence,
-                                                  organisation_id: @card.organisation_id)],
-                     statuses: [@card.status, back_to], cards: [@card])
+      projects = @card.organisation.projects.where(id: [@card.project_id, @project_id]).to_a
+      begin
+        lock_in_order!(shared: [@card.workflow, back_to&.workflow], projects:,
+                       statuses: [@card.status, back_to], cards: [@card])
+      rescue ActiveRecord::RecordNotFound => e
+        # Either project deleted while this waited leaves nothing to go back to as it was.
+        raise if e.model != 'Project'
+
+        refuse!(:undo_stale)
+      end
       refuse_stale!
 
       # Relocate reads a blank status as "keep it", but going back always names one.
@@ -105,11 +111,4 @@ class Card::Undo < Card::Command
     end
 
     def outcome = @outcome_id.presence && ::Outcome.find_by(id: @outcome_id)
-
-    # The inner command's refusal is this one's, which rolls back whatever an earlier half wrote:
-    # the inner call shares this transaction rather than opening its own.
-    def adopt(result)
-      refuse!(result.reason, **result.interpolations) if result.refused?
-      result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
-    end
 end

@@ -42,16 +42,18 @@ class Card::UndoRelocateTest < ActiveSupport::TestCase
   end
 
   # Everything Card::Relocate will lock, taken first in the one order (ADR 0005) — both workflows,
-  # shared, the project it goes back to, both statuses, then the card — so an undo and a move
+  # shared, both projects, both statuses, then the card — so an undo and a move
   # cannot deadlock, and the relocation it runs asks for nothing new.
   test 'undoing a relocation locks what the relocation needs, in the one order' do
     fields = relocate(project: @elsewhere, status: statuses(:acme_build_doing))
     locks = locks_taken { undo(fields) }
 
+    assert_equal [@platform.id, @elsewhere.id].sort, locks[2, 2].map(&:second)
     assert_equal([['workflows', 'FOR SHARE'], ['workflows', 'FOR SHARE'],
-                  ['projects', 'FOR NO KEY UPDATE'], ['statuses', 'FOR NO KEY UPDATE'],
+                  ['projects', 'FOR NO KEY UPDATE'], ['projects', 'FOR NO KEY UPDATE'],
+                  ['statuses', 'FOR NO KEY UPDATE'],
                   ['statuses', 'FOR NO KEY UPDATE'], ['cards', 'FOR UPDATE']],
-                 locks.first(6).map { [it.first, it.last] })
+                 locks.first(7).map { [it.first, it.last] })
   end
 
   test 'undoing a relocation that kept the status puts the card back in its project' do

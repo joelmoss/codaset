@@ -94,6 +94,15 @@ class Card::CommentTest < ActiveSupport::TestCase
     assert_not Comment.exists?(comment.id)
   end
 
+  test 'an author cannot overwrite or delete a revision made since reading the comment' do
+    args = { card: @card, actor: users(:one), comment:, original_body: comment.body }
+    Card::EditComment.call(**args, body: 'Revised')
+
+    assert_equal :conflict, Card::EditComment.call(**args, body: 'Older draft').reason
+    assert_equal :conflict, Card::DeleteComment.call(**args).reason
+    assert_equal 'Revised', comment.reload.body
+  end
+
   test 'a comment deleted meanwhile is refused as gone' do
     Comment.find(comment.id).destroy!
 

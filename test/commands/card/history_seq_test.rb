@@ -22,6 +22,19 @@ class Card::HistorySeqTest < ActiveSupport::TestCase
 
   def seq = @card.reload.history_seq
 
+  test 'a close that wins the card lock invalidates a pending move' do
+    close = lambda do
+      Card::Close.call(card: Card.find(@card.id), actor: users(:one),
+                       outcome: outcomes(:acme_shipped))
+    end
+    result = interleaving(Status, close) do
+      Card::TakeAction.call(card: @card, actor: users(:one), verb: 'advance',
+                            expected_history_seq: 0)
+    end
+
+    assert_equal :stale_history, result.reason
+  end
+
   test 'recent activity follows changes and Undo but ignores reordering' do
     other = card
     args = { card: @card, actor: users(:one) }

@@ -137,6 +137,26 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards:
+    post:
+      operationId: createCard
+      summary: Create a card at workflow entry (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCard' }
+      responses:
+        '201': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
     get:
       operationId: listCards
       summary: List visible cards by descending activity and ID
@@ -235,6 +255,27 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards/{id}:
+    patch:
+      operationId: editCard
+      summary: Edit changed fields only (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
     get:
       operationId: getCard
       summary: Read a visible card, original field values and server-computed actions
@@ -252,7 +293,160 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/assign:
+    post:
+      operationId: assignCard
+      summary: Conditionally assign or unassign a card (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/move:
+    post:
+      operationId: moveCard
+      summary: Move to a status (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoveCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/relocate:
+    post:
+      operationId: relocateCard
+      summary: Change project, workflow or both (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelocateCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/close:
+    post:
+      operationId: closeCard
+      summary: Close with an outcome from this workflow (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/reopen:
+    post:
+      operationId: reopenCard
+      summary: Reopen in the same status (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReopenCard' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/undo:
+    post:
+      operationId: undoCardAction
+      summary: Reverse a specific action and append its reversal (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UndoCardAction' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards/{id}/comments:
+    post:
+      operationId: addComment
+      summary: Add a Markdown comment (read and comments:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddComment' }
+      responses:
+        '201': { $ref: '#/components/responses/CommentMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
     get:
       operationId: listComments
       summary: Read discussion oldest first
@@ -270,6 +464,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/comments/{comment_id}:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+      - name: comment_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+      - $ref: '#/components/parameters/Client'
+      - $ref: '#/components/parameters/IdempotencyKey'
+    patch:
+      operationId: editComment
+      summary: Edit your own comment (read and comments:write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditComment' }
+      responses:
+        '200': { $ref: '#/components/responses/CommentMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      operationId: deleteComment
+      summary: Delete your own comment (read and comments:write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteComment' }
+      responses:
+        '200': { $ref: '#/components/responses/CommentMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -301,6 +538,15 @@ components:
       scheme: bearer
       description: Configured private operator credential. Send only in Authorization.
   parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Choose a fresh key per operation. Within one actor, dataset and operation, retry
+        the same target and JSON with the same key to recover the committed response.
+        A different request with that key returns 409 key_conflict.
+      schema: { type: string, pattern: '^[!-~]{1,128}$' }
     CardId:
       name: id
       in: path
@@ -327,13 +573,23 @@ components:
         dataset, path and filters. Null ends the list. Restart on invalid_cursor.
       schema: { type: string, minLength: 1 }
   responses:
+    CommentMutation:
+      description: The resulting comment, or a non-editable snapshot on deletion.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CommentMutation' }
+    CardMutation:
+      description: Card after the operation, including any placement warnings
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CardMutation' }
     Unauthorized:
       description: Missing, invalid, disabled or revoked access (invalid_credentials)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Insufficient permission (insufficient_scope)
+      description: Insufficient permission (insufficient_scope or not_comment_author)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -349,9 +605,10 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Invalid:
       description: >-
-        Invalid input (invalid_cursor or invalid_limit for lists). A NUL character in any query
-        value is invalid_filter for the card list, invalid_reference for resolve and
-        invalid_request elsewhere. Or a workflow refusal
+        Invalid input (invalid_cursor or invalid_limit for lists; invalid_request for a body that
+        is malformed JSON, is not UTF-8, does not match the schema or has a NUL character in any
+        string). A NUL character in any query value is invalid_filter for the card list,
+        invalid_reference for resolve and invalid_request elsewhere. Or a workflow refusal
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -366,7 +623,194 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
-    Id: { type: string, format: uuid }
+    RelocateCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, expected_history_seq]
+      anyOf:
+        - required: [project_id]
+        - required: [status_id]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        expected_history_seq: { $ref: '#/components/schemas/ExpectedHistory' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        project_id:
+          type: [string, 'null']
+          format: uuid
+          description: Omit to keep the current project or send null for no project.
+        status_id:
+          $ref: '#/components/schemas/Id'
+          description: Pick a live status to change workflow. Omit to keep the current status.
+    AddComment:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, body]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        body: { type: string }
+    EditComment:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, original_body, body]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        original_body: { type: string, description: Exact body last read. }
+        body: { type: string }
+    DeleteComment:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, original_body]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        original_body: { type: string, description: Exact body last read. }
+    CloseCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, expected_history_seq, outcome_id]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        expected_history_seq: { $ref: '#/components/schemas/ExpectedHistory' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        outcome_id: { $ref: '#/components/schemas/Id' }
+        comment:
+          type: string
+          description: |
+            Post this Markdown atomically with closure. Requires comments:write as well.
+            Undo reverses closure only and keeps the comment.
+    ReopenCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, expected_history_seq]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        expected_history_seq: { $ref: '#/components/schemas/ExpectedHistory' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+    UndoCardAction:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, undo_token]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        undo_token:
+          type: string
+          minLength: 1
+          description: |
+            Opaque token from the original response for this actor, dataset and card.
+            Carries the exact history sequence. Later history returns 409 undo_stale.
+            Edits, assignments and reorders leave the token valid.
+    ExpectedHistory:
+      type: integer
+      minimum: 0
+      description: Send the observed history_seq. On 409 stale_history read the card again.
+    MoveCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, expected_history_seq, verb]
+      description: |
+        Send status_id for an explicit move or to choose among multiple pause destinations.
+        Advance and resume resolve the destination on the server under lock.
+      oneOf:
+        - properties: { verb: { const: move } }
+          required: [status_id]
+        - properties: { verb: { const: pause } }
+        - properties: { verb: { enum: [advance, resume] } }
+          not: { required: [status_id] }
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        expected_history_seq: { $ref: '#/components/schemas/ExpectedHistory' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        verb: { enum: [move, advance, pause, resume] }
+        status_id: { $ref: '#/components/schemas/Id' }
+    AssignCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, original_assignee_id, assignee_id]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        original_assignee_id:
+          type: [string, 'null']
+          format: uuid
+          description: Send null to claim only if still unassigned. A mismatch is a 409 conflict.
+        assignee_id:
+          type: [string, 'null']
+          format: uuid
+          description: Organisation member UUID, or null to unassign.
+    EditCard:
+      type: object
+      additionalProperties: false
+      description: |
+        Send the original value for each changed field. Missing or stale baselines
+        conflict (409); originals for unchanged fields are ignored.
+      required: [dataset_id, changes, originals]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        changes: { $ref: '#/components/schemas/EditableFields' }
+        originals: { $ref: '#/components/schemas/OriginalFields' }
+    EditableFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        type: { enum: [bug, feature, chore] }
+    OriginalFields:
+      type: object
+      additionalProperties: false
+      description: May be empty; a changed field with no original is a conflict (409).
+      properties:
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        type: { enum: [bug, feature, chore] }
+    DryRun:
+      type: boolean
+      default: false
+      description: |
+        Run the same checks and roll back. A committed key returns 409 key_conflict.
+        A fresh key is not consumed, provisional IDs are not saved and no Undo token
+        is issued. Commit separately to recheck the rules.
+    CreateCard:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, organisation_id, title, type]
+      properties:
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        organisation_id: { $ref: '#/components/schemas/Id' }
+        project_id: { type: [string, 'null'], format: uuid }
+        workflow_id: { $ref: '#/components/schemas/Id' }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        type: { enum: [bug, feature, chore] }
+    CardMutation:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, data, dry_run, warnings, effects, undo_token]
+      properties:
+        dry_run: { type: boolean }
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        data: { $ref: '#/components/schemas/Card' }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Notice' }
+        effects:
+          type: array
+          description: Automatic consequences such as closed_on_arrival or reopened.
+          items: { $ref: '#/components/schemas/Notice' }
+        undo_token: { type: [string, 'null'] }
+    Id:
+      type: string
+      format: uuid
+      description: >-
+        Responses always use lowercase. Requests may use either case; ids are compared in
+        lowercase.
     ActivityPage:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -384,7 +828,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Person'
             - type: 'null'
-        action: { enum: [import, create, move, close, reopen, relocate] }
+        action:
+          enum: [import, create, edit, assign, move, close, reopen, relocate,
+                 add_comment, edit_comment, delete_comment]
+        comment_id: { $ref: '#/components/schemas/Id' }
+        client: { enum: [cli, mcp, null] }
         undo: { type: boolean }
         provider: { enum: [github, shortcut] }
         status_id: { $ref: '#/components/schemas/Id' }
@@ -396,6 +844,17 @@ components:
         from_project_name: { type: [string, 'null'] }
         to_project_id: { type: [string, 'null'], format: uuid }
         to_project_name: { type: [string, 'null'] }
+    CommentMutation:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, data, dry_run, warnings, effects, undo_token]
+      properties:
+        dry_run: { type: boolean }
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        data: { $ref: '#/components/schemas/Comment' }
+        warnings: { type: array, maxItems: 0 }
+        effects: { type: array, maxItems: 0 }
+        undo_token: { type: 'null' }
     CommentPage:
       allOf:
         - $ref: '#/components/schemas/Page'

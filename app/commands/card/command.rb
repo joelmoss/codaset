@@ -16,6 +16,25 @@ class Card::Command < ApplicationCommand
 
   private
 
+    # The inner command's refusal is this one's, which rolls back whatever an earlier half wrote:
+    # the inner call shares this transaction rather than opening its own. Keep the final command's
+    # result so callers can report whether the return move itself closed the card on arrival.
+    def adopt(result)
+      refuse!(result.reason, **result.interpolations) if result.refused?
+      result.warnings.each { |key, interpolations| warn!(key, **interpolations) }
+      result.value
+    end
+
+    def record_activity(action, **details)
+      @card.events.create!(action:, actor: @actor, details:)
+    end
+
+    def record_comment_activity(action, comment)
+      @card.note_comment_activity!
+      record_activity(action, comment_id: comment.id)
+      comment
+    end
+
     def run
       refuse!(:not_visible) if @actor.organisation_ids.exclude?(@card.organisation_id)
       perform
