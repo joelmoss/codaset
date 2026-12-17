@@ -2,6 +2,7 @@
 
 Codaset tracks software work for small teams. See [product](PRODUCT.md), [vocabulary](GLOSSARY.md),
 [workflows](WORKFLOW.md), [sync](docs/sync.md), [design](DESIGN.md) and [decisions](docs/adr/).
+For the standalone command line and MCP server, see [installation and releases](cli/README.md).
 
 ## Local setup
 
@@ -14,6 +15,9 @@ Only on a local development host, use the seed `margaret.hamilton@codaset.dev` a
 code. Development mail is at `/letter_thief`.
 
 ## Private production access
+
+Follow the [operator runbook](docs/dogfooding.md) for Hatchbox configuration, both imports,
+launch checks, recovery and retirement.
 
 Set `PRIVATE_ACCESS=1` and `PRIVATE_ACCESS_EMAILS` to a comma-separated list of allowed email
 addresses, then restart the app. Bookmark `/session/new`. Visitors see the landing page at `/`;
@@ -59,6 +63,7 @@ and sign-in codes in one transaction. If it rolls back, correct the reported pro
 If the commit result is uncertain, check the current dataset ID before retrying. On success,
 sign in again and refresh any saved card IDs. The configured API credential and its revocation
 history survive replacement.
+Use `bin/rails dogfood:status` to check the committed dataset and operator with access off.
 
 ## Checks
 

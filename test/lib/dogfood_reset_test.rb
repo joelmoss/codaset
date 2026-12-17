@@ -42,6 +42,45 @@ class DogfoodResetTest < ActiveSupport::TestCase
     assert_equal old, Dataset.current
   end
 
+  test 'the operator can verify ownership with access off and a normal release preserves work' do
+    github(workroom: [issue(1)])
+    shortcut
+    configure_access(SecureRandom.hex(32), enabled: '0')
+    reset
+    dataset = Dataset.sole
+    card = Card.where(closed_at: nil).sole
+    card.update!(title: 'Local edit')
+
+    output = capture_io do
+      Rake::Task['workflows:sync_templates'].execute
+      Rake::Task['dogfood:status'].execute
+    end.join
+    assert_includes output, "Current dataset #{dataset.id}"
+    assert_includes output, 'Operator administers 2 of 2 imported organisations'
+    assert_no_match(/operator@example|confidential|Local edit/, output)
+    assert_equal 'Local edit', card.reload.title
+    assert_requested :post, 'https://api.github.com/graphql', times: 7
+  ensure
+    Rails.application.config.x.access.policy = nil
+  end
+
+  test 'status refuses when an imported organisation is missing behind a duplicate name' do
+    github(workroom: [issue(1)])
+    shortcut
+    configure_access(SecureRandom.hex(32), enabled: '0')
+    reset
+    names = Organisation.where(codaset: false, personal: false).pluck(:name).sort
+    Organisation.find_by!(name: names.last).update!(name: names.first)
+
+    output, error = capture_io do
+      assert_raises(SystemExit) { Rake::Task['dogfood:status'].execute }
+    end
+    assert_includes output, 'Operator administers 1 of 2 imported organisations'
+    assert_includes error, 'Check DOGFOOD_OPERATOR_EMAIL and ownership.'
+  ensure
+    Rails.application.config.x.access.policy = nil
+  end
+
   test 'pending sign-in jobs from before the first import are discarded before deserialization' do
     github
     shortcut
@@ -639,8 +678,8 @@ class DogfoodResetTest < ActiveSupport::TestCase
 
   private
 
-    def configure_access(token, emails: ENV.fetch('PRIVATE_ACCESS_EMAILS'))
-      policy = PrivateAccess.new(ENV.to_h.merge('PRIVATE_ACCESS' => '1',
+    def configure_access(token, emails: ENV.fetch('PRIVATE_ACCESS_EMAILS'), enabled: '1')
+      policy = PrivateAccess.new(ENV.to_h.merge('PRIVATE_ACCESS' => enabled,
                                                 'PRIVATE_ACCESS_EMAILS' => emails,
                                                 'DOGFOOD_API_TOKEN' => token))
       Rails.application.config.x.access.policy = policy

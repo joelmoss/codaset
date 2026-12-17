@@ -1,0 +1,36 @@
+version: 2
+project_name: codaset
+dist: cli/dist
+
+# GoReleaser only builds (`release --skip=publish`, or `--snapshot` off a tag). The CLI workflow
+# smoke-tests these files on every platform and then publishes the same files unchanged.
+builds:
+  - dir: cli
+    binary: codaset
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath, -mod=readonly]
+    # Rebuilding the same commit, as re-running all jobs does, produces identical archives.
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    ldflags: ['-s -w -X main.version={{ .Version }}']
+
+archives:
+  - name_template: "codaset_{{ .Os }}_{{ .Arch }}"
+    files: [none*]
+
+checksum:
+  name_template: checksums.txt
+
+# Sets the download URLs in the generated cask.
+release:
+  github:
+    owner: joelmoss
+    name: codaset
+
+homebrew_casks:
+  - homepage: https://codaset.app
+    description: Manage Codaset cards from the terminal or MCP
+    repository:
+      owner: joelmoss
+      name: homebrew-tap

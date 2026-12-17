@@ -54,6 +54,7 @@ Changes affect Codaset only. Start each independent terminal or agent with:
 Read first, including after a reset. Preview with --dry-run.
 After an uncertain result, verify before retrying. Use the same --idempotency-key
 only for the identical request. After reset, discard IDs, Undo tokens and retry keys.`
+	root.Version = version
 	root.SilenceErrors = true
 	root.SilenceUsage = true
 	root.AddCommand(mcpCommand())
