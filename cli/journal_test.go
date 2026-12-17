@@ -296,6 +296,85 @@ func TestInterruptKeepsTheKey(t *testing.T) {
 	}
 }
 
+func TestOwnWritesRefreshHistoryAndSavedFields(t *testing.T) {
+	var seq atomic.Int64
+	seq.Store(1)
+	detailBody := func() string {
+		return strings.Replace(`{"dataset_id":"`+dataset+`","data":{`+summary+`,"description":null,"history_seq":SEQ,"actions":[]}}`,
+			"SEQ", fmt.Sprint(seq.Load()), 1)
+	}
+	result := func() string {
+		return strings.Replace(detailBody(), `"actions":[]}}`, `"actions":[]},"dry_run":false,"warnings":[],"effects":[],"undo_token":null}`, 1)
+	}
+	var kind atomic.Value
+	kind.Store("bug")
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath: func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, strings.Replace(detailBody(), `"type":"bug"`, `"type":"`+kind.Load().(string)+`"`, 1))
+		},
+		"/api/v1/workflows/" + user: reply(workflow),
+		"POST " + cardPath + "/close": func(w http.ResponseWriter, r *http.Request) {
+			seq.Add(1)
+			fmt.Fprint(w, result())
+		},
+		"POST " + cardPath + "/reopen": func(w http.ResponseWriter, r *http.Request) {
+			seq.Add(1)
+			fmt.Fprint(w, result())
+		},
+		"PATCH " + cardPath: func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			next := "feature"
+			if kind.Load() == "feature" {
+				next = "chore"
+			}
+			if !strings.Contains(string(body), `"originals":{"type":"`+kind.Load().(string)+`"}`) {
+				t.Errorf("unexpected edit %s", body)
+			}
+			kind.Store(next)
+			// Like the server, an edit neither checks nor advances the history sequence.
+			fmt.Fprint(w, strings.Replace(result(), `"type":"bug"`, `"type":"`+next+`"`, 1))
+		},
+	})
+	s.run(0, "card", "view", card)
+	s.run(0, "card", "close", card, "--outcome", "Success")
+	s.run(0, "card", "reopen", card)
+	s.run(0, "card", "edit", card, "--type", "feature")
+	s.run(0, "card", "edit", card, "--type", "chore")
+}
+
+// Edits and assignments don't check history, so their response can carry someone else's later
+// close. Remembering it would let the next history-checked write pass against an unseen state.
+func TestEditAndAssignNeverObserveHistory(t *testing.T) {
+	for _, change := range [][]string{{"edit", card, "--type", "feature"}, {"assign", card, "me"}, {"edit", card, "--title", "Mine", "--json"}, {"assign", card, "me", "--json"}} {
+		t.Run(strings.Join(change, " "), func(t *testing.T) {
+			var seq atomic.Int64
+			seq.Store(5)
+			body := func() string {
+				return strings.Replace(`{"dataset_id":"`+dataset+`","data":{`+summary+`,"description":null,"history_seq":SEQ,"actions":[]}}`,
+					"SEQ", fmt.Sprint(seq.Load()), 1)
+			}
+			result := func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, strings.Replace(body(), `"actions":[]}}`, `"actions":[]},"dry_run":false,"warnings":[],"effects":[],"undo_token":null}`, 1))
+			}
+			s := setup(t, map[string]http.HandlerFunc{
+				cardPath:                       func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body()) },
+				"PATCH " + cardPath:            result,
+				"POST " + cardPath + "/assign": result,
+				"POST " + cardPath + "/reopen": func(w http.ResponseWriter, r *http.Request) {
+					t.Error("reopen sent against an unseen close")
+					result(w, r)
+				},
+			})
+			s.run(0, "card", "view", card)
+			seq.Store(6) // Another user closes the card.
+			s.run(0, append([]string{"card"}, change...)...)
+			if got := s.run(7, "card", "reopen", card, "--json"); !strings.Contains(got, "stale_history") {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+
 func TestUnrelatedWritesRunInParallel(t *testing.T) {
 	arrived := make(chan string, 2)
 	release := make(chan struct{})

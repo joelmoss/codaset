@@ -12,12 +12,56 @@ import (
 )
 
 type write struct {
-	cmd             *cobra.Command
-	body, file, key string
-	dryRun          bool
+	cmd                              *cobra.Command
+	org, project, workflow, assignee string
+	title, kind, body, file          string
+	to, outcome, comment, token, key string
+	dryRun, claim, noProject         bool
 }
 
 func (a *app) writes(root, card *cobra.Command) {
+	create := a.change(card, "create", "Create a card", api.CreateCard, cobra.NoArgs)
+	create.editFlags()
+	f := create.cmd.Flags()
+	f.StringVar(&create.org, "org", "", "Organisation name or UUID (omit project for no project)")
+	f.StringVar(&create.project, "project", "", "Project name or UUID")
+	f.StringVar(&create.workflow, "workflow", "", "Workflow name or UUID")
+	f.StringVar(&create.assignee, "assignee", "", "Member email, login, UUID or me")
+	create.cmd.MarkFlagRequired("title")
+	create.cmd.MarkFlagRequired("type")
+
+	edit := a.change(card, "edit <ref>", "Edit a card", api.EditCard, cobra.ExactArgs(1))
+	edit.editFlags()
+	edit.cmd.MarkFlagsOneRequired("title", "type", "body", "body-file")
+
+	assign := a.change(card, "assign <ref> <member>", "Assign by member email, login, UUID or me", api.AssignCard, cobra.ExactArgs(2))
+	assign.cmd.Flags().BoolVar(&assign.claim, "if-unassigned", false, "Claim only if still unassigned")
+	a.change(card, "unassign <ref>", "Remove the assignee", api.AssignCard, cobra.ExactArgs(1))
+
+	a.change(card, "advance <ref>", "Advance to the next step", api.MoveCard, cobra.ExactArgs(1))
+	a.change(card, "resume <ref>", "Resume paused work", api.MoveCard, cobra.ExactArgs(1))
+	pause := a.change(card, "pause <ref>", "Pause work", api.MoveCard, cobra.ExactArgs(1))
+	pause.cmd.Flags().StringVar(&pause.to, "to", "", "Choose a Waiting status by name or UUID")
+	move := a.change(card, "move <ref>", "Move to a status", api.MoveCard, cobra.ExactArgs(1))
+	move.cmd.Flags().StringVar(&move.to, "to", "", "Destination status name or UUID")
+	move.cmd.MarkFlagRequired("to")
+	relocate := a.change(card, "relocate <ref>", "Change project or workflow", api.RelocateCard, cobra.ExactArgs(1))
+	f = relocate.cmd.Flags()
+	f.StringVar(&relocate.project, "project", "", "Project name or UUID")
+	f.BoolVar(&relocate.noProject, "no-project", false, "Remove the project")
+	f.StringVar(&relocate.workflow, "workflow", "", "Workflow name or UUID")
+	f.StringVar(&relocate.to, "to", "", "Status in the destination workflow (name or UUID)")
+	relocate.cmd.MarkFlagsMutuallyExclusive("project", "no-project")
+	relocate.cmd.MarkFlagsOneRequired("project", "no-project", "workflow")
+
+	closeCard := a.change(card, "close <ref>", "Close with an outcome", api.CloseCard, cobra.ExactArgs(1))
+	closeCard.cmd.Flags().StringVar(&closeCard.outcome, "outcome", "", "Outcome name or UUID")
+	closeCard.cmd.Flags().StringVar(&closeCard.comment, "comment", "", "Post Markdown atomically with closure (Undo keeps the comment)")
+	closeCard.cmd.MarkFlagRequired("outcome")
+	a.change(card, "reopen <ref>", "Reopen a card", api.ReopenCard, cobra.ExactArgs(1))
+	undo := a.change(card, "undo <ref>", "Reverse a specific action", api.UndoCardAction, cobra.ExactArgs(1))
+	undo.cmd.Flags().StringVar(&undo.token, "token", "", "Undo token returned by the action")
+	undo.cmd.MarkFlagRequired("token")
 	add := a.change(card, "comment <ref>", "Add a comment", api.AddComment, cobra.ExactArgs(1))
 	add.bodyFlags()
 	add.cmd.MarkFlagsOneRequired("body", "body-file")
@@ -30,6 +74,13 @@ func (a *app) change(group *cobra.Command, use, short, operation string, args co
 	w.cmd.Flags().StringVar(&w.key, "idempotency-key", "", "Unique operation key; reuse only with an identical retry")
 	group.AddCommand(w.cmd)
 	return w
+}
+
+func (w *write) editFlags() {
+	f := w.cmd.Flags()
+	f.StringVar(&w.title, "title", "", "Card title")
+	f.StringVar(&w.kind, "type", "", "bug, feature or chore")
+	w.bodyFlags()
 }
 
 func (w *write) bodyFlags() {
@@ -84,8 +135,25 @@ func (w *write) run(a *app, operation string) action {
 		// Resolve only the target here. MutateCLI calls the corresponding
 		// preparation step only when there is no pending request to replay.
 		var prepare func(*api.Mutation) error
-		m.CardID, err = c.Resolve(ctx, args[0], api.Repo(ctx, ""))
-		prepare = func(m *api.Mutation) error { return w.prepareCard(ctx, c, m) }
+		switch operation {
+		case api.CreateCard:
+			if w.org == "" && w.project == "" {
+				repo := api.Repo(ctx, "")
+				if repo.Name == "" {
+					return api.Invalid("Choose --project or --org for a projectless card.")
+				}
+				intent["repository"] = repo.Name
+				w.org, w.project = repo.Organisation, repo.Project
+			}
+			prepare = func(m *api.Mutation) error { return w.create(ctx, c, m.Fields) }
+		default:
+			m.CardID, err = c.Resolve(ctx, args[0], api.Repo(ctx, ""))
+			if len(args) > 1 {
+				w.assignee = args[1]
+				intent["member"] = w.assignee
+			}
+			prepare = func(m *api.Mutation) error { return w.prepareCard(ctx, c, m) }
+		}
 		if err != nil {
 			return err
 		}
@@ -106,8 +174,33 @@ func (w *write) run(a *app, operation string) action {
 }
 
 // rememberSaved records what this write itself set, so the next write needs no extra read.
+// Only operations the server checks against expected history (or that start a history) may
+// record the new history_seq: an edit or assignment response can include someone else's later
+// move or close, which the user never saw.
 func (a *app) rememberSaved(w *write, operation string, data api.Record) error {
-	return a.client.RememberComments([]api.Record{data})
+	switch operation {
+	case api.AddComment:
+		return a.client.RememberComments([]api.Record{data})
+	}
+	fields := []string{"title"}
+	if a.json {
+		fields = append(fields, "description", "type", "assignee_id")
+	}
+	switch operation {
+	case api.AssignCard:
+		fields = append(fields, "assignee_id")
+	case api.EditCard:
+		changes := api.Record{}
+		w.editFields(changes)
+		for field := range changes {
+			fields = append(fields, field)
+		}
+	case api.CreateCard:
+		fields = append(fields, "assignee_id", "history_seq")
+	default:
+		fields = append(fields, "history_seq")
+	}
+	return a.client.RememberCard(data, fields...)
 }
 
 func (w *write) text(operation string, result api.Record) string {
@@ -121,10 +214,242 @@ func (w *write) text(operation string, result api.Record) string {
 	default:
 		text += " · saved"
 	}
-	return text + "\n" + event(data)
+	if strings.HasSuffix(operation, "Comment") {
+		return text + "\n" + event(data)
+	}
+	text += "\n" + summary(data)
+	if w.dryRun && (operation == api.EditCard || operation == api.CreateCard) {
+		text += "\n" + data.String("type") + "\n" + data.String("description")
+	}
+	if workflow := data.String("workflow"); workflow != "" {
+		text += "\nWorkflow: " + workflow
+	}
+	if outcome := data.String("outcome"); outcome != "" {
+		text += "\nOutcome: " + outcome
+	}
+	if w.comment != "" {
+		text += "\nComment: " + w.comment
+	}
+	if operation == api.AssignCard || operation == api.CreateCard {
+		name := data.Object("assignee").String("name")
+		if name == "" {
+			name = "Unassigned"
+		}
+		text += "\nAssignee: " + name
+	}
+	for _, effect := range result.Rows("effects") {
+		text += "\n" + effect.String("message")
+	}
+	for _, warning := range result.Rows("warnings") {
+		text += "\nWarning: " + warning.String("message")
+	}
+	if token := result.String("undo_token"); token != "" {
+		text += "\nUndo token: " + token
+	}
+	return text
 }
 
 func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation) error {
-	m.Fields["body"] = w.body
+	switch m.Operation {
+	case api.AddComment:
+		m.Fields["body"] = w.body
+		return nil
+	case api.UndoCardAction:
+		m.Fields["undo_token"] = w.token
+		return nil
+	}
+	card, err := c.Detail(ctx, "cards", m.CardID)
+	if err != nil {
+		return err
+	}
+	switch m.Operation {
+	case api.EditCard:
+		return w.edit(c, card, m.Fields)
+	case api.AssignCard:
+		original, ok := card["assignee_id"]
+		if !ok {
+			return api.Failure(1, "invalid_response", "Missing original assignee.")
+		}
+		if w.claim {
+			original = nil
+		} else if err := c.CheckOriginal(card, "assignee_id"); err != nil {
+			return err
+		}
+		m.Fields["original_assignee_id"], m.Fields["assignee_id"] = original, nil
+		if w.assignee != "" {
+			id, err := member(ctx, c, w.assignee, card.String("organisation_id"))
+			if err != nil {
+				return err
+			}
+			m.Fields["assignee_id"] = id
+		}
+		return nil
+	}
+	if card["history_seq"] == nil {
+		return api.Failure(1, "invalid_response", "Missing card history number.")
+	}
+	if err := c.CheckOriginal(card, "history_seq"); err != nil {
+		return err
+	}
+	m.Fields["expected_history_seq"] = card["history_seq"]
+	switch m.Operation {
+	case api.MoveCard:
+		return w.move(ctx, c, card, m.Fields)
+	case api.RelocateCard:
+		return w.relocate(ctx, c, card.String("organisation_id"), m.Fields)
+	case api.CloseCard:
+		outcome, err := workflowChoice(ctx, c, card.String("workflow_id"), "outcomes", w.outcome, "--outcome")
+		if err != nil {
+			return err
+		}
+		m.Fields["outcome_id"] = outcome
+		if w.cmd.Flags().Changed("comment") {
+			m.Fields["comment"] = w.comment
+		}
+	}
 	return nil
+}
+
+func (w *write) edit(c *api.Client, card, fields api.Record) error {
+	changes, originals := api.Record{}, api.Record{}
+	w.editFields(changes)
+	for key := range changes {
+		value, ok := card[key]
+		if !ok {
+			return api.Failure(1, "invalid_response", "Missing original "+key+".")
+		}
+		if err := c.CheckOriginal(card, key); err != nil {
+			return err
+		}
+		originals[key] = value
+	}
+	fields["changes"], fields["originals"] = changes, originals
+	return nil
+}
+
+func (w *write) relocate(ctx context.Context, c *api.Client, org string, fields api.Record) error {
+	if w.noProject {
+		fields["project_id"] = nil
+	} else if w.project != "" {
+		id, err := c.ID(ctx, "projects", w.project, org)
+		if err != nil {
+			return err
+		}
+		fields["project_id"] = id
+	}
+	if w.workflow == "" {
+		if w.to != "" || (!w.noProject && w.project == "") {
+			return api.Invalid("Specify --workflow to select a destination status.")
+		}
+		return nil
+	}
+	id, err := c.ID(ctx, "workflows", w.workflow, org)
+	if err != nil {
+		return err
+	}
+	status, err := workflowChoice(ctx, c, id, "statuses", w.to, "--to")
+	if err != nil {
+		return err
+	}
+	fields["status_id"] = status
+	return nil
+}
+
+func workflowChoice(ctx context.Context, c *api.Client, id, section, value, flag string) (string, error) {
+	workflow, err := c.Detail(ctx, "workflows", id)
+	if err != nil {
+		return "", err
+	}
+	row, err := api.Match(workflow.Rows(section), value, flag)
+	return row.String("id"), err
+}
+
+func (w *write) move(ctx context.Context, c *api.Client, card, fields api.Record) error {
+	verb := w.cmd.Name()
+	fields["verb"] = verb
+	if verb == "advance" || verb == "resume" {
+		return nil
+	}
+	var choices []api.Record
+	for _, action := range card.Rows("actions") {
+		if action.String("verb") == verb {
+			choices = append(choices, api.Record{"id": action["status_id"], "label": action["status"]})
+		}
+	}
+	if w.to == "" && len(choices) <= 1 {
+		return nil
+	}
+	// Actions carry stage-qualified labels. Join raw names by ID without
+	// broadening the set of destinations offered for this verb.
+	if w.to != "" && !api.IsUUID(w.to) {
+		workflow, err := c.Detail(ctx, "workflows", card.String("workflow_id"))
+		if err != nil {
+			return err
+		}
+		names := map[string]string{}
+		for _, status := range workflow.Rows("statuses") {
+			names[status.String("id")] = status.String("name")
+		}
+		for _, choice := range choices {
+			choice["name"] = names[choice.String("id")]
+		}
+	}
+	row, err := api.Match(choices, w.to, "--to")
+	if err != nil {
+		return err
+	}
+	fields["status_id"] = row.String("id")
+	return nil
+}
+
+func (w *write) editFields(fields api.Record) {
+	flags := w.cmd.Flags()
+	if flags.Changed("title") {
+		fields["title"] = w.title
+	}
+	if flags.Changed("type") {
+		fields["type"] = w.kind
+	}
+	if flags.Changed("body") || flags.Changed("body-file") {
+		fields["description"] = w.body
+	}
+}
+
+func (w *write) create(ctx context.Context, c *api.Client, fields api.Record) error {
+	org, err := c.ID(ctx, "organisations", w.org, "")
+	if err != nil {
+		return err
+	}
+	if w.project != "" {
+		project, err := c.Lookup(ctx, "projects", w.project, org)
+		if err != nil {
+			return err
+		}
+		org = project.String("organisation_id")
+		fields["project_id"] = project.String("id")
+	}
+	fields["organisation_id"] = org
+	w.editFields(fields)
+	if w.workflow != "" {
+		id, err := c.ID(ctx, "workflows", w.workflow, org)
+		if err != nil {
+			return err
+		}
+		fields["workflow_id"] = id
+	}
+	if w.assignee != "" {
+		id, err := member(ctx, c, w.assignee, org)
+		if err != nil {
+			return err
+		}
+		fields["assignee_id"] = id
+	}
+	return nil
+}
+
+func member(ctx context.Context, c *api.Client, value, org string) (string, error) {
+	if value == "me" {
+		return c.Context.User.ID, nil
+	}
+	return c.ID(ctx, "members", value, org)
 }
