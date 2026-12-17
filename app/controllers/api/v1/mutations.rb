@@ -37,6 +37,10 @@ module Api::V1::Mutations
         return render_error(:unprocessable_content, 'invalid_key',
                             'Supply an Idempotency-Key header.')
       end
+      if RetiredApiKey.used?(Current.user, operation, key)
+        return render_error(:conflict, 'stale_dataset',
+                            'Key used before reset. Read the target and start a new operation.')
+      end
 
       # Recheck visibility even for a replay. Never take a card lock before a command has had
       # the opportunity to lock its workflow, project and statuses.

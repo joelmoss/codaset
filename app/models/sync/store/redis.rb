@@ -122,11 +122,18 @@ module Sync
         nil
       end
 
+      # The one method that raises. Only an operator clears the store, after a dataset reset,
+      # and old heads and field locks must not silently outlive their IDs. Tries even with the
+      # circuit open, and leaves reporting to the caller.
       def clear!
-        with_redis(nil) do |redis|
+        @pool.with do |redis|
           keys = redis.keys(key('*')) + redis.keys(member_key('*'))
           redis.del(*keys) if keys.any?
         end
+        nil
+      rescue ::Redis::BaseError, ::ConnectionPool::TimeoutError, SocketError, IOError
+        trip_circuit
+        raise
       end
 
       private

@@ -8,11 +8,26 @@ module ApplicationCable
     # does the restoring; this is where the value comes from.
     identified_by :current_user, :current_session
 
+    # Refused only for now: the replacement may roll back, and a committed one disconnects its
+    # own sessions. Unlike an unauthorized refusal, the client keeps retrying.
+    class Unavailable < StandardError; end
+
     def connect
-      set_current_user || reject_unauthorized_connection
+      Dogfood::Maintenance.with_access do |admitted|
+        raise Unavailable if !admitted
+
+        reject_unauthorized_connection if !set_current_user
+      end
     end
 
     private
+
+      def handle_open
+        super
+      rescue Unavailable
+        reason = ActionCable::INTERNAL[:disconnect_reasons][:server_restart]
+        close(reason:, reconnect: true) if websocket.alive?
+      end
 
       def set_current_user
         if (session = Session.resume(cookies.signed[:session_id]))

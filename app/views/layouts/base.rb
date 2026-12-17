@@ -102,7 +102,7 @@ class Views::Layouts::Base < Phlex::HTML
       link rel: 'apple-touch-icon', href: '/apple-touch-icon.png'
       link rel: 'manifest', href: '/site.webmanifest'
 
-      include_common_styles
+      include_stylesheet('lib/common.css')
       include_assets
     end
   end
@@ -120,8 +120,8 @@ class Views::Layouts::Base < Phlex::HTML
 
     # Include the common styles for all pages. This is used to include styles that are shared across
     # multiple layouts. It also ensures critical styles are included first.
-    def include_common_styles
-      filepath = Rails.root.join('lib/common.css').to_s
+    def include_stylesheet(path)
+      filepath = Rails.root.join(path).to_s
       filepath = Array(Proscenium::Resolver.resolve(filepath)).first
       stylesheet_link_tag(filepath.delete_prefix('/'), extname: false)
     end

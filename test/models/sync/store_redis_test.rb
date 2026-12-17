@@ -43,6 +43,24 @@ class Sync::StoreRedisTest < ActiveSupport::TestCase
     end
   end
 
+  # Only the operator clears the store, after a dataset reset. Old heads and field locks would
+  # outlive their IDs, so a failure must reach them instead of degrading.
+  test 'clearing an unreachable redis raises, even with the circuit already open' do
+    store = Sync::Store::Redis.new(url: 'redis://127.0.0.1:6399/0', pool_size: 1)
+
+    assert_raises(Redis::CannotConnectError) { store.clear! }
+    assert_not store.available?
+    assert_raises(Redis::CannotConnectError) { store.clear! }
+  end
+
+  test 'the printed recovery command fails while redis is down' do
+    env = { 'RAILS_ENV' => 'development', 'REDIS_URL' => 'redis://127.0.0.1:6399/0' }
+    _, status = Open3.capture2e(env, 'bin/rails', 'runner', 'Sync::Store.clear!',
+                                chdir: Rails.root.to_s)
+
+    assert_not status.success?
+  end
+
   test 'the circuit closes again once CIRCUIT_OPEN_FOR has passed' do
     # Opening is half the contract. A breaker that never re-closes is just an outage that outlives
     # its cause.

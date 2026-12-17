@@ -545,7 +545,10 @@ components:
       description: |
         Choose a fresh key per operation. Within one actor, dataset and operation, retry
         the same target and JSON with the same key to recover the committed response.
-        A different request with that key returns 409 key_conflict.
+        A different request with that key returns 409 key_conflict. After replacement
+        a previously committed key for that operator and operation returns 409 stale_dataset
+        even with updated IDs. Read context, resolve the target again and reconsider the
+        change. Use a new key for a new operation.
       schema: { type: string, pattern: '^[!-~]{1,128}$' }
     CardId:
       name: id

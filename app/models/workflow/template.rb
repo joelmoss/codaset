@@ -32,17 +32,25 @@ Workflow::Template = Data.define(:key, :name, :blurb, :stages, :statuses, :outco
 
   # Brings each template workflow level with its definition (Workflows::SyncTemplate), building
   # one that does not exist yet. Answers `{ key => :created | :updated | :unchanged }`.
+  # Each template is found and synced inside one maintenance gate, so a deploy that overlaps a
+  # dataset reset waits for it and then finds the replacement's template, never the old one.
+  # SyncTemplate takes the gate again: the session already holds it, so that never waits.
   def self.sync!(templates = Workflow::Template::ALL.values)
     templates.to_h do |template|
-      workflow = Workflow.find_by(template_key: template.key)
-      next [template.key, :created] if workflow.nil? && template.workflow
-
-      result = Workflows::SyncTemplate.call(workflow:, actor: nil, template:)
-      raise "#{template.key}: #{result.message}" if result.refused? && result.reason != :unchanged
-
-      [template.key, result.ok? ? :updated : :unchanged]
+      Dogfood::Maintenance.with_access(wait: true) { [template.key, sync_one!(template)] }
     end
   end
+
+  def self.sync_one!(template)
+    workflow = Workflow.find_by(template_key: template.key)
+    return :created if workflow.nil? && template.workflow
+
+    result = Workflows::SyncTemplate.call(workflow:, actor: nil, template:)
+    raise "#{template.key}: #{result.message}" if result.refused? && result.reason != :unchanged
+
+    result.ok? ? :updated : :unchanged
+  end
+  private_class_method :sync_one!
 
   # How a definition names a status: "Stage/Name" in a stage, else its name.
   def self.ref(stage, name) = [stage, name].compact.join('/')

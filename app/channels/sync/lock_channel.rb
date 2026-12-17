@@ -32,9 +32,7 @@ module Sync
       return reject if card.nil?
 
       @card_id = card.id
-      stream_from stream_name(@card_id), coder: ActiveSupport::JSON do |signal|
-        transmit signal if visible_cards.exists?(id: @card_id)
-      end
+      stream_from(stream_name(@card_id), coder: ActiveSupport::JSON) { relay(it) }
       broadcast_holders
     end
 
@@ -67,6 +65,14 @@ module Sync
     end
 
     private
+
+      # Stream callbacks run outside the channel's maintenance gate. Skip during replacement:
+      # the visibility check would wait behind TRUNCATE, holding a cable worker and a connection.
+      def relay(signal)
+        Dogfood::Maintenance.with_access do |admitted|
+          transmit signal if admitted && visible_cards.exists?(id: @card_id)
+        end
+      end
 
       def held = @held ||= Set.new
 

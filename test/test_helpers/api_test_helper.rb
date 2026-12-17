@@ -29,18 +29,25 @@ module ApiTestHelper
   def self.spec = @spec ||= YAML.safe_load_file(Rails.root.join('docs/openapi/v1.yml'))
   def self.contract = @contract ||= JSONSchemer.openapi(spec)
 
-  def assert_api_response(status)
-    assert_response status
-    assert_equal 'application/json', response.media_type
-    path = request.route_uri_pattern.delete_suffix('(.:format)').gsub(/:(\w+)/, '{\1}')
-    operation = ApiTestHelper.spec.fetch('paths').fetch(path).fetch(request.request_method.downcase)
-    definition = operation.fetch('responses').fetch(response.status.to_s)
-    if definition.key?('$ref')
-      definition = ApiTestHelper.spec.dig(*definition.fetch('$ref').delete_prefix('#/').split('/'))
+  module Contract
+    def assert_api_response(status, client = self)
+      request = client.request
+      response = client.response
+      assert_equal Rack::Utils.status_code(status), response.status
+      assert_equal 'application/json', response.media_type
+      path = request.route_uri_pattern.delete_suffix('(.:format)').gsub(/:(\w+)/, '{\1}')
+      spec = ApiTestHelper.spec
+      operation = spec.fetch('paths').fetch(path).fetch(request.request_method.downcase)
+      definition = operation.fetch('responses').fetch(response.status.to_s)
+      if definition.key?('$ref')
+        definition = spec.dig(*definition.fetch('$ref').delete_prefix('#/').split('/'))
+      end
+      schema = definition.fetch('content').fetch('application/json').fetch('schema')
+      validator = ApiTestHelper.contract.ref(schema.fetch('$ref'))
+      assert_empty(validator.validate(response.parsed_body).map { it.fetch('error') })
+      response.parsed_body
     end
-    schema = definition.fetch('content').fetch('application/json').fetch('schema')
-    validator = ApiTestHelper.contract.ref(schema.fetch('$ref'))
-    assert_empty(validator.validate(response.parsed_body).map { it.fetch('error') })
-    response.parsed_body
   end
+
+  include Contract
 end

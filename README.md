@@ -34,6 +34,32 @@ private access off temporarily keeps the token if the address stays on the list.
 `api_credentials` across dataset resets: its fingerprints prevent retired tokens from working
 again. The active credential resolves the operator afresh on every request.
 
+### Validate a dogfood snapshot
+
+Set `DOGFOOD_OPERATOR_EMAIL` to an address in `PRIVATE_ACCESS_EMAILS`. Set `DOGFOOD_GITHUB_LOGIN`
+and `DOGFOOD_SHORTCUT_MEMBER_ID` to that person's GitHub login and Shortcut member ID. Give the
+import process `DOGFOOD_GITHUB_TOKEN` with read access to Issues on the seven configured repositories
+and `SHORTCUT_API_TOKEN` for the configured workspace.
+
+Run `bin/rails dogfood:validate` on the deployed release. Private access can stay off. Each run
+fetches all nine sources and loads them into temporary PostgreSQL tables. The current dataset
+stays available. Check the counts and warnings on success. If the command exits with status 1,
+correct the problem at the reported stage and run it again.
+
+### Replace the dogfood dataset
+
+Set `DOGFOOD_RESET_ENABLED=true` for the import process and run `bin/rails dogfood:reset`
+manually. There is no prompt. This setting is independent of private access. A second reset
+is refused while one is running. Ordinary deploys migrate and synchronise workflow templates
+without resetting the dataset.
+
+Reset fetches and validates all nine sources again. Check the counts and warnings. A failed
+preflight leaves the dataset available. Replacement discards local work, customisations, sessions
+and sign-in codes in one transaction. If it rolls back, correct the reported problem and rerun.
+If the commit result is uncertain, check the current dataset ID before retrying. On success,
+sign in again and refresh any saved card IDs. The configured API credential and its revocation
+history survive replacement.
+
 ## Checks
 
 Run `bin/dev test`, `bun test`, `bin/rubocop` and, for browser flows, `bin/dev test:system`.
