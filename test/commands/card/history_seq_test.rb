@@ -22,6 +22,33 @@ class Card::HistorySeqTest < ActiveSupport::TestCase
 
   def seq = @card.reload.history_seq
 
+  test 'recent activity follows changes and Undo but ignores reordering' do
+    other = card
+    args = { card: @card, actor: users(:one) }
+    original = @card.activity_at
+    travel 1.minute
+    Card::Move.call(**args, to: todo, before: other.id)
+    assert_equal original, @card.reload.activity_at
+
+    moved = Card::Move.call(**args, to: doing)
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    Card::Edit.call(**args, title: 'Updated')
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    Card::Assign.call(**args, assignee: users(:two))
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    assert_predicate Card::Undo.call(**args, **moved.value.to_h), :ok?
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    Card::Close.call(**args, outcome: outcomes(:acme_shipped))
+    assert_equal Time.current, @card.reload.activity_at
+    travel 1.minute
+    Card::Reopen.call(**args)
+    assert_equal Time.current, @card.reload.activity_at
+  end
+
   test 'a new card starts at nought' do
     assert_equal 0, seq
   end
@@ -60,14 +87,18 @@ class Card::HistorySeqTest < ActiveSupport::TestCase
     assert_equal 1, seq
   end
 
-  test 'a system move counts one' do
+  test 'a system move records history and activity even after the assignee leaves' do
     Card::Move.call(card: @card, to: doing, actor: users(:one))
+    @card.update!(assignee: users(:two))
+    organisation_memberships(:two_acme).destroy!
+    travel 1.minute
 
     Workflows::DeleteStatus.call(workflow: doing.workflow, actor: users(:one),
                                  status_id: doing.id, destination_id: todo.id)
 
     assert_equal todo, @card.reload.status
     assert_equal 2, seq
+    assert_equal Time.current, @card.activity_at
   end
 
   test 'a reorder, an edit and an assignment count nothing' do

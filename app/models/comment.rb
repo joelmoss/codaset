@@ -4,10 +4,8 @@
 # Card::EditComment and Card::DeleteComment — and only by people who can see the card; only its
 # author edits or deletes it.
 #
-# Not part of the card's history: a comment changes nothing about the card, so it neither moves
-# `history_seq` nor writes the card's row, and so takes none of the card locks (ADR 0005). It
-# signals the card's own stream, which only the card's page subscribes to: the board shows no
-# comments, so a comment costs it no refetch.
+# Local commands touch the card's activity under lock without advancing `history_seq` (ADR 0005).
+# Imported discussion bypasses those commands so it cannot displace the source update time.
 #
 # `edited_at` is set by an edit, rather than read off `updated_at`, so a comment imported with its
 # source's stamps never reads as edited.

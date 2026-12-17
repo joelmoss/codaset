@@ -57,6 +57,62 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'removal retires every session even if the address returns before the next request' do
+    user = users(:one)
+    other = open_session
+    other.sign_in_as(user)
+    sign_in_as(user)
+    get cards_path
+    assert_response :success
+
+    configure(emails: 'other@example.test')
+    Rack::Builder.parse_file(Rails.root.join('config.ru').to_s)
+    configure
+    Rack::Builder.parse_file(Rails.root.join('config.ru').to_s)
+
+    get cards_path
+    assert_response :not_found
+    other.get cards_path
+    other.assert_response :not_found
+
+    code, = request_credentials(@email)
+    post session_path, params: { code: }
+    assert_redirected_to root_path
+    get cards_path
+    assert_response :success
+    assert_equal user.id, User.find_by!(email_address: @email).id
+  end
+
+  test 'sign-out deletes the session even when the disconnect cannot be published' do
+    sign_in_as(users(:one))
+    assert_error_reported(RedisClient::CannotConnectError) do
+      without_cable { delete session_path }
+    end
+    assert_redirected_to new_session_path
+    assert_empty Session.where(user: users(:one))
+    get cards_path
+    assert_response :not_found
+  end
+
+  test 'boot commits every revocation and reports disconnects it cannot publish' do
+    other = open_session
+    other.sign_in_as(users(:two))
+    sign_in_as(users(:one))
+    configure(emails: 'other@example.test')
+    reports = capture_error_reports(RedisClient::CannotConnectError) do
+      without_cable { Rack::Builder.parse_file(Rails.root.join('config.ru').to_s) }
+    end
+    assert_equal 2, reports.size
+    assert_empty Session.where(user: [users(:one), users(:two)])
+
+    sign_in_as(users(:one))
+    configure(enabled: '0')
+    assert_error_reported(RedisClient::CannotConnectError) do
+      without_cable { PrivateAccess.current.apply! }
+    end
+    assert Session.exists?(user: users(:one))
+  end
+
   test 'both requests show the same verification screen but only approved addresses get mail' do
     configure(emails: "other@example.test, #{@email.upcase} ")
     assert_enqueued_emails 1 do
@@ -85,6 +141,36 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
       get link
       assert_redirected_to verify_session_path
       assert_nil cookies[:session_id]
+    end
+  end
+
+  test 'attribution addresses cannot receive credentials even if listed by mistake' do
+    placeholders = %w[octo+bot@github.invalid former+u2@shortcut.invalid]
+    configure(emails: [@email, *placeholders].join(','))
+    assert_no_difference 'OneTimePasscode.count' do
+      assert_no_enqueued_emails do
+        placeholders.each do |email|
+          post one_time_passcodes_path, params: { email_address: email }
+          verification_screen(email)
+        end
+      end
+    end
+  end
+
+  test 're-adding a pending address cannot revive its code or magic link' do
+    email = 'pending@example.test'
+    configure(emails: email)
+    code, link = request_credentials(email)
+    configure(emails: '')
+    PrivateAccess.current.apply!
+    configure(emails: email)
+    PrivateAccess.current.apply!
+
+    assert_no_difference ['User.count', 'Session.count'] do
+      post session_path, params: { code: }
+      assert_redirected_to verify_session_path
+      get link
+      assert_redirected_to verify_session_path
     end
   end
 
@@ -126,6 +212,17 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
       assert_select 'input[name=email_address][value=?]', email
       assert_includes response.headers['X-Robots-Tag'], 'noindex'
       css_select('body').first.text.gsub(email, 'ADDRESS')
+    end
+
+    # Every publish fails as it does with Redis down. Hand-rolled: minitest 6 has no `stub`.
+    def without_cable
+      server = ActionCable.server
+      server.define_singleton_method(:broadcast) do |*|
+        raise RedisClient::CannotConnectError, 'Connection refused'
+      end
+      yield
+    ensure
+      server.singleton_class.remove_method(:broadcast)
     end
 
     def configure(enabled: '1', emails: @email)

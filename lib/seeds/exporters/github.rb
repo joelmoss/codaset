@@ -30,13 +30,13 @@ module Seeds
     # first 100 comments and no more, so an issue it answers with 100 has its comments read again
     # in full, a page at a time.
     class Github
-      FIELDS = %w[number url title body state stateReason labels createdAt closedAt author
+      FIELDS = %w[number url title body state stateReason labels createdAt updatedAt closedAt author
                   assignees comments].freeze
       DELETED_AUTHOR = 'ghost'
       LISTED_COMMENTS = 100
       # The REST answer, in the listing's shape.
       COMMENT_JQ = '.[] | { author: (if .user then { login: .user.login } else null end), ' \
-                   'body, createdAt: .created_at }'
+                   'id: .node_id, body, createdAt: .created_at, updatedAt: .updated_at }'
 
       def initialize(config)
         @config = config
@@ -84,6 +84,7 @@ module Seeds
           closed = issue['state'] == 'CLOSED'
           reason = issue['stateReason'].presence || 'COMPLETED'
           {
+            external_id: issue.fetch('number'), updated_at: issue['updatedAt'],
             url: issue['url'], title: issue['title'], body: issue['body'],
             type: first_label(map.fetch('type'), labels),
             status: if closed && reason == 'COMPLETED'
@@ -92,8 +93,8 @@ module Seeds
                       first_label(map.fetch('status'), labels)
                     end,
             outcome: closed ? map.fetch('outcome').fetch(reason) : nil,
-            author: handle(issue.dig('author', 'login')),
-            assignee: issue['assignees'].first&.then { handle(it['login']) },
+            author: person(issue['author']),
+            **assignment(issue.fetch('assignees')),
             closed_by: nil,
             created_at: issue['createdAt'], closed_at: closed ? issue['closedAt'] : nil,
             comments: comments(issue)
@@ -103,9 +104,29 @@ module Seeds
         def comments(issue)
           issue.fetch('comments', []).reject { it['body'].blank? }.sort_by { it['createdAt'] }
                .map do |comment|
-                 { author: handle(comment.dig('author', 'login') || DELETED_AUTHOR),
+                 author = person(comment['author'])
+                 author ||= handle(DELETED_AUTHOR) if !@config['snapshot']
+                 { external_id: comment['id'], updated_at: comment['updatedAt'],
+                   edited_at: comment['lastEditedAt'], author:,
                    body: comment['body'], created_at: comment['createdAt'] }
                end
+        end
+
+        def assignment(assignees)
+          return { owners: assignees.map { person(it) } } if @config['snapshot']
+
+          { assignee: person(assignees.first) }
+        end
+
+        def person(actor)
+          return if actor.nil?
+
+          login = actor['login']
+          return handle(login) if !@config['snapshot']
+          return if login.blank?
+
+          bot = actor['is_bot'] || actor['type'] == 'Bot' || actor['__typename'] == 'Bot'
+          bot && !login.end_with?('[bot]') ? "#{login}[bot]" : login
         end
 
         # The value of the first label in the mapping's order that the issue carries.

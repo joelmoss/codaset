@@ -20,7 +20,7 @@ module ControllerConcerns::CardTabs
       @cards = cards_for(@active_tab, within)
                .with_current_status
                .includes(:assignee, :creator, :organisation, :project)
-               .order(created_at: :desc)
+               .recently_active
       @tab_counts = TABS.index_with { cards_for(it, within).count }
     end
 

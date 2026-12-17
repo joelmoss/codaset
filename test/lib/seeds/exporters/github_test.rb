@@ -35,6 +35,14 @@ class Seeds::Exporters::GithubTest < ActiveSupport::TestCase
     assert_equal %w[Triage chore], tickets[2].values_at(:status, :type)
   end
 
+  test 'an issue and its comments keep their own identities and source timestamps' do
+    at = '2026-01-03T00:00:00Z'
+    comment = { 'id' => 'IC_42', 'body' => 'First', 'createdAt' => at, 'updatedAt' => at }
+    ticket = export(issue(8).merge('updatedAt' => at, 'comments' => [comment])).fetch(8)
+    assert_equal [8, at], ticket.values_at(:external_id, :updated_at)
+    assert_equal ['IC_42', at], ticket[:comments].sole.values_at(:external_id, :updated_at)
+  end
+
   test 'a completed issue lands in the completed status; another keeps its own' do
     tickets = export(issue(1, labels: %w[ready], state: 'CLOSED', reason: 'COMPLETED'),
                      issue(2, labels: %w[ready], state: 'CLOSED', reason: 'NOT_PLANNED'),
@@ -50,6 +58,20 @@ class Seeds::Exporters::GithubTest < ActiveSupport::TestCase
     tickets = export(issue(1), issue(2, login: 'stranger'))
 
     assert_equal %w[octo.cat stranger], [tickets[1][:author], tickets[2][:author]]
+  end
+
+  test 'snapshots retain all logins, distinguishing bots and missing authors' do
+    config = Seeds::Exporters.snapshot_sources.fetch('workroom')
+    comment = { 'id' => 'IC_1', 'author' => nil, 'body' => 'Orphan',
+                'createdAt' => '2026-01-02T00:00:00Z' }
+    item = issue(1).merge('author' => { 'login' => 'octo', 'is_bot' => true },
+                          'assignees' => [{ 'login' => 'wile' }, { 'login' => 'octo' }],
+                          'comments' => [comment])
+    ticket = Seeds::Exporters::Github.new(config).export([item])[:tickets].sole
+
+    assert_equal %w[wile octo], ticket[:owners]
+    assert_equal 'octo[bot]', ticket[:author]
+    assert_nil ticket[:comments].sole[:author]
   end
 
   test "an issue's comments, oldest first, by handle, a deleted account's as ghost's" do

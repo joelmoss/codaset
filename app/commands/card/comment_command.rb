@@ -2,8 +2,7 @@
 
 # A write to a comment already made: Card::EditComment and Card::DeleteComment. Only its author
 # may make one, and only while they can still see its card (Card::Command). The comment is read
-# again in the transaction, so one deleted since the page showed it is refused as gone. It takes no
-# lock: a comment is nobody else's to write, and no card row is written (Comment).
+# again under the card lock, so one deleted since the page showed it is refused as gone.
 class Card::CommentCommand < Card::Command
   prop :comment, ::Comment
 
@@ -15,6 +14,7 @@ class Card::CommentCommand < Card::Command
     end
 
     def reload_comment!
+      lock_in_order!(cards: [@card])
       @comment = ::Comment.find_by(id: @comment.id) || refuse!(:comment_gone)
       refuse!(:not_comment_author) if @comment.author_id != @actor.id
     end

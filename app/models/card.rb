@@ -7,6 +7,14 @@ class Card < ApplicationRecord
   include ModelConcerns::Syncable
   include Card::OccupancySignals
 
+  # Bookkeeping on an already locked row is not a card edit. This narrow model neither
+  # revalidates an old assignment nor runs Stateful's save callbacks.
+  class Activity < ApplicationRecord
+    self.table_name = 'cards'
+    self.inheritance_column = nil
+  end
+  private_constant :Activity
+
   # A description is markdown, where a run of spaces is meaning: the indent of a code block, a
   # nested list, a table's alignment, including the first line's. So it loses only its leading
   # blank lines and its trailing whitespace, and a blank one is nil; everything else is stripped
@@ -34,6 +42,8 @@ class Card < ApplicationRecord
 
   # What people have said about it (Comment). Deleting the card cascades in the database.
   has_many :comments, inverse_of: :card, dependent: nil
+
+  has_one :source, class_name: 'CardSource', inverse_of: :card, dependent: nil
 
   # A card's position is one STATUS in a workflow (ADR 0004). The status id is what Stateful
   # records in `transitions.to_state`, so the history of a card is the list of statuses it moved
@@ -150,6 +160,12 @@ class Card < ApplicationRecord
   # card handed a project but no organisation still fails on `organisation_mismatch`, which is
   # the honest answer.
   before_validation :default_to_personal_organisation, on: :create
+  before_create { self.activity_at ||= updated_at || created_at || Time.current }
+  before_update do
+    if changed.intersect?(%w[title description type assignee_id project_id closed_at outcome_id])
+      self.activity_at = Time.current
+    end
+  end
 
   validates :title, presence: true
   validate :organisation_id_authorised_for_current_user
@@ -166,6 +182,7 @@ class Card < ApplicationRecord
   after_save :keep_on_a_project_workflow
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
+  scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
 
   def to_s = title
 
@@ -248,6 +265,10 @@ class Card < ApplicationRecord
 
   def closed? = closed_at.present?
 
+  # An imported outcome can be known even when the provider never reported when it closed.
+  # The stored timestamp keeps those cards off open boards. Only expose a known date to readers.
+  def known_closed_at = closed_at_unknown? ? nil : closed_at
+
   # In a final status and not closed (ADR 0004): the card page offers to close it. An offer, never
   # an automatic close — the outcome is the closer's to give, unless the status itself closes the
   # cards that arrive in it (see `transition_to!`).
@@ -264,9 +285,11 @@ class Card < ApplicationRecord
   # One more on the card's history number (ADR 0005), which Card::Undo compares its token's
   # against: every transition — a person's or the system's — and every close, reopen or relocation
   # (CardEvent) counts one; a reorder, an edit or an assignment counts nothing. Called with the card
-  # locked, so the number read back is this write's. In SQL, with no callbacks and so no signal of
-  # its own: whatever counted it signals the card already.
-  def advance_history! = increment!(:history_seq) # rubocop:disable Rails/SkipsModelValidations
+  # locked, so the number read back is this write's. A transition may have no other card save.
+  def advance_history! = stamp_activity!(history_seq: history_seq + 1)
+
+  # Local discussion affects collection order but not Undo. Imports bypass this path.
+  def note_comment_activity! = stamp_activity!
 
   # A move a person makes, through any path: Card::Move, the `state=` attribute and anything else
   # calling this directly all arrive here. A status that closes the cards arriving in it does so
@@ -295,6 +318,13 @@ class Card < ApplicationRecord
 
   private
 
+    def stamp_activity!(**attributes)
+      Activity.instantiate('id' => id).update!(**attributes, activity_at: Time.current)
+      reload
+      Sync::Buffer.add(self, operation: :update)
+      Card.current_transaction.after_rollback { Sync::Buffer.discard(self) }
+    end
+
     # Every transition a command writes takes its locks through LockOrder (ADR 0005): the status
     # the card leaves and the one it lands in, then the card — locks the command already holds are
     # taken again, which is immediate, and one it skipped raises LockOrder::OutOfOrder rather than
@@ -311,6 +341,9 @@ class Card < ApplicationRecord
         LockOrder.lock!(statuses: [status, Status.find_by(id: to_state)], cards: [self])
       end
       advance_history!
+      # A rolled-back transition becomes a new record again. Drop it from the association so
+      # the next save on this instance cannot autosave the abandoned move.
+      Card.current_transaction.after_rollback { transitions.reset }
       # Read under the lock, so it is the status this write leaves (Card::OccupancySignals).
       note_positions(project_id, current_state, to_state)
     end

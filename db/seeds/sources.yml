@@ -16,7 +16,7 @@ workroom:
   people: &people
     joelmoss: joel.moss
     Copilot: copilot
-  # So the made-up set's "start here" account sees it too.
+  # Development only: snapshot_sources drops members and people before export.
   members: &members [margaret.hamilton]
   # The workflow the triage labels describe: an issue is filed for triage, may wait on more
   # information, and is then made ready for a coding agent or for a person. Nothing on GitHub says

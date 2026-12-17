@@ -17,6 +17,15 @@ module Seeds
     CONFIG = Rails.root.join('db/seeds/sources.yml')
     PROVIDERS = { 'github' => Github, 'shortcut' => Shortcut }.freeze
 
+    # Snapshot tickets carry every owner in `owners` instead of a development `assignee`.
+    # Authors and owners are GitHub logins or Shortcut { id, handle } pairs. A missing author
+    # is nil. Source::People resolves these after export without development aliases or members.
+    def self.snapshot_sources
+      YAML.safe_load_file(CONFIG, aliases: true).transform_values do |config|
+        config.except('members', 'people').merge('snapshot' => true)
+      end
+    end
+
     # Exports the named source, or every source, and answers the paths written.
     def self.export!(name = nil)
       sources = YAML.safe_load_file(CONFIG, aliases: true)

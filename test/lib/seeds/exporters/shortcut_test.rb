@@ -58,6 +58,16 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
                  tickets.map { it.values_at(:url, :status, :type) })
   end
 
+  test 'a story and its comments retain source IDs, without claiming an archive time' do
+    at = '2026-01-02T00:00:00Z'
+    comment = { 'id' => 42, 'text' => 'First', 'created_at' => at, 'updated_at' => at }
+    ticket = export(story(8, state: 11,
+                             archived: true).merge('comments' => [comment]))[:tickets].sole
+    assert_equal [8, at, nil], ticket.values_at(:external_id, :updated_at, :source_closed_at)
+    assert ticket.key?(:source_closed_at)
+    assert_equal [42, at], ticket[:comments].sole.values_at(:external_id, :updated_at)
+  end
+
   test 'a completed story closes as Done, and an archived one as Won\'t do' do
     done, archived, open = export(story(1, state: 13, completed: true),
                                   story(2, state: 11, archived: true),
@@ -78,6 +88,26 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
     ticket = export(story(1, state: 11, owners: %w[u2 u1]))[:tickets].first
 
     assert_equal %w[wile.coyote roadrunner], ticket.values_at(:author, :assignee)
+  end
+
+  test 'snapshots keep every owner ID and resolve disabled members and discussion by ID' do
+    at = '2026-01-02T00:00:00Z'
+    edited = '2026-01-03T00:00:00Z'
+    reply = { 'id' => 2, 'author_id' => 'u2', 'text' => 'Reply', 'created_at' => at,
+              'parent_id' => 1, 'updated_at' => edited, 'edited_at' => edited }
+    disabled = { 'id' => 'u2', 'disabled' => true, 'profile' => { 'mention_name' => 'former' } }
+    owners = %w[u2 u1 missing]
+    item = story(1, state: 11, owners:).merge('comments' => [reply])
+    config = Seeds::Exporters.snapshot_sources.fetch('harley_therapy_engineering')
+    data = Seeds::Exporters::Shortcut.new(config).export(
+      'workflows' => WORKFLOWS, 'members' => [MEMBERS.first, disabled], 'stories' => [item]
+    ).deep_stringify_keys
+    ticket = data['tickets'].sole
+    assert_equal({ 'id' => 'u1', 'handle' => 'wile' }, ticket['author'])
+    assert_equal owners, ticket['owners'].pluck('id')
+    assert_equal({ 'id' => 'u2', 'handle' => 'former' }, ticket['owners'].first)
+    assert_equal [ticket['owners'].first, 1, edited],
+                 ticket['comments'].sole.values_at('author', 'parent_id', 'edited_at')
   end
 
   test "a story's comments, oldest first, none deleted, an integration's as shortcut's" do

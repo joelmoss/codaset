@@ -36,6 +36,41 @@ class CardPanelTest < ApplicationSystemTestCase
 
   def status_badge = find('header [data-colour]')
 
+  test 'details link to the original issue separately from the editable description' do
+    ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
+    url = 'https://github.com/example/printing/issues/42'
+    dataset = Dataset.create!(imported_at: Time.current)
+    ticket.create_source!(dataset:, provider: 'github', scope: 'example/printing',
+                          external_id: '42', url:)
+    open_card(ticket)
+    within('aside') { assert_link 'example/printing#42', href: url }
+  end
+
+  test 'an imported closure has one starting point followed by local activity' do
+    ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
+    dataset = Dataset.create!(imported_at: 2.days.ago)
+    ticket.update!(closed_at: dataset.imported_at, closed_at_unknown: true,
+                   outcome: ticket.workflow.outcomes.first, created_at: 1.year.ago)
+    ticket.create_source!(dataset:, provider: 'shortcut', scope: 'example', external_id: '42',
+                          initial_status: 'Open', url: 'https://app.shortcut.com/example/story/42')
+    open_card(ticket)
+
+    assert_selector "aside time[datetime='#{ticket.created_at.iso8601}']"
+    assert_text 'Closure date unknown'
+    assert_no_text 'Moved here'
+    assert_selector '[data-timeline-entry]', count: 1
+    within('[data-timeline-entry="import"]') do
+      assert_text 'Imported from Shortcut'
+      assert_text 'open'
+      assert_selector "time[datetime='#{dataset.imported_at.iso8601}']"
+      assert_no_selector 'button'
+    end
+    panel.click_on 'Reopen'
+    assert_selector '[data-timeline-entry="reopen"]'
+    assert_selector '[data-timeline-entry="import"]:last-child'
+    assert_no_text 'Created in'
+  end
+
   test 'support desk: pause on the customer, resume to Open, advance past Waiting to Resolved' do
     ticket = card_on(project_on(:support), 'Printer on fire', 'Open')
     open_card(ticket)

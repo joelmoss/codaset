@@ -50,10 +50,23 @@ class Sync::OccupancySignalsTest < ActiveSupport::TestCase
   end
 
   # A workflow draining a deleted status, or the `state=` attribute API, writes no command.
-  test 'a system move out of it signals too' do
+  test 'a system move signals the old occupancy only for the move' do
     assert bumps?(occupancy) {
-      Card.find(@occupant.id).record_transition!(statuses(:acme_plan_doing).id)
+      @occupant.record_transition!(statuses(:acme_plan_doing).id)
     }
+    assert_not bumps?(occupancy) { @occupant.update!(title: 'Renamed') }
+  end
+
+  test 'a rolled-back system move leaves no occupancy signal for a later rename' do
+    before = head_for(occupancy)
+    Card.transaction do
+      @occupant.record_transition!(statuses(:acme_plan_doing).id)
+      raise ActiveRecord::Rollback
+    end
+
+    assert_equal before, head_for(occupancy)
+    assert bumps?(Sync::Streams.for_record(@occupant.id)) { @occupant.update!(title: 'Renamed') }
+    assert_equal before, head_for(occupancy)
   end
 
   test 'a card created in it with no project signals the occupancy of cards with none' do
