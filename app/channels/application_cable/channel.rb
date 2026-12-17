@@ -40,19 +40,33 @@ module ApplicationCable
 
     private
 
+      # A stale session is refused for good. A replacement's drain refuses only for now: it may
+      # time out or roll back and leave this session valid, and the client never retries a
+      # rejected subscription. So close the socket for a reconnect, as connection admission
+      # does. The client reopens it and subscribes everything again, and a committed reset has
+      # deleted the session by then, so connect refuses it. Close first: the rejection that
+      # follows is never sent on a closing socket.
       def subscribe_live(&)
-        reject if !with_live_session(&)
+        case with_live_session(&)
+        when :unavailable
+          connection.close(reason: ActionCable::INTERNAL[:disconnect_reasons][:server_restart],
+                           reconnect: true)
+          reject
+        when :stale
+          reject
+        end
       end
 
       # Disconnect delivery is asynchronous. A socket can even finish opening after the
       # broadcast. Always allow unsubscribe cleanup, but refuse stale subscriptions and actions.
-      # Answers whether the block ran.
+      # Answers :ran, :unavailable during a replacement, or :stale once the session is gone.
       def with_live_session(&)
         Dogfood::Maintenance.with_access do |admitted|
-          next false if !admitted || !Session.exists?(connection.current_session.id)
+          next :unavailable if !admitted
+          next :stale if !Session.exists?(connection.current_session.id)
 
           with_current_session(&)
-          true
+          :ran
         end
       end
 

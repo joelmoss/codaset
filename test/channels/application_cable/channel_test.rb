@@ -80,4 +80,37 @@ class ApplicationCable::ChannelTest < ActionCable::Channel::TestCase
   ensure
     operator&.disconnect!
   end
+
+  # A rejection is final in the client, but a reset that times out or rolls back leaves this
+  # session valid. Close the socket for a reconnect, as connection admission does, so the client
+  # subscribes again once the drain ends.
+  test 'a subscription refused during replacement closes the socket for a reconnect' do
+    closed = record_close
+    operator = ApplicationRecord.connection_db_config.new_connection
+    Dogfood::Maintenance.replace(operator) { subscribe }
+
+    assert_nil ProbeChannel.on_subscribed
+    assert_equal [{ reason: 'server_restart', reconnect: true }], closed
+  ensure
+    operator&.disconnect!
+  end
+
+  test 'a subscription from a deleted session is rejected for good' do
+    closed = record_close
+    @session.delete
+    subscribe
+
+    assert_nil ProbeChannel.on_subscribed
+    assert_predicate subscription, :rejected?
+    assert_empty closed
+  end
+
+  private
+
+    # ConnectionStub has no close. The real one transmits a disconnect and closes the socket.
+    def record_close
+      closed = []
+      connection.define_singleton_method(:close) { |**options| closed << options }
+      closed
+    end
 end
