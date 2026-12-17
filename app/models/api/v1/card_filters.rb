@@ -59,10 +59,13 @@ class Api::V1::CardFilters
 
     def active_since
       stamp = @params['active_since']
+      # Ruby's RFC 3339 parser tolerates surrounding whitespace; the API takes the bare timestamp.
+      raise ArgumentError if stamp.match?(/\A\s|\s\z/)
+
       time = Time.zone.rfc3339(stamp)
       # Ruby rolls an impossible day such as 30 February over into March rather than raising.
-      year, month, day = stamp[/\A\d{4}-\d{2}-\d{2}/].split('-').map(&:to_i)
-      raise ArgumentError if !Date.valid_date?(year, month, day)
+      year, month, day = stamp.match(/\A(\d{4})-(\d{2})-(\d{2})/)&.captures&.map(&:to_i)
+      raise ArgumentError if !year || !Date.valid_date?(year, month, day)
 
       time
     rescue ArgumentError

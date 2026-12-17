@@ -76,6 +76,14 @@ class ApiCardsTest < ActionDispatch::IntegrationTest
     assert_api_response :ok
   end
 
+  test 'whitespace around active_since is an invalid filter, never a server error' do
+    [' 2024-01-01T12:00:00Z', "\n2024-01-01T12:00:00Z", '2024-01-01T12:00:00Z '].each do |stamp|
+      get("/api/v1/cards?active_since=#{CGI.escape(stamp)}", headers:)
+      assert_api_response :unprocessable_content
+      assert_equal 'invalid_filter', response.parsed_body.dig('error', 'code'), stamp.inspect
+    end
+  end
+
   test 'resolution returns every visible exact candidate and never falls back to prose' do
     first = ticket
     second = ticket(closed_at: Time.current)
