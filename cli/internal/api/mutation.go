@@ -323,6 +323,20 @@ func (c *Client) DiscardPending(ref string) error {
 			return err
 		}
 		defer unlock()
+		// The list was read without the lock. The named write may since have been confirmed
+		// and an identical one journalled at the same path, so delete only the entry listed.
+		data, err := os.ReadFile(p.path)
+		if errors.Is(err, os.ErrNotExist) {
+			return Failure(4, "not_found", "No pending operation matches "+ref+".")
+		}
+		if err != nil {
+			return observationError()
+		}
+		if saved, ok := readPending(data); ok != !p.Unreadable || saved.Key != p.Key {
+			e := Failure(7, "pending_changed", "Pending operation "+p.ID+" changed while discarding it, so it was kept.")
+			e.Next = "Run codaset pending list and verify the card before discarding again."
+			return e
+		}
 		if os.Remove(p.path) != nil {
 			return observationError()
 		}
