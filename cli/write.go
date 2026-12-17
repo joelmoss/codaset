@@ -189,14 +189,16 @@ func (a *app) rememberSaved(w *write, operation string, data api.Record) error {
 	switch operation {
 	case api.AssignCard:
 		fields = append(fields, "assignee_id")
-	case api.EditCard:
-		changes := api.Record{}
-		w.editFields(changes)
-		for field := range changes {
-			fields = append(fields, field)
-		}
 	case api.CreateCard:
 		fields = append(fields, "assignee_id", "history_seq")
+		fallthrough
+	case api.EditCard:
+		// Record the server's values for the editable fields the caller supplied.
+		supplied := api.Record{}
+		w.editFields(supplied)
+		for field := range supplied {
+			fields = append(fields, field)
+		}
 	default:
 		fields = append(fields, "history_seq")
 	}
