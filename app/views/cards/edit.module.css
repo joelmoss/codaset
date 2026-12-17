@@ -1,0 +1,51 @@
+.trigger,
+.actions button {
+  min-height: 44px;
+}
+
+/* Matches the sync stream's own "gone" banner, which sits unseen in the closed dialog. */
+.gone {
+  padding: calc(var(--space) / 2) calc(var(--space) / 1.5);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  margin-bottom: var(--space);
+  background: var(--bg-3);
+  color: var(--danger);
+  font-size: 0.875rem;
+  line-height: 1.4;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.trigger[hidden],
+.actions button[hidden] {
+  display: none;
+}
+
+.dialog {
+  max-inline-size: min(30rem, 100% - 2 * var(--space));
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+
+  &::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  h2 {
+    margin-top: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) / 2);
+  justify-content: end;
+
+  form {
+    margin: 0;
+  }
+}

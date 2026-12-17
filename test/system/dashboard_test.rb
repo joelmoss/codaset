@@ -3,6 +3,101 @@
 require 'application_system_test_case'
 
 class DashboardTest < ApplicationSystemTestCase
+  test 'a saved multiline title survives delete confirmation' do
+    user = User.create!(email_address: 'reader@example.test')
+    card = Card.create!(title: "Repair\nprinter", type: :bug, creator: user)
+    sign_in(page, user)
+    visit edit_card_path(card)
+    click_button 'Delete card'
+    assert_selector 'dialog strong', text: 'Repair printer'
+    click_button 'Delete permanently'
+    assert_current_path cards_path
+  end
+
+  test 'the edit page says when its card is deleted elsewhere and offers no delete' do
+    user = User.create!(email_address: 'reader@example.test')
+    card = Card.create!(title: 'Repair printer', type: :bug, creator: user)
+    sign_in(page, user)
+    visit edit_card_path(card)
+    assert_button 'Delete card'
+
+    Card::Destroy.call(card:, actor: user, title_digest: Card::Destroy.title_digest(card))
+
+    assert_selector '[role=alert]', text: 'This card was deleted or you no longer have access'
+    assert_no_button 'Delete card'
+  end
+
+  test 'a rename in flight prevents deletion under the previous name' do
+    user = User.create!(email_address: 'reader@example.test')
+    card = Card.create!(title: 'Original', type: :bug, creator: user)
+    sign_in(page, user)
+    visit edit_card_path(card)
+    click_button 'Delete card'
+    assert_selector 'dialog strong', text: 'Original'
+
+    rename = lambda do |route, _request|
+      Card.connection_pool.with_connection { card.update!(title: 'Revised') }
+    ensure
+      route.continue
+    end
+    page.driver.with_playwright_page do |browser|
+      browser.route("**#{card_path(card)}", rename, times: 1)
+    end
+    click_button 'Delete permanently'
+    assert_field 'Title', with: 'Revised'
+    click_button 'Delete card'
+    assert_selector 'dialog strong', text: 'Revised'
+  end
+
+  test 'after a failed update the delete prompt follows renames without replacing the draft' do
+    user = User.create!(email_address: 'reader@example.test')
+    card = Card.create!(title: 'Original', type: :bug, creator: user)
+    sign_in(page, user)
+    visit edit_card_path(card)
+    fill_in 'Title', with: '   '
+    fill_in 'Description', with: 'Work in progress'
+    click_button 'Update Card'
+    assert_current_path card_path(card)
+    assert_text "Title can't be blank"
+    fill_in 'Title', with: 'Unsaved draft'
+    click_button 'Delete card'
+    assert_selector 'dialog strong', text: 'Original'
+    card.update!(title: 'New saved name')
+    assert_selector 'dialog strong', text: 'New saved name'
+    click_button 'Cancel'
+    assert_field 'Title', with: 'Unsaved draft'
+    assert_field 'Description', with: 'Work in progress'
+    click_button 'Delete card'
+    click_button 'Delete permanently'
+    assert_current_path cards_path
+  end
+
+  test 'a keyboard user can cancel or confirm deletion of a Codaset copy' do
+    user = User.create!(email_address: 'reader@example.test')
+    card = Card.create!(title: 'Repair printer', type: :bug, creator: user, assignee: user)
+    card.create_source!(dataset: Dataset.create!(imported_at: Time.current), provider: 'github',
+                        scope: 'example/printing', external_id: '42',
+                        url: 'https://github.com/example/printing/issues/42')
+    sign_in(page, user)
+    check_layout
+    click_link card.title
+    click_link 'Edit card'
+    find_button('Delete card').send_keys(:enter)
+    assert_selector 'dialog[open] button:focus', text: 'Cancel'
+    assert_text 'Repair printer'
+    assert_text 'The original stays on GitHub.'
+    check_layout
+    find_button('Cancel').send_keys(:enter)
+    assert_no_selector 'dialog[open]'
+    assert_selector 'button:focus', text: 'Delete card'
+    find_button('Delete card').send_keys(:enter)
+    within('dialog') { find_button('Delete permanently').send_keys(:enter) }
+    assert_current_path cards_path
+    visit root_path
+    assert_no_link card.title
+    assert_no_link 'example/printing#42'
+  end
+
   test 'switch a grouped list to categories across workflows, including open final cards' do
     user = User.create!(email_address: 'reader@example.test')
     team = Organisation.create!(name: 'Studio', creator: user)

@@ -5,7 +5,7 @@ class CardsController < ApplicationController
   include ControllerConcerns::FieldLevelWrites
   include ControllerConcerns::SyncFragment
 
-  syncs :index, :show
+  syncs :index, :show, :edit
 
   before_action :set_command_resource, only: %i[move close reopen undo relocation relocate]
 
@@ -146,6 +146,16 @@ class CardsController < ApplicationController
     return head :unprocessable_content if @resource.errors.any?
 
     head :no_content
+  end
+
+  def destroy
+    result = Card::Destroy.call(card: @resource, actor: Current.user,
+                                title_digest: params[:title_digest].to_s)
+    if result.refused?
+      return redirect_to edit_card_path(@resource), alert: result.message, status: :see_other
+    end
+
+    respond_with @resource, location: collection_route
   end
 
   private
@@ -382,7 +392,7 @@ class CardsController < ApplicationController
     def sync_stream_names
       case action_name
       when 'index' then board_stream_names
-      when 'show' then show_stream_names
+      when 'show', 'edit' then show_stream_names
       end
     end
 
