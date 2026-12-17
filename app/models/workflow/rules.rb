@@ -59,11 +59,16 @@ class Workflow::Rules
   # out its own status (a reorder). The panel supplies counts by status; the board counts locally.
   # Read the source once: a card loaded without `with_current_state` queries on every read.
   def refusals(card, occupancy: nil, from: card.current_state)
-    live_statuses.each_with_object({}) do |status, refused|
+    decisions(card, occupancy:, from:).select { |_, result| result.refused? }
+  end
+
+  # The panel needs non-blocking warnings too. Omit destinations with nothing to report.
+  def decisions(card, occupancy: nil, from: card.current_state)
+    live_statuses.each_with_object({}) do |status, results|
       next if status.id == from
 
       result = decision(card, status, from, occupancy&.fetch(status.id, 0))
-      refused[status.id] = result if result&.refused?
+      results[status.id] = result if result
     end
   end
 
