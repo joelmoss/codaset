@@ -146,6 +146,20 @@ class ApiCardsTest < ActionDispatch::IntegrationTest
     assert_api_response :not_found
   end
 
+  test 'discussion breaks creation-time ties by id across pages' do
+    card = ticket
+    time = Time.current
+    tied = Array.new(2) { card.comments.create!(author: @operator, body: 'Tied', created_at: time) }
+    later = card.comments.create!(author: @operator, body: 'Later', created_at: time + 1)
+    path = "/api/v1/cards/#{card.id}/comments"
+    get(path, params: { limit: 1 }, headers:)
+    assert_api_response :ok
+    assert_equal tied.map(&:id).min, response.parsed_body['data'].sole['id']
+    get(path, params: { cursor: response.parsed_body['next_cursor'] }, headers:)
+    assert_api_response :ok
+    assert_equal [tied.map(&:id).max, later.id], response.parsed_body['data'].pluck('id')
+  end
+
   test 'activity pages across events and moves back to one import instead of initialisation' do
     card = ticket
     card.create_source!(dataset: @dataset, provider: 'github', scope: 'example/demo',

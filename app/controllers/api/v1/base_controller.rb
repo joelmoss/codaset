@@ -82,13 +82,16 @@ class Api::V1::BaseController < ActionController::API
     end
 
     def continue_after(records, after, timestamp, direction)
-      return records.where(records.klass.arel_table[:id].gt(after)) if !timestamp
+      table = records.klass.arel_table
+      return records.where(table[:id].gt(after)) if !timestamp
 
-      time, id = after
-      operator = direction == :desc ? '<' : '>'
-      table = records.klass.quoted_table_name
-      tuple = "(#{table}.#{timestamp}, #{table}.id)"
-      records.where("#{tuple} #{operator} (?, ?)", Time.iso8601(time), id)
+      # A row comparison, (timestamp, id) > (time, id), so the (timestamp, id) index serves it.
+      columns = [table[timestamp], table[:id]]
+      values = columns.zip([Time.iso8601(after.first), after.last])
+                      .map { |column, value| Arel::Nodes.build_quoted(value, column) }
+      row = Arel::Nodes::Grouping.new(columns)
+      cursor = Arel::Nodes::Grouping.new(values)
+      records.where(direction == :desc ? row.lt(cursor) : row.gt(cursor))
     end
 
     def load_dataset
