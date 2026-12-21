@@ -33,9 +33,8 @@ class HomeController < ApplicationController
       Sync::Streams.for_user(Current.user) if Current.user
     end
 
+    # A full request can show the landing page, but a dashboard fragment requires a session.
     def request_authentication
-      return super if !PrivateAccess.current
-
       head :unauthorized if sync_fragment?
     end
 end

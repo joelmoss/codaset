@@ -10,7 +10,8 @@ With PostgreSQL, Redis, Ruby and Bun installed, run `bin/setup`. Use `bin/dev` t
 with the checkout's own Redis and `.env.local`.
 If Postgres.app cannot verify trust authentication, ask the owner to approve the connection.
 
-Visit `https://codaset.localhost/session/new` (`https://<directory>.localhost` in a worktree).
+Visit `https://codaset.localhost/` (`https://<directory>.localhost/` in a worktree).
+Signed-out visitors see the public homepage. Sign in at `/session/new` to see the dashboard.
 Only on a local development host, use the seed `margaret.hamilton@codaset.dev` and the prefilled
 code. Development mail is at `/letter_thief`.
 

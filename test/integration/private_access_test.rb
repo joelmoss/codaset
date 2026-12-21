@@ -19,6 +19,20 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     assert_redirected_to 'https://github.com/joelmoss/codaset/releases/latest/download/install.sh'
   end
 
+  test 'without a private access policy the landing page is public but cards require sign-in' do
+    @access.policy = nil
+
+    get root_path
+    assert_response :success
+    assert_landing_page
+
+    get root_path(sync_fragment: 1)
+    assert_response :unauthorized
+
+    get cards_path
+    assert_redirected_to new_session_path
+  end
+
   test 'the public root hides sign-in and the same URL opens the dashboard for the operator' do
     get root_path
     assert_response :success
