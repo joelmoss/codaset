@@ -5,15 +5,31 @@ checkout, database or language runtime. Git is optional for inferring repository
 
 ## Install a published release
 
-With Homebrew 7.0.11 or later:
+Run the installer from the latest [GitHub Release](https://github.com/joelmoss/codaset/releases):
 
 ```sh
-brew tap joelmoss/tap
-brew trust --cask joelmoss/tap/codaset
-brew install --cask joelmoss/tap/codaset
+curl -fsSL https://github.com/joelmoss/codaset/releases/latest/download/install.sh | sh
 ```
 
-Alternatively, download `checksums.txt` and the matching archive from the **same**
+The script checks the archive's SHA256 checksum and installs `codaset` in `~/.local/bin`.
+Add that directory to `PATH` if needed. To choose a different directory, replace `sh` after
+the pipe with `CODASET_INSTALL_DIR=/your/bin sh`. You need `curl`, `tar` and either `sha256sum`
+or `shasum`. The installer doesn't use sudo or change your shell settings.
+
+To update the CLI and its MCP server, run:
+
+```sh
+codaset update
+```
+
+The command checks GitHub for a newer stable release. It verifies the archive against the
+SHA256 digest from GitHub before replacing the executable in place. The directory must be
+writable. Restart any running MCP clients to use the new version. Neither installation nor
+updates need Codaset credentials. For development builds, use the installer instead.
+
+### Manual installation
+
+Download `checksums.txt` and the matching archive from the **same**
 [GitHub Release](https://github.com/joelmoss/codaset/releases). Choose `darwin` for macOS
 or `linux` for Linux, and `arm64` for Apple silicon or aarch64, `amd64` for x86_64.
 For example, in a fresh directory on a Linux x86_64 workroom:
@@ -29,6 +45,8 @@ On macOS, use `shasum -a 256 -c -` for verification and `mkdir -p "$HOME/.local/
 followed by `install -m755 codaset "$HOME/.local/bin/codaset"` after extraction. Include
 the install directory in `PATH`. Releases are not Apple notarized. If Gatekeeper blocks
 launch, verify the checksum and review the app in System Settings → Privacy & Security.
+
+## Connect to Codaset
 
 Check `codaset --version`, `codaset --help` and `codaset completion zsh` without credentials.
 For API calls, inject the [private API](../README.md#private-api) credential as
@@ -94,37 +112,25 @@ python3 cli/smoke.py
 ```
 
 `--clean` replaces `cli/dist/`. Keep `--snapshot` for local builds. No tags, release tokens
-or Codaset credentials are needed. The smoke test verifies all four archives, checksums and
-cask downloads, installs the native archive in a temporary directory and checks the version
+or Codaset credentials are needed. The smoke test verifies all four archives and checksums.
+It runs the installer in a temporary directory with local downloads and checks the version
 stamped at build time, help, shell completion and MCP initialization against a synthetic
 loopback API. Local `go build` binaries report `codaset version dev`.
 
 ## Publish
 
-Before the first release, create a public `joelmoss/homebrew-tap` repository with an initial
-commit. Allow a fine-grained token to write contents only in that tap. In `joelmoss/codaset`,
-create a `release` environment with required reviewers and a deployment rule that allows only
-`v*` tags, and store the token there as its `HOMEBREW_TAP_TOKEN` secret. The workflow uses its
-own `GITHUB_TOKEN` for GitHub Releases.
+In `joelmoss/codaset`, create a `release` environment with required reviewers and a deployment
+rule that allows only `v*` tags. The workflow uses its own `GITHUB_TOKEN` to publish.
 
 The [CLI workflow](../.github/workflows/cli.yml) tests snapshots on CLI changes. Only a pushed
 stable `vMAJOR.MINOR.PATCH` tag triggers publication, and only for a commit already on
 `master`. GoReleaser builds the tagged release once without publishing it. Each native runner
-installs those archives through a local copy of the generated cask, compares the installed
-binary to the one exercised by the smoke test, and checks that it reports the tag's version.
-After all four pass and a reviewer approves the `release` environment, the release job:
+uses `install.sh` to install the matching archive and runs the smoke test. After all four pass
+and a reviewer approves the `release` environment, the release job checks the tag and refuses
+to replace a newer release. It uploads the tested archives, `checksums.txt` and `install.sh`
+to GitHub Releases.
 
-1. refuses a tag whose commit is not on `master`;
-2. checks that the tested files were built from this tag;
-3. proves the tap token can push, with `git push --dry-run`, before publishing anything;
-4. refuses a version older than the tap's current cask (the same version may be republished);
-5. uploads the tested archives and `checksums.txt` to the GitHub Release;
-6. commits the tested `Casks/codaset.rb` to the tap.
-
-Check both destinations before announcing availability. If the job fails, fix the cause (for
-example, replace the tap token) and use **Re-run failed jobs**. The rerun publishes the same
-tested files: it replaces assets already on the release and skips a cask the tap already has.
-Re-running all jobs rebuilds the same commit and retests it before publishing. The archives
-come out identical only if setup-go resolves the same Go patch release (`1.27.x` floats);
-otherwise the rerun replaces the assets, checksums and cask with the new, retested build. For
-a tag on the wrong commit, delete the tag and tag a `master` commit.
+Check the published assets and run the installer before announcing availability. If publication
+fails, use **Re-run failed jobs** to reuse the tested files. Rerunning all jobs rebuilds and
+retests the release and may pick up a newer Go patch. If the tag points to the wrong commit,
+delete it and tag a `master` commit.

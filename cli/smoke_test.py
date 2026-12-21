@@ -2,6 +2,8 @@
 `python3 -I -m unittest discover -s cli -p smoke_test.py`."""
 
 import json
+import platform
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -38,26 +40,34 @@ class VersionTest(unittest.TestCase):
             smoke.check_version(Path(home), "1.2.3")
 
 
-class DowngradeTest(unittest.TestCase):
-    def casks(self, tap, new):
-        tmp = TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        directory = Path(tmp.name)
-        if tap:
-            (directory / "tap.rb").write_text(f'cask "codaset" do\n  version "{tap}"\nend\n')
-        (directory / "new.rb").write_text(f'cask "codaset" do\n  version "{new}"\nend\n')
-        return directory / "tap.rb", directory / "new.rb"
+class InstallerTest(unittest.TestCase):
+    def test_bad_checksum_leaves_the_existing_installation_alone(self):
+        with TemporaryDirectory() as directory:
+            home = Path(directory)
+            binary = home / ".local/bin/codaset"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("previous installation")
+            arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}[platform.machine()]
+            archive = f"codaset_{platform.system().lower()}_{arch}.tar.gz"
+            (home / archive).write_bytes(b"damaged download")
+            (home / "checksums.txt").write_text(f"{'0' * 64}  {archive}\n")
+            with self.assertRaises(subprocess.CalledProcessError):
+                smoke.install(home, home)
+            self.assertEqual(binary.read_text(), "previous installation")
+            self.assertEqual(list(binary.parent.iterdir()), [binary])
 
+
+class DowngradeTest(unittest.TestCase):
     def test_allows_the_first_release_a_newer_version_and_a_rerun(self):
-        for tap, new in ((None, "0.1.0"), ("1.2.3", "1.2.4"), ("1.9.9", "1.10.0"),
-                         ("1.2.3", "1.2.3")):
-            with self.subTest(tap=tap, new=new):
-                smoke.refuse_downgrade(*self.casks(tap, new))
+        for current, new in (("", "v0.1.0"), ("v1.9.9", "v1.10.0"), ("v1.2.3", "v1.2.3")):
+            with self.subTest(current=current, new=new):
+                smoke.refuse_downgrade(current, new)
 
     def test_refuses_an_older_version_or_one_it_cannot_compare(self):
-        for tap, new in (("1.10.0", "1.9.9"), ("2.0.0", "1.99.99"), ("1.2.3-beta", "1.2.4")):
-            with self.subTest(tap=tap, new=new), self.assertRaises(SystemExit):
-                smoke.refuse_downgrade(*self.casks(tap, new))
+        for current, new in (("v1.10.0", "v1.9.9"), ("v2.0.0", "v1.99.99"),
+                             ("v1.2.3-beta", "v1.2.4"), ("", "v01.2.3")):
+            with self.subTest(current=current, new=new), self.assertRaises(SystemExit):
+                smoke.refuse_downgrade(current, new)
 
 
 if __name__ == "__main__":

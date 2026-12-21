@@ -57,7 +57,7 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 	root.Version = version
 	root.SilenceErrors = true
 	root.SilenceUsage = true
-	root.AddCommand(mcpCommand())
+	root.AddCommand(mcpCommand(), a.updateCommand())
 	root.AddCommand(&cobra.Command{
 		Use: "session", Short: "Generate a fresh CODASET_SESSION for one caller", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {

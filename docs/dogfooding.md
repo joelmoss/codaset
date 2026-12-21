@@ -42,10 +42,9 @@ reset, migrations, template sync and web startup wait for the replacement to com
 back, and the deploy can time out or fail. If a deploy overlaps anyway, see Recovery.
 
 Before checking the closed site follow [CLI release and installation](../cli/README.md).
-Publication needs an initialized public `joelmoss/homebrew-tap`, tap-only contents write via
-`HOMEBREW_TAP_TOKEN` in the protected `release` environment, and a separately authorized stable
-tag on a `master` commit. Require native archive, MCP and cask checks on macOS/Linux ×
-arm64/amd64, four published archives, checksums and updated cask. Local snapshots alone do not
+Publication needs a separately authorized stable tag on a `master` commit and approval in the
+protected `release` environment. Require native installer and MCP checks on macOS/Linux ×
+arm64/amd64, four published archives, checksums and `install.sh`. Local snapshots alone do not
 establish this. Verify the installed binary with `codaset --version` (the tag without its `v`),
 `codaset --help` and `codaset completion zsh`. Record any outstanding release checks.
 

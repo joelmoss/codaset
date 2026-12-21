@@ -56,7 +56,7 @@ jobs:
             cli/dist/*.tar.gz
             cli/dist/checksums.txt
             cli/dist/metadata.json
-            cli/dist/homebrew/Casks/codaset.rb
+            cli/install.sh
 
   install:
     name: Install CLI on ${{ matrix.runner }}
@@ -66,22 +66,12 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
-    # macOS runners and Homebrew setup can be slow.
     timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-build
-      - uses: Homebrew/actions/setup-homebrew@0b16b605ebbe8881267b416ec353d8c56db035f2 # 2026.12.16.1
-      - name: Install from a runner-local tap using the built archives
-        run: |
-          tap="$(brew --repository)/Library/Taps/local/homebrew-snapshot/Casks"
-          mkdir -p "$tap"
-          sed -E "s|https://github.com/joelmoss/codaset/releases/download/[^/]+/|file://$PWD/dist/|g" \
-            dist/homebrew/Casks/codaset.rb > "$tap/codaset.rb"
-          brew trust --cask local/snapshot/codaset
-          brew install --cask --require-sha local/snapshot/codaset
-      - run: python3 smoke.py "$(brew --prefix)/bin/codaset"
+      - run: python3 smoke.py
 
   release:
     name: Release CLI
@@ -111,43 +101,18 @@ jobs:
           path: build
       - name: Check the tested files are this tag's build
         run: test "$(jq -r .tag build/dist/metadata.json)" = "$GITHUB_REF_NAME"
-      # Pushing needs write access, so a dry run proves the token before anything is published.
-      - name: Check write access to the tap before creating a release
-        env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          test -n "$HOMEBREW_TAP_TOKEN"
-          auth="$(printf 'x-access-token:%s' "$HOMEBREW_TAP_TOKEN" | base64 -w0)"
-          echo "::add-mask::$auth"
-          git clone --depth 1 -c "http.extraheader=AUTHORIZATION: basic $auth" \
-            https://github.com/joelmoss/homebrew-tap.git tap
-          git -C tap push --dry-run origin HEAD
-      - name: Refuse to replace a newer cask in the tap
-        run: python3 -I build/smoke.py --refuse-downgrade tap/Casks/codaset.rb
-      # Safe to rerun: an existing release gets the same tested files again.
-      - name: Upload the tested archives and checksums
+      - name: Upload the tested archives, checksums and installer
         working-directory: build/dist
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          files=(*.tar.gz checksums.txt)
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          python3 -I ../smoke.py --refuse-downgrade "$latest"
+          files=(*.tar.gz checksums.txt ../install.sh)
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --generate-notes \
-              --title "$GITHUB_REF_NAME"
+              --title "$GITHUB_REF_NAME" --latest
           fi
-      - name: Publish the tested cask
-        run: |
-          mkdir -p tap/Casks
-          cp build/dist/homebrew/Casks/codaset.rb tap/Casks/codaset.rb
-          git -C tap add Casks/codaset.rb
-          if git -C tap diff --cached --quiet; then
-            echo "The tap already has this cask."
-            exit 0
-          fi
-          git -C tap -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Update codaset to $GITHUB_REF_NAME"
-          git -C tap push origin HEAD

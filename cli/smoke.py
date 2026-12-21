@@ -1,9 +1,7 @@
 """Verify GoReleaser's unpublished build: the files the release job uploads unchanged."""
 
-import filecmp
 import hashlib
 import json
-import platform
 import re
 import subprocess
 import sys
@@ -17,7 +15,6 @@ from threading import Thread
 
 def verify(dist):
     checksums = (dist / "checksums.txt").read_text().splitlines()
-    cask = (dist / "homebrew" / "Casks" / "codaset.rb").read_text()
     archives = {path.name for path in dist.glob("*.tar.gz")}
     expected = {f"codaset_{os}_{arch}.tar.gz"
                 for os in ("darwin", "linux") for arch in ("amd64", "arm64")}
@@ -28,8 +25,6 @@ def verify(dist):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if f"{digest}  {name}" not in checksums:
             raise SystemExit(f"Missing or incorrect checksum: {name}")
-        if digest not in cask or f"/{name}" not in cask:
-            raise SystemExit(f"Missing Homebrew download or checksum: {name}")
         with tarfile.open(path) as archive:
             if archive.getnames() != ["codaset"] or not archive.getmember("codaset").isfile():
                 raise SystemExit(f"Expected only the standalone executable in {name}")
@@ -47,21 +42,35 @@ def check_version(home, version):
         raise SystemExit(f"Expected codaset version {version}, got: {output.decode().strip()}")
 
 
-def cask_version(cask):
-    match = re.search(r'^\s*version "(\d+)\.(\d+)\.(\d+)"$', cask.read_text(), re.MULTILINE)
+def stable_version(tag):
+    match = re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag)
     if not match:
-        raise SystemExit(f"No stable MAJOR.MINOR.PATCH version in {cask}")
+        raise SystemExit(f"Expected a stable vMAJOR.MINOR.PATCH tag, got {tag}")
     return tuple(int(part) for part in match.groups())
 
 
-def refuse_downgrade(tap_cask, new_cask):
-    """A rerun may republish the same version; nothing may replace a newer one."""
-    if not tap_cask.exists():
-        return
-    current, new = cask_version(tap_cask), cask_version(new_cask)
-    if new < current:
-        raise SystemExit(f"The tap already has {'.'.join(map(str, current))}; "
-                         f"refusing to replace it with {'.'.join(map(str, new))}")
+def refuse_downgrade(current, new):
+    version = stable_version(new)
+    if current and version < stable_version(current):
+        raise SystemExit(f"Refusing to replace {current} with {new}")
+
+
+def install(home, dist):
+    # Serve the unpublished release files in place of GitHub. Use the real installer over stdin.
+    curl = home / "curl"
+    curl.write_text("""#!/bin/sh
+set -eu
+while [ "$1" != "-o" ]; do url=$1; shift; done
+case "$url" in
+  https://github.com/joelmoss/codaset/releases/latest/download/*) cp "$DIST/${url##*/}" "$2" ;;
+  *) exit 1 ;;
+esac
+""")
+    curl.chmod(0o755)
+    env = {"HOME": str(home), "PATH": f"{home}:/usr/bin:/bin", "DIST": str(dist)}
+    with Path(__file__).with_name("install.sh").open() as script:
+        subprocess.run(["sh"], stdin=script, env=env, check=True, timeout=30)
+    return home / ".local" / "bin"
 
 
 class Context(BaseHTTPRequestHandler):
@@ -113,16 +122,9 @@ def smoke(home, version):
 if __name__ == "__main__":
     dist = Path(__file__).resolve().parent / "dist"
     if sys.argv[1:2] == ["--refuse-downgrade"]:
-        refuse_downgrade(Path(sys.argv[2]), dist / "homebrew" / "Casks" / "codaset.rb")
+        refuse_downgrade(sys.argv[2], "v" + built_version(dist))
         sys.exit()
     verify(dist)
     with TemporaryDirectory() as tmp:
-        os = platform.system().lower()
-        arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}[platform.machine()]
-        archive = dist / f"codaset_{os}_{arch}.tar.gz"
-        subprocess.run(["tar", "-xzf", archive, "-C", tmp, "codaset"], check=True)
-        # The cask must install the exact binary exercised below. Leave Gatekeeper
-        # quarantine intact on the Homebrew copy of unsigned snapshots.
-        if len(sys.argv) > 1 and not filecmp.cmp(sys.argv[1], Path(tmp) / "codaset", shallow=False):
-            raise SystemExit("Homebrew installed a different executable")
-        smoke(Path(tmp), built_version(dist))
+        binary_dir = install(Path(tmp), dist)
+        smoke(binary_dir, built_version(dist))

@@ -21,16 +21,3 @@ archives:
 
 checksum:
   name_template: checksums.txt
-
-# Sets the download URLs in the generated cask.
-release:
-  github:
-    owner: joelmoss
-    name: codaset
-
-homebrew_casks:
-  - homepage: https://codaset.app
-    description: Manage Codaset cards from the terminal or MCP
-    repository:
-      owner: joelmoss
-      name: homebrew-tap

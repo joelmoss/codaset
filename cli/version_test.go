@@ -3,8 +3,18 @@ package main_test
 import (
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestUpdateDevelopmentBuild(t *testing.T) {
+	cmd := exec.Command(binary, "update", "--json")
+	cmd.Env = []string{"HOME=" + t.TempDir()}
+	output, err := cmd.Output()
+	if err == nil || cmd.ProcessState.ExitCode() != 1 || !strings.Contains(string(output), "Only stable releases") {
+		t.Fatalf("expected a refusal without authentication, got %s %v", output, err)
+	}
+}
 
 func TestVersion(t *testing.T) {
 	s := setup(t, nil)
