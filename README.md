@@ -27,17 +27,25 @@ private access.
 
 ### Private API
 
-Set `DOGFOOD_OPERATOR_EMAIL` to the allowlisted operator and `DOGFOOD_API_TOKEN` to a fresh
-random secret (at least 32 random bytes, hex encoded). Restart the web service. The operator
-must exist in the current dataset. Clients send `Authorization: Bearer <token>` over HTTPS.
-`DOGFOOD_API_SCOPES` optionally narrows the default `read,cards:write,comments:write` list.
 See the [v1 OpenAPI contract](docs/openapi/v1.yml) for discovery, pagination and errors.
+Use `codaset auth login` for the CLI or connect an MCP client to
+`https://codaset.app/mcp`. See [client setup](cli/README.md#connect-to-codaset).
+Both use OAuth authorization codes with S256 PKCE and your existing Codaset sign-in.
+Approve each connection separately. You can limit access to reads or revoke a grant under
+**Account menu → Connected apps**. Switching private access off suspends grants. Removing
+the email from the allowlist and restarting the web server revokes them.
 
-Remove or replace the token and restart to revoke it. Removing the operator from the allowlist
-also retires the token at startup. Reinstating the address requires a fresh token. Switching
-private access off temporarily keeps the token if the address stays on the list. Preserve
-`api_credentials` across dataset resets: its fingerprints prevent retired tokens from working
-again. The active credential resolves the operator afresh on every request.
+The CLI uses the public client `codaset-cli` for `/api/v1`. Hosted MCP clients discover
+`/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`,
+register as public clients at `/oauth/register` and request the `/mcp` resource. Tokens for
+one resource do not work on the other. Access tokens expire after 15 minutes. Refresh tokens
+rotate on use and expire after 30 days of inactivity. Keep the OAuth tables across resets.
+The server resolves each grant's email against the current dataset on every request.
+
+For existing clients that use a configured token, set `DOGFOOD_OPERATOR_EMAIL` to an address
+in `PRIVATE_ACCESS_EMAILS` and `DOGFOOD_API_TOKEN` to a fresh random secret (32+ random
+bytes, hex). The matching `CODASET_TOKEN` overrides stored CLI credentials. Unset it
+before signing in with OAuth. Remove the shared secret and restart after migrating clients.
 
 ### Validate a dogfood snapshot
 

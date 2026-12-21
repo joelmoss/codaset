@@ -22,6 +22,8 @@ gem 'redis', '~> 6.1'
 gem 'sidekiq'
 
 gem 'dotenv'
+gem 'doorkeeper', '~> 5.8'
+gem 'mcp', '~> 1.11', require: false
 # Solid Cache is the production cache, so rate limits are shared across containers.
 gem 'solid_cache', '~> 1.0'
 
@@ -54,8 +56,6 @@ group :development do
   gem 'rails_caddy_dev'
   gem 'rubydex'
   gem 'web-console'
-
-  gem 'mcp', '~> 1.11', require: false
 end
 
 group :test do

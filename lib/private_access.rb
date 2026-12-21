@@ -52,6 +52,7 @@ class PrivateAccess
     retained = []
     Session.transaction do
       ApiCredential.configure!(@token_digest, @operator, revoked: revoked?(@operator))
+      Oauth::Grant.retire_except!(@emails)
       OneTimePasscode.where.not(email_address: @emails).delete_all
       Session.preload(:user).find_each do |session|
         if revoked?(session.user.email_address)

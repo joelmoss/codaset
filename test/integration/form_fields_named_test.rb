@@ -18,6 +18,10 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # Route spec => why it is not visited.
   SKIPPED = {
     '/up' => 'health check, no HTML',
+    '/.well-known/oauth-authorization-server' => 'OAuth server metadata, JSON',
+    '/.well-known/oauth-protected-resource/mcp' => 'MCP resource metadata, JSON',
+    '/.well-known/oauth-protected-resource' => 'MCP resource metadata, JSON',
+    '/mcp' => 'MCP protocol endpoint, no HTML',
     '/cli/install.sh' => 'redirects to the CLI installer on GitHub, renders no form',
     '/session/verify/link' => 'magic link: signs in and redirects, renders nothing'
   }.freeze
@@ -31,6 +35,12 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
     org = organisations(:acme)
     {
       '/' => [root_path],
+      '/oauth/connections' => [oauth_connections_path],
+      '/oauth/authorize' => [oauth_authorization_path(
+        client_id: 'codaset-cli', response_type: 'code',
+        redirect_uri: 'http://127.0.0.1:8282/callback',
+        code_challenge_method: 'S256', code_challenge: 'a' * 43, scope: 'read'
+      )],
       '/cards' => [cards_path, cards_path(project_id: @project.id),
                    cards_path(workflow_id: workflows(:acme_delivery).id, across: 'organisation')],
       '/cards/new' => [new_card_path],

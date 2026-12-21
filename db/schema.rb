@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_231830) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_192231) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -141,6 +141,61 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_231830) do
     t.string "to", array: true
     t.datetime "updated_at", null: false
     t.index ["intercepted_at"], name: "index_letter_thief_email_messages_on_intercepted_at"
+  end
+
+  create_table "oauth_access_grants", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "application_id", null: false
+    t.uuid "resource_owner_id", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.string "scopes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.text "redirect_uri", null: false
+    t.string "code_challenge", null: false
+    t.string "code_challenge_method", null: false
+    t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
+    t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+  end
+
+  create_table "oauth_access_tokens", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "application_id", null: false
+    t.uuid "resource_owner_id", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.string "scopes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.string "refresh_token", null: false
+    t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
+    t.index ["refresh_token"], name: "index_oauth_access_tokens_on_refresh_token", unique: true
+    t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
+  end
+
+  create_table "oauth_applications", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.string "uid", null: false
+    t.string "secret"
+    t.boolean "confidential", default: false, null: false
+    t.text "redirect_uri", null: false
+    t.string "scopes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
+  end
+
+  create_table "oauth_grants", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "application_id", null: false
+    t.string "email_address", null: false
+    t.string "resource", null: false
+    t.string "permissions", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["application_id"], name: "index_oauth_grants_on_application_id"
+    t.index ["email_address"], name: "index_oauth_grants_on_email_address"
   end
 
   create_table "one_time_passcodes", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -367,6 +422,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_231830) do
   add_foreign_key "cards", "users", column: "creator_id"
   add_foreign_key "comments", "cards", on_delete: :cascade
   add_foreign_key "comments", "users", column: "author_id"
+  add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_grants", "oauth_grants", column: "resource_owner_id"
+  add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_tokens", "oauth_grants", column: "resource_owner_id"
+  add_foreign_key "oauth_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organisation_memberships", "organisations"
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"

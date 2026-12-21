@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/joelmoss/codaset/cli/internal/api"
+	"github.com/joelmoss/codaset/cli/internal/auth"
 	"github.com/spf13/cobra"
 )
 
@@ -44,7 +45,9 @@ func run(ctx context.Context) int {
 	root := a.cards("codaset", "Show my open assignments")
 	root.Long = `Manage Codaset cards. With no command, show your open assignments across organisations.
 
-Set CODASET_TOKEN in the environment. CODASET_HOST defaults to https://codaset.app.
+Sign in with "codaset auth login", which keeps the credential in the system keyring.
+Scripts can set CODASET_TOKEN instead, which takes precedence over the sign-in.
+CODASET_HOST defaults to https://codaset.app; each host has its own sign-in.
 Use "codaset status" to check the repository inferred from Git origin.
 Card references can be UUIDs, owner/repo#42, repo#42, sc-1042 or original URLs.
 Bare numbers require a recognised GitHub Issues repository.
@@ -75,9 +78,13 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 	root.AddCommand(card, a.command("status", "Show environment and repository context", cobra.NoArgs, a.status))
 	root.PersistentFlags().BoolVar(&a.json, "json", false, "Return structured JSON")
 	root.PersistentFlags().BoolVarP(&a.quiet, "quiet", "q", false, "Suppress human success output")
-	auth := &cobra.Command{Use: "auth", Short: "Inspect authentication"}
-	auth.AddCommand(a.command("status", "Show account, scopes and last import", cobra.NoArgs, a.auth))
-	root.AddCommand(auth, a.pending())
+	authCmd := &cobra.Command{Use: "auth", Short: "Sign in and inspect authentication"}
+	authCmd.AddCommand(a.command("status", "Show account, scopes and last import", cobra.NoArgs, a.auth),
+		&cobra.Command{Use: "login", Short: "Sign in through the browser and keep the credential in the system keyring",
+			Args: cobra.NoArgs, RunE: a.login},
+		&cobra.Command{Use: "logout", Short: "Revoke the stored sign-in and remove it from the system keyring",
+			Args: cobra.NoArgs, RunE: a.logout})
+	root.AddCommand(authCmd, a.pending())
 	root.AddCommand(a.directory("org", "organisations"), a.directory("project", "projects"),
 		a.directory("workflow", "workflows"), a.directory("member", "members"))
 	for _, group := range root.Commands() {
@@ -240,6 +247,48 @@ func (a *app) auth(context.Context, []string) error {
 	c := a.client.Context
 	return a.print(a.result(c), fmt.Sprintf("%s (%s)\nAccount: %s (%s)\nScopes: %s\nLast import: %s\nDataset: %s",
 		c.Host, c.Environment, c.User.Name, c.User.ID, strings.Join(c.Scopes, ", "), c.ImportedAt, c.DatasetID))
+}
+
+// login ignores CODASET_TOKEN: it signs in with the browser and confirms the stored credential.
+func (a *app) login(cmd *cobra.Command, _ []string) error {
+	host, err := api.Host()
+	if err != nil {
+		return err
+	}
+	if err := auth.Login(cmd.Context(), host, auth.OpenBrowser, os.Stderr); err != nil {
+		return api.AuthFailure(err, host)
+	}
+	c, err := api.OpenSignedIn(cmd.Context(), "cli")
+	if err != nil {
+		return err
+	}
+	a.client = c
+	tokenNote()
+	return a.output(a.result(c.Context), fmt.Sprintf("Signed in to %s as %s (%s)", c.Context.Host, c.Context.User.Name, c.Context.Environment))
+}
+
+func (a *app) logout(cmd *cobra.Command, _ []string) error {
+	host, err := api.Host()
+	if err != nil {
+		return err
+	}
+	stored, err := auth.Logout(cmd.Context(), host)
+	if err != nil {
+		return api.AuthFailure(err, host)
+	}
+	tokenNote()
+	text := "Signed out of " + host
+	if !stored {
+		text = "Not signed in to " + host
+	}
+	return a.output(a.result(map[string]any{"host": host, "signed_out": stored}), text)
+}
+
+// tokenNote warns that the environment credential, not the stored sign-in, is used for commands.
+func tokenNote() {
+	if strings.TrimSpace(os.Getenv("CODASET_TOKEN")) != "" {
+		fmt.Fprintln(os.Stderr, "Codaset: CODASET_TOKEN is set, so commands use it instead of the stored sign-in.")
+	}
 }
 
 func (a *app) status(ctx context.Context, _ []string) error {

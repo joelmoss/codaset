@@ -25,6 +25,19 @@ Rails.application.routes.draw do
        ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
   end => '/sidekiq')
 
+  get '.well-known/oauth-authorization-server', to: 'oauth/provider#metadata', format: false
+  get '.well-known/oauth-protected-resource/mcp', to: 'oauth/provider#resource', format: false
+  get '.well-known/oauth-protected-resource', to: 'oauth/provider#resource', format: false
+  namespace :oauth do
+    get :authorize, to: 'authorizations#new', as: :authorization
+    post :authorize, to: 'authorizations#create'
+    post :register, to: 'provider#register'
+    post :token, to: 'provider#token'
+    post :revoke, to: 'provider#revoke'
+    resources :connections, only: %i[index destroy]
+  end
+  match '/mcp', to: ->(env) { HostedMcp.call(env) }, via: %i[get post delete], format: false
+
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
       get :context, to: 'discovery#context'

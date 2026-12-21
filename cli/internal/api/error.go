@@ -22,7 +22,7 @@ func Failure(exit int, code, message string) *Error {
 	next := map[int]string{
 		1:   "Check the server response and CLI version.",
 		2:   "See --help for usage.",
-		3:   "Set CODASET_TOKEN to a valid credential.",
+		3:   "Run codaset auth login, or set CODASET_TOKEN to a valid credential.",
 		4:   "Check the reference and your access.",
 		5:   "Check your scopes and membership.",
 		6:   "Check the input and available actions.",

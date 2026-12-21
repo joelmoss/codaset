@@ -49,12 +49,48 @@ launch, verify the checksum and review the app in System Settings → Privacy & 
 ## Connect to Codaset
 
 Check `codaset --version`, `codaset --help` and `codaset completion zsh` without credentials.
-For API calls, inject the [private API](../README.md#private-api) credential as
-`CODASET_TOKEN` in the process environment. `CODASET_HOST` defaults to
-`https://codaset.app`. Check `codaset auth status` before using `codaset status` or listing
-cards. Configure the MCP client to launch the installed executable with arguments
-`["mcp", "--read-only"]` and the same environment.
-Remove `--read-only` to expose permitted mutations. Keep tokens out of arguments and logs.
+Run these commands on a machine with a browser and macOS Keychain or Linux Secret Service:
+
+```sh
+unset CODASET_TOKEN
+codaset auth login
+codaset auth status
+codaset status
+```
+
+Sign in to Codaset and check the account and permissions before you choose Allow. The browser
+returns to a temporary port on `127.0.0.1`. If it doesn't open, use the link printed in the
+terminal on that machine. The CLI stores your grant in the system keyring and renews it
+automatically. `CODASET_HOST` defaults to `https://codaset.app`. Each host has its own sign-in.
+
+Run `codaset auth logout` to revoke this installation and clear its keyring entry. If the
+server was unreachable, disconnect the app from the account menu in Codaset. An explicit
+`CODASET_TOKEN` still overrides the keyring for API calls. Unset it when switching to OAuth.
+
+## Connect an MCP client
+
+Use Streamable HTTP with `https://codaset.app/mcp`. No CLI installation or shared token is
+needed. For example, in a client that uses `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "codaset": { "type": "http", "url": "https://codaset.app/mcp" }
+  }
+}
+```
+
+Authorise each client in the browser. Choose read access only to expose the 11 read tools.
+Full access adds 10 write tools. Disconnect individual grants in **Account menu → Connected
+apps**. The CLI and MCP clients have separate grants.
+
+The hosted server can't read your checkout. Pass `repo` as `owner/repo` on tools that accept
+it. A coding agent can get this from the checkout's Git origin. Outside a recognised checkout,
+omit it and use explicit project or organisation filters. Always read through the client you
+will use to make changes.
+
+For clients that only support stdio, `codaset mcp --read-only` still uses the CLI sign-in and
+the local Git origin. Remove `--read-only` to expose permitted mutations.
 
 ## Editing safely
 

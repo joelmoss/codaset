@@ -1,0 +1,44 @@
+.base {
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+
+.hint {
+  color: var(--text-2);
+}
+
+.grants {
+  list-style: none;
+  margin: calc(var(--space) * 1.5) 0 0;
+  padding: 0;
+}
+
+.grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  padding: var(--space) 0;
+  border-top: 1px solid var(--line-2);
+
+  h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
+    margin: 0.25rem 0 0;
+  }
+}
+
+.details {
+  flex: 1;
+  min-width: 0;
+}
+
+.scopes {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}

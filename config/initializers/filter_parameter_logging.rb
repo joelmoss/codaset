@@ -9,8 +9,10 @@
 Rails.application.config.filter_parameters += %i[
   passw email secret token _key crypt salt certificate otp code ssn cvv cvc
   title description body comment original _baseline changes search result
+  oauth state arguments payload
 ]
 Rails.application.config.filter_parameters << /\A(?:q|ref|key)\z/i
+Rails.application.config.filter_redirect = [/[?&](?:code|state)=/]
 
 # Active Record can load before this initializer. Its SQL bind filter must also cover the
 # complete card or discussion stored in a mutation receipt's result.

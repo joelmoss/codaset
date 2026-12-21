@@ -34,7 +34,7 @@ class Api::V1::BaseController < ActionController::API
 
   private
 
-    attr_reader :dataset
+    attr_reader :dataset, :api_scopes
 
     # PostgreSQL cannot compare text containing NUL, so a query value with one would raise.
     def refuse_nul_query
@@ -136,8 +136,20 @@ class Api::V1::BaseController < ActionController::API
     end
 
     def authenticate
+      internal = request.get_header('codaset.mcp.access')
+      access = internal || Oauth::Grant.authenticate(request, '/api/v1')
+      if access
+        Current.api_user = access.user
+        @api_scopes = access.scopes
+        stdio = request.headers['X-Codaset-Client'] == 'mcp'
+        Current.api_client = internal || stdio ? 'mcp' : 'cli'
+        return
+      end
+
+      # Existing CLI installations still use the configured token until OAuth rollout.
       Current.api_user = PrivateAccess.current&.authenticate(request.headers['Authorization'])
       if Current.api_user
+        @api_scopes = PrivateAccess.current.api_scopes
         Current.api_client = request.headers['X-Codaset-Client'].presence_in(%w[cli mcp])
         return
       end
@@ -147,7 +159,7 @@ class Api::V1::BaseController < ActionController::API
     end
 
     def require_scope(scope)
-      return if PrivateAccess.current.api_scopes.include?(scope)
+      return if api_scopes.include?(scope)
 
       render_error(:forbidden, 'insufficient_scope', "Requires #{scope} scope.")
     end

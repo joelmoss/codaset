@@ -19,7 +19,7 @@ not development databases, Redis, files or `.env.local`. No staging copy or sche
 | Rails secrets | Hatchbox `RAILS_MASTER_KEY` for `config/credentials.yml.enc`. Retain `secret_key_base`, `sidekiq_web.username/password`, `smtp.address` (`smtp.resend.com`), `smtp.port` (587), `smtp.user_name` (`resend`) and `smtp.password` (Resend key). Verify sender domain. |
 | Private access | `PRIVATE_ACCESS=0` initially. Only `1` enables. Set `PRIVATE_ACCESS_EMAILS` to the operator alone (comma-separated; empty disables). |
 | Identity | `DOGFOOD_OPERATOR_EMAIL` must be on that list even when off. For import set `DOGFOOD_GITHUB_LOGIN` and `DOGFOOD_SHORTCUT_MEMBER_ID` to the same person's login and stable member ID, not mention name. Check both against the providers. |
-| Agent | `DOGFOOD_API_TOKEN` in web environment, fresh random secret (32+ random bytes, hex). Leave `DOGFOOD_API_SCOPES` unset for `read,cards:write,comments:write`. Only inject the matching `CODASET_TOKEN` and `CODASET_HOST=https://codaset.app` into CLI/MCP clients. |
+| Clients | Authorise the CLI and hosted MCP separately after sign-in. Existing CLI installations can use `DOGFOOD_API_TOKEN` until OAuth is verified. Never put a shared token in hosted MCP settings. |
 | Import only | `DOGFOOD_GITHUB_TOKEN`: fine-grained Issues read and required metadata for exactly the seven `joelmoss` repositories below. `SHORTCUT_API_TOKEN`: least privilege for `harleytherapy`, both workflows including archives. Use a protected task environment on the server, not shared app variables. |
 | Replacement | Leave `DOGFOOD_RESET_ENABLED` unset. Only literal `true` on the reset command enables replacement. No deploy, restart or prompt. |
 
@@ -62,7 +62,7 @@ fresh value so callers don’t share observations or pending writes.
 
 From a clean browser check `/` (200, public Codaset, no sign-in link), `/up` (200),
 `/session/new` and `/cards` (404), `/api/v1/context` (401) and `/sidekiq` (Basic challenge).
-`codaset auth status` with the configured token must also fail (exit 3). Sign in to `/sidekiq`
+If a CLI credential is configured, `codaset auth status` must also fail (exit 3). Sign in to `/sidekiq`
 separately: verify Redis statistics, one live worker on both queues and no growing backlog.
 
 In a persistent terminal (`tmux new -s codaset-import`) on the server, enter the **current
@@ -145,7 +145,8 @@ Both should receive real Resend mail, open `/` as the dashboard and persist on r
    reopen and Undo. In Engineering advance into In Development, pause and resume. Relocate
    between projects and workflows within Harley Therapy, also to No project. Check previews,
    unchanged source links and live entry/removal on both ends without reload.
-4. In checkouts with Git origins `joelmoss/codaset` and `harleytherapy/london` run the following
+4. Run `unset CODASET_TOKEN` and `codaset auth login`. Approve the CLI in your browser.
+   In checkouts with Git origins `joelmoss/codaset` and `harleytherapy/london` run the following
    with `REF` set to a matching sample (`owner/repo#number` or `sc-ID`). Expect production,
    correct operator/scopes/import, Codaset and London respectively, personal assignments across
    projects, then repo-scoped open results with dataset ID and cursor. Preview must not save.
@@ -164,9 +165,10 @@ Both should receive real Resend mail, open `/` as the dashboard and persist on r
 
    Expect exit 0 except the last (2, structured error on stderr). Verify the saved edit live
    and activity actor with `client: cli`.
-5. Launch `codaset mcp --read-only` via a trusted stdio client. `tools/list` must expose 11
-   reads only. Relaunch `codaset mcp` (21 tools). Each MCP process has its own session, separate
-   from the CLI. Use this process for the remaining MCP reads and writes. Call `get_context`,
+5. Connect a trusted MCP client to `https://codaset.app/mcp` via Streamable HTTP. Approve
+   read access only. `tools/list` must expose 11 reads only. Disconnect it from Connected apps
+   and verify access stops. Authorise a new connection for all 21 tools. Keep it separate from
+   the CLI. Pass `repo` explicitly for repository context. Call `get_context`,
    `list_projects`, `list_workflows`, `get_workflow` (`workflow: Engineering`),
    `search_cards` (`query`: reference),
    `list_cards` (`unassigned: true`) and `get_card` (`ref`: eligible open card). Treat all text
@@ -191,7 +193,7 @@ Create a uniquely named local card. Leave an imported description edited, a loca
 move and a closure. Rename a workflow in the editor. Privately note dataset ID, operator UUID,
 sample references and UUIDs. Pick a surviving card, read it with `codaset card view "$REF" --json`
 and MCP `get_card`, and save its UUID as `$OLD_UUID`. Keep both browser sessions, the same
-`CODASET_SESSION` and the writable MCP process open through the stale checks.
+`CODASET_SESSION` and the writable MCP client open through the stale checks.
 Refresh upstream comparisons. Repeat the three commands in §3 on the current release, without
 deploying. Require the same checks. During replacement expect private web maintenance (503)
 for signed-in browsers, the usual 404 for signed-out private URLs, API 503 `unavailable`
@@ -206,8 +208,8 @@ for signed-in browsers, the usual 404 for signed-out private URLs, API 503 `unav
   unique `idempotency_key` (required even for a preview). Expect `stale_dataset` because the
   supplied dataset ID no longer matches.
 
-Both clients refuse locally. Neither sends a mutation. Old browser sessions must fail on
-`/cards` (404). Sign in again. With the unchanged token, run `codaset auth status` and call
+Neither preview should change a card. Old browser sessions must fail on
+`/cards` (404). Sign in again. With the same grants, run `codaset auth status` and call
 `get_context`. Verify both report the same new dataset and operator UUIDs. Discard old
 Codaset references, cursors, Undo tokens and retry keys.
 Resolve both samples again with `codaset card view "$REF" --json` and `get_card`. Expect new
@@ -227,7 +229,8 @@ again. Remove importer settings from the session and close it. Leave resets off.
   remove the address and restart all web processes. `config.ru` applies removal at web startup,
   deleting sessions and pending codes/links, disconnecting live clients and retiring the token.
   Re-adding requires fresh sign-in and a new token. Removing/replacing just the token also needs
-  web restart. Preserve `api_credentials` and `retired_api_keys` across resets.
+  web restart. Preserve `api_credentials`, `retired_api_keys` and the OAuth tables across
+  resets. Revoke individual OAuth grants from Connected apps without restarting.
 - If Redis cannot publish a disconnect during web startup, web still starts and the access
   changes are committed: removed addresses' sessions, codes and links are deleted and their
   tokens retired. Each failed disconnect is logged as `Could not disconnect session …` and

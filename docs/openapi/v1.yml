@@ -536,7 +536,9 @@ components:
     bearer:
       type: http
       scheme: bearer
-      description: Configured private operator credential. Send only in Authorization.
+      description: |
+        OAuth access token for /api/v1 (authorization code with S256 PKCE) or a configured
+        private operator credential. Send only in Authorization. MCP tokens are not valid here.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key

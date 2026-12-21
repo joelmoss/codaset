@@ -114,7 +114,7 @@ class Api::V1::CardsController < Api::V1::BaseController
 
     def comment_detail(comment)
       editable = comment.persisted? && comment.author_id == Current.user.id &&
-                 PrivateAccess.current.api_scopes.include?('comments:write')
+                 api_scopes.include?('comments:write')
       comment.slice(:id, :card_id, :body, :created_at, :updated_at, :edited_at)
              .merge(author: person(comment.author), editable:)
     end
@@ -151,7 +151,7 @@ class Api::V1::CardsController < Api::V1::BaseController
     end
 
     def available_actions(card)
-      return [] if PrivateAccess.current.api_scopes.exclude?('cards:write')
+      return [] if api_scopes.exclude?('cards:write')
 
       panel = Card::Actions.new(card, actor: Current.user)
       [panel.primary, *panel.pauses, panel.closure, *panel.moves].compact.map do |action|

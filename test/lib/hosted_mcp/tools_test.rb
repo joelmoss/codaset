@@ -1,0 +1,190 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+class HostedMcp::ToolsTest < ActiveSupport::TestCase
+  DATASET = '0b9a8c2e-4d1f-4a6b-9c3e-1f2a3b4c5d6e'
+  CARD = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f'
+  ORG = '11111111-2222-4333-8444-555555555555'
+  PROJECT = '66666666-7777-4888-9999-aaaaaaaaaaaa'
+  ALL = %w[read cards:write comments:write].freeze
+
+  # Records every in-process request; unrouted paths fail the test.
+  class FakeApi
+    attr_reader :calls
+    attr_accessor :scopes
+
+    def initialize(routes, scopes)
+      @routes = routes
+      @scopes = scopes
+      @calls = []
+    end
+
+    def call(method, path, query: {}, body: nil, headers: {})
+      @calls << { method:, path:, query:, body:, headers: }
+      return [200, context] if path == '/context'
+
+      route = @routes.fetch([method, path]) { raise "unrouted #{method} #{path}" }
+      result = JSON.parse(JSON.generate(route.call(query, body, headers)))
+      [result.delete('status') || 200, result]
+    end
+
+    def context
+      { 'user' => { 'id' => 'u1', 'name' => 'Ada', 'email' => 'ada@example.test' },
+        'client' => 'mcp',
+        'scopes' => scopes, 'environment' => 'test', 'disposable' => true, 'dataset_id' => DATASET,
+        'imported_at' => '2026-12-01T00:00:00Z', 'categories' => %w[triage done] }
+    end
+  end
+
+  def server(routes = {}, scopes: ALL, granted: scopes)
+    @api = FakeApi.new(routes, granted)
+    HostedMcp::Tools.build(scopes:, api: @api, host: 'https://codaset.test')
+  end
+
+  def rpc(server, method, params = {})
+    JSON.parse(server.handle_json(JSON.generate(jsonrpc: '2.0', id: 1, method:, params:)))
+  end
+
+  def call(server, name, arguments = {})
+    rpc(server, 'tools/call', name:, arguments:)
+  end
+
+  def tool_names(server) = rpc(server, 'tools/list').dig('result', 'tools').pluck('name')
+
+  def page(data, next_cursor: nil)
+    { 'dataset_id' => DATASET, 'data' => data, 'next_cursor' => next_cursor }
+  end
+
+  test 'lists only the tools the granted scopes allow' do
+    assert_empty tool_names(server(scopes: []))
+    assert_equal 11, tool_names(server(scopes: %w[read])).size
+    names = tool_names(server(scopes: %w[read cards:write]))
+    assert_equal 19, names.size
+    assert_not_includes names, 'add_comment'
+    tools = rpc(server(scopes: %w[read cards:write]), 'tools/list').dig('result', 'tools')
+    close = tools.find { it['name'] == 'close_card' }
+    assert_not close.dig('inputSchema', 'properties').key?('comment')
+    assert_equal 21, tool_names(server).uniq.size
+  end
+
+  test 'get_context is unscoped by default and accepts a recognised repo' do
+    result = call(server, 'get_context').fetch('result')
+    data = result['structuredContent']
+    assert_equal ['none', '', DATASET, 'mcp', false],
+                 data.values_at('origin', 'repository', 'dataset_id', 'client', 'read_only')
+    assert_equal 'mcp', @api.calls.first[:headers]['X-Codaset-Client']
+
+    result = call(server(scopes: %w[read]), 'get_context', repo: 'JoelMoss/Codaset')
+    data = result.dig('result', 'structuredContent')
+    assert_equal ['joelmoss/codaset', 'explicit', 'github', 'Codaset', true],
+                 data.values_at('repository', 'origin', 'provider', 'project', 'read_only')
+
+    failure = call(server, 'get_context', repo: 'someone/else').fetch('result')
+    assert failure['isError']
+    assert_equal 'invalid_arguments', failure.dig('structuredContent', 'error', 'code')
+  end
+
+  test 'an explicit repo scopes list_cards to its project and resolves bare numbers' do
+    routes = {
+      [:get, '/organisations'] => ->(*) { page([{ 'id' => ORG, 'name' => 'Develop with Style' }]) },
+      [:get, '/projects'] => lambda { |*|
+        page([{ 'id' => PROJECT, 'name' => 'Codaset', 'organisation_id' => ORG }])
+      },
+      [:get, '/cards'] => lambda { |*|
+        page([{ 'id' => CARD, 'reference' => 'joelmoss/codaset#42', 'title' => 'Fix' }])
+      },
+      [:get, '/cards/resolve'] => ->(*) { page([{ 'id' => CARD }]) },
+      [:get, "/cards/#{CARD}/comments"] => ->(*) { page([]) }
+    }
+    mcp = server(routes)
+    call(mcp, 'list_cards', repo: 'joelmoss/codaset', view: 'open')
+    query = @api.calls.find { it[:path] == '/cards' }[:query]
+    assert_equal({ 'view' => 'open', 'project_id' => PROJECT, 'limit' => '10' }, query)
+
+    call(mcp, 'list_cards')
+    assert_equal({ 'limit' => '10' }, @api.calls.rfind { it[:path] == '/cards' }[:query])
+
+    unscoped = call(mcp, 'list_comments', ref: '42').fetch('result')
+    assert_equal 'ambiguous', unscoped.dig('structuredContent', 'error', 'code')
+    call(mcp, 'list_comments', ref: '#42', repo: 'joelmoss/codaset')
+    request = @api.calls.find { it[:path] == '/cards/resolve' }
+    assert_equal 'joelmoss/codaset#42', request.dig(:query, 'ref')
+  end
+
+  test 'ambiguous references list candidates in the text fallback' do
+    candidates = [{ 'id' => CARD, 'title' => 'One' }, { 'id' => PROJECT, 'title' => 'Two' }]
+    mcp = server({ [:get, '/cards/resolve'] => ->(*) { page(candidates, next_cursor: 'c2') } })
+    result = call(mcp, 'get_card', ref: 'sc-1').fetch('result')
+    assert result['isError']
+    assert_equal 'c2', result.dig('structuredContent', 'candidates', 'next_cursor')
+    text = result.dig('content', 0, 'text')
+    assert_includes text, %("#{CARD}  #{CARD}  One  ·   / No project  ·  ")
+    assert_includes text, 'candidate_cursor c2'
+  end
+
+  test 'long comments continue by comment id' do
+    comment = { 'id' => PROJECT, 'card_id' => CARD, 'body' => "#{'a' * 8192}tail",
+                'author' => { 'name' => 'Ada' } }
+    mcp = server({ [:get, "/cards/#{CARD}/comments"] => ->(*) { page([comment]) } })
+    data = call(mcp, 'list_comments', ref: CARD).dig('result', 'structuredContent', 'data', 0)
+    assert_equal({ PROJECT => 8192 }, data['next_text_offsets'])
+
+    data = call(mcp, 'list_comments', ref: CARD, text_offsets: { PROJECT => 8192 })
+           .dig('result', 'structuredContent', 'data', 0)
+    assert_equal 'tail', data['body']
+    assert_nil data['truncated']
+  end
+
+  test 'writes send canonical ids with a key and keep the key when the outcome is unknown' do
+    reopen = lambda do |_query, body, headers|
+      assert_equal({ 'expected_history_seq' => 3, 'dataset_id' => DATASET }, body)
+      assert_match(/\A[!-~]{26}\z/, headers['Idempotency-Key'])
+      { 'status' => 503,
+        'error' => { 'code' => 'unavailable', 'message' => 'Try later.', 'retryable' => true } }
+    end
+    mcp = server({ [:post, "/cards/#{CARD}/reopen"] => reopen })
+    error = call(mcp, 'reopen_card', dataset_id: DATASET.upcase, card_id: CARD.upcase,
+                                     expected_history_seq: 3)
+            .dig('result', 'structuredContent', 'error')
+    assert_equal ['unavailable', true], error.values_at('code', 'retryable')
+    assert_equal @api.calls.last[:headers]['Idempotency-Key'], error['idempotency_key']
+    assert_includes error['next'], 'identical'
+  end
+
+  test 'writes refuse a stale dataset or a revoked scope before sending' do
+    mcp = server
+    other = '00000000-0000-4000-8000-000000000000'
+    stale = call(mcp, 'reopen_card', dataset_id: other, card_id: CARD, expected_history_seq: 1)
+    assert_equal 'stale_dataset', stale.dig('result', 'structuredContent', 'error', 'code')
+
+    @api.scopes = %w[read cards:write]
+    revoked = call(mcp, 'add_comment', dataset_id: DATASET, card_id: CARD, body: 'Hi',
+                                       idempotency_key: 'k1')
+    assert_equal 'insufficient_scope', revoked.dig('result', 'structuredContent', 'error', 'code')
+    assert_equal ['/context'], @api.calls.pluck(:path).uniq
+  end
+
+  test 'move_card rejects a verb without its status as invalid params' do
+    response = call(server, 'move_card', dataset_id: DATASET, card_id: CARD, verb: 'move',
+                                         expected_history_seq: 1)
+    assert_equal(-32_602, response.dig('error', 'code'))
+    assert_empty @api.calls
+  end
+
+  test 'a saved comment reports its key and confirmation' do
+    saved = lambda do |_query, body, headers|
+      assert_equal 'k1', headers['Idempotency-Key']
+      assert_equal({ 'body' => 'Hi', 'dataset_id' => DATASET }, body)
+      { 'status' => 201, 'dataset_id' => DATASET, 'dry_run' => false,
+        'data' => { 'id' => PROJECT, 'card_id' => CARD, 'body' => 'Hi' } }
+    end
+    mcp = server({ [:post, "/cards/#{CARD}/comments"] => saved })
+    result = call(mcp, 'add_comment', dataset_id: DATASET, card_id: CARD, body: 'Hi',
+                                      idempotency_key: 'k1')
+             .fetch('result')
+    assert_equal ['Saved in Codaset only.', 'k1'],
+                 result['structuredContent'].values_at('confirmation', 'idempotency_key')
+    assert_includes result.dig('content', 0, 'text'), "Card: #{CARD}"
+  end
+end

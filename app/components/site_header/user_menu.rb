@@ -31,6 +31,9 @@ module Components
           ul(role: 'none') do
             li(role: 'none', data_email: true) { obfuscated_email }
             li(role: 'separator', aria_hidden: 'true')
+            li(role: 'none') do
+              a(href: view_context.oauth_connections_path, role: 'menuitem') { 'Connected apps' }
+            end
             li(role: 'none') { sign_out_form }
           end
         end

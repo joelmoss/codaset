@@ -422,6 +422,8 @@ class DogfoodResetTest < ActiveSupport::TestCase
     assert_equal [['Issue 2', 1], ['Issue 1', 2]], cards.pluck(:title, :board_position)
     assert_equal 0, Comment.sole.card.board_position
     actor = access.authenticate("Bearer #{token}")
+    oauth = oauth_request_for(actor)
+    assert_equal actor, Oauth::Grant.authenticate(oauth, '/api/v1').user
     Session.create!(user: actor)
     ApiMutation.create!(actor:, dataset: first, operation: 'edit', key: 'retry', fingerprint: 'old')
     OneTimePasscode.create!(email_address: email, code_digest: 'stub',
@@ -449,9 +451,23 @@ class DogfoodResetTest < ActiveSupport::TestCase
     assert_empty ApiMutation.all
     assert_equal retired, ApiCredential.where.not(revoked_at: nil).sole
     assert_not_equal actor, access.authenticate("Bearer #{token}")
+    assert_equal access.authenticate("Bearer #{token}"),
+                 Oauth::Grant.authenticate(oauth, '/api/v1').user
     assert_equal email, access.authenticate("Bearer #{token}").email_address
     assert_requested :post, 'https://api.github.com/graphql', times: 14
     assert_requested :get, 'https://api.app.shortcut.com/api/v3/member', times: 2
+  end
+
+  def oauth_request_for(actor)
+    client = Oauth.client(Oauth::CLI)
+    request = ActionDispatch::TestRequest.create
+    grant = Oauth::Grant.create!(email_address: actor.email_address, application: client,
+                                 resource: "#{request.base_url}/api/v1", permissions: 'read')
+    token = Doorkeeper::AccessToken.create!(application: client, resource_owner_id: grant.id,
+                                            scopes: 'read', expires_in: 900,
+                                            use_refresh_token: true)
+    request.set_header('HTTP_AUTHORIZATION', "Bearer #{token.plaintext_token}")
+    request
   end
 
   test 'restoring an address and replacing the operator cannot revive a revoked credential' do
