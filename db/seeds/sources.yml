@@ -124,7 +124,13 @@ harley_therapy_engineering:
   shortcut_workflow: Engineering
   organisation: &harley_therapy Harley Therapy
   default_workflow: Engineering
-  technical_areas: &technical_areas { Bert: London, Ernie: Platform, Hue: Hue, Oscar: Oscar }
+  technical_areas: &technical_areas
+    Bert: London
+    London Site: London
+    Ernie: Platform
+    Hue: Hue
+    Oscar: Oscar
+    Helpscout: Helpscout
   snapshot_statuses:
     Triage: { category: triage }
     Planning/Spec: { category: triage }

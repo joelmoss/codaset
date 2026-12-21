@@ -9,5 +9,6 @@
   "harleytherapy/london": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "London"},
   "harleytherapy/platform": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Platform"},
   "harleytherapy/hue": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Hue"},
+  "harleytherapy/helpscout": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Helpscout"},
   "harleytherapy/oscar": {"provider": "shortcut", "organisation": "Harley Therapy", "project": "Oscar"}
 }

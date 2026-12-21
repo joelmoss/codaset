@@ -110,7 +110,7 @@ bin/rails dogfood:status
    organisations`, exit 0. Check closed-site responses again before enabling access.
 
 **Reconcile every run** against its own fresh counts, never historic estimates. Expect `Verified
-2 organisations, 11 projects, 3 workflows` excluding personal tenants and templates. Sum source
+2 organisations, 12 projects, 3 workflows` excluding personal tenants and templates. Sum source
 cards and imported comments; match verification totals. Project totals plus No project, workflow
 totals, workflow/status totals and open + closed must each equal cards. Shortcut archived + not
 archived must equal both Shortcut sources before closure mapping. Investigate discrepancies.
@@ -119,9 +119,10 @@ archived must equal both Shortcut sources before closure mapping. Investigate di
   `posthouse-ops`, including verified empty projects. One shared GitHub Issues workflow. Count
   issues only, no PRs. Check a triage label against [source mappings](../db/seeds/sources.yml)
   and closure separately (completed → Done, not planned → Won't do, duplicate → Duplicate).
-- Harley Therapy: London (Bert), Platform (Ernie), Hue and Oscar. Each has Engineering (default)
-  and Everyone. Missing/unknown Technical Area stays projectless in its workflow; reconcile the
-  warning. Check Paused → Waiting, non-archived Complete open, In Prod! closed Done, Cancelled
+- Harley Therapy: London (Bert and London Site), Platform (Ernie), Hue, Oscar and Helpscout.
+  Each has Engineering (default) and Everyone. Stories with a missing or unknown Technical Area
+  stay in their workflow without a project. Reconcile the warning with those stories.
+  Check Paused → Waiting, non-archived Complete open, In Prod! closed Done, Cancelled
   closed Won't do. Archived Complete closes Done; archived unfinished work closes Won't do.
 
 ## 4. Exercise the copied data

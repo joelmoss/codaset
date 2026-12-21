@@ -63,6 +63,7 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
     { 'name' => 'Technical Area', 'id' => 'tech', 'values' => [
       { 'id' => 'a', 'value' => 'Hue' }, { 'id' => 'b', 'value' => 'Oscar' },
       { 'id' => 'c', 'value' => 'Ernie' }, { 'id' => 'd', 'value' => 'Bert' },
+      { 'id' => 'f', 'value' => 'London Site' }, { 'id' => 'g', 'value' => 'Helpscout' },
       { 'id' => 'e', 'value' => 'Other' }
     ] }
   ].freeze
@@ -365,16 +366,16 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
 
   test 'reads field definitions and routes only by Technical Area and its current value IDs' do
     product = { 'field_id' => 'product', 'value_id' => 'a' }
-    stories = %w[d c a b e missing].each_with_index.map do |id, i|
+    stories = %w[d f c a b g e missing].each_with_index.map do |id, i|
       tech = { 'field_id' => 'tech', 'value_id' => id }
       story(i + 1, state: 10).merge('custom_fields' => [product, tech])
     end
-    stories << story(7, state: 10).merge('name' => 'Oscar', 'custom_fields' => [product])
-    stories << story(8, state: 10)
+    stories << story(9, state: 10).merge('name' => 'Oscar', 'custom_fields' => [product])
+    stories << story(10, state: 10)
     data = fetch_snapshot(provider(*stories)).fetch('harley_therapy_engineering')
-    assert_equal %w[London Platform Hue Oscar], data[:projects]
-    assert_equal ['London', 'Platform', 'Hue', 'Oscar', nil, nil, nil, nil],
-                 data[:tickets].pluck(:project)
+    assert_equal %w[London Platform Hue Oscar Helpscout], data[:projects]
+    mapped = %w[London London Platform Hue Oscar Helpscout]
+    assert_equal mapped + [nil, nil, nil, nil], data[:tickets].pluck(:project)
   end
 
   test 'snapshot statuses follow source order and only deployment, Done and Cancelled close' do
@@ -499,7 +500,8 @@ class Seeds::Exporters::ShortcutTest < ActiveSupport::TestCase
     organisation = import(everyone: [started, cancelled])
     workflows = organisation.workflows.order(:name).to_a
     assert_equal %w[Engineering Everyone], workflows.map(&:name)
-    assert_equal %w[Hue London Oscar Platform], organisation.projects.order(:name).pluck(:name)
+    assert_equal %w[Helpscout Hue London Oscar Platform],
+                 organisation.projects.order(:name).pluck(:name)
     organisation.projects.each do |project|
       assert_equal workflows, project.workflows.order(:name).to_a
       assert_equal workflows.first, project.default_workflow

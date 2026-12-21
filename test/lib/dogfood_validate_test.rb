@@ -46,7 +46,7 @@ class DogfoodValidateTest < ActiveSupport::TestCase
     assert_includes output, 'not archived: 0'
     assert_includes output, 'open: 0, closed: 1'
     assert_includes output,
-                    'Verified 2 organisations, 11 projects, 3 workflows; cards=1, comments=1'
+                    'Verified 2 organisations, 12 projects, 3 workflows; cards=1, comments=1'
     assert_includes output, 'Warning: 1'
     assert_match(/elapsed [\d.]+s/, output)
     assert_equal old, Dataset.find(old.id)

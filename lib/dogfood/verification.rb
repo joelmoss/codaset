@@ -20,7 +20,7 @@ module Dogfood
       Project.where(organisation: organisations).pluck(:name).each { @projects[it] = 0 }
       workflows = Workflow.where(organisation: organisations)
       workflows.pluck(:name).each { @workflows[it] = 0 }
-      raise Snapshot::Invalid if @projects.size != 11 || @workflows.size != 3
+      raise Snapshot::Invalid if @projects.size != 12 || @workflows.size != 3
 
       statuses = Status.joins(:workflow).where(workflow: workflows)
       @statuses = statuses.pluck('workflows.name', 'statuses.name').index_with(0)
@@ -67,7 +67,7 @@ module Dogfood
       if @projects[nil].positive?
         warn "Warning: #{@projects[nil]} without a recognised Technical Area; left projectless"
       end
-      output.puts 'Verified 2 organisations, 11 projects, 3 workflows; ' \
+      output.puts 'Verified 2 organisations, 12 projects, 3 workflows; ' \
                   "cards=#{total}, comments=#{@comments}"
     end
 

@@ -109,7 +109,7 @@ module Seeds
           return { project: @config.fetch('project') } if !@config['snapshot']
 
           { custom_fields: workspace.fetch('custom_fields'),
-            projects: @config.fetch('technical_areas').values,
+            projects: @config.fetch('technical_areas').values.uniq,
             default_workflow: @config.fetch('default_workflow') }
         end
 

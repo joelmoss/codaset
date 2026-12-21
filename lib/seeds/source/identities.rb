@@ -48,7 +48,7 @@ module Seeds
 
       def check_shortcut!(config, data)
         if data['organisation'] != config['organisation'] || data.key?('project') ||
-           data['projects'] != config.fetch('technical_areas').values ||
+           data['projects'] != config.fetch('technical_areas').values.uniq ||
            data['default_workflow'] != config['default_workflow'] ||
            data.dig('workflow', 'name') != config['shortcut_workflow']
           raise ArgumentError, 'unexpected Shortcut destination'

@@ -53,7 +53,8 @@ module DogfoodProviders
       end
       { name: config.fetch('shortcut_workflow'), id:, states: }
     end
-    values = %w[Bert Ernie Hue Oscar].map.with_index { |value, id| { value:, id: } }
+    areas = ['Bert', 'Ernie', 'Hue', 'Oscar', 'London Site', 'Helpscout']
+    values = areas.map.with_index { |value, id| { value:, id: } }
     fields = [{ name: 'Technical Area', id: 1, values: }, { name: 'Product Area', id: 2 }]
     story = { id: 11, workflow_id: 0, workflow_state_id: 6, archived: true, completed: true,
               story_type: 'bug', name: 'confidential title', description: 'confidential body',
