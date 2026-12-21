@@ -18,6 +18,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
   # Route spec => why it is not visited.
   SKIPPED = {
     '/up' => 'health check, no HTML',
+    '/cli/install.sh' => 'redirects to the CLI installer on GitHub, renders no form',
     '/session/verify/link' => 'magic link: signs in and redirects, renders nothing'
   }.freeze
 

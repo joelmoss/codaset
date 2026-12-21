@@ -88,6 +88,8 @@ jobs:
 
       - name: Set up bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Install JS dependencies
         run: bundle exec proscenium install --frozen
@@ -177,6 +179,8 @@ jobs:
       # playwright CLI the driver shells out to) and the browser itself.
       - name: Set up bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Install JS dependencies
         run: bundle exec proscenium install --frozen
