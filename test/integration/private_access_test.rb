@@ -22,7 +22,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
   test 'the public root hides sign-in and the same URL opens the dashboard for the operator' do
     get root_path
     assert_response :success
-    assert_select 'h1', 'Codaset'
+    assert_landing_page
     assert_select 'a[href*="/session"]', count: 0
 
     get cards_path
@@ -45,7 +45,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     get root_path(sync_fragment: 1)
     assert_response :unauthorized
     get root_path
-    assert_select 'h1', 'Codaset'
+    assert_landing_page
   end
 
   test 'missing or disabled access and empty allowlists fail closed even with a session' do
@@ -53,7 +53,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     [{ enabled: nil }, { enabled: '0' }, { emails: nil }, { emails: ' , ' }].each do |settings|
       configure(**settings)
       get root_path
-      assert_select 'h1', 'Codaset'
+      assert_landing_page
       get new_session_path
       assert_response :not_found
       post one_time_passcodes_path, params: { email_address: @email }
@@ -209,6 +209,13 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def assert_landing_page
+      assert_select 'h1', 'Codaset'
+      assert_select 'meta[name="viewport"][content*="width=device-width"]'
+      assert_select 'link[rel="stylesheet"][href*="landing_page"]'
+      assert_select 'sync-stream', count: 0
+    end
 
     def request_credentials(email)
       perform_enqueued_jobs do

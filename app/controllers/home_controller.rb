@@ -7,6 +7,12 @@ class HomeController < ApplicationController
   syncs :show
 
   def show
+    # Rendering in an authentication callback skips the viewport and Proscenium's asset callbacks.
+    if !Current.user
+      @layout = Views::Layouts::Base
+      return render Views::Pages::LandingPage.new
+    end
+
     load_card_tabs
     @cards = @cards.joins('LEFT JOIN workflows ON workflows.id = statuses.workflow_id')
                    .select('workflows.name AS workflow_name').preload(:source)
@@ -17,20 +23,19 @@ class HomeController < ApplicationController
   private
 
     def with_dataset_access(&)
-      if !PrivateAccess.current.enabled? || cookies.signed[:session_id].blank?
-        return request_authentication
-      end
+      # Session.resume needs no database in either case. Keep the public page up during resets.
+      return yield if !PrivateAccess.current.enabled? || cookies.signed[:session_id].blank?
 
       super
     end
 
-    def sync_stream_names = Sync::Streams.for_user(Current.user)
+    def sync_stream_names
+      Sync::Streams.for_user(Current.user) if Current.user
+    end
 
     def request_authentication
       return super if !PrivateAccess.current
-      return head :unauthorized if sync_fragment?
 
-      @layout = Views::Layouts::Base
-      render Views::Pages::LandingPage.new
+      head :unauthorized if sync_fragment?
     end
 end
