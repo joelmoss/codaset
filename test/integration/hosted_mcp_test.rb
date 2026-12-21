@@ -33,12 +33,83 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_equal (READS + %w[add_comment edit_comment]).sort, names.sort
   end
 
+  test 'clients with identical permissions never share an identity or visible organisations' do
+    other = users(:two)
+    configure('PRIVATE_ACCESS_EMAILS' => [@operator, other].map(&:email_address).join(','))
+    first = @token
+    second = issue_token(Oauth::SCOPES.join(' '), other)
+    [first, second, first].zip([@operator, other, @operator]).each do |token, user|
+      @token = token
+      assert_equal user.id, call_tool('get_context').dig('user', 'id')
+      visible = call_tool('list_organisations').fetch('data').pluck('id')
+      assert_equal user.organisation_ids.sort, visible.sort
+    end
+  end
+
+  test 'repository filters and explicit project selection find the same newly assigned card' do
+    org = organisations(:acme)
+    org.update!(name: 'Develop with Style')
+    project = Project.create!(organisation: org, default_workflow: workflows(:acme_delivery),
+                              name: 'Codaset')
+    repo = 'joelmoss/codaset'
+    context = call_tool('get_context', repo:)
+    projects = call_tool('list_projects', org: context.fetch('organisation')).fetch('data')
+    assert_equal project.id, projects.find { it['name'] == context.fetch('project') }.fetch('id')
+    members = call_tool('list_members', org: org.id).fetch('data')
+    assert_includes members.pluck('id'), @operator.id
+
+    create = { dataset_id: context.fetch('dataset_id'), organisation_id: org.id,
+               project_id: project.id, title: 'Delivery', type: 'bug', idempotency_key: 'file' }
+    id = call_tool('create_card', **create).dig('data', 'id')
+    assert_equal id, call_tool('create_card', **create).dig('data', 'id')
+    call_tool('create_card', **create.except(:project_id), idempotency_key: 'outside')
+    call_tool('assign_card', dataset_id: @dataset.id, card_id: id, original_assignee_id: nil,
+                             assignee_id: @operator.id)
+
+    assert_equal [id], call_tool('list_cards', repo:, assignee: 'me').fetch('data').pluck('id')
+    results = call_tool('search_cards', query: 'Delivery', project: project.id)
+    assert_equal [id], results.fetch('data').pluck('id')
+  end
+
+  test 'comment retries and edits preserve one attributed discussion entry' do
+    target = { card_id: new_card.id, dataset_id: @dataset.id }
+    reply = target.merge(body: 'First', idempotency_key: 'reply')
+    id = call_tool('add_comment', **reply).dig('data', 'id')
+    assert_equal id, call_tool('add_comment', **reply).dig('data', 'id')
+    call_tool('edit_comment', **target, comment_id: id, original_body: 'First', body: 'Edited')
+    comments = call_tool('list_comments', ref: target[:card_id]).fetch('data')
+    assert_equal [id, 'Edited'], comments.sole.values_at('id', 'body')
+    event = call_tool('list_activity', ref: target[:card_id]).fetch('data').first
+    assert_equal ['edit_comment', 'mcp', id], event.values_at('action', 'client', 'comment_id')
+  end
+
+  test 'history and Undo returned by one tool work in the next request' do
+    card = new_card
+    target = { card_id: card.id, dataset_id: @dataset.id }
+    workflows = call_tool('list_workflows', org: card.organisation_id).fetch('data')
+    assert_includes workflows.pluck('id'), card.workflow.id
+    workflow = call_tool('get_workflow', workflow: card.workflow.id).fetch('data')
+    outcome = workflow.fetch('outcomes').find { it['id'] == outcomes(:acme_shipped).id }
+
+    moved = call_tool('move_card', **target, verb: 'advance', expected_history_seq: 0)
+    closed = call_tool('close_card', **target,
+                       outcome_id: outcome.fetch('id'),
+                       expected_history_seq: moved.dig('data', 'history_seq'))
+    reopened = call_tool('reopen_card', **target,
+                         expected_history_seq: closed.dig('data', 'history_seq'))
+    relocated = call_tool('relocate_card', **target,
+                          status_id: statuses(:editorial_pitches).id,
+                          expected_history_seq: reopened.dig('data', 'history_seq'))
+    assert_equal statuses(:editorial_pitches).id, relocated.dig('data', 'status_id')
+    call_tool('undo_card_action', **target, undo_token: relocated.fetch('undo_token'))
+    restored = call_tool('get_card', ref: card.id).fetch('data')
+    assert_equal statuses(:acme_plan_doing).id, restored.fetch('status_id')
+  end
+
   test 'a scoped write previews, checks the dataset, and records MCP attribution' do
-    card = Card.create!(organisation: organisations(:acme), creator: @operator, type: :bug,
-                        title: 'Plan', state: statuses(:acme_plan_todo).id)
-    context = tool('get_context')
-    assert_includes context.to_json, @dataset.id
-    assert_includes tool('get_card', ref: card.id).to_json, 'Plan'
+    card = new_card
+    assert_equal @dataset.id, call_tool('get_context').fetch('dataset_id')
+    assert_equal 'Plan', call_tool('get_card', ref: card.id).dig('data', 'title')
     edit = { dataset_id: @dataset.id, card_id: card.id, changes: { title: 'Ready' },
              originals: { title: 'Plan' } }
     preview = tool('edit_card', **edit, dry_run: true)
@@ -46,12 +117,12 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_equal 'Plan', card.reload.title
     stale = tool('edit_card', **edit, dataset_id: SecureRandom.uuid)
     assert stale['isError']
-    assert_includes stale.to_json, 'stale_dataset'
+    assert_equal 'stale_dataset', stale.dig('structuredContent', 'error', 'code')
     assert_equal 'Plan', card.reload.title
     result = tool('edit_card', **edit)
     assert_not result['isError'], result.inspect
     assert_equal 'Ready', card.reload.title
-    assert_includes tool('list_activity', ref: card.id).to_json, 'mcp'
+    assert_equal 'mcp', call_tool('list_activity', ref: card.id).dig('data', 0, 'client')
     @token = issue_token('read')
     post_rpc('tools/call', name: 'edit_card', arguments: edit)
     assert response.parsed_body['error'] || response.parsed_body.dig('result', 'isError')
@@ -60,8 +131,19 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
 
   private
 
-    def issue_token(scope)
-      grant = Oauth::Grant.create!(email_address: @operator.email_address, application: @client,
+    def new_card
+      Card.create!(organisation: organisations(:acme), creator: @operator, type: :bug,
+                   title: 'Plan', state: statuses(:acme_plan_todo).id)
+    end
+
+    def call_tool(name, **arguments)
+      result = tool(name, **arguments)
+      assert_not result['isError'], "#{name}: #{result['content']}"
+      result.fetch('structuredContent')
+    end
+
+    def issue_token(scope, user = @operator)
+      grant = Oauth::Grant.create!(email_address: user.email_address, application: @client,
                                    permissions: scope, resource: "http://#{host}/mcp")
       Doorkeeper::AccessToken.create!(application: @client, resource_owner_id: grant.id,
                                       scopes: scope, expires_in: 900, use_refresh_token: true)

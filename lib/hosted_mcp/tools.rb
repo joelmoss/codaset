@@ -19,25 +19,29 @@ module HostedMcp
     READ = { read_only_hint: true, open_world_hint: false, destructive_hint: nil,
              idempotent_hint: nil }.freeze
 
-    # scopes: the credential's granted scopes. api: callable as
-    # api.call(method, path, query:, body:, headers:) returning [status, parsed JSON body].
-    # host: the origin get_context reports.
-    def self.build(scopes:, api:, host: nil) = new(scopes, api, host).server
+    # MCP::Tool.define creates a class and schema. Share those by permission set, never the
+    # server, transport or caller. The fixed scope list bounds the cache and orders its keys.
+    DEFINITIONS = Concurrent::Map.new
+    private_constant :DEFINITIONS
 
-    def initialize(scopes, api, host)
-      @scopes = scopes
-      @api = api
-      @host = host.to_s
-      @tools = []
-      @read_only = !(scopes.include?('cards:write') || scopes.include?('comments:write'))
+    def self.build(scopes:, api:, host:)
+      permissions = Oauth::SCOPES & scopes
+      tools = DEFINITIONS.compute_if_absent(permissions) { new(permissions).tools }
+      MCP::Server.new(name: 'codaset', version: '1', instructions: INSTRUCTIONS, tools:,
+                      server_context: { api:, host: })
     end
 
-    def server
-      if @scopes.include?('read')
+    attr_reader :tools
+
+    def initialize(scopes)
+      @scopes = scopes
+      @tools = []
+      @read_only = !(scopes.include?('cards:write') || scopes.include?('comments:write'))
+      if scopes.include?('read')
         register_reads
         register_writes
       end
-      MCP::Server.new(name: 'codaset', version: '1', instructions: INSTRUCTIONS, tools: @tools)
+      @tools.freeze
     end
 
     private
@@ -253,18 +257,18 @@ module HostedMcp
         # The SDK runs this block on the tool class, not on this instance.
         invoke = method(:invoke)
         @tools << MCP::Tool.define(name:, description:, input_schema: schema,
-                                   annotations:) do |**args|
-          input = args.except(:server_context).deep_stringify_keys
+                                   annotations:) do |server_context:, **args|
+          input = args.deep_stringify_keys
           if check && (problem = check.call(input))
             message = "Invalid arguments for #{name}: #{problem}"
             raise MCP::Server::RequestHandlerError.new(message, nil, error_type: :invalid_params)
           end
-          invoke.call(run, input)
+          invoke.call(run, input, server_context)
         end
       end
 
-      def invoke(run, input)
-        client = Client.open(@api)
+      def invoke(run, input, context)
+        client = Client.open(context[:api], context[:host])
         if client.scopes.exclude?('read')
           raise Error.new(5, 'insufficient_scope',
                           'Requires read scope.')
@@ -351,7 +355,7 @@ module HostedMcp
         account = { 'id' => Text.str(user, 'id'), 'name' => Text.str(user, 'name') }
         account['email'] = user['email'] if !Text.str(user, 'email').empty?
         scopes = context['scopes'].is_a?(Array) ? context['scopes'] : nil
-        data = { 'host' => @host, 'user' => account, 'client' => Text.str(context, 'client'),
+        data = { 'host' => client.host, 'user' => account, 'client' => Text.str(context, 'client'),
                  'scopes' => scopes, 'environment' => client.environment,
                  'disposable' => context['disposable'] == true, 'dataset_id' => client.dataset_id,
                  'imported_at' => Text.str(context, 'imported_at'), 'read_only' => @read_only,

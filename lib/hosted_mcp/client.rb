@@ -13,16 +13,17 @@ module HostedMcp
 
     Page = Struct.new(:data, :next_cursor, :dataset_id)
 
-    attr_reader :context
+    attr_reader :context, :host
 
     def self.uuid?(value) = value.is_a?(String) && UUID.match?(value)
 
-    def self.open(api)
-      new(api).tap(&:load_context)
+    def self.open(api, host)
+      new(api, host).tap(&:load_context)
     end
 
-    def initialize(api)
+    def initialize(api, host)
       @api = api
+      @host = host
     end
 
     def load_context

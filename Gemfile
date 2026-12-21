@@ -21,8 +21,8 @@ gem 'tzinfo-data', platforms: %i[windows jruby]
 gem 'redis', '~> 6.1'
 gem 'sidekiq'
 
-gem 'dotenv'
 gem 'doorkeeper', '~> 5.8'
+gem 'dotenv'
 gem 'mcp', '~> 1.11', require: false
 # Solid Cache is the production cache, so rate limits are shared across containers.
 gem 'solid_cache', '~> 1.0'
@@ -70,6 +70,7 @@ group :test do
   # `./node_modules/.bin/playwright install chromium` after — a version skew between them fails at
   # driver launch, and a missing browser build fails on the first `visit`.
   gem 'capybara-playwright-driver', '~> 0.5.15'
+  gem 'faraday', '~> 2.0', require: false # HTTP transport for the MCP client in system tests.
   gem 'maxitest'
   gem 'minitest'
   gem 'minitest-focus'
