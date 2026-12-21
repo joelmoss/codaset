@@ -23,7 +23,7 @@ gem 'sidekiq'
 
 gem 'doorkeeper', '~> 5.8'
 gem 'dotenv'
-gem 'mcp', '~> 1.11', require: false
+gem 'mcp', '~> 1.13', require: false
 # Solid Cache is the production cache, so rate limits are shared across containers.
 gem 'solid_cache', '~> 1.0'
 
