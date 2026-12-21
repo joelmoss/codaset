@@ -38,7 +38,8 @@ jobs:
           cache: false
       - run: go test ./...
         working-directory: cli
-      - run: python3 -I -m unittest discover -s cli -p smoke_test.py
+      # Keep Python bytecode out of the checkout. GoReleaser rejects untracked files on tag builds.
+      - run: python3 -I -B -m unittest discover -s cli -p smoke_test.py
       # A tag builds the release itself without publishing it. The release job uploads these
       # exact files after every platform has installed and smoke-tested them.
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

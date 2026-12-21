@@ -1,5 +1,5 @@
-"""Run with `python3 -I cli/smoke_test.py`, or from the repository root with
-`python3 -I -m unittest discover -s cli -p smoke_test.py`."""
+"""Run with `python3 -I -B cli/smoke_test.py`, or from the repository root with
+`python3 -I -B -m unittest discover -s cli -p smoke_test.py`."""
 
 import json
 import platform

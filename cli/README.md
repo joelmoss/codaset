@@ -105,7 +105,7 @@ discard old IDs, keys and Undo tokens.
 
 ```sh
 go -C cli test ./...
-python3 -I -m unittest discover -s cli -p smoke_test.py
+python3 -I -B -m unittest discover -s cli -p smoke_test.py
 goreleaser check
 goreleaser release --snapshot --clean
 python3 cli/smoke.py
