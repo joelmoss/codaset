@@ -69,7 +69,7 @@ group :test do
   # 1.65 wants chromium-1255. **Bump both together**, and run
   # `./node_modules/.bin/playwright install chromium` after — a version skew between them fails at
   # driver launch, and a missing browser build fails on the first `visit`.
-  gem 'capybara-playwright-driver', '~> 0.5.15'
+  gem 'capybara-playwright-driver', '~> 0.5.16'
   gem 'faraday', '~> 2.0', require: false # HTTP transport for the MCP client in system tests.
   gem 'maxitest'
   gem 'minitest'
