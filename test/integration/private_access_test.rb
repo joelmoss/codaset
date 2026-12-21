@@ -12,6 +12,13 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
 
   teardown { @access.policy = nil }
 
+  test 'the CLI installer redirects to the latest release with private access disabled' do
+    configure(enabled: '0')
+    get '/install.sh'
+    assert_response :found
+    assert_redirected_to 'https://github.com/joelmoss/codaset/releases/latest/download/install.sh'
+  end
+
   test 'the public root hides sign-in and the same URL opens the dashboard for the operator' do
     get root_path
     assert_response :success

@@ -12,6 +12,9 @@ Rails.application.routes.draw do
   # 500. Can be used by load balancers and uptime monitors to verify that the app is live.
   get 'up' => 'rails/health#show', as: :rails_health_check
 
+  installer = 'https://github.com/joelmoss/codaset/releases/latest/download/install.sh'
+  get 'install.sh', format: false, to: redirect(installer, status: 302)
+
   # Sidekiq's dashboard has independent HTTP Basic auth. The login lives under
   # `sidekiq_web` (username, password) in the credentials; with
   # no password set, every request is refused.

@@ -5,7 +5,7 @@ require 'open3'
 
 # Development and test keep the WIP gate. Check it in a subprocess because the suite sets WIP.
 class WipOffRoutesTest < ActiveSupport::TestCase
-  EXPECTED = ['GET /', 'GET /up'].sort.freeze
+  EXPECTED = ['GET /', 'GET /install.sh', 'GET /up'].sort.freeze
 
   SCRIPT = <<~RUBY
     Rails.application.routes.routes.each do |route|
