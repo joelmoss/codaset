@@ -28,6 +28,11 @@
 #       enabled: "ON"
 
 en:
+  doorkeeper:
+    errors:
+      messages:
+        invalid_target: "The requested resource does not match this client's API."
+
   errors:
     messages:
       unreachable: "cannot transition from %{from} to %{to}"

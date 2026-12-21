@@ -101,6 +101,28 @@ func TestARejectedStoredTokenIsRenewedOnce(t *testing.T) {
 	}
 }
 
+// Another terminal logging in between the request and its renewal must not switch the request
+// to that account.
+func TestARejectedTokenIsNotRetriedAsAReplacementLogin(t *testing.T) {
+	server, keys := codaset(t, "access-1")
+	seed(keys, server.URL, "access-1", "refresh-0")
+	c, err := Open(t.Context(), "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(map[string]any{"login": "someone-else", "access_token": "access-1", "refresh_token": "refresh-0", "expiry": time.Now().Add(time.Hour)})
+	keys.secrets[server.URL] = string(data)
+	c.token = "revoked"
+	err = c.get(t.Context(), "context", nil, &c.Context)
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Exit != 3 || failure.Code != "sign_in_changed" || c.token != "revoked" {
+		t.Fatalf("got %v, token %q", err, c.token)
+	}
+	if keys.secrets[server.URL] != string(data) {
+		t.Fatal("the replacement sign-in changed")
+	}
+}
+
 func TestTheEnvironmentTokenTakesPrecedenceOverTheStoredSignIn(t *testing.T) {
 	_, keys := codaset(t, "from-env")
 	keys.err = errors.New("keyring must not be read")

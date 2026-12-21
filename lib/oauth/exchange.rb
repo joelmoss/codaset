@@ -49,6 +49,16 @@ class Oauth::Exchange
         return error('invalid_grant')
       end
 
+      # Doorkeeper catches concurrent reuse under lock, but an already spent code fails
+      # validation before that lock. Only retire the connection for a matching verifier.
+      if code.revoked?
+        challenge = Doorkeeper::AccessGrant.generate_code_challenge(@fields[:code_verifier])
+        if ActiveSupport::SecurityUtils.secure_compare(code.code_challenge, challenge)
+          @grant.revoke!
+        end
+        return error('invalid_grant')
+      end
+
       Doorkeeper::OAuth::AuthorizationCodeRequest.new(Doorkeeper.config, code, @client,
                                                       @fields).authorize
     end

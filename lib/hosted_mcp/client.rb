@@ -189,10 +189,16 @@ module HostedMcp
       def get(path, query = {}) = request(:get, path, query:)
 
       def request(method, path, query: {}, body: nil, headers: {})
-        status, data = @api.call(method, path, query:, body:, headers: HEADERS.merge(headers))
+        # Direct route dispatch skips Rails' HTTP exception middleware. Report a failed dispatch
+        # and use the same retry path as a 500, since the write may already have committed.
+        response = Rails.error.handle(source: 'hosted_mcp.dispatch', severity: :error) do
+          @api.call(method, path, query:, body:, headers: HEADERS.merge(headers))
+        end
+        raise Error.from_response(500, {}) if !response
+
+        status, data = response
         if !(status == 200 || (method == :post && status == 201))
-          raise Error.from_response(status,
-                                    data)
+          raise Error.from_response(status, data)
         end
         raise Error.invalid_response if !data.is_a?(Hash)
 

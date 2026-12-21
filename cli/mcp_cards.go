@@ -147,6 +147,15 @@ func (s *mcpServer) getCard(ctx context.Context, c *api.Client, in detailInput) 
 		boundText(card, field, offset, own)
 	}
 	text := cardText(c, card)
+	// While another field continues, a long field that finished stays at its end, so following
+	// next_text_offsets does not restart it. The text fallback, already built, names only cuts.
+	if next, ok := card["next_text_offsets"].(map[string]int); ok {
+		for field, start := range offsets(card, "text_offsets") {
+			if _, cut := next[field]; !cut {
+				next[field] = start + utf8.RuneCountInString(card.String(field))
+			}
+		}
+	}
 	moves := slices.Contains(in.Include, "moves")
 	for _, section := range []string{"comments", "activity"} {
 		include := slices.Contains(in.Include, section)
@@ -167,8 +176,9 @@ func (s *mcpServer) getCard(ctx context.Context, c *api.Client, in detailInput) 
 		if section == "activity" && moves {
 			// v1 paginates the combined timeline. Keep its cursor even on a page
 			// without transitions rather than scanning an unbounded history.
-			page.Data = slices.DeleteFunc(slices.Clone(page.Data), func(row api.Record) bool { return row.String("action") != "move" })
-			data := pageData(c, "get_card", page)
+			moved := page
+			moved.Data = slices.DeleteFunc(slices.Clone(page.Data), func(row api.Record) bool { return row.String("action") != "move" })
+			data := pageData(c, "get_card", moved)
 			if page.NextCursor != nil {
 				data["next"] = "Call get_card with the same ref, include [\"moves\"] and cursor set to next_cursor."
 			}

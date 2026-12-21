@@ -21,6 +21,10 @@ import (
 // LoginTimeout bounds the wait for the browser to return to the CLI.
 var LoginTimeout = 5 * time.Minute
 
+// callbackGrace bounds how long the callback page may take to reach the browser before the
+// listener closes.
+const callbackGrace = 5 * time.Second
+
 type callback struct{ code, err string }
 
 // Login signs in through the browser with an authorization code and PKCE (RFC 8252), then stores
@@ -46,9 +50,23 @@ func Login(ctx context.Context, host string, open func(string) error, notify io.
 	authURL := conf.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), resource)
 
 	results := make(chan callback, 1)
-	server := &http.Server{Handler: callbackHandler(state, results), ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{
+		Handler:           callbackHandler(state, results),
+		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:      callbackGrace,
+		IdleTimeout:       callbackGrace,
+	}
 	go server.Serve(listener)
-	defer server.Close()
+	// Let the callback page, approval or refusal, finish sending before the listener closes,
+	// without waiting longer than callbackGrace on a stalled browser.
+	stop := sync.OnceFunc(func() {
+		grace, cancel := context.WithTimeout(context.Background(), callbackGrace)
+		defer cancel()
+		if server.Shutdown(grace) != nil {
+			server.Close()
+		}
+	})
+	defer stop()
 
 	fmt.Fprintf(notify, "Opening your browser to sign in to %s.\nIf it does not open, visit:\n%s\n", host, authURL)
 	// The printed URL still works when no browser opens.
@@ -59,6 +77,7 @@ func Login(ctx context.Context, host string, open func(string) error, notify io.
 	var cb callback
 	select {
 	case cb = <-results:
+		stop()
 	case <-wait.Done():
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -92,7 +111,9 @@ func Login(ctx context.Context, host string, open func(string) error, notify io.
 	}
 	defer unlock()
 	old, oldErr := load(host)
-	if err := save(host, credential{AccessToken: tok.AccessToken, RefreshToken: tok.RefreshToken, Expiry: tok.Expiry}); err != nil {
+	// A new identifier tells sessions opened with the earlier sign-in that it was replaced.
+	next := credential{Login: rand.Text(), AccessToken: tok.AccessToken, RefreshToken: tok.RefreshToken, Expiry: tok.Expiry}
+	if err := save(host, next); err != nil {
 		return err
 	}
 	// A repeated login replaces the earlier grant, so end it rather than leave it live.
@@ -122,10 +143,14 @@ func callbackHandler(state string, results chan<- callback) http.Handler {
 			cb = callback{err: oauthCode(e)}
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Connection", "close")
 		if cb.err != "" {
 			fmt.Fprintln(w, "Codaset sign-in did not complete. Return to your terminal.")
 		} else {
 			fmt.Fprintln(w, "Authorization received. Return to your terminal to finish signing in.")
+		}
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
 		}
 		once.Do(func() { results <- cb })
 	})

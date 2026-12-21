@@ -33,13 +33,16 @@ const (
 var (
 	ErrSignedOut   = errors.New("not signed in")
 	ErrSignInEnded = errors.New("sign-in ended")
-	ErrDenied      = errors.New("sign-in not approved")
-	ErrTimeout     = errors.New("sign-in timed out")
-	ErrKeyring     = errors.New("keyring unavailable")
-	ErrLock        = errors.New("lock unavailable")
-	ErrNetwork     = errors.New("network")
-	ErrUnexpected  = errors.New("unexpected response")
-	ErrRevoke      = errors.New("revocation not confirmed")
+	// ErrSignInChanged means another login replaced the sign-in a session was opened with, so
+	// its requests must not continue as whoever signed in since.
+	ErrSignInChanged = errors.New("sign-in changed")
+	ErrDenied        = errors.New("sign-in not approved")
+	ErrTimeout       = errors.New("sign-in timed out")
+	ErrKeyring       = errors.New("keyring unavailable")
+	ErrLock          = errors.New("lock unavailable")
+	ErrNetwork       = errors.New("network")
+	ErrUnexpected    = errors.New("unexpected response")
+	ErrRevoke        = errors.New("revocation not confirmed")
 )
 
 // Store keeps one secret per host. Get returns "" when nothing is stored, and Delete of a
@@ -83,6 +86,9 @@ var HTTP = &http.Client{
 func Resource(host string) string { return host + "/api/v1" }
 
 type credential struct {
+	// Login identifies one local login and survives refreshes, so a rotation can be told apart
+	// from a replacement login. Credentials saved before it existed have none.
+	Login        string    `json:"login,omitempty"`
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token,omitempty"`
 	Expiry       time.Time `json:"expiry,omitzero"`
@@ -146,7 +152,9 @@ func (s *Session) Token() string { return s.cred.AccessToken }
 
 // Renew replaces the access token after it expires or Codaset rejects it. Refresh tokens rotate,
 // so processes take turns: the first to hold the lock refreshes and saves, and the others adopt
-// what it saved instead of spending the refresh token again.
+// what it saved instead of spending the refresh token again. When a different login has replaced
+// the session's sign-in, or removed it, Renew fails and leaves the stored sign-in alone, since the
+// session's requests were meant for the account it was opened with.
 func (s *Session) Renew(ctx context.Context) error {
 	unlock, err := lock(ctx, s.host)
 	if err != nil {
@@ -154,8 +162,14 @@ func (s *Session) Renew(ctx context.Context) error {
 	}
 	defer unlock()
 	stored, err := load(s.host)
+	if errors.Is(err, ErrSignedOut) {
+		return ErrSignInEnded
+	}
 	if err != nil {
 		return err
+	}
+	if stored.Login != s.cred.Login {
+		return ErrSignInChanged
 	}
 	if stored.AccessToken != s.cred.AccessToken && stored.fresh() {
 		s.cred = stored
@@ -168,6 +182,7 @@ func (s *Session) Renew(ctx context.Context) error {
 		return ErrSignInEnded
 	}
 	next, err := refresh(ctx, s.host, stored.RefreshToken)
+	next.Login = stored.Login
 	if errors.Is(err, ErrSignInEnded) {
 		if err := forget(s.host); err != nil {
 			return err

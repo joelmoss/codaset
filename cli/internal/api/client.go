@@ -100,6 +100,10 @@ func AuthFailure(err error, host string) *Error {
 		return Interrupted(err)
 	case errors.Is(err, auth.ErrSignedOut):
 		return Failure(3, "missing_token", "Not signed in to "+host+".")
+	case errors.Is(err, auth.ErrSignInChanged):
+		e := Failure(3, "sign_in_changed", "The sign-in to "+host+" changed while this command ran, so it stopped.")
+		e.Next = "Run the command again to use the current sign-in."
+		return e
 	case errors.Is(err, auth.ErrSignInEnded):
 		return Failure(3, "signed_out", "Your sign-in to "+host+" has ended.")
 	case errors.Is(err, auth.ErrDenied):

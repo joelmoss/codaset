@@ -39,8 +39,9 @@ The CLI uses the public client `codaset-cli` for `/api/v1`. Hosted MCP clients d
 `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`,
 register as public clients at `/oauth/register` and request the `/mcp` resource. Tokens for
 one resource do not work on the other. Access tokens expire after 15 minutes. Refresh tokens
-rotate on use and expire after 30 days of inactivity. Keep the OAuth tables across resets.
-The server resolves each grant's email against the current dataset on every request.
+rotate on use and expire after 30 days of inactivity. Submitting the same sign-in code twice
+disconnects that connection only. Keep the OAuth tables across resets. Approved apps stay
+connected after a reset, but must read the new dataset before making changes.
 
 For existing clients that use a configured token, set `DOGFOOD_OPERATOR_EMAIL` to an address
 in `PRIVATE_ACCESS_EMAILS` and `DOGFOOD_API_TOKEN` to a fresh random secret (32+ random

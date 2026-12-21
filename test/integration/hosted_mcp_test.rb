@@ -129,6 +129,16 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_equal 'Ready', card.reload.title
   end
 
+  test 'malformed tool arguments are JSON-RPC invalid params, not tool errors' do
+    assert_invalid_params('list_cards', limit: 101)
+    assert_invalid_params('get_card')
+    assert_invalid_params('edit_card', card_id: new_card.id)
+    listed = rpc('tools/list').fetch('tools').find { it['name'] == 'list_cards' }
+    assert_equal 100, listed.dig('inputSchema', 'properties', 'limit', 'maximum')
+    missing = tool('get_card', ref: SecureRandom.uuid)
+    assert missing['isError']
+  end
+
   private
 
     def new_card
@@ -140,6 +150,12 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
       result = tool(name, **arguments)
       assert_not result['isError'], "#{name}: #{result['content']}"
       result.fetch('structuredContent')
+    end
+
+    def assert_invalid_params(name, **arguments)
+      post_rpc('tools/call', name:, arguments:)
+      assert_response :ok
+      assert_equal(-32_602, response.parsed_body.dig('error', 'code'), response.body)
     end
 
     def issue_token(scope, user = @operator)

@@ -146,6 +146,43 @@ func TestMCPPerFieldTextOffsets(t *testing.T) {
 	}
 }
 
+func TestMCPFollowingCardOffsetsFinishes(t *testing.T) {
+	title, description := strings.Repeat("t", 9000), strings.Repeat("d", 17000)
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/" + card: reply(`{"dataset_id":"` + dataset + `","data":{` + strings.Replace(summary, `"Test the printer"`, `"`+title+`"`, 1) +
+			`,"description":"` + description + `"}}`),
+	}).connect("--read-only")
+	var gotTitle, gotDescription string
+	args, pages := object{"ref": card}, 0
+	for ; pages < 5; pages++ {
+		row := p.call("get_card", args)["data"].(object)
+		gotTitle += row["title"].(string)
+		gotDescription += row["description"].(string)
+		next, ok := row["next_text_offsets"].(object)
+		if !ok {
+			break
+		}
+		args = object{"ref": card, "text_offsets": next}
+	}
+	if pages+1 != 3 || gotTitle != title || gotDescription != description {
+		t.Errorf("pages %d, title %d chars, description %d chars", pages+1, len(gotTitle), len(gotDescription))
+	}
+}
+
+func TestMCPCardTextCountsAllActivityWithMoves(t *testing.T) {
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/" + card:               reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `}}`),
+		"/api/v1/cards/" + card + "/activity": reply(page(`{"id":"`+org+`","action":"comment"},{"id":"`+project+`","action":"comment"}`, `null`)),
+	}).connect("--read-only")
+	result, text := p.text("get_card", object{"ref": card, "include": []string{"activity", "moves"}})
+	if !strings.Contains(text, "activity: 2 on this page") {
+		t.Errorf("text should count every activity row: %s", text)
+	}
+	if moves, _ := result["structuredContent"].(object)["data"].(object)["moves"].(object)["data"].([]any); len(moves) != 0 {
+		t.Errorf("moves %v", moves)
+	}
+}
+
 // numbered builds text in which any skipped or repeated character changes the result.
 func numbered(prefix string, n int) string {
 	var b strings.Builder

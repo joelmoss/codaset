@@ -56,6 +56,21 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     { 'dataset_id' => DATASET, 'data' => data, 'next_cursor' => next_cursor }
   end
 
+  test 'a failed dispatch returns the key sent with the edit without disclosing the exception' do
+    mcp = server({ [:patch, "/cards/#{CARD}"] => ->(*) { raise ActiveRecord::LockWaitTimeout } })
+    result = nil
+    assert_error_reported(ActiveRecord::LockWaitTimeout) do
+      result = call(mcp, 'edit_card', dataset_id: DATASET, card_id: CARD,
+                                      changes: { title: 'Ready' }, originals: { title: 'Plan' })
+    end
+    error = result.dig('result', 'structuredContent', 'error')
+    assert error.fetch('retryable')
+    key = @api.calls.last.fetch(:headers).fetch('Idempotency-Key')
+    assert_equal key, error.fetch('idempotency_key')
+    assert_includes error.fetch('next'), key
+    assert_not_includes result.to_json, 'LockWaitTimeout'
+  end
+
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
     assert_equal 11, tool_names(server(scopes: %w[read])).size
@@ -134,6 +149,42 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
            .dig('result', 'structuredContent', 'data', 0)
     assert_equal 'tail', data['body']
     assert_nil data['truncated']
+  end
+
+  test 'following get_card next_text_offsets finishes every field without restarting one' do
+    card = { 'id' => CARD, 'title' => 't' * 9000, 'description' => 'd' * 17_000 }
+    detail = { 'dataset_id' => DATASET, 'data' => card }
+    mcp = server({ [:get, "/cards/#{CARD}"] => ->(*) { detail } })
+    title = +''
+    description = +''
+    args = { ref: CARD }
+    pages = 0
+    loop do
+      pages += 1
+      data = call(mcp, 'get_card', **args).dig('result', 'structuredContent', 'data')
+      title << data['title']
+      description << data['description']
+      break if !data['next_text_offsets']
+
+      args = { ref: CARD, text_offsets: data['next_text_offsets'] }
+    end
+    assert_equal 3, pages
+    assert_equal card['title'], title
+    assert_equal card['description'], description
+
+    data = call(mcp, 'get_card', ref: CARD, text_offsets: { description: 8192 })
+           .dig('result', 'structuredContent', 'data')
+    assert_equal card['title'][0, 8192], data['title']
+  end
+
+  test 'get_card text counts every activity row when moves are included' do
+    rows = [{ 'id' => PROJECT, 'action' => 'comment' }, { 'id' => ORG, 'action' => 'comment' }]
+    detail = { 'dataset_id' => DATASET, 'data' => { 'id' => CARD } }
+    mcp = server({ [:get, "/cards/#{CARD}"] => ->(*) { detail },
+                   [:get, "/cards/#{CARD}/activity"] => ->(*) { page(rows) } })
+    result = call(mcp, 'get_card', ref: CARD, include: %w[activity moves]).fetch('result')
+    assert_includes result.dig('content', 0, 'text'), 'activity: 2 on this page'
+    assert_empty Array(result.dig('structuredContent', 'data', 'moves', 'data'))
   end
 
   test 'writes send canonical ids with a key and keep the key when the outcome is unknown' do

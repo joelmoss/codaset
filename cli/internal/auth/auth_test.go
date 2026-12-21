@@ -194,6 +194,44 @@ func TestLoginStoresTheCredentialForItsHostOnly(t *testing.T) {
 	if keys.stored(t, is.host).RefreshToken != "refresh-2" || len(is.revoked) != 1 || is.revoked[0].Get("token") != "refresh-1" {
 		t.Fatalf("relogin: %+v %v", keys.stored(t, is.host), is.revoked)
 	}
+	if keys.stored(t, is.host).Login == "" || keys.stored(t, is.host).Login == got.Login {
+		t.Fatalf("logins %q %q", got.Login, keys.stored(t, is.host).Login)
+	}
+}
+
+// The browser may still be reading the page when Login has its answer; it must get all of it.
+func TestTheCallbackPageReachesTheBrowserAfterARefusal(t *testing.T) {
+	is, _ := setup(t)
+	is.deny = true
+	pages := make(chan string, 1)
+	open := func(authURL string) error {
+		go func() {
+			res, err := http.Get(authURL)
+			if err != nil {
+				pages <- err.Error()
+				return
+			}
+			defer res.Body.Close()
+			body, err := io.ReadAll(res.Body)
+			if err != nil {
+				pages <- err.Error()
+				return
+			}
+			pages <- string(body)
+		}()
+		return nil
+	}
+	if err := Login(t.Context(), is.host, open, io.Discard); !errors.Is(err, ErrDenied) {
+		t.Fatalf("got %v", err)
+	}
+	select {
+	case page := <-pages:
+		if !strings.Contains(page, "did not complete") {
+			t.Fatalf("page %q", page)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the browser never got the page")
+	}
 }
 
 func TestLoginIgnoresCallbacksWithTheWrongState(t *testing.T) {
@@ -293,6 +331,60 @@ func TestRenewAfterRejectionAdoptsAnotherProcessesRotation(t *testing.T) {
 	// Renewing the token just adopted means Codaset rejected it, so it refreshes again.
 	if err := second.Renew(t.Context()); err != nil || second.Token() != "access-2" {
 		t.Fatalf("rejected: %v %q", err, second.Token())
+	}
+}
+
+func TestRenewKeepsTheLoginThroughRotation(t *testing.T) {
+	is, keys := setup(t)
+	is.refresh = "refresh-0"
+	keys.seed(t, is.host, credential{Login: "mine", AccessToken: "access-0", RefreshToken: "refresh-0", Expiry: time.Now().Add(time.Hour)})
+	first, _ := Open(t.Context(), is.host)
+	second, _ := Open(t.Context(), is.host)
+	if err := first.Renew(t.Context()); err != nil || keys.stored(t, is.host).Login != "mine" {
+		t.Fatalf("first: %v %+v", err, keys.stored(t, is.host))
+	}
+	if err := second.Renew(t.Context()); err != nil || second.Token() != "access-1" || is.refreshes != 1 {
+		t.Fatalf("second: %v %q %d", err, second.Token(), is.refreshes)
+	}
+}
+
+// A credential saved before logins were identified still renews.
+func TestRenewKeepsAnUnidentifiedCredentialWorking(t *testing.T) {
+	is, keys := setup(t)
+	is.refresh = "refresh-0"
+	keys.seed(t, is.host, credential{AccessToken: "access-0", RefreshToken: "refresh-0", Expiry: time.Now().Add(time.Hour)})
+	s, _ := Open(t.Context(), is.host)
+	if err := s.Renew(t.Context()); err != nil || s.Token() != "access-1" {
+		t.Fatalf("%v %q", err, s.Token())
+	}
+}
+
+func TestRenewRefusesASignInReplacedByAnotherLogin(t *testing.T) {
+	for name, old := range map[string]string{"identified": "mine", "unidentified": ""} {
+		t.Run(name, func(t *testing.T) {
+			is, keys := setup(t)
+			is.refresh = "refresh-0"
+			keys.seed(t, is.host, credential{Login: old, AccessToken: "access-0", RefreshToken: "refresh-0", Expiry: time.Now().Add(time.Hour)})
+			s, _ := Open(t.Context(), is.host)
+			replacement := credential{Login: "theirs", AccessToken: "access-9", RefreshToken: "refresh-0", Expiry: time.Now().Add(time.Hour)}
+			keys.seed(t, is.host, replacement)
+			if err := s.Renew(t.Context()); !errors.Is(err, ErrSignInChanged) || s.Token() != "access-0" {
+				t.Fatalf("%v %q", err, s.Token())
+			}
+			if got := keys.stored(t, is.host); got.Login != "theirs" || got.AccessToken != "access-9" || is.refreshes != 0 {
+				t.Fatalf("stored %+v, %d refreshes", keys.stored(t, is.host), is.refreshes)
+			}
+		})
+	}
+}
+
+func TestRenewAfterLogoutEndsTheSignIn(t *testing.T) {
+	is, keys := setup(t)
+	keys.seed(t, is.host, credential{Login: "mine", AccessToken: "access-0", RefreshToken: "refresh-0", Expiry: time.Now().Add(time.Hour)})
+	s, _ := Open(t.Context(), is.host)
+	keys.Delete(is.host)
+	if err := s.Renew(t.Context()); !errors.Is(err, ErrSignInEnded) || is.refreshes != 0 {
+		t.Fatalf("%v %d", err, is.refreshes)
 	}
 }
 

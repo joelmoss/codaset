@@ -31,6 +31,7 @@ class OauthTest < ActionDispatch::IntegrationTest
     code = authorize(client.merge(resource: "#{origin}/mcp"))
     exchange(code, client.merge(resource: "#{origin}/api/v1"))
     assert_equal 'invalid_target', response.parsed_body['error']
+    assert_match(/resource/, response.parsed_body.fetch('error_description'))
     exchange(code, client.merge(resource: "#{origin}/mcp"))
     assert_response :ok
     token = response.parsed_body
@@ -68,8 +69,21 @@ class OauthTest < ActionDispatch::IntegrationTest
     assert_equal 'mcp', response.parsed_body['client']
     get '/mcp', headers: bearer(token)
     assert_response :unauthorized
+    exchange(code, CLI.merge(code_verifier: 'wrong' * 10))
+    assert_response :bad_request
+    get '/api/v1/context', headers: bearer(token)
+    assert_response :ok
+
+    exchange(authorize(CLI), CLI)
+    other = response.parsed_body
     exchange(code, CLI)
     assert_response :bad_request
+    get '/api/v1/context', headers: bearer(token)
+    assert_response :unauthorized
+    refresh(token)
+    assert_equal 'invalid_grant', response.parsed_body['error']
+    get '/api/v1/context', headers: bearer(other)
+    assert_response :ok
   end
 
   test 'a read-only grant cannot write or expand its scopes during refresh' do

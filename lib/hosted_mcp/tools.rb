@@ -31,6 +31,25 @@ module HostedMcp
                       server_context: { api:, host: })
     end
 
+    # The SDK normally returns a tool result for malformed arguments. Match the stdio
+    # contract: invalid input is a protocol error, not a failed Codaset operation.
+    class InputSchema < MCP::Tool::InputSchema
+      def missing_required_arguments?(arguments)
+        missing = missing_required_arguments(arguments)
+        return false if missing.empty?
+
+        raise MCP::Server::RequestHandlerError.new(
+          "Missing required arguments: #{missing.join(', ')}", nil, error_type: :invalid_params
+        )
+      end
+
+      def validate_arguments(arguments)
+        super
+      rescue ValidationError => e
+        raise MCP::Server::RequestHandlerError.new(e.message, nil, error_type: :invalid_params)
+      end
+    end
+
     attr_reader :tools
 
     def initialize(scopes)
@@ -251,12 +270,12 @@ module HostedMcp
         end
       end
 
-      # The transport validates arguments against the advertised schema; check enforces rules
-      # between fields that some hosts can't accept as schema combinators.
+      # Check rules between fields that some hosts can't accept as schema combinators.
       def register(name, description, schema, annotations, check, &run)
         # The SDK runs this block on the tool class, not on this instance.
         invoke = method(:invoke)
-        @tools << MCP::Tool.define(name:, description:, input_schema: schema,
+        input_schema = InputSchema.new(schema)
+        @tools << MCP::Tool.define(name:, description:, input_schema:,
                                    annotations:) do |server_context:, **args|
           input = args.deep_stringify_keys
           if check && (problem = check.call(input))
@@ -529,6 +548,13 @@ module HostedMcp
         card = client.detail('cards', id)
         %w[description title].each { Text.bound(card, it, *offset(input, it)) }
         text = Text.card(card, client.dataset_id)
+        # While another field continues, a long field that finished stays at its end, so following
+        # next_text_offsets does not restart it. The text fallback, already built, names only cuts.
+        if (following = card['next_text_offsets'])
+          card.fetch('text_offsets').each do |field, start|
+            following[field] ||= start + card.fetch(field).length
+          end
+        end
         moves = include.include?('moves')
         %w[comments activity].each do |section|
           included = include.include?(section)
@@ -544,8 +570,8 @@ module HostedMcp
             # v1 paginates the combined timeline. Keep its cursor even on a page without
             # transitions rather than scanning an unbounded history.
             transitions = page.data.select { it['action'] == 'move' }
-            page = Client::Page.new(transitions, page.next_cursor, page.dataset_id)
-            data = page_data(client, 'get_card', page)
+            moved = Client::Page.new(transitions, page.next_cursor, page.dataset_id)
+            data = page_data(client, 'get_card', moved)
             if page.next_cursor
               data['next'] =
                 'Call get_card with the same ref, include ["moves"] and cursor set to next_cursor.'
