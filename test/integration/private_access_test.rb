@@ -51,6 +51,37 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     assert_select 'nav[data-card-views] a', text: /Assigned to me/
   end
 
+  test 'a retired session sees the public 404 page on a private URL' do
+    # Use the public error handler rather than the test environment's exception debugger.
+    env = Rails.application.env_config
+    key = 'action_dispatch.show_detailed_exceptions'
+    previous = env[key]
+    env[key] = false
+
+    sign_in_as(users(:one))
+    users(:one).sessions.destroy_all
+    get cards_path
+    assert_response :not_found
+    assert_equal Rails.public_path.join('404.html').read, response.body
+
+    configure(enabled: '0')
+    get new_session_path
+    assert_response :not_found
+    assert_equal Rails.public_path.join('404.html').read, response.body
+  ensure
+    env[key] = previous
+  end
+
+  test 'signed-out fragment and JSON requests do not receive an HTML error page' do
+    get cards_path(sync_fragment: 1)
+    assert_response :not_found
+    assert_empty response.body
+
+    get cards_path, as: :json
+    assert_response :not_found
+    assert_empty response.body
+  end
+
   test 'an expired dashboard fragment asks the sync client to sign out' do
     sign_in_as(users(:one))
     get root_path(sync_fragment: 1)

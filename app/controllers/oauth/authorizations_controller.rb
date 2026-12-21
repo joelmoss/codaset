@@ -43,7 +43,7 @@ class Oauth::AuthorizationsController < ApplicationController
     def request_authentication
       policy = PrivateAccess.current
       return super if !request.get?
-      return head :not_found if policy && !policy.enabled?
+      return hide_private_page if policy && !policy.enabled?
       return head :bad_request if request.fullpath.bytesize > 2048
 
       session[:return_to_after_authenticating] = request.fullpath

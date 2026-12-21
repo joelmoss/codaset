@@ -29,7 +29,7 @@ class ApplicationController < ActionController::Base
         if admitted
           yield
         elsif !PrivateAccess.current.enabled?
-          head :not_found
+          hide_private_page
         elsif cookies.signed[:session_id].blank?
           @replacing = true
           yield

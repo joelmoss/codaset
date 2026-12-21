@@ -28,8 +28,17 @@ module ControllerConcerns::Authentication
       Current.session ||= Session.resume(cookies.signed[:session_id])
     end
 
+    # Let Rails serve the same public 404 as an unknown URL, without rendering the app layout.
+    def hide_private_page
+      if request.get? && request.format.html? && params[:sync_fragment].blank?
+        raise ActionController::RoutingError, 'Not Found'
+      end
+
+      head :not_found
+    end
+
     def request_authentication
-      return head :not_found if PrivateAccess.current
+      return hide_private_page if PrivateAccess.current
 
       session[:return_to_after_authenticating] = request.url
       redirect_to new_session_path
@@ -37,7 +46,7 @@ module ControllerConcerns::Authentication
 
     def prepare_sign_in
       if (policy = PrivateAccess.current)
-        return head :not_found if !policy.enabled?
+        return hide_private_page if !policy.enabled?
 
         response.set_header('X-Robots-Tag', 'noindex')
       end
