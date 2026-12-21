@@ -148,7 +148,8 @@ class OauthTest < ActionDispatch::IntegrationTest
       get '/oauth/authorize', params: fields.merge(client)
       assert_response :success
       payload = response.parsed_body.at_css('input[name=payload]')['value']
-      post '/oauth/authorize', params: { payload:, decision: 'approve', read_only: }
+      access = read_only ? 'read' : 'requested'
+      post '/oauth/authorize', params: { payload:, decision: 'approve', access: }
       assert_response :see_other
       Rack::Utils.parse_query(URI(response.location).query).fetch('code')
     end

@@ -15,6 +15,13 @@ module Oauth
     issuer(request) + (client_id == CLI ? '/api/v1' : '/mcp')
   end
 
+  # Only show the origin. A client's callback path and query may contain private data.
+  def self.callback_origin(redirect_uri)
+    uri = URI.parse(redirect_uri)
+    port = uri.port == uri.default_port ? '' : ":#{uri.port}"
+    "#{uri.scheme}://#{uri.host}#{port}"
+  end
+
   def self.loopback?(uri)
     uri.scheme == 'http' && %w[127.0.0.1 ::1 localhost].include?(uri.hostname)
   end

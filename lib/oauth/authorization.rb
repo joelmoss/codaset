@@ -29,7 +29,7 @@ class Oauth::Authorization
     raise Oauth::InvalidRequest if @scopes.exclude?('read') || (@scopes - allowed).any?
   end
 
-  def approve(read_only: false)
+  def approve(read_only:)
     raise Oauth::InvalidRequest if !PrivateAccess.allows?(@user.email_address)
 
     permissions = read_only ? 'read' : scopes.join(' ')

@@ -27,7 +27,7 @@ class Oauth::AuthorizationsController < ApplicationController
 
     authorization = Oauth::Authorization.new(request, Current.user, fields)
     url = case params[:decision]
-          when 'approve' then authorization.approve(read_only: boolean_param(:read_only))
+          when 'approve' then authorization.approve(read_only: params[:access] != 'requested')
           when 'deny' then authorization.deny
           else return render_invalid
           end
@@ -77,6 +77,7 @@ class Oauth::AuthorizationsController < ApplicationController
     def purpose = "oauth_authorize:#{Current.user.id}"
 
     def render_invalid
+      @layout = Views::Layouts::Sessions::Error
       render Views::Oauth::Authorizations::Invalid.new, status: :bad_request
     end
 end

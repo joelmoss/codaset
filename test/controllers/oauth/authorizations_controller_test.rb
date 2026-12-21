@@ -22,12 +22,12 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     get oauth_authorization_path(fields)
 
     assert_response :success
-    assert_select 'h1', text: 'Allow Claude to use your Codaset account?'
+    assert_select 'h1', text: 'Connect Claude?'
     assert_select '[data-redirect-origin]', text: 'https://claude.example'
     assert_select '[data-account]', text: 'o•••@example.com'
     assert_select '[data-scope]', count: 3
-    assert_select '[data-scope="cards:write"]', text: 'Create cards, and change or move cards'
-    assert_select 'input[type=checkbox][name=read_only]'
+    assert_select 'input[type=radio][name=access][value=read][checked]'
+    assert_select 'input[type=radio][name=access][value=requested]:not([checked])'
     assert_select 'button[name=decision]', count: 2
     assert_select "a[href='#{oauth_connections_path}']"
     assert_includes response.headers['Cache-Control'], 'no-store'
@@ -39,7 +39,8 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     get oauth_authorization_path(fields(scope: 'read'))
 
     assert_select '[data-scope]', count: 1
-    assert_select 'input[name=read_only]', count: 0
+    assert_select 'input[name=access]', count: 0
+    assert_select 'h2', text: 'Read only'
   end
 
   test 'under private access a signed-out GET signs in and comes back to the consent screen' do
@@ -58,7 +59,7 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
 
     follow_redirect!
     assert_response :success
-    assert_select 'h1', text: /Allow Claude/
+    assert_select 'h1', text: /Connect Claude/
   end
 
   test 'signed out, private access hides the screen when sign-in is off and refuses a POST' do
@@ -76,7 +77,8 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
   test 'allowing returns to the client with a code and its state' do
     sign_in_as(users(:one))
 
-    post oauth_authorization_path, params: { payload: consent_payload, decision: 'approve' }
+    post oauth_authorization_path,
+         params: { payload: consent_payload, decision: 'approve', access: 'requested' }
 
     assert_response :see_other
     location = URI.parse(response.location)
@@ -91,10 +93,23 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:one))
 
     post oauth_authorization_path,
-         params: { payload: consent_payload, decision: 'approve', read_only: '1' }
+         params: { payload: consent_payload, decision: 'approve', access: 'read' }
 
     assert_response :see_other
     assert_equal %w[read], connection_scopes
+  end
+
+  test 'missing selection never grants write access' do
+    sign_in_as(users(:one))
+    post oauth_authorization_path, params: { payload: consent_payload, decision: 'approve' }
+    assert_equal ['read'], connection_scopes
+  end
+
+  test 'a request for comments never offers card edits' do
+    sign_in_as(users(:one))
+    get oauth_authorization_path(fields(scope: 'read comments:write'))
+    assert_select 'label', text: /Read and comment/
+    assert_select '[data-scope="cards:write"]', count: 0
   end
 
   test 'denying returns to the client with access_denied and grants nothing' do
@@ -136,7 +151,7 @@ class Oauth::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :bad_request
       assert_nil response.location
-      assert_select 'h1', text: 'This request cannot be completed'
+      assert_select 'h1', text: 'Could not connect this app'
     end
   end
 

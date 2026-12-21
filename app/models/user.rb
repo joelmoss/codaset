@@ -33,6 +33,12 @@ class User < ApplicationRecord
   # never exist. Fixtures bypass callbacks, so test/fixtures/organisations.yml carries its own.
   after_create :create_personal_organisation!
 
+  def masked_email
+    local, _, domain = email_address.partition('@')
+    keep = local.length > 4 ? 2 : 1
+    "#{local[0, keep]}•••@#{domain}"
+  end
+
   private
 
     def create_personal_organisation!

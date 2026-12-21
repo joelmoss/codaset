@@ -31,9 +31,9 @@ See the [v1 OpenAPI contract](docs/openapi/v1.yml) for discovery, pagination and
 Use `codaset auth login` for the CLI or connect an MCP client to
 `https://codaset.app/mcp`. See [client setup](cli/README.md#connect-to-codaset).
 Both use OAuth authorization codes with S256 PKCE and your existing Codaset sign-in.
-Approve each connection separately. You can limit access to reads or revoke a grant under
-**Account menu → Connected apps**. Switching private access off suspends grants. Removing
-the email from the allowlist and restarting the web server revokes them.
+Each connection starts with **Read only** selected. Choose **Read and write** to allow changes.
+Disconnect an app under **Account menu → Connected apps**. Switching private access off suspends
+grants. Removing the email from the allowlist and restarting the web server revokes them.
 
 The CLI uses the public client `codaset-cli` for `/api/v1`. Hosted MCP clients discover
 `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`,

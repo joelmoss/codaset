@@ -6,15 +6,19 @@ class Oauth::Grant < ApplicationRecord
   self.table_name = 'oauth_grants'
 
   belongs_to :application, class_name: 'Doorkeeper::Application'
+  # A client can register several callbacks. Show the one used for this particular connection.
+  has_one :authorization_code, class_name: 'Doorkeeper::AccessGrant',
+                               foreign_key: :resource_owner_id, inverse_of: false,
+                               dependent: :restrict_with_exception
   delegate :name, to: :application, prefix: :client
 
   scope :active, -> { where(revoked_at: nil) }
 
   def self.for_user(user)
-    active.where(email_address: user.email_address).preload(:application).order(created_at: :desc)
+    active.where(email_address: user.email_address).order(created_at: :desc)
   end
 
-  def self.revoke!(user, id) = for_user(user).find(id).revoke!
+  def self.revoke!(user, id) = for_user(user).find(id).tap(&:revoke!)
 
   def self.retire_except!(emails)
     active.where.not(email_address: emails).find_each(&:revoke!)

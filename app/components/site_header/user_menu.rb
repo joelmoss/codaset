@@ -29,7 +29,7 @@ module Components
       def body_template
         super do
           ul(role: 'none') do
-            li(role: 'none', data_email: true) { obfuscated_email }
+            li(role: 'none', data_email: true) { @user.masked_email }
             li(role: 'separator', aria_hidden: 'true')
             li(role: 'none') do
               a(href: view_context.oauth_connections_path, role: 'menuitem') { 'Connected apps' }
@@ -51,14 +51,6 @@ module Components
       def gravatar_url
         hash = Digest::MD5.hexdigest(@user.email_address.strip.downcase)
         "https://www.gravatar.com/avatar/#{hash}?s=#{GRAVATAR_PX}&d=identicon"
-      end
-
-      # Masks the local part of the address (keeping a leading character or two for recognition)
-      # while leaving the domain intact, e.g. `joel@example.com` -> `j•••@example.com`.
-      def obfuscated_email
-        local, _sep, domain = @user.email_address.partition('@')
-        keep = local.length > 4 ? 2 : 1
-        "#{local[0, keep]}#{'•' * 3}@#{domain}"
       end
   end
 end

@@ -2,6 +2,13 @@
 
 module Views
   class Layouts::Sessions < Layouts::Base
+    # Proscenium skips sideloaded assets on error responses.
+    class Error < Layouts::Sessions
+      def head
+        super { include_stylesheet('app/views/layouts/sessions.css') }
+      end
+    end
+
     def body(&)
       super do
         main do

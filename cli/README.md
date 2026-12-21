@@ -58,7 +58,8 @@ codaset auth status
 codaset status
 ```
 
-Sign in to Codaset and check the account and permissions before you choose Allow. The browser
+Check the account and return address before you choose **Allow access**. The default is
+**Read only**. Choose **Read and write** if you want to change cards or comments. The browser
 returns to a temporary port on `127.0.0.1`. If it doesn't open, use the link printed in the
 terminal on that machine. The CLI stores your grant in the system keyring and renews it
 automatically. `CODASET_HOST` defaults to `https://codaset.app`. Each host has its own sign-in.
@@ -80,8 +81,8 @@ needed. For example, in a client that uses `mcpServers`:
 }
 ```
 
-Authorise each client in the browser. Choose read access only to expose the 11 read tools.
-Full access adds 10 write tools. Disconnect individual grants in **Account menu → Connected
+Authorise each client in the browser. **Read only** exposes the 11 read tools.
+**Read and write** adds 10 write tools. Disconnect individual grants in **Account menu → Connected
 apps**. The CLI and MCP clients have separate grants.
 
 The hosted server can't read your checkout. Pass `repo` as `owner/repo` on tools that accept

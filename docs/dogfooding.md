@@ -145,7 +145,7 @@ Both should receive real Resend mail, open `/` as the dashboard and persist on r
    reopen and Undo. In Engineering advance into In Development, pause and resume. Relocate
    between projects and workflows within Harley Therapy, also to No project. Check previews,
    unchanged source links and live entry/removal on both ends without reload.
-4. Run `unset CODASET_TOKEN` and `codaset auth login`. Approve the CLI in your browser.
+4. Run `unset CODASET_TOKEN` and `codaset auth login`. Choose **Read and write** for the CLI.
    In checkouts with Git origins `joelmoss/codaset` and `harleytherapy/london` run the following
    with `REF` set to a matching sample (`owner/repo#number` or `sc-ID`). Expect production,
    correct operator/scopes/import, Codaset and London respectively, personal assignments across
@@ -167,7 +167,7 @@ Both should receive real Resend mail, open `/` as the dashboard and persist on r
    and activity actor with `client: cli`.
 5. Connect a trusted MCP client to `https://codaset.app/mcp` via Streamable HTTP. Approve
    read access only. `tools/list` must expose 11 reads only. Disconnect it from Connected apps
-   and verify access stops. Authorise a new connection for all 21 tools. Keep it separate from
+   and verify access stops. Choose **Read and write** for all 21 tools. Keep it separate from
    the CLI. Pass `repo` explicitly for repository context. Call `get_context`,
    `list_projects`, `list_workflows`, `get_workflow` (`workflow: Engineering`),
    `search_cards` (`query`: reference),

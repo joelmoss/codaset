@@ -90,6 +90,8 @@ en:
       subject: "Your sign-in code"
 
   flash:
+    oauth:
+      disconnected: "Disconnected %{app}."
     cards:
       moved: "Moved to %{status}."
       closed: "Closed as %{outcome}."

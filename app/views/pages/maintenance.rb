@@ -2,13 +2,6 @@
 
 module Views
   class Pages::Maintenance < Application
-    # Proscenium skips sideloaded assets on a 503 response.
-    class Layout < Layouts::Sessions
-      def head
-        super { include_stylesheet('app/views/layouts/sessions.css') }
-      end
-    end
-
     def page_title = 'Maintenance in progress · Codaset'
 
     def view_template

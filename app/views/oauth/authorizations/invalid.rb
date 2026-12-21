@@ -8,14 +8,10 @@ module Views
     def page_title = 'Request not valid'
 
     def view_template
-      h1 { 'This request cannot be completed' }
-      p do
-        <<~_.squish
-          The link that brought you here is incomplete or has expired, or the app it names is not
-          one Codaset recognises. Nothing was shared. Go back to the app and connect it again.
-        _
-      end
-      p { a(href: view_context.root_path) { 'Go to Codaset' } }
+      h1 { 'Could not connect this app' }
+      p { 'The request is invalid or has expired. Codaset did not share any data.' }
+      p { 'Return to the app and start a new connection.' }
+      a(href: view_context.root_path) { 'Back to Codaset' }
     end
   end
 end

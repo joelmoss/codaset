@@ -42,7 +42,7 @@ class ApplicationController < ActionController::Base
     def render_maintenance
       response.headers['X-Robots-Tag'] = 'noindex'
       no_store
-      @layout = Views::Pages::Maintenance::Layout
+      @layout = Views::Layouts::Sessions::Error
       render Views::Pages::Maintenance.new, status: :service_unavailable
     end
 

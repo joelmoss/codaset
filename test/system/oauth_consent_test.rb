@@ -33,13 +33,16 @@ class OauthConsentTest < ApplicationSystemTestCase
 
     sign_in(page, @user)
 
-    assert_selector 'h1', text: 'Allow Editor to use your Codaset account?'
+    assert_selector 'h1', text: 'Connect Editor?'
     assert_selector '[data-redirect-origin]', text: page.server.base_url
     assert_selector '[data-scope]', count: 3
     assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
 
-    check 'Allow read access only'
-    click_on 'Allow'
+    assert_checked_field 'Read only'
+    find_field('Read only').send_keys(:down)
+    assert_checked_field 'Read and write'
+    find_field('Read and write').send_keys(:up)
+    click_on 'Allow access'
 
     assert_current_path '/up', ignore_query: true
     query = Rack::Utils.parse_query(URI.parse(page.current_url).query)
@@ -60,13 +63,33 @@ class OauthConsentTest < ApplicationSystemTestCase
     find('img[alt="Account menu"]').click
     click_on 'Connected apps'
     assert_selector '[data-grant] h2', text: 'Editor'
+    find('summary', text: 'Read only').send_keys(:enter)
     assert_selector '[data-grant] [data-scope]', count: 1
+    find_button('Disconnect').send_keys(:enter)
+    assert_selector 'dialog[open] button:focus', text: 'Cancel'
+    assert_selector 'dialog', text: page.server.base_url
+    find_button('Cancel').send_keys(:enter)
+    assert_selector 'button:focus', text: 'Disconnect'
+    assert_equal @user.id, context.dig('user', 'id')
     click_on 'Disconnect'
-    assert_text 'App disconnected'
+    within('dialog') { click_on 'Disconnect' }
+    assert_text 'Disconnected Editor.'
     assert_selector '[data-grant]', count: 0
+    assert_text 'codaset auth login'
+    assert_text @url
 
     assert_raises(MCP::Client::OAuth::Flow::AuthorizationPendingError) { context }
-    assert_selector 'h1', text: 'Allow Editor to use your Codaset account?'
+    assert_selector 'h1', text: 'Connect Editor?'
+  end
+
+  test 'an invalid link keeps the recovery instructions on screen on a small phone' do
+    page.driver.with_playwright_page { it.set_viewport_size(width: 320, height: 480) }
+    visit new_session_path
+    sign_in(page, @user)
+    visit oauth_authorization_path
+    assert_selector 'h1', text: 'Could not connect this app'
+    link = find_link('Back to Codaset')
+    assert_operator link.evaluate_script('this.getBoundingClientRect().bottom'), :<=, 480
   end
 
   private

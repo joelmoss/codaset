@@ -23,6 +23,26 @@ class Oauth::ConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'button[aria-label="Disconnect Claude"]'
   end
 
+  test 'same-name connections show only the origin used by each, not the callback details' do
+    other = grant(users(:one), 'read')
+    [@mine, other].zip(%w[first second]).each do |connection, host|
+      Doorkeeper::AccessGrant.create!(
+        resource_owner_id: connection.id, application: @client, scopes: connection.permissions,
+        redirect_uri: "https://#{host}.example:8443/private-path?session=private-query",
+        expires_in: 120, code_challenge: 'a' * 43, code_challenge_method: 'S256'
+      )
+    end
+
+    get oauth_connections_path
+    assert_select "[data-grant='#{@mine.id}'] span", text: 'https://first.example:8443'
+    assert_select "[data-grant='#{other.id}'] span", text: 'https://second.example:8443'
+    assert_no_match(/private-path|private-query/, response.body)
+    delete oauth_connection_path(@mine.id)
+    follow_redirect!
+    assert_select '[data-grant]', count: 1
+    assert_select "[data-grant='#{other.id}']"
+  end
+
   test 'says so when no app is connected' do
     sign_out
     sign_in_as(users(:two))
@@ -41,7 +61,7 @@ class Oauth::ConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_empty Oauth::Grant.for_user(users(:one)).to_a
     follow_redirect!
     assert_select '[data-grant]', count: 0
-    assert_match 'App disconnected', response.body
+    assert_match 'Disconnected Claude.', response.body
   end
 
   test "somebody else's app cannot be disconnected" do
