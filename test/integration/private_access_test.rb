@@ -14,7 +14,7 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
 
   test 'the CLI installer redirects to the latest release with private access disabled' do
     configure(enabled: '0')
-    get '/install.sh'
+    get '/cli/install.sh'
     assert_response :found
     assert_redirected_to 'https://github.com/joelmoss/codaset/releases/latest/download/install.sh'
   end

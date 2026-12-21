@@ -8,7 +8,7 @@ checkout, database or language runtime. Git is optional for inferring repository
 Run the installer from the latest [GitHub Release](https://github.com/joelmoss/codaset/releases):
 
 ```sh
-curl -fsSL https://codaset.app/install.sh | sh
+curl -fsSL https://codaset.app/cli/install.sh | sh
 ```
 
 The script checks the archive's SHA256 checksum and installs `codaset` in `~/.local/bin`.
