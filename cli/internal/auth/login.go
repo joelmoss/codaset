@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	_ "embed"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"net"
 	"net/http"
@@ -123,7 +125,16 @@ func Login(ctx context.Context, host string, open func(string) error, notify io.
 	return nil
 }
 
+//go:embed callback.html
+var callbackHTML string
+
+type callbackPage struct {
+	Title, Message  string
+	Approved, Retry bool
+}
+
 func callbackHandler(state string, results chan<- callback) http.Handler {
+	page := template.Must(template.New("callback").Parse(callbackHTML))
 	var once sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/callback" || r.Method != http.MethodGet {
@@ -132,22 +143,42 @@ func callbackHandler(state string, results chan<- callback) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Connection", "close")
 		q := r.URL.Query()
 		// Anything else on this machine can reach the listener; only the browser knows the state.
 		if subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(state)) != 1 {
-			http.Error(w, "This response does not belong to the current Codaset sign-in.", http.StatusBadRequest)
+			w.WriteHeader(http.StatusBadRequest)
+			page.Execute(w, callbackPage{
+				Title:   "This sign-in link doesn’t match",
+				Message: "Open the latest Codaset sign-in link from your terminal instead.",
+			})
 			return
 		}
 		cb := callback{code: q.Get("code")}
 		if e := q.Get("error"); e != "" || cb.code == "" {
 			cb = callback{err: oauthCode(e)}
 		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Connection", "close")
-		if cb.err != "" {
-			fmt.Fprintln(w, "Codaset sign-in did not complete. Return to your terminal.")
-		} else {
-			fmt.Fprintln(w, "Authorization received. Return to your terminal to finish signing in.")
+		// The terminal confirms sign-in only after the credential has been saved.
+		switch cb.err {
+		case "":
+			page.Execute(w, callbackPage{
+				Title:    "Codaset CLI access approved",
+				Message:  "You can close this tab and return to your terminal.",
+				Approved: true,
+			})
+		case "access_denied":
+			page.Execute(w, callbackPage{
+				Title:   "Access denied",
+				Message: "You didn’t give the Codaset CLI access to your account. You can close this tab.",
+			})
+		default:
+			page.Execute(w, callbackPage{
+				Title:   "Sign-in failed",
+				Message: "To try again, run this command in your terminal:",
+				Retry:   true,
+			})
 		}
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()

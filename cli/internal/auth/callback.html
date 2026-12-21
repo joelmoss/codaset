@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.Title}}{{if not .Approved}} · Codaset CLI{{end}}</title>
+  <style>
+    /* The CLI serves this page without Rails. Match lib/themes/tokens.css. */
+    :root {
+      color-scheme: light dark;
+      --bg-1: #f8f5ee;
+      --text-1: #1c1d19;
+      --text-2: #56574f;
+      --line-3: rgb(28 29 25 / 18%);
+      --accent: #0e5c48;
+      --middle: #3f8f74;
+      --back: #7fbfa6;
+      --st-done: #3a7f2a;
+      --danger: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-1: #101312;
+        --text-1: #eceeed;
+        --text-2: #a9aeab;
+        --line-3: rgb(235 245 240 / 16%);
+        --accent: #5fd0a8;
+        --middle: #45a383;
+        --back: #2f7a62;
+        --st-done: #8fcf6c;
+        --danger: #f06464;
+      }
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: var(--bg-1);
+      color: var(--text-1);
+      font: 1rem/1.55 "Inter Variable", system-ui, sans-serif;
+    }
+    main {
+      max-width: 30rem;
+      padding: 2rem 1.25rem;
+      text-align: center;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    svg { display: block; margin: auto; width: min(12rem, 100%); height: auto; }
+    h1 {
+      margin: 1.5rem 0 .625rem;
+      font-size: 1.75rem;
+      line-height: 1.2;
+      letter-spacing: -.025em;
+    }
+    p { margin: 0; color: var(--text-2); }
+    code {
+      display: block;
+      margin-top: .75rem;
+      color: var(--text-1);
+      font: .95em ui-monospace, Menlo, Consolas, monospace;
+      user-select: all;
+    }
+    ::selection { color: var(--bg-1); background: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 192 52" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- The three cards from public/images/mark.svg, cut out against the page. -->
+      <g transform="scale(1.625) translate(14.647 3.461) scale(.9257)" stroke="var(--bg-1)" stroke-width="3.024" paint-order="stroke">
+        <rect transform="rotate(-21 0 30)" x="-6" y="6" width="12" height="17" rx="2.2" fill="var(--back)"/>
+        <rect x="-6" y="6" width="12" height="17" rx="2.2" fill="var(--middle)"/>
+        <g transform="rotate(21 0 30)">
+          <rect x="-7.5" y="1.75" width="15" height="21.25" rx="2.75" fill="var(--accent)"/>
+          <rect x="-2.7" y="9.675" width="5.4" height="5.4" rx="1.35" fill="var(--bg-1)" stroke="none"/>
+        </g>
+      </g>
+      <path d="M62 26h16m36 0h16" stroke="var(--line-3)" stroke-width="2"/>
+      {{if .Approved}}
+      <circle cx="96" cy="26" r="12" fill="var(--st-done)"/>
+      <path d="m91 26 3.5 3.5 6.5-7" stroke="var(--bg-1)" stroke-width="2.5"/>
+      {{else}}
+      <g stroke="var(--danger)" stroke-width="2.25">
+        <circle cx="96" cy="26" r="11"/>
+        <path d="m92 22 8 8m0-8-8 8"/>
+      </g>
+      {{end}}
+      <g stroke="currentColor" stroke-width="3">
+        <rect x="142" y="7" width="47" height="38" rx="6"/>
+        <path d="m152 19 7 7-7 7m13 0h11"/>
+      </g>
+    </svg>
+    <h1>{{.Title}}</h1>
+    <p>{{.Message}}</p>
+    {{if .Retry}}<code>codaset auth login</code>{{end}}
+  </main>
+</body>
+</html>

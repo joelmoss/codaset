@@ -163,7 +163,7 @@ func browser(t *testing.T, want string) func(string) error {
 		}
 		defer res.Body.Close()
 		body, _ := io.ReadAll(res.Body)
-		if !strings.Contains(string(body), want) {
+		if res.Header.Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(string(body), want) {
 			t.Errorf("callback page %q", body)
 		}
 		return nil
@@ -174,7 +174,7 @@ func TestLoginStoresTheCredentialForItsHostOnly(t *testing.T) {
 	is, keys := setup(t)
 	keys.seed(t, "https://other.example", credential{AccessToken: "other"})
 	var notice strings.Builder
-	if err := Login(t.Context(), is.host, browser(t, "Return to your terminal"), &notice); err != nil {
+	if err := Login(t.Context(), is.host, browser(t, "return to your terminal"), &notice); err != nil {
 		t.Fatal(err)
 	}
 	got := keys.stored(t, is.host)
@@ -188,7 +188,7 @@ func TestLoginStoresTheCredentialForItsHostOnly(t *testing.T) {
 		t.Errorf("notice %q", notice.String())
 	}
 	// Signing in again ends the earlier grant.
-	if err := Login(t.Context(), is.host, browser(t, "Return to your terminal"), io.Discard); err != nil {
+	if err := Login(t.Context(), is.host, browser(t, "return to your terminal"), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if keys.stored(t, is.host).RefreshToken != "refresh-2" || len(is.revoked) != 1 || is.revoked[0].Get("token") != "refresh-1" {
@@ -226,7 +226,7 @@ func TestTheCallbackPageReachesTheBrowserAfterARefusal(t *testing.T) {
 	}
 	select {
 	case page := <-pages:
-		if !strings.Contains(page, "did not complete") {
+		if !strings.Contains(page, "Access denied") || !strings.HasSuffix(strings.TrimSpace(page), "</html>") {
 			t.Fatalf("page %q", page)
 		}
 	case <-time.After(5 * time.Second):
@@ -236,13 +236,19 @@ func TestTheCallbackPageReachesTheBrowserAfterARefusal(t *testing.T) {
 
 func TestLoginIgnoresCallbacksWithTheWrongState(t *testing.T) {
 	is, keys := setup(t)
-	approve := browser(t, "Return to your terminal")
+	approve := browser(t, "return to your terminal")
 	open := func(authURL string) error {
 		u, _ := url.Parse(authURL)
 		forged := u.Query().Get("redirect_uri") + "?code=forged&state=guess"
 		res, err := http.Get(forged)
-		if err != nil || res.StatusCode != http.StatusBadRequest {
-			t.Errorf("forged callback: %v %v", res, err)
+		if err != nil {
+			t.Error(err)
+			return approve(authURL)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "latest Codaset sign-in link") {
+			t.Errorf("forged callback: %d %s", res.StatusCode, body)
 		}
 		return approve(authURL)
 	}
@@ -254,10 +260,29 @@ func TestLoginIgnoresCallbacksWithTheWrongState(t *testing.T) {
 	}
 }
 
+func TestIncompleteCallbackOffersRetryWithoutEchoingTheURL(t *testing.T) {
+	results := make(chan callback, 1)
+	req := httptest.NewRequest(http.MethodGet, "/callback?state=private-state&error_description=private-detail", nil)
+	res := httptest.NewRecorder()
+	callbackHandler("private-state", results).ServeHTTP(res, req)
+	body := res.Body.String()
+	if !strings.Contains(body, "codaset auth login") || strings.Contains(body, "private-") {
+		t.Fatalf("incomplete callback: %s", body)
+	}
+	select {
+	case got := <-results:
+		if got.err != "invalid_request" {
+			t.Fatalf("callback: %+v", got)
+		}
+	default:
+		t.Fatal("terminal left waiting after an incomplete response")
+	}
+}
+
 func TestLoginRefusedOrAbandonedStoresNothing(t *testing.T) {
 	is, keys := setup(t)
 	is.deny = true
-	if err := Login(t.Context(), is.host, browser(t, "did not complete"), io.Discard); !errors.Is(err, ErrDenied) {
+	if err := Login(t.Context(), is.host, browser(t, "Access denied"), io.Discard); !errors.Is(err, ErrDenied) {
 		t.Fatalf("denied: %v", err)
 	}
 	previous := LoginTimeout
