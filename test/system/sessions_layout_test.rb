@@ -55,7 +55,6 @@ class SessionsLayoutTest < ApplicationSystemTestCase
       page.evaluate_script("document.querySelector('#{selector}').getBoundingClientRect().toJSON()")
     end
 
-    # The sign-in and code pages (WIP on).
     def each_sessions_page
       visit '/session/new'
       yield 'sign-in'

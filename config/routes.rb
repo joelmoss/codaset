@@ -25,92 +25,87 @@ Rails.application.routes.draw do
        ActiveSupport::SecurityUtils.secure_compare(password, expected[:password].to_s))
   end => '/sidekiq')
 
-  if Rails.application.config.x.access.policy || ENV.key?('WIP')
-    namespace :api, defaults: { format: :json } do
-      namespace :v1 do
-        get :context, to: 'discovery#context'
-        get :organisations, to: 'discovery#organisations'
-        get 'organisations/:organisation_id/members', to: 'discovery#members'
-        get :projects, to: 'discovery#projects'
-        get :workflows, to: 'discovery#workflows'
-        get 'workflows/:id', to: 'discovery#workflow'
-        resources :cards, only: %i[index show create] do
-          patch '', on: :member, action: :update
-          post :assign, on: :member
-          post :move, on: :member
-          post :relocate, on: :member
-          post :close, on: :member
-          post :reopen, on: :member
-          post :undo, on: :member
-          get :resolve, on: :collection
-          get :comments, on: :member
-          post :comments, on: :member, action: :add_comment
-          patch 'comments/:comment_id', on: :member, action: :edit_comment
-          delete 'comments/:comment_id', on: :member, action: :delete_comment
-          get :activity, on: :member
-        end
+  namespace :api, defaults: { format: :json } do
+    namespace :v1 do
+      get :context, to: 'discovery#context'
+      get :organisations, to: 'discovery#organisations'
+      get 'organisations/:organisation_id/members', to: 'discovery#members'
+      get :projects, to: 'discovery#projects'
+      get :workflows, to: 'discovery#workflows'
+      get 'workflows/:id', to: 'discovery#workflow'
+      resources :cards, only: %i[index show create] do
+        patch '', on: :member, action: :update
+        post :assign, on: :member
+        post :move, on: :member
+        post :relocate, on: :member
+        post :close, on: :member
+        post :reopen, on: :member
+        post :undo, on: :member
+        get :resolve, on: :collection
+        get :comments, on: :member
+        post :comments, on: :member, action: :add_comment
+        patch 'comments/:comment_id', on: :member, action: :edit_comment
+        delete 'comments/:comment_id', on: :member, action: :delete_comment
+        get :activity, on: :member
       end
     end
-
-    resource :session, only: %i[new create destroy] do
-      get :verify
-      # Rails filters token query parameters in request logs, but not URL path segments.
-      get 'verify/link', to: 'sessions#create', as: :magic
-    end
-    resources :one_time_passcodes, only: :create
-
-    resources :organisations, only: %i[index new create show edit update destroy] do
-      resources :projects, only: %i[new create show edit update destroy] do
-        # All of a project's cards in five columns, one per category (ADR 0004).
-        get :overview, on: :member
-
-        # Which workflows the project uses, each change a command (Projects::*). Removing one
-        # previews where its cards land first.
-        resources :workflows, only: %i[create destroy], controller: 'project_workflows' do
-          member do
-            get :removal
-            patch :default
-          end
-        end
-      end
-      # Whether every member may manage the organisation's workflows. A command, like every write.
-      resource :workflow_setting, only: :update, controller: 'organisation_workflow_settings'
-      # Making a member an admin, or not (Organisations::SetAdmin). `:id` is the member's user id.
-      resources :members, only: :update, controller: 'organisation_members'
-    end
-
-    # Status and closure change only through commands (ADR 0003), each its own endpoint.
-    resources :cards do
-      member do
-        patch :move
-        patch :close
-        patch :reopen
-        patch :undo
-        # Another project or workflow (Card::Relocate), with a preview of where it lands.
-        get :relocation
-        patch :relocate
-      end
-      # Commenting, each write a command (Card::AddComment and the rest).
-      resources :comments, only: %i[create update destroy]
-    end
-
-    # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
-    # `create` is New workflow: a blank one, in the organisation picked.
-    resources :workflows, only: %i[index show create] do
-      resources :edits, only: :create, controller: 'workflow_edits'
-      # An independent copy, in the same organisation.
-      resource :duplicate, only: :create, controller: 'workflow_duplicates'
-      # Archiving moves its cards to another workflow first, with a preview.
-      resource :archive, only: %i[new create], controller: 'workflow_archives'
-      # An update offered to a linked copy, previewed; accepting it is an edit like any other.
-      resource :update, only: :show, controller: 'workflow_updates'
-    end
-    # The gallery: templates and shared workflows, linked into one of your organisations.
-    resources :linked_copies, only: %i[new create]
-
-    # Defines the root path route ("/")
-    root 'home#show'
-  else
-    root 'pages#landing_page'
   end
+
+  resource :session, only: %i[new create destroy] do
+    get :verify
+    # Rails filters token query parameters in request logs, but not URL path segments.
+    get 'verify/link', to: 'sessions#create', as: :magic
+  end
+  resources :one_time_passcodes, only: :create
+
+  resources :organisations, only: %i[index new create show edit update destroy] do
+    resources :projects, only: %i[new create show edit update destroy] do
+      # All of a project's cards in five columns, one per category (ADR 0004).
+      get :overview, on: :member
+
+      # Which workflows the project uses, each change a command (Projects::*). Removing one
+      # previews where its cards land first.
+      resources :workflows, only: %i[create destroy], controller: 'project_workflows' do
+        member do
+          get :removal
+          patch :default
+        end
+      end
+    end
+    # Whether every member may manage the organisation's workflows. A command, like every write.
+    resource :workflow_setting, only: :update, controller: 'organisation_workflow_settings'
+    # Making a member an admin, or not (Organisations::SetAdmin). `:id` is the member's user id.
+    resources :members, only: :update, controller: 'organisation_members'
+  end
+
+  # Status and closure change only through commands (ADR 0003), each its own endpoint.
+  resources :cards do
+    member do
+      patch :move
+      patch :close
+      patch :reopen
+      patch :undo
+      # Another project or workflow (Card::Relocate), with a preview of where it lands.
+      get :relocation
+      patch :relocate
+    end
+    # Commenting, each write a command (Card::AddComment and the rest).
+    resources :comments, only: %i[create update destroy]
+  end
+
+  # The workflow editor. Every edit is a command (ADR 0003), posted to one endpoint by name.
+  # `create` is New workflow: a blank one, in the organisation picked.
+  resources :workflows, only: %i[index show create] do
+    resources :edits, only: :create, controller: 'workflow_edits'
+    # An independent copy, in the same organisation.
+    resource :duplicate, only: :create, controller: 'workflow_duplicates'
+    # Archiving moves its cards to another workflow first, with a preview.
+    resource :archive, only: %i[new create], controller: 'workflow_archives'
+    # An update offered to a linked copy, previewed; accepting it is an edit like any other.
+    resource :update, only: :show, controller: 'workflow_updates'
+  end
+  # The gallery: templates and shared workflows, linked into one of your organisations.
+  resources :linked_copies, only: %i[new create]
+
+  root 'home#show'
 end

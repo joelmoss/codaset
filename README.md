@@ -7,7 +7,7 @@ For the standalone command line and MCP server, see [installation and releases](
 ## Local setup
 
 With PostgreSQL, Redis, Ruby and Bun installed, run `bin/setup`. Use `bin/dev` to start Rails
-with the checkout's own Redis and `.env.local`. Set `WIP=1` there for the authenticated app.
+with the checkout's own Redis and `.env.local`.
 If Postgres.app cannot verify trust authentication, ask the owner to approve the connection.
 
 Visit `https://codaset.localhost/session/new` (`https://<directory>.localhost` in a worktree).
@@ -22,7 +22,7 @@ launch checks, recovery and retirement.
 Set `PRIVATE_ACCESS=1` and `PRIVATE_ACCESS_EMAILS` to a comma-separated list of allowed email
 addresses, then restart the app. Bookmark `/session/new`. Visitors see the landing page at `/`;
 signed-in users on the list see their dashboard. Any other switch value or an empty list disables
-private access. Production ignores `WIP`.
+private access.
 
 ### Private API
 

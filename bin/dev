@@ -17,8 +17,7 @@
 #    *different* Redis — and then broadcasts silently go nowhere, which is the exact failure this
 #    app's sync layer exists to prevent.
 #
-# 2. **.env.local is loaded.** WIP gates every route in config/routes.rb, and RAILS_CADDY_DEV
-#    selects the HTTPS dev server. Tests enable the gated routes in test/test_helper.rb.
+# 2. **.env.local is loaded.** RAILS_CADDY_DEV selects the HTTPS dev server.
 #
 # Background jobs do NOT need a separate process in development: Sidekiq runs embedded inside Puma
 # (see config/puma.rb). `bin/jobs` is for production, or for running a worker standalone.

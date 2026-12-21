@@ -4,7 +4,7 @@
 # Workroom URL (`/workroom`, `/workroom/docs/...`, `/workroom/download`) answers with one permanent
 # redirect to the mapped workroom.computer URL, with its query string, on whichever host asked
 # (codaset.dev and codaset.app both), so codaset.dev never hops through codaset.app first. It is
-# middleware, ahead of everything, because the redirect is the same signed in or out, WIP or not,
+# middleware, ahead of everything, because the redirect is the same signed in or out,
 # and a route's `redirect` cannot choose 308 for a write.
 #
 # 301 for GET and HEAD, which clients rewrite to GET anyway; 308 for everything else, which keeps

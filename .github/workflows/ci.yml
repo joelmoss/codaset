@@ -133,7 +133,6 @@ jobs:
 
       - name: Run tests
         env:
-          WIP: 1
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
@@ -198,7 +197,6 @@ jobs:
 
       - name: Run System Tests
         env:
-          WIP: 1
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
