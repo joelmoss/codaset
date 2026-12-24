@@ -60,6 +60,10 @@ Rails.application.routes.draw do
         patch 'comments/:comment_id', on: :member, action: :edit_comment
         delete 'comments/:comment_id', on: :member, action: :delete_comment
         get :activity, on: :member
+        get :children, on: :member
+        post :children, on: :member, action: :create_child
+        post 'children/reorder', on: :member, action: :reorder_child
+        post :parent, on: :member, action: :set_parent
       end
     end
   end

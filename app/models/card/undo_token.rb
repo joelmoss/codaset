@@ -9,9 +9,9 @@
 # `seq` is the card's history number as the action left it (ADR 0005): Card::Undo takes the action
 # back only while the card's is unchanged. The rest is where to go back to — `status_id`,
 # `project_id` (nil for none), `outcome_id` for a reopen's close — and `reopen` for a move that
-# closed the card on arrival. A change of parent has no `seq`: `link` counts the changes of parent up
-# to and including it (ADR 0005), `parent_id` is the parent before it (nil for none), and `after_id`
-# and `before_id` are the children the card stood between there, at `position`.
+# closed the card on arrival. A change of parent has no `seq`: `link` counts the changes of parent
+# up to and including it (ADR 0005), `parent_id` is the parent before it (nil for none), and
+# `after_id` and `before_id` are the children the card stood between there, at `position`.
 #
 # It holds no authority. Card::Undo checks every field against the card as it is now, through the
 # same rules, so a stale or edited token can do no more than the person could do by hand.

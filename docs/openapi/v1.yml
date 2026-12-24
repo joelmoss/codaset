@@ -211,6 +211,10 @@ paths:
             Include activity at or after this RFC 3339 timestamp. An impossible calendar date,
             such as 2026-02-30, is `invalid_filter`.
           schema: { type: string, format: date-time }
+        - name: children
+          in: query
+          description: Send hidden to leave out cards that have a parent. Combines with every filter.
+          schema: { type: string, enum: [hidden] }
         - name: closed
           in: query
           description: Intersects search and explicit views. When supplied without view, defaults view to recent.
@@ -510,6 +514,95 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/children:
+    post:
+      operationId: createChild
+      summary: Create a child of this card, unassigned, in its organisation (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChild' }
+      responses:
+        '201': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      operationId: listChildren
+      summary: List a card's children in the parent's own order
+      description: >-
+        Progress over every child, whatever the page, is child_count and closed_child_count on the
+        parent. Restart the list if the children were reordered while paging.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Card summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/children/reorder:
+    post:
+      operationId: reorderChild
+      summary: Place one child just before or after another (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReorderChild' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/parent:
+    post:
+      operationId: setParent
+      summary: Set, change or remove the parent of this card (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetParent' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards/{id}/activity:
     get:
       operationId: listActivity
@@ -646,6 +739,57 @@ components:
         status_id:
           $ref: '#/components/schemas/Id'
           description: Pick a live status to change workflow. Omit to keep the current status.
+    CreateChild:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, title, type]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        project_id:
+          type: [string, 'null']
+          format: uuid
+          description: Omit for the parent's project or send null for no project.
+        workflow_id:
+          $ref: '#/components/schemas/Id'
+          description: >-
+            Omit for the parent's workflow. One the project does not use gives way to the
+            project's default.
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        type: { enum: [bug, feature, chore] }
+    SetParent:
+      type: object
+      additionalProperties: false
+      description: |
+        A parent and its children are in one organisation, two levels deep, and a card has one
+        parent. The card goes last among the children. Undo returns it to its former parent and
+        place.
+      required: [dataset_id, original_parent_id, parent_id]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        original_parent_id:
+          type: [string, 'null']
+          format: uuid
+          description: The parent_id last read. A mismatch is a 409 parent_changed.
+        parent_id:
+          type: [string, 'null']
+          format: uuid
+          description: The new parent, or null to remove the card from its parent.
+    ReorderChild:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, child_id]
+      oneOf:
+        - required: [before_id]
+        - required: [after_id]
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        child_id: { $ref: '#/components/schemas/Id' }
+        before_id: { $ref: '#/components/schemas/Id' }
+        after_id: { $ref: '#/components/schemas/Id' }
     AddComment:
       type: object
       additionalProperties: false
@@ -707,6 +851,8 @@ components:
             Opaque token from the original response for this actor, dataset and card.
             Carries the exact history sequence. Later history returns 409 undo_stale.
             Edits, assignments and reorders leave the token valid.
+            A token from a change of parent instead returns 409 undo_link_changed once the parent
+            has changed again, and any other change leaves it valid.
     ExpectedHistory:
       type: integer
       minimum: 0
@@ -894,7 +1040,7 @@ components:
       type: object
       required: [id, title, type, organisation_id, organisation, project_id, project, workflow_id,
                  status_id, status, category, creator_id, assignee_id, assignee, activity_at,
-                 closed, reference, source_url, url]
+                 closed, reference, source_url, url, parent_id, parent]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         title: { type: string }
@@ -903,6 +1049,8 @@ components:
         organisation: { type: string }
         project_id: { type: [string, 'null'], format: uuid }
         project: { type: [string, 'null'] }
+        parent_id: { type: [string, 'null'], format: uuid }
+        parent: { type: [string, 'null'], description: The parent's title. A long one is shortened. }
         workflow_id: { $ref: '#/components/schemas/Id' }
         status_id: { $ref: '#/components/schemas/Id' }
         status: { type: string }
@@ -931,7 +1079,8 @@ components:
         - $ref: '#/components/schemas/CardSummary'
         - type: object
           required: [description, history_seq, creator, workflow, outcome_id, outcome, closed_by,
-                     closed_at, created_at, updated_at, source, comment_count, actions]
+                     closed_at, created_at, updated_at, source, comment_count, child_count,
+                     closed_child_count, actions]
           properties:
             description: { type: [string, 'null'] }
             history_seq:
@@ -957,6 +1106,11 @@ components:
                 - $ref: '#/components/schemas/CardSource'
                 - type: 'null'
             comment_count: { type: integer, minimum: 0 }
+            child_count: { type: integer, minimum: 0 }
+            closed_child_count:
+              type: integer
+              minimum: 0
+              description: Every closure counts, whatever its outcome.
             actions:
               type: array
               description: Empty without cards:write. Commands recheck eligibility under lock.
@@ -1067,7 +1221,7 @@ components:
       enum: [read, 'cards:write', 'comments:write']
       description: |
         read lists visible resources. cards:write covers creation, edits, assignments,
-        moves, relocation, closure, reopening and Undo. comments:write covers adding
+        moves, relocation, closure, reopening, parents, children and Undo. comments:write covers adding
         comments and permitted edits and deletions. No scope grants administration.
     Context:
       type: object

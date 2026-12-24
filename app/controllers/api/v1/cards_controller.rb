@@ -3,6 +3,7 @@
 class Api::V1::CardsController < Api::V1::BaseController
   include Api::V1::Mutations
   include Api::V1::CardActions
+  include Api::V1::CardChildren
   include Api::V1::CardComments
 
   def index
@@ -67,13 +68,13 @@ class Api::V1::CardsController < Api::V1::BaseController
 
   def comments
     card = Card.visible_to(Current.user).find(params[:id])
-    render_page(card.comments.preload(:author), timestamp: :created_at) { comment_detail(it) }
+    render_page(card.comments.preload(:author), by: :created_at) { comment_detail(it) }
   end
 
   def activity
     card = Card.visible_to(Current.user).find(params[:id])
     moves = card.transitions.preload(status: :stage)
-    render_rows(moves, card.events, timestamp: :created_at, direction: :desc) do |rows|
+    render_rows(moves, card.events, by: :created_at, direction: :desc) do |rows|
       actors = User.where(id: rows.map { actor_id(it) }).index_by(&:id)
       rows.map { activity_entry(it, card, actors[actor_id(it)]) }
     end
@@ -120,17 +121,19 @@ class Api::V1::CardsController < Api::V1::BaseController
              .merge(author: person(comment.author), editable:)
     end
 
-    def render_cards(cards)
+    def render_cards(cards, by: :activity_at, direction: :desc)
       records = cards.select('statuses.workflow_id AS workflow_id')
-                     .preload(:source, :project, :organisation, :assignee)
-      render_page(records, timestamp: :activity_at, direction: :desc) { summary(it) }
+                     .preload(:source, :project, :organisation, :assignee, :parent)
+      render_page(records, by:, direction:) { summary(it) }
     end
 
     def summary(card)
       data = card.slice(:id, :title, :type, :organisation_id, :project_id, :creator_id,
-                        :assignee_id, :activity_at)
+                        :assignee_id, :activity_at, :parent_id)
       data.merge(
         organisation: card.organisation.name, project: card.project&.name,
+        # Enough to recognise it by. Its own detail has the whole title.
+        parent: card.parent&.title&.truncate(200),
         workflow_id: card[:workflow_id] || card.workflow.id,
         status_id: card.current_state, status: card.status_label, category: card.status_category,
         assignee: card.assignee && person(card.assignee), closed: card.closed?,
@@ -147,7 +150,9 @@ class Api::V1::CardsController < Api::V1::BaseController
         created_at: card.created_at, updated_at: card.updated_at,
         source: source&.slice(:provider, :scope, :external_id, :source_created_at,
                               :source_updated_at, :source_closed_at),
-        comment_count: card.comments.count, actions: available_actions(card)
+        comment_count: card.comments.count, child_count: card.children.count,
+        closed_child_count: card.children.where.not(closed_at: nil).count,
+        actions: available_actions(card)
       )
     end
 

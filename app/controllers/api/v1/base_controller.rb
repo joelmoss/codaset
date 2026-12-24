@@ -80,7 +80,7 @@ class Api::V1::BaseController < ActionController::API
       render_rows(records, **) { |rows| rows.map(&) }
     end
 
-    def render_rows(*collections, timestamp: nil, direction: :asc)
+    def render_rows(*collections, by: nil, direction: :asc)
       limit = Integer(params.fetch(:limit, '25').to_s, 10, exception: false)
       if !(limit && (1..100).cover?(limit))
         return render_error(:unprocessable_content, 'invalid_limit', 'Use a limit from 1 to 100.')
@@ -97,31 +97,35 @@ class Api::V1::BaseController < ActionController::API
         end
       end
 
-      order = timestamp ? { timestamp => direction, id: direction } : { id: direction }
+      order = by ? { by => direction, id: direction } : { id: direction }
       # Activity merges moves and events. Only one page of either can make the cut.
       rows = collections.flat_map do |records|
-        records = continue_after(records, after, timestamp, direction) if after
+        records = continue_after(records, after, by, direction) if after
         records.reorder(order).limit(limit + 1).to_a
       end
       if collections.many?
-        rows.sort_by! { [it[timestamp], it.id] }
+        rows.sort_by! { [it[by], it.id] }
         rows.reverse! if direction == :desc
       end
       page = rows.take(limit)
       if rows.size > limit
-        key = timestamp ? [page.last[timestamp].iso8601(6), page.last.id] : page.last.id
+        last = page.last
+        # Six places, as the column holds, so that the next page starts exactly after this row.
+        value = last[by].respond_to?(:iso8601) ? last[by].iso8601(6) : last[by] if by
+        key = by ? [value, last.id] : last.id
         next_cursor = verifier.generate(key, purpose:)
       end
       render json: { dataset_id: dataset.id, data: yield(page), next_cursor: }
     end
 
-    def continue_after(records, after, timestamp, direction)
+    def continue_after(records, after, by, direction)
       table = records.klass.arel_table
-      return records.where(table[:id].gt(after)) if !timestamp
+      return records.where(table[:id].gt(after)) if !by
 
-      # A row comparison, (timestamp, id) > (time, id), so the (timestamp, id) index serves it.
-      columns = [table[timestamp], table[:id]]
-      values = columns.zip([Time.iso8601(after.first), after.last])
+      # A row comparison, (activity_at, id) < (time, id) say, so an index on the two serves it.
+      columns = [table[by], table[:id]]
+      first = after.first.is_a?(String) ? Time.iso8601(after.first) : after.first
+      values = columns.zip([first, after.last])
                       .map { |column, value| Arel::Nodes.build_quoted(value, column) }
       row = Arel::Nodes::Grouping.new(columns)
       cursor = Arel::Nodes::Grouping.new(values)
