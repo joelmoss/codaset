@@ -47,6 +47,47 @@ class LockOrderConcurrencyTest < ActiveSupport::TestCase
     assert_equal status_named(@triage, 'Fixing'), moving.reload.status
   end
 
+  # A drop renumbers the other cards in its column in board order, which can meet a family locked in
+  # id order going the other way. Each command that locks several cards takes their columns first,
+  # so it waits there, holding no card the drop still wants.
+  {
+    'reordering children' => lambda do |parent, first, second|
+      Card::ReorderChild.call(card: parent, actor: parent.creator, child_id: first.id,
+                              after: second.id)
+    end,
+    'changing a parent' => lambda do |parent, first, _|
+      Card::SetParent.call(card: first, actor: parent.creator, parent: nil)
+    end,
+    'deleting a parent' => lambda do |parent, *|
+      Card::Destroy.call(card: parent, actor: parent.creator,
+                         title_digest: Card::Destroy.title_digest(parent))
+    end,
+    'creating a child' => lambda do |parent, *|
+      child = Card.new(title: 'New', type: :bug, project: parent.project)
+      Card::CreateChild.call(card: parent, actor: parent.creator, child:)
+    end
+  }.each do |name, command|
+    test "#{name} waits for a drop that is renumbering the same cards" do
+      column = status_named(@triage, 'Fixing')
+      parent, first, second = family = Array.new(3) { card(column) }
+      [first, second].each do |child|
+        assert_predicate Card::SetParent.call(card: child, actor: users(:one), parent:), :ok?
+      end
+
+      ApplicationRecord.transaction do
+        # Card::Move's column, then its renumbering, the later cards first.
+        LockOrder.lock!(statuses: [column])
+        second.update!(board_position: 8)
+        start_worker { command.call(*family.map { Card.find(it.id) }) }
+        wait_for_worker_to_block
+        [first, parent].each { it.update!(board_position: 9) }
+      end
+
+      assert_predicate worker_result, :ok?
+      @cards.concat(Card.where(parent_id: parent.id).ids - @cards)
+    end
+  end
+
   # The traced deadlock: an archive holding a card a move renumbers, wanting the card the move
   # holds. Locking every status before any card, the archive waits on the move's columns before it
   # takes a card — even with the workflow lock left out of the picture.

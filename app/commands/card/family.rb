@@ -16,12 +16,24 @@ module Card::Family
     # before the locks are taken; the caller checks it again under them.
     def current_parent = ::Card.joins(:children).find_by(children: { id: @card.id })
 
-    # Locks the card with its children, and `parent` when it has one, in the one order, and answers
-    # the children. Giving a card a child locks that card, so once it is held the children can no
-    # longer change, and any that did meanwhile refuse the command.
+    # Locks several cards at once, behind the statuses they stand in. A drop renumbers its column in
+    # board order holding only the column, so a family locked without it could each hold a card the
+    # other wants (ADR 0005). One moved to another column meanwhile refuses the command.
+    def lock_family(*cards)
+      cards = cards.compact
+      moves = ::Transition.most_recent.where(stateable_type: 'Card', stateable_id: cards)
+      statuses = ::Status.where(id: moves.pluck(:to_state)).to_a
+      lock_in_order!(statuses:, cards:)
+      ids = statuses.map(&:id)
+      refuse!(:family_changed) if cards.any? { ids.exclude?(it.current_state) }
+    end
+
+    # Locks the card with its children, and `parent` when it has one, and answers the children.
+    # Giving a card a child locks that card, so once it is held the children can no longer change,
+    # and any that did meanwhile refuse the command.
     def lock_children(parent: nil)
       children = @card.children.to_a
-      lock_in_order!(cards: [@card, parent, *children])
+      lock_family(@card, parent, *children)
       refuse!(:family_changed) if @card.children.ids.sort != children.map(&:id).sort
       children
     rescue ActiveRecord::RecordNotFound

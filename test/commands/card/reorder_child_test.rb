@@ -51,7 +51,7 @@ class Card::ReorderChildTest < ActiveSupport::TestCase
 
     assert_equal :anchor_moved, reorder(@three, before: @one).reason
     assert_equal :child_gone, reorder(@one, before: @two).reason
-    assert_equal :anchor_moved, reorder(@three).reason
+    assert_equal :cannot_move_further, reorder(@three).reason
     assert_equal %w[Two Three], order
   end
 

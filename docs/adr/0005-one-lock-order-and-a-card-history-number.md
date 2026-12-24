@@ -5,6 +5,8 @@ column the other holds. Take workflows, projects, statuses, then cards, in ID or
 Lock both ends of a move. Bulk changes lock all affected statuses before walking cards. Recheck
 membership in the affected set under lock: a concurrent relocation might have kept the status.
 Renumbering siblings relies on every writer holding the column lock.
+A command that locks several cards, such as a parent and its children, takes the statuses they
+stand in first: a drop renumbers its column holding only the column, so the two would deadlock.
 
 An optimistic row version would invalidate Undo after harmless edits and miss transitions that
 don't save the card row. Instead capture the history number under lock. Moves (including system

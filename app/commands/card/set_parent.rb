@@ -4,7 +4,7 @@
 # detaches it. Two levels only: a child has no children of its own. The parent may be in another
 # project or on another workflow, but always in the card's organisation.
 #
-# The card and both parents are locked together, in the one order (LockOrder, ADR 0005). Every
+# The card and both parents are locked together (Card::Family#lock_family). Every
 # change to either end of a link takes the same locks, so two changes that would build a third
 # level between them take turns, and the second is refused.
 #
@@ -20,7 +20,7 @@ class Card::SetParent < Card::Command
   prop? :original_parent_id, _Nilable(String)
 
   def perform
-    former = lock_family
+    former = lock_link
     return if @parent&.id == former&.id
 
     check_parent if @parent
@@ -31,10 +31,10 @@ class Card::SetParent < Card::Command
   private
 
     # Answers the parent the card has now, locked with the card and the parent it is to have.
-    def lock_family
+    def lock_link
       former = current_parent
       begin
-        lock_in_order!(cards: [@card, @parent, former])
+        lock_family(@card, @parent, former)
       rescue ActiveRecord::RecordNotFound
         raise if !::Card.exists?(@card.id)
 

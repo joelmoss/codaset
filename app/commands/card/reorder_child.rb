@@ -33,6 +33,7 @@ class Card::ReorderChild < Card::Command
 
     def place(siblings)
       anchors = [@before, @after].compact_blank
+      refuse!(:cannot_move_further) if anchors.empty?
       index = siblings.index { it.id == anchors.first } if anchors.one?
       refuse!(:anchor_moved) if index.nil?
 

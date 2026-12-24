@@ -39,33 +39,55 @@ WebComponent.register(
 
     // ── Buttons ─────────────────────────────────────────────────────────────────────────────────
 
-    // One after another, so quick presses each count. The row is found again when its turn comes,
-    // because a refresh may have replaced it.
+    // The row is found again when its turn comes, because a refresh may have replaced it.
     onStep(event) {
       event.preventDefault()
       const button = event.submitter
       if (!button) return
       const { id } = button
       const { direction } = button.dataset
-      this.steps = (this.steps ?? Promise.resolve()).then(() => this.step(id, direction))
+      this.enqueue(() => this.step(id, direction))
     }
 
     async step(buttonId, direction) {
       const row = document.getElementById(buttonId)?.closest('[data-child-id]')
       if (!row || !this.contains(row)) return
-      const before = direction === 'up'
-        ? row.previousElementSibling
-        : row.nextElementSibling?.nextElementSibling ?? null
+      const up = direction === 'up'
+      const neighbour = up ? row.previousElementSibling : row.nextElementSibling
       // Already at that end.
-      if (direction === 'up' ? !before : !row.nextElementSibling) return
+      if (!neighbour) return
 
-      await this.place(row, before, buttonId)
+      // Saved beside the neighbour it passed, which is what the person saw it pass.
+      const anchor = { [up ? 'before' : 'after']: neighbour.dataset.childId }
+      await this.place(row, up ? neighbour : neighbour.nextElementSibling, anchor, buttonId)
+    }
+
+    // One write after another, however they were made, so the last one made is the last one saved.
+    // Sync is held off until the queue is empty: a refresh between two of them would show an order
+    // the next is about to change, and that one would take its neighbour from it.
+    enqueue(write) {
+      this.barrier ??= beginWrite()
+      this.waiting = (this.waiting ?? 0) + 1
+      const run = async () => {
+        try {
+          await write()
+        } finally {
+          this.waiting -= 1
+          if (this.waiting === 0) {
+            this.barrier.done()
+            this.barrier = null
+          }
+        }
+      }
+      // The first runs at once, so a dropped row lands where it was let go.
+      this.queue = this.waiting === 1 ? run() : this.queue.then(run)
+      return this.queue
     }
 
     // ── Dragging ────────────────────────────────────────────────────────────────────────────────
 
     onGrab(event, handle) {
-      if (event.button !== 0 || this.drag || this.saving) return
+      if (event.button !== 0 || this.drag || this.waiting) return
       event.preventDefault()
 
       const row = handle.closest('[data-child-id]')
@@ -73,7 +95,9 @@ WebComponent.register(
       // Held for the whole drag, so a refresh cannot replace the row under the pointer.
       this.drag = {
         row, listeners, pointerId: event.pointerId, y: event.clientY,
-        startY: event.clientY + scrollY, write: beginWrite()
+        startY: event.clientY + scrollY, write: beginWrite(),
+        // Fixed now, because a row dragged past the end makes the page longer.
+        maxScroll: document.documentElement.scrollHeight - innerHeight
       }
       handle.setPointerCapture?.(event.pointerId)
       row.dataset.dragging = 'true'
@@ -118,10 +142,11 @@ WebComponent.register(
     scrollWhileAtEdge() {
       const step = () => {
         if (!this.drag) return
-        const { y } = this.drag
+        const { y, maxScroll } = this.drag
         const past = y < SCROLL_EDGE ? y - SCROLL_EDGE : Math.max(0, y - innerHeight + SCROLL_EDGE)
-        if (past) {
-          scrollBy(0, past / 4)
+        const top = Math.min(maxScroll, Math.max(0, scrollY + past / 4))
+        if (past && top !== scrollY) {
+          scrollTo(0, top)
           this.follow(y)
         }
         requestAnimationFrame(step)
@@ -132,11 +157,11 @@ WebComponent.register(
     drop() {
       const { row } = this.drag
       const before = this.destination()
-      const moved = before !== row.nextElementSibling
-      // Take the next barrier before letting go of this one, so no refresh lands in between.
-      const placed = moved ? this.place(row, before) : null
+      const last = this.rows.filter((other) => other !== row).at(-1)
+      const anchor = before ? { before: before.dataset.childId } : { after: last.dataset.childId }
+      // Its barrier is taken before the drag's is let go, so no refresh lands in between.
+      if (before !== row.nextElementSibling) this.enqueue(() => this.place(row, before, anchor))
       this.endDrag()
-      return placed
     }
 
     endDrag() {
@@ -156,43 +181,40 @@ WebComponent.register(
 
     // ── Saving ──────────────────────────────────────────────────────────────────────────────────
 
-    async place(row, before, focusId) {
+    async place(row, before, anchor, focusId) {
       const nextId = row.nextElementSibling?.id
-      const write = beginWrite()
-      this.saving = true
       let saved = { ok: false, reason: this.dataset.failed }
       try {
         this.move(row, before, focusId)
-        saved = await this.save(row)
+        saved = await this.save(row, anchor)
       } catch {
         // Offline, or it took too long. Said below, like any other failure.
-      } finally {
-        // Found again by id: the barrier is bounded, so after a long wait a refresh may have put
-        // new rows in place of these.
-        const current = document.getElementById(row.id)
-        if (!saved.ok && current) {
-          this.move(current, nextId ? document.getElementById(nextId) : null, focusId)
-        }
-        this.saving = false
-        write.done()
       }
 
+      // Found again by id, and only in this list: the barrier is bounded, so after a long wait a
+      // refresh may have replaced these rows, or the whole list.
+      const current = this.rows.find(({ id }) => id === row.id)
       if (saved.ok) {
-        this.markLanded(row)
-        const position = this.rows.findIndex(({ id }) => id === row.id) + 1
+        if (current) this.markLanded(current)
         this.announce(this.dataset.moved
-          .replace('{position}', position)
+          .replace('{position}', this.rows.indexOf(current) + 1)
           .replace('{total}', this.rows.length)
           .replace('{title}', () => row.dataset.title))
-      } else {
-        showReason(saved.reason)
-        // A lost response can still follow a saved write, so read the order again either way.
-        this.dispatchEvent(new CustomEvent('sync:refresh', { bubbles: true }))
+        return
       }
+
+      if (current && this.isConnected) {
+        this.move(current, this.rows.find(({ id }) => id === nextId) ?? null, focusId)
+      }
+      showReason(saved.reason)
+      // A lost response can still follow a saved write, so read the order again either way.
+      this.dispatchEvent(new CustomEvent('sync:refresh', { bubbles: true }))
     }
 
-    // `moveBefore` keeps the focus and `insertBefore` does not, so the focus is put back.
+    // `insertBefore` drops the focus, which `moveBefore` keeps, so it is put back. Not if the
+    // person has moved on from the button while the write was waiting.
     move(row, before, focusId) {
+      const focused = focusId && document.activeElement?.id === focusId
       const list = this.$listTarget
       if (list.moveBefore) list.moveBefore(row, before)
       else list.insertBefore(row, before)
@@ -202,7 +224,7 @@ WebComponent.register(
         this.setEnd(each, 'up', index === 0)
         this.setEnd(each, 'down', index === rows.length - 1)
       })
-      if (!focusId) return
+      if (!focused) return
       row.scrollIntoView({ block: 'nearest' })
       document.getElementById(focusId)?.focus({ preventScroll: true })
     }
@@ -213,12 +235,10 @@ WebComponent.register(
       else button?.removeAttribute('aria-disabled')
     }
 
-    async save(row) {
-      const body = new URLSearchParams()
-      const after = row.previousElementSibling
-      if (after) body.set('after_card_id', after.dataset.childId)
-      else body.set('before_card_id', row.nextElementSibling.dataset.childId)
-
+    async save(row, { before, after }) {
+      const body = new URLSearchParams(
+        before ? { before_card_id: before } : { after_card_id: after }
+      )
       const url = row.querySelector('[data-direction]').getAttribute('formaction')
       const response = await syncFetch(url, {
         method: 'PATCH',
@@ -233,7 +253,10 @@ WebComponent.register(
     }
 
     // morph.js keeps the attribute through the refresh this move causes.
+    // Removed and set again with a reflow between, which restarts it for a second move.
     markLanded(row) {
+      delete row.dataset.landed
+      void row.offsetWidth
       row.dataset.landed = 'true'
       const clear = () => delete row.dataset.landed
       row.addEventListener('animationend', clear, { once: true })

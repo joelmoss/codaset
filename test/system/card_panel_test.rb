@@ -191,6 +191,8 @@ class CardPanelTest < ApplicationSystemTestCase
     sign_in(second_session, ada)
     second_session.visit card_path(parent)
     second_session.assert_selector 'sync-stream[data-sync-status="live"]'
+    # A refresh plays a view transition, which takes the pointer while it runs.
+    page.driver.with_playwright_page { it.emulate_media(reducedMotion: 'reduce') }
     open_card(parent)
 
     down = "move-down-#{children[0].id}"

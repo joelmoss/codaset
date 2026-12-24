@@ -14,7 +14,7 @@ class Card::Destroy < Card::Command
   def self.title_digest(card) = Digest::SHA256.hexdigest(card.title_in_database)
 
   def perform
-    parent, children = lock_family
+    parent, children = lock_relatives
     refuse!(:renamed_before_delete) if self.class.title_digest(@card) != @title_digest
     children.each do |child|
       save_link(child, nil)
@@ -26,7 +26,7 @@ class Card::Destroy < Card::Command
 
   private
 
-    def lock_family
+    def lock_relatives
       parent = current_parent
       children = lock_children(parent:)
       refuse!(:family_changed) if @card.parent_id != parent&.id

@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeEach, mock } from 'bun:test'
+import { pendingWrites, settled } from '/app/components/sync/runtime/writes.js'
 import '/app/components/card/children/ns.js'
 
 const row = (id, index, total) => `
@@ -62,10 +63,51 @@ describe('card-children', () => {
     expect(document.getElementById('move-up-A').hasAttribute('aria-disabled')).toBe(false)
   })
 
-  test('a card moved to the top is saved before the next one', async () => {
-    press('move-up-B')
+  test('up is saved before the card it passed, whoever is above that one', async () => {
+    press('move-up-C')
     await settle()
-    expect(calls).toEqual([['/cards/P/children/B/reorder', 'before_card_id=A']])
+    expect(calls).toEqual([['/cards/P/children/C/reorder', 'before_card_id=B']])
+  })
+
+  test('sync is held off until the last of several presses is saved', async () => {
+    const held = []
+    answer(() => {
+      held.push(pendingWrites())
+      return { ok: true, status: 204 }
+    })
+    press('move-down-A')
+    press('move-down-A')
+    let settledAt
+    settled().then(() => { settledAt = calls.length })
+    await settle()
+
+    expect(held).toEqual([1, 1])
+    expect(settledAt).toBe(2)
+    expect(pendingWrites()).toBe(0)
+  })
+
+  test('the focus stays where the person has moved it', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<textarea></textarea>')
+    document.getElementById('move-down-A').focus()
+    press('move-down-A')
+    press('move-down-A')
+    document.querySelector('textarea').focus()
+    await settle()
+
+    expect(order()).toBe('BCA')
+    expect(document.activeElement.localName).toBe('textarea')
+  })
+
+  test('a list replaced during the write is left alone, and sync is released', async () => {
+    answer(async () => {
+      document.querySelector('card-children').remove()
+      return { ok: false, status: 422, text: async () => 'It has moved.' }
+    })
+    press('move-down-A')
+    await settle()
+
+    expect(flash()).toBe('It has moved.')
+    expect(pendingWrites()).toBe(0)
   })
 
   test('a press at the end writes nothing', async () => {

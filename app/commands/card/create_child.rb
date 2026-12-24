@@ -7,8 +7,9 @@
 # show it beside what was typed. A workflow its project does not offer gives way to that project's
 # default, or the organisation's when it has no project.
 #
-# Creating a card takes its workflow, project and status, then Card::SetParent takes the cards:
-# the one lock order (LockOrder, ADR 0005).
+# Everything is locked before the card is created, in the one order (LockOrder, ADR 0005): creating
+# it takes its workflow, project and status, and Card::SetParent then takes the parent's status too,
+# which may come before the child's.
 class Card::CreateChild < Card::Command
   prop :child, ::Card
 
@@ -22,6 +23,8 @@ class Card::CreateChild < Card::Command
     offered = @child.available_workflows.exists?(id: @chosen.presence)
     @child.starting_workflow_id = nil if !offered
 
+    lock_in_order!(shared: [@child.workflow], projects: [@child.project],
+                   statuses: [@child.workflow&.entry_status, @card.status])
     if !@child.save
       @child.starting_workflow_id = @chosen
       refuse!(:invalid, message: @child.errors.full_messages.to_sentence)
