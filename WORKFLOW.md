@@ -40,8 +40,9 @@ A card can block several cards and have several blockers. Dependencies can cross
 within one organisation. Reject any dependency that would create a cycle. A parent and child
 relationship does not imply a dependency.
 
-A card is blocked while any of its blockers are open. Closing the last open blocker unblocks
-the card. Reopening a blocker blocks it again. Neither action moves the dependent card.
+A card is blocked while any blocker is open, even one in a Done status. Closing the last open
+blocker unblocks the card regardless of outcome, including cancellation or duplication.
+Reopening a blocker blocks the card again. Neither action moves the dependent card.
 
 Before someone starts blocked work, show the open blockers and ask for confirmation.
 Autonomous agents must skip blocked cards when selecting work and must not start them.
