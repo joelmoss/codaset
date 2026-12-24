@@ -405,6 +405,23 @@
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than
    replacing it. */
+.blocked_badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  /* The mix the status badges use, dark enough to read at this size in either theme. */
+  color: color-mix(in oklab, var(--status-amber) 62%, var(--text-1));
+  background: color-mix(in oklab, var(--status-amber) 14%, var(--bg-2));
+  border: 1px solid color-mix(in oklab, var(--status-amber) 45%, transparent);
+  border-radius: 999px;
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
 .closed_badge {
   text-transform: uppercase;
   letter-spacing: 0.04em;

@@ -8,6 +8,8 @@ module Components
     prop :candidates, _Interface(:limit)
     prop :query, String
     prop :action, String
+    # What else the search page needs to stay the same page.
+    prop :fields, Hash, default: -> { {} }
     # Under `cards`: the words for having nothing to pick.
     prop :scope, String
 
@@ -33,6 +35,7 @@ module Components
 
       def render_search
         form(action: @action, method: 'get', role: 'search', class: :@search) do
+          @fields.each { |name, value| input(type: 'hidden', name: name.to_s, value:) }
           label(for: 'picker-search') { I18n.t('cards.picker.search') }
           div(class: :@search_row) do
             input(type: 'search', id: 'picker-search', name: 'q', value: @query,

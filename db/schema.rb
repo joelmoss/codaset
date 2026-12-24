@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_135321) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_151247) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -46,6 +46,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_135321) do
     t.index ["actor_id"], name: "index_api_mutations_on_actor_id"
     t.index ["dataset_id", "actor_id", "operation", "key"], name: "idx_on_dataset_id_actor_id_operation_key_b7b82607a1", unique: true
     t.index ["dataset_id"], name: "index_api_mutations_on_dataset_id"
+  end
+
+  create_table "card_dependencies", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "blocker_id", null: false
+    t.uuid "blocked_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_card_dependencies_on_blocked_id"
+    t.index ["blocker_id", "blocked_id"], name: "index_card_dependencies_on_blocker_id_and_blocked_id", unique: true
+    t.check_constraint "blocker_id <> blocked_id", name: "card_dependencies_between_two_cards"
   end
 
   create_table "card_events", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -413,6 +423,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_135321) do
   add_foreign_key "allowed_moves", "workflows"
   add_foreign_key "api_mutations", "datasets", on_delete: :cascade
   add_foreign_key "api_mutations", "users", column: "actor_id", on_delete: :cascade
+  add_foreign_key "card_dependencies", "cards", column: "blocked_id", on_delete: :cascade
+  add_foreign_key "card_dependencies", "cards", column: "blocker_id", on_delete: :cascade
   add_foreign_key "card_events", "cards", on_delete: :cascade
   add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "card_sources", "cards", on_delete: :cascade

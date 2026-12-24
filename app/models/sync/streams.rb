@@ -91,6 +91,9 @@ module Sync
       # (its own stream); either refetch brings new head keys, and `<sync-stream>` re-subscribes so
       # the channel derives the new set. The subscription params stay `{ card_id }` throughout.
       #
+      # Each card it blocks, or is blocked by, is listed with its title, status, project and whether
+      # it is closed, so each one's own stream counts. A link added or removed signals this card's.
+      #
       # The parent's own stream covers its title. A child's project is named beside it, so those
       # projects count too; a child that joins or changes project signals `for_children`.
       def for_card_page_ids(card_id, organisation_id, parent_id, project_id)
@@ -101,6 +104,7 @@ module Sync
         child_projects = ::Card.where(parent_id: card_id).where.not(project_id: nil)
                                .distinct.order(:project_id).pluck(:project_id)
         names |= child_projects.map { for_project(it) }
+        names |= linked_card_streams(card_id)
         names + limited_status_ids(card_id).map { for_occupancy(it, project_id) }
       end
 
@@ -130,6 +134,18 @@ module Sync
       attributes[key] || attributes[key.to_s]
     end
     private_class_method :fetch
+
+    def self.linked_card_streams(card_id)
+      links = ::CardDependency.where(blocker_id: card_id)
+                              .or(::CardDependency.where(blocked_id: card_id))
+      ids = links.order(:id).pluck(:blocker_id, :blocked_id).flatten.uniq - [card_id]
+      return [] if ids.empty?
+
+      projects = ::Card.where(id: ids).where.not(project_id: nil).distinct.order(:project_id)
+                       .pluck(:project_id)
+      ids.map { for_record(it) } + projects.map { for_project(it) }
+    end
+    private_class_method :linked_card_streams
 
     # The live statuses whose limit blocks, of the workflow the card's current status belongs to.
     # From the card id alone, in one query, because the controller has not loaded the card yet.

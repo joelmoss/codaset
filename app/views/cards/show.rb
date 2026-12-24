@@ -35,6 +35,7 @@ module Views
               div(class: :@body) do
                 render_description
                 render Components::Card::Children.new(card: @card)
+                render Components::Card::Dependencies.new(card: @card)
                 render Components::Card::Comments.new(card: @card, comments:, viewer: Current.user)
                 render_history
               end
@@ -106,7 +107,17 @@ module Views
             end
             render_state_badge(@card.status_colour, label: @card.status_label)
             span(class: :@closed_badge) { 'closed' } if @card.closed?
+            render_blocked_badge if !@card.closed?
           end
+        end
+      end
+
+      def render_blocked_badge
+        count = @card.blockers.unclosed.count
+        return if count.zero?
+
+        a(href: '#dependencies', class: :@blocked_badge) do
+          I18n.t('cards.dependencies.blocked', count:)
         end
       end
 
@@ -243,7 +254,7 @@ module Views
         timeline_row(event, actor:, kind: event.action) do
           key = event.undo? ? "#{event.action}_undo" : event.action
           next render_relocation(event, key) if event.action == 'relocate'
-          next render_parent_change(event) if CardEvent::PARENT_ACTIONS.include?(event.action)
+          next render_link_change(event) if event.details.key?('other_card_title')
 
           span(class: :@timeline_verb) { I18n.t(key, scope: 'cards.timeline') }
           if event.action == 'close'
@@ -272,7 +283,7 @@ module Views
       end
 
       # The other card, named as it was then: it may have been renamed or deleted since.
-      def render_parent_change(event)
+      def render_link_change(event)
         former = event.details['former_parent_title']
         verb = former ? 'changed_parent' : event.action
         verb = "#{verb}_undo" if event.undo?

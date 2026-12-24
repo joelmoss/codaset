@@ -42,6 +42,24 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
     end
   end
 
+  test 'two blockers added at once, with no card in common, cannot close a loop' do
+    @cards << Card.create!(title: 'Fourth', type: :feature, creator: users(:one),
+                           organisation: organisations(:acme))
+    block = lambda do |blocked, blocker|
+      Card::AddBlocker.call(card: blocked, actor: users(:one), blocker:)
+    end
+    a, b, c, d = @cards
+    10.times do
+      block.call(b, a)
+      block.call(d, c)
+      results = race(->(_, second, third, _) { block.call(third, second) },
+                     ->(first, _, _, fourth) { block.call(first, fourth) })
+
+      assert_equal [:dependency_loop], results.filter_map(&:reason)
+      CardDependency.where(blocked: @cards).delete_all
+    end
+  end
+
   test 'two parents set at once leave one, and one refusal, when both saw none' do
     set = lambda do |child, parent|
       Card::SetParent.call(card: child, actor: users(:one), parent:, original_parent_id: nil)

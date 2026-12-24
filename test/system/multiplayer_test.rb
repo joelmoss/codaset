@@ -177,6 +177,35 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector "#count-#{status('In progress').id}", text: '1'
   end
 
+  test 'both cards in a dependency follow it, and the blocked one follows its blocker' do
+    blocked = create_card('Booking form', 'Backlog')
+    blocker = create_card('Date picker', 'Backlog')
+    sign_in(page, alice)
+    visit card_path(blocked)
+    sign_in(second_session, bob)
+    second_session.visit card_path(blocker)
+    [page, second_session].each { it.assert_selector 'sync-stream[data-sync-status="live"]' }
+
+    as_bob { Card::AddBlocker.call(card: blocked, actor: bob, blocker:) }
+    badge = I18n.t('cards.dependencies.blocked.one')
+    assert_text badge
+    second_session.assert_selector '#dependencies li', text: 'Booking form'
+
+    as_bob { Card::Edit.call(card: blocker, actor: bob, title: 'Calendar') }
+    assert_selector '#dependencies li', text: 'Calendar'
+    outcome = blocker.workflow.outcomes.first
+    as_bob { Card::Close.call(card: blocker.reload, actor: bob, outcome:) }
+    assert_no_text badge
+    as_bob { Card::Reopen.call(card: blocker.reload, actor: bob) }
+    assert_text badge
+    as_bob do
+      Card::Destroy.call(card: blocker.reload, actor: bob,
+                         title_digest: Card::Destroy.title_digest(blocker))
+    end
+    assert_no_text badge
+    assert_text I18n.t('cards.dependencies.empty')
+  end
+
   test 'cards enter and leave a board that hides children as they gain and lose a parent' do
     parent = create_card('Improve booking', 'Backlog')
     child = create_card('Booking form', 'Backlog')

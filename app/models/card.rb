@@ -35,6 +35,14 @@ class Card < ApplicationRecord
   has_many :children, class_name: 'Card', foreign_key: :parent_id, inverse_of: :parent,
                       dependent: nil
 
+  # The cards that must be finished before this one, and the ones waiting for it (CardDependency).
+  has_many :blocker_links, class_name: 'CardDependency', foreign_key: :blocked_id,
+                           inverse_of: :blocked, dependent: nil
+  has_many :blockers, through: :blocker_links
+  has_many :blocked_links, class_name: 'CardDependency', foreign_key: :blocker_id,
+                           inverse_of: :blocker, dependent: nil
+  has_many :blocked_cards, through: :blocked_links, source: :blocked
+
   # Who closed it. No inverse: nobody asks a user for the cards they have closed, and declaring one
   # would put a collection on User that nothing reads.
   belongs_to :closed_by, class_name: 'User', optional: true, inverse_of: false
@@ -194,6 +202,8 @@ class Card < ApplicationRecord
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
   # The cards left when children are hidden: parents and cards on their own.
   scope :parentless, -> { where(parent_id: nil) }
+  # Blocked by one that is only Done still: closing is what finishes a card.
+  scope :unclosed, -> { where(closed_at: nil) }
   scope :in_child_order, -> { order(:child_position, :id) }
 
   def to_s = title

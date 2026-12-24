@@ -6,6 +6,10 @@
 # moves, relocations, undos, status deletions, workflow archives and project changes can deadlock
 # against another, and whichever waits re-reads what it is about to change once it is let in.
 #
+# Before all of them comes the lock on an organisation's dependencies between cards
+# (`dependencies:`), an advisory one, since what it guards is a graph and not a row. Only
+# Card::AddBlocker takes it.
+#
 #   LockOrder.lock!(shared: [workflow], projects: [project], statuses: [from, to], cards: [card])
 #
 # Locks are taken through a ledger that lives for the length of a command (ApplicationCommand#call
@@ -89,7 +93,9 @@ class LockOrder
     @last_id = nil
   end
 
-  def lock!(workflows: [], shared: [], projects: [], deleted_projects: [], statuses: [], cards: [])
+  def lock!(dependencies: nil, workflows: [], shared: [], projects: [], deleted_projects: [],
+            statuses: [], cards: [])
+    lock_dependencies(dependencies) if dependencies
     workflow_modes = shared.compact.index_with { SHARE }
                            .merge(workflows.compact.index_with { NO_KEY_UPDATE })
     take(0, workflow_modes.to_a)
@@ -106,6 +112,20 @@ class LockOrder
   end
 
   private
+
+    # Held until the transaction ends, as a row lock is.
+    def lock_dependencies(organisation_id)
+      key = ['CardDependency', organisation_id]
+      return if @held.key?(key)
+      raise OutOfOrder, "#{key.join(' ')} locked after a row" if @level >= 0
+
+      ApplicationRecord.connection.execute(
+        ApplicationRecord.sanitize_sql(
+          ['SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', key.join(':')]
+        )
+      )
+      @held[key] = UPDATE
+    end
 
     def take(level, entries)
       entries.uniq { it.first.id }.sort_by { it.first.id }.each do |record, mode|

@@ -84,15 +84,7 @@ module Components
         li(id: "child-#{child.id}", class: :@item,
            data: { child_id: child.id, title: child.title, closed: child.closed? }) do
           span(class: :@handle, aria: { hidden: 'true' }, data: { handle: true }) { '⠿' } if index
-          a(href: view_context.card_path(child), class: :@link) { child.title }
-          div(class: :@meta) do
-            span(class: :@badge, data: { colour: child.status_colour }) { child.status_label }
-            span(class: :@closed) { I18n.t('cards.children.closed') } if child.closed?
-            span { child.project&.name || I18n.t('cards.parent.no_project') }
-            span do
-              child.assignee&.email_address || I18n.t('cards.children.unassigned')
-            end
-          end
+          render Components::Card::LinkedCard.new(child)
           render_steps(child, index) if index
         end
       end

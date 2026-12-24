@@ -8,6 +8,11 @@ Renumbering siblings relies on every writer holding the column lock.
 A command that locks several cards, such as a parent and its children, takes the statuses they
 stand in first: a drop renumbers its column holding only the column, so the two would deadlock.
 
+Dependencies between cards may not form a loop, and two links with no card in common can close one
+between them. So adding a dependency takes one lock for the whole organisation, before every other
+lock. It is an advisory lock, because the organisation's own row is written by commands that already
+hold a workflow. Removing a dependency can't form a loop and doesn't take it.
+
 An optimistic row version would invalidate Undo after harmless edits and miss transitions that
 don't save the card row. Instead capture the history number under lock. Moves (including system
 moves), closes, reopens and relocations invalidate older undo tokens. Reorders, edits and

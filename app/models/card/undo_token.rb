@@ -11,12 +11,13 @@
 # `project_id` (nil for none), `outcome_id` for a reopen's close — and `reopen` for a move that
 # closed the card on arrival. A change of parent has no `seq`: `link` counts the changes of parent
 # up to and including it (ADR 0005), `parent_id` is the parent before it (nil for none), and
-# `after_id` and `before_id` are the children the card stood between there, at `position`.
+# `after_id` and `before_id` are the children the card stood between there, at `position`. For
+# a blocker added or removed, `link` counts the changes of that one link and `other_id` names it.
 #
 # It holds no authority. Card::Undo checks every field against the card as it is now, through the
 # same rules, so a stale or edited token can do no more than the person could do by hand.
 Card::UndoToken = Data.define(:action, :seq, :status_id, :reopen, :outcome_id, :project_id,
-                              :link, :parent_id, :after_id, :before_id, :position) do
+                              :link, :parent_id, :after_id, :before_id, :position, :other_id) do
   # The fields as a form or the flash names them, and so all that
   # ControllerConcerns::CardCommandParams permits.
   def self.fields = members.map(&:to_s)
@@ -35,7 +36,7 @@ Card::UndoToken = Data.define(:action, :seq, :status_id, :reopen, :outcome_id, :
 
   def initialize(action:, seq: nil, status_id: nil, reopen: false, outcome_id: nil,
                  project_id: nil, link: nil, parent_id: nil, after_id: nil, before_id: nil,
-                 position: nil)
+                 position: nil, other_id: nil)
     super
   end
 

@@ -12,15 +12,17 @@
 # names, `on_arrival` for a close the move made, and `undo` for one Card::Undo ran. A relocation
 # that also changes status writes a transition too; the event is what records the project.
 #
-# A change of parent is recorded on each card it touches (Card::Family), with the other
-# card's title by value.
+# A change of parent, or of what blocks what, is recorded on each card it touches (Card::Family),
+# with the other card's title by value.
 #
 # Append-only: a row is never changed or removed once written. Only deleting the card itself
 # takes its history with it, which the database's cascade does.
 class CardEvent < ApplicationRecord
   HISTORY_ACTIONS = %w[close reopen relocate].freeze
   PARENT_ACTIONS = %w[set_parent remove_parent add_child remove_child].freeze
-  ACTIONS = (HISTORY_ACTIONS + PARENT_ACTIONS +
+  # On the blocked card, then on its blocker.
+  DEPENDENCY_ACTIONS = %w[add_blocker remove_blocker add_blocked remove_blocked].freeze
+  ACTIONS = (HISTORY_ACTIONS + PARENT_ACTIONS + DEPENDENCY_ACTIONS +
              %w[edit assign add_comment edit_comment delete_comment]).freeze
 
   belongs_to :card

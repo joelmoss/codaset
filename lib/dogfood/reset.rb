@@ -11,7 +11,7 @@ module Dogfood
     # Never cascade into tables outside this list. In particular, api_credentials contains
     # revocations that must survive even when every user ID is replaced.
     DISPOSABLE = %w[
-      allowed_moves api_mutations card_events card_sources cards comments datasets
+      allowed_moves api_mutations card_dependencies card_events card_sources cards comments datasets
       letter_thief_email_messages one_time_passcodes organisation_memberships organisations
       outcomes project_workflows projects role_holders roles sessions solid_cache_entries
       stages status_roles statuses transitions users workflow_events workflows
