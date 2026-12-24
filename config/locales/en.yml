@@ -411,6 +411,25 @@ en:
     workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
 
   commands:
+    next_child:
+      closed:
+        one: "1 is closed."
+        other: "%{count} are closed."
+      workflow_not_given:
+        one: "1 is on a workflow you gave no statuses for."
+        other: "%{count} are on workflows you gave no statuses for."
+      status_not_eligible:
+        one: "1 is in a status you did not give."
+        other: "%{count} are in statuses you did not give."
+      assigned:
+        one: "1 is assigned already."
+        other: "%{count} are assigned already."
+      blocked:
+        one: "1 is blocked by an open card."
+        other: "%{count} are blocked by open cards."
+      cannot_start:
+        one: "1 can't be moved by you to the status to start in."
+        other: "%{count} can't be moved by you to the status to start in."
     confirmation:
       open_children:
         one: "1 child of this card is still open."
@@ -436,6 +455,8 @@ en:
       comment_not_saved: "Your comment was not saved. Add it separately."
       unblocked_changed_before_delete: "The cards this one blocks have changed since you opened it. Check which will be unblocked, then delete it again."
       children_changed_before_delete: "This card's children have changed since you opened it. Check how many will be left on their own, then delete it again."
+      next_child_changed: "That is no longer the next card to take. Look for the next one again."
+      workflow_repeated: "Give each workflow once, with all of its statuses."
       child_gone: "That card is no longer a child of this one. Check the list, then try again."
       renamed_before_delete: "This card was renamed after you opened it. Check it is the one you mean, then delete it again."
       stale_history: "The card's history has changed. Read the card again before retrying."

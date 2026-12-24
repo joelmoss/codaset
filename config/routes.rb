@@ -63,6 +63,8 @@ Rails.application.routes.draw do
         get :children, on: :member
         post :children, on: :member, action: :create_child
         post 'children/reorder', on: :member, action: :reorder_child
+        post 'next-child', on: :member, action: :next_child
+        post 'next-child/claim', on: :member, action: :claim_next_child
         post :parent, on: :member, action: :set_parent
         get :blockers, on: :member
         post :blockers, on: :member, action: :add_blocker

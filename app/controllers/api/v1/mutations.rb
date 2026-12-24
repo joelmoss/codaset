@@ -20,22 +20,10 @@ module Api::V1::Mutations
       require_scope(scope)
       return if performed?
 
-      body = canonical_ids(request.request_parameters)
+      body = request_body(operation)
+      return if performed?
+
       key = request.headers['Idempotency-Key']
-      schema = CONTRACT.ref("#/components/schemas/#{operation}")
-      if request.media_type != 'application/json' || !schema.valid?(body)
-        return render_error(:unprocessable_content, 'invalid_request',
-                            "Expected a #{operation} JSON body.")
-      end
-      # PostgreSQL cannot store NUL, so it would fail the same way on every retry.
-      if nul?(body)
-        return render_error(:unprocessable_content, 'invalid_request',
-                            'Text cannot contain NUL characters.')
-      end
-      if body['dataset_id'] != dataset.id
-        return render_error(:conflict, 'stale_dataset',
-                            'Read context and resolve the target again.')
-      end
       if !key&.match?(/\A[!-~]{1,128}\z/)
         return render_error(:unprocessable_content, 'invalid_key',
                             'Supply an Idempotency-Key header.')
@@ -79,6 +67,24 @@ module Api::V1::Mutations
       render_error(:unprocessable_content, 'invalid', e.record.errors.full_messages.to_sentence)
     end
 
+    # The JSON body, checked against the operation's schema and the data it was read from. Renders
+    # the error when it won't do.
+    def request_body(operation)
+      body = canonical_ids(request.request_parameters)
+      schema = CONTRACT.ref("#/components/schemas/#{operation}")
+      if request.media_type != 'application/json' || !schema.valid?(body)
+        render_error(:unprocessable_content, 'invalid_request',
+                     "Expected a #{operation} JSON body.")
+      # PostgreSQL cannot store NUL, so it would fail the same way on every retry.
+      elsif nul?(body)
+        render_error(:unprocessable_content, 'invalid_request',
+                     'Text cannot contain NUL characters.')
+      elsif body['dataset_id'] != dataset.id
+        render_error(:conflict, 'stale_dataset', 'Read context and resolve the target again.')
+      end
+      body
+    end
+
     # Nothing in a request can confirm: whoever holds the credential may be an agent. A person
     # finishes the action on the page linked here, signed in.
     def render_confirmation_needed(card, refusal)
@@ -118,10 +124,17 @@ module Api::V1::Mutations
     # The schema accepts either case, while ids are stored and compared in lowercase. Only id
     # fields are folded, so text that happens to look like a UUID keeps its case.
     def canonical_ids(body)
-      body.to_h do |field, value|
-        uuid = field.end_with?('_id') && value.is_a?(String) &&
-               Api::V1::CardFilters::UUID.match?(value)
-        [field, uuid ? value.downcase : value]
+      body.to_h { |field, value| [field, canonical_id(field, value)] }
+    end
+
+    def canonical_id(field, value)
+      case value
+      when Hash then canonical_ids(value)
+      when Array then value.map { canonical_id(field, it) }
+      when String
+        id = field.end_with?('_id', '_ids') && Api::V1::CardFilters::UUID.match?(value)
+        id ? value.downcase : value
+      else value
       end
     end
 

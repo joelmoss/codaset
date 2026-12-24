@@ -42,6 +42,22 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
     end
   end
 
+  test 'of two callers claiming the same child at once, one succeeds' do
+    parent, child, = @cards
+    link(child, parent)
+    status = child.reload.status
+    eligible = [{ workflow_id: status.workflow_id, status_ids: [status.id], start_status_id: nil }]
+    claims = [users(:one), users(:two)].map do |actor|
+      ->(top, *) { Card::ClaimNextChild.call(card: top, actor:, child_id: child.id, eligible:) }
+    end
+    10.times do
+      assert_equal [:next_child_changed], race(*claims).filter_map(&:reason)
+      assert_equal 1, CardEvent.where(card: child, action: 'assign').count
+      CardEvent.where(card: child, action: 'assign').delete_all
+      child.reload.update!(assignee: nil)
+    end
+  end
+
   test 'two blockers added at once, with no card in common, cannot close a loop' do
     @cards << Card.create!(title: 'Fourth', type: :feature, creator: users(:one),
                            organisation: organisations(:acme))

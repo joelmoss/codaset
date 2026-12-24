@@ -7,6 +7,7 @@ class Api::V1::CardsController < Api::V1::BaseController
   include Api::V1::CardComments
   include Api::V1::CardDependencies
   include Api::V1::CardRelations
+  include Api::V1::NextChild
 
   def index
     render_cards(Api::V1::CardFilters.new(request.query_parameters, Current.user).cards)
