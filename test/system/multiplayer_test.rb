@@ -256,24 +256,32 @@ class MultiplayerTest < ApplicationSystemTestCase
   end
 
   test 'a tab that missed everything catches up on reconnect' do
-    create_card('Before the drop', 'Backlog')
-
+    card = create_card('Before the drop', 'Backlog')
     sign_in(page, alice)
-    visit board_path
-    assert_selector column('Backlog'), count: 1
 
-    # Sever the socket, the way a laptop lid does. The tab keeps its DOM and its held head id.
-    page.execute_script('window.__sync = document.querySelector("sync-stream")')
-    page.execute_script(<<~JS)
-      const consumer = globalThis[Symbol.for('codaset.sync.consumer')]
-      window.__closed = true
-      consumer.connection.webSocket.close()
-    JS
+    page.driver.with_playwright_page do |browser|
+      browser.clock.install
+      visit board_path
 
-    as_bob { Card.first.update!(state: status('Done').id) }
+      # The initial HTML can be visible before the socket opens. Observe a live change first.
+      as_bob { card.update!(title: 'Connected') }
+      assert_selector column('Backlog'), text: 'Connected'
 
-    # No signal could have reached it. What brings it back is the `heads` transmit every connection
-    # opens with: the ids differ from the ones it holds, which is an ordinary mismatch.
-    assert_selector column('Done'), count: 1, wait: 15
+      browser.evaluate(<<~JS)
+        new Promise(resolve => {
+          const socket = globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket
+          socket.addEventListener('close', () => resolve(true), { once: true })
+          socket.close()
+        })
+      JS
+      as_bob { card.update!(state: status('Done').id) }
+      assert_selector column('Backlog'), text: 'Connected'
+
+      # Jump past Action Cable's jittered poll and stale threshold, but not the five-minute
+      # reconciliation. Only the new subscription's heads can reveal the missed move.
+      browser.clock.fast_forward(30_000)
+      assert_selector column('Done'), text: 'Connected', count: 1
+      assert_no_selector column('Backlog')
+    end
   end
 end
