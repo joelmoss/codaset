@@ -15,7 +15,7 @@ class CardRelationshipQueriesTest < ActionDispatch::IntegrationTest
 
   def card(title, **)
     Card.create!(title:, type: :feature, creator: users(:one), organisation: organisations(:acme),
-                 **)
+                 assignee: users(:one), **)
   end
 
   def act(command, card, **)
@@ -39,6 +39,7 @@ class CardRelationshipQueriesTest < ActionDispatch::IntegrationTest
     assert_equal(before, count_queries { get card_path(@card) })
     assert_response :ok
     assert_select '#children li', count: 6
+    assert_select '#dependencies li', count: 12
     assert_select '#related li', count: 6
   end
 end

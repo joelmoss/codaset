@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'test_helpers/query_count_helper'
 
 # Linking cards that block each other, from either one's page. The rules are the commands'.
 class CardDependenciesControllerTest < ActionDispatch::IntegrationTest
-  include QueryCountHelper
-
   setup do
     @foreign = Card.create!(title: 'Abroad', type: :bug, creator: users(:two),
                             organisation: organisations(:globex))
@@ -105,15 +102,5 @@ class CardDependenciesControllerTest < ActionDispatch::IntegrationTest
     delete card_dependency_path(@card, link)
     delete card_dependency_path(@card, link)
     assert_equal I18n.t('flash.cards.dependency_gone'), flash[:alert]
-  end
-
-  test 'more dependencies cost the page no more queries for each card' do
-    add('blocked_by')
-    get card_path(@card)
-    before = count_queries { get card_path(@card) }
-    3.times { add('blocked_by', card("Blocker #{it}")) }
-
-    # Each adds an entry to the activity, by the same person, and nothing else.
-    assert_equal(before, count_queries { get card_path(@card) })
   end
 end

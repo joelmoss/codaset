@@ -81,6 +81,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       @second_session ||= Capybara.using_session(:second_browser) { |session| session }
     end
 
+    # Cuts a page off, for a test that has installed the browser's clock.
+    def drop_socket(browser)
+      browser.evaluate(<<~JS)
+        new Promise(resolve => {
+          const socket = globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket
+          socket.addEventListener('close', () => resolve(true), { once: true })
+          socket.close()
+        })
+      JS
+    end
+
+    # Jumps past Action Cable's jittered poll and stale threshold, but not the five-minute
+    # reconciliation.
+    def reconnect_socket(browser) = browser.clock.fast_forward(30_000)
+
     # Signs a browser in without going through the mailer. The magic-link token is the app's own
     # passwordless path, so this exercises real authentication rather than stubbing it.
     def sign_in(session, user)

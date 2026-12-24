@@ -3,9 +3,9 @@
 require 'application_system_test_case'
 require 'test_helpers/api_test_helper'
 
-# The acceptance example of card relationships (WORKFLOW.md), end to end: two people watching in two
-# browsers while an agent works through the API. Each rule is tested where it lives. This is the
-# proof that they hold together.
+# Three children in three projects, one blocking another, worked through end to end: two people
+# watch in two browsers while an agent works through the API. Each rule (WORKFLOW.md) is tested
+# where it lives. This is the proof that they hold together.
 class CardRelationshipsTest < ApplicationSystemTestCase
   include ApiTestHelper
 
@@ -123,9 +123,14 @@ class CardRelationshipsTest < ApplicationSystemTestCase
       click_on I18n.t(attempt.zero? ? 'cancel' : 'close', scope: 'cards.confirmation')
       assert_selector '#children'
       assert_equal attempt.positive?, @parent.reload.closed?
+      # A page loaded afresh agrees with the one that was updated live.
+      assert_text progress(0)
+      assert_selector '#children li', count: 3
     end
     assert(@parent.children.none?(&:closed?))
     assert_never_reloaded(second_session)
+    second_session.refresh
+    second_session.assert_text blocked
   end
 
   test 'a filtered board that was disconnected catches up when it reconnects' do
@@ -137,20 +142,13 @@ class CardRelationshipsTest < ApplicationSystemTestCase
       act(Card::Edit, @form, title: 'Booking form')
       assert_selector on_board(@form), text: 'Booking form'
 
-      browser.evaluate(<<~JS)
-        new Promise(resolve => {
-          const socket = globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket
-          socket.addEventListener('close', () => resolve(true), { once: true })
-          socket.close()
-        })
-      JS
+      drop_socket(browser)
       act(Card::Close, @api, outcome: shipped)
       act(Card::AddBlocker, @parent, blocker: @picker)
       assert_selector on_board(@form)
       assert_no_selector on_board(@parent)
 
-      # Past Action Cable's stale threshold, but not the five-minute reconciliation.
-      browser.clock.fast_forward(30_000)
+      reconnect_socket(browser)
       assert_selector on_board(@parent)
       assert_no_selector on_board(@form)
     end

@@ -84,6 +84,15 @@ class ApiCardChildrenTest < ActionDispatch::IntegrationTest
                                project_id: foreign.id)
   end
 
+  test 'undoing a removal after the parent was deleted is a conflict' do
+    child = @children.first
+    removed = write(child, 'parent', original_parent_id: @parent.id, parent_id: nil)
+    @parent.reload.destroy!
+
+    gone = write(child, 'undo', expect: :conflict, undo_token: removed['undo_token'])
+    assert_equal 'undo_parent_gone', gone.dig('error', 'code')
+  end
+
   test 'changes a parent that has not changed since it was read, and undoes it' do
     other = card('Improve checkout')
     child = @children.second

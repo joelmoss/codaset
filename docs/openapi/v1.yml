@@ -1182,9 +1182,10 @@ components:
             Opaque token from the original response for this actor, dataset and card.
             Carries the exact history sequence. Later history returns 409 undo_stale.
             Edits, assignments and reorders leave the token valid.
-            A token from a change of parent, blocker or related card instead returns 409 undo_link_changed or
-            undo_linked_card_changed once that link has changed again, and any other change leaves
-            it valid.
+            A token from a change of parent, blocker or related card instead returns 409
+            undo_link_changed or undo_linked_card_changed once that link has changed again, or
+            undo_parent_gone or undo_linked_card_gone once the other card is deleted. Any other
+            change leaves it valid.
     ExpectedHistory:
       type: integer
       minimum: 0

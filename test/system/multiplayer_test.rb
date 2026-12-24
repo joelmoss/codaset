@@ -358,19 +358,12 @@ class MultiplayerTest < ApplicationSystemTestCase
       as_bob { card.update!(title: 'Connected') }
       assert_selector column('Backlog'), text: 'Connected'
 
-      browser.evaluate(<<~JS)
-        new Promise(resolve => {
-          const socket = globalThis[Symbol.for('codaset.sync.consumer')].connection.webSocket
-          socket.addEventListener('close', () => resolve(true), { once: true })
-          socket.close()
-        })
-      JS
+      drop_socket(browser)
       as_bob { card.update!(state: status('Done').id) }
       assert_selector column('Backlog'), text: 'Connected'
 
-      # Jump past Action Cable's jittered poll and stale threshold, but not the five-minute
-      # reconciliation. Only the new subscription's heads can reveal the missed move.
-      browser.clock.fast_forward(30_000)
+      # Only the new subscription's heads can reveal the missed move.
+      reconnect_socket(browser)
       assert_selector column('Done'), text: 'Connected', count: 1
       assert_no_selector column('Backlog')
     end

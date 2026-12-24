@@ -56,7 +56,7 @@ module Api::V1::Mutations
       status = case e.reason
                when :not_comment_author then :forbidden
                when :conflict, :stale_history, :card_moved, :undo_stale,
-                    :undo_link_changed, :parent_changed, :family_changed,
+                    :undo_link_changed, :undo_parent_gone, :parent_changed, :family_changed,
                     :child_gone, :next_child_changed, :anchor_moved, :not_blocked_by, :not_related,
                     :undo_linked_card_changed, :undo_linked_card_gone then :conflict
                else :unprocessable_content
