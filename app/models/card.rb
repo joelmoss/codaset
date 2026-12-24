@@ -59,6 +59,11 @@ class Card < ApplicationRecord
 
   has_one :source, class_name: 'CardSource', inverse_of: :card, dependent: nil
 
+  # Its number in the project it is in now, and in every one it has been in (CardNumber). Kept when
+  # the card is deleted, by the database.
+  has_one :current_number, -> { where(current: true) }, class_name: 'CardNumber',
+                                                        inverse_of: false, dependent: nil
+
   # A card's position is one STATUS in a workflow (ADR 0004). The status id is what Stateful
   # records in `transitions.to_state`, so the history of a card is the list of statuses it moved
   # through, and the workflow it is on is the one its status belongs to.
@@ -197,6 +202,7 @@ class Card < ApplicationRecord
   # move from nowhere. See `enter_workflow`.
   after_create :enter_workflow
   after_save :keep_on_a_project_workflow
+  after_save :renumber, if: -> { saved_change_to_project_id? && !previously_new_record? }
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
@@ -219,6 +225,9 @@ class Card < ApplicationRecord
   scope :in_child_order, -> { order(:child_position, :id) }
 
   def to_s = title
+
+  # Such as CODA-12, or nil for a card in no project.
+  def number = current_number && "#{project.code}-#{current_number.number}"
 
   # A write to a child is also a write to its parent's page, which lists it, and after a change
   # of parent to both.
@@ -461,7 +470,10 @@ class Card < ApplicationRecord
     def enter_workflow
       to_state = @pending_state || initial_state
       @pending_state = nil
-      LockOrder.scope { place!(Status.find_by(id: to_state)) }
+      LockOrder.scope do
+        place!(Status.find_by(id: to_state))
+        CardNumber.assign!(self)
+      end
       record_initial_transition!(to_state, metadata: transition_metadata)
       note_positions(project_id, to_state)
     end
@@ -496,6 +508,13 @@ class Card < ApplicationRecord
       return workflow.organisation_id == organisation_id if project.nil?
 
       ProjectWorkflow.exists?(project_id:, workflow_id: workflow.id)
+    end
+
+    # Under the project's lock, which every command that changes a card's project holds already.
+    # Taken here too, so a save outside one still can't give out a number twice.
+    def renumber
+      LockOrder.lock!(projects: [Project.find(project_id)]) if project_id
+      CardNumber.assign!(self)
     end
 
     # A card is always on one of its project's workflows (ADR 0004). People move a card between

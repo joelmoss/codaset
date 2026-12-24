@@ -1,0 +1,14 @@
+.code {
+  max-width: 10rem;
+
+  & input {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+  }
+}
+
+.hint {
+  margin-top: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}

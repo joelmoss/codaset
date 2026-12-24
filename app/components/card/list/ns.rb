@@ -43,6 +43,7 @@ module Components
       def render_row(card)
         tr(class: :@row) do
           td(class: :@title_cell) do
+            div { render Components::Card::Number.new(card) } if card.number
             a(href: view_context.card_path(card), class: :@title_link) { card.title }
             render Components::Card::ParentLink.new(card)
             whitespace

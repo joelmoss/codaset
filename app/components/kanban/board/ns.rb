@@ -147,6 +147,7 @@ module Components
               end
             end
           end
+          render Components::Card::Number.new(card)
           render Components::Card::ParentLink.new(card)
           render Components::Card::BlockedBadge.new(card)
           p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_175006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -66,6 +66,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
     t.datetime "created_at", null: false
     t.index ["actor_id"], name: "index_card_events_on_actor_id"
     t.index ["card_id"], name: "index_card_events_on_card_id"
+  end
+
+  create_table "card_numbers", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "project_id", null: false
+    t.uuid "card_id"
+    t.integer "number", null: false
+    t.boolean "current", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id"], name: "index_card_numbers_on_card_id"
+    t.index ["card_id"], name: "index_card_numbers_on_current_card", unique: true, where: "current"
+    t.index ["project_id", "card_id"], name: "index_card_numbers_on_project_id_and_card_id", unique: true
+    t.index ["project_id", "number"], name: "index_card_numbers_on_project_id_and_number", unique: true
   end
 
   create_table "card_relations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -272,6 +285,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
     t.index ["workflow_id"], name: "index_outcomes_on_workflow_id"
   end
 
+  create_table "project_codes", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "organisation_id", null: false
+    t.uuid "project_id", null: false
+    t.string "code", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_id", "code"], name: "index_project_codes_on_organisation_id_and_code", unique: true
+    t.index ["project_id"], name: "index_project_codes_on_project_id"
+  end
+
   create_table "project_workflows", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "project_id", null: false
     t.uuid "workflow_id", null: false
@@ -287,6 +310,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
     t.uuid "organisation_id", null: false
     t.datetime "updated_at", null: false
     t.uuid "default_workflow_id", null: false
+    t.string "code", null: false
     t.index ["default_workflow_id"], name: "index_projects_on_default_workflow_id"
     t.index ["organisation_id", "name"], name: "index_projects_on_organisation_id_and_name", unique: true
   end
@@ -437,6 +461,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
   add_foreign_key "card_dependencies", "cards", column: "blocker_id", on_delete: :cascade
   add_foreign_key "card_events", "cards", on_delete: :cascade
   add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "card_numbers", "cards", on_delete: :nullify
   add_foreign_key "card_relations", "cards", column: "first_id", on_delete: :cascade
   add_foreign_key "card_relations", "cards", column: "second_id", on_delete: :cascade
   add_foreign_key "card_sources", "cards", on_delete: :cascade
@@ -460,6 +485,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
   add_foreign_key "outcomes", "workflows"
+  add_foreign_key "project_codes", "organisations", on_delete: :cascade
   add_foreign_key "project_workflows", "projects", on_delete: :cascade
   add_foreign_key "project_workflows", "workflows"
   add_foreign_key "projects", "organisations"

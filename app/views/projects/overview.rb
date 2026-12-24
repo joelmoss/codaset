@@ -87,6 +87,7 @@ module Views
       def render_card(card)
         article(id: "overview-card-#{card.id}", class: :@card) do
           a(href: view_context.card_path(card), class: :@card_title) { card.title }
+          render Components::Card::Number.new(card)
           render Components::Card::ParentLink.new(card)
           render Components::Card::BlockedBadge.new(card)
           div(class: :@card_meta) do

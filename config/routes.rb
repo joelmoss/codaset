@@ -88,6 +88,7 @@ Rails.application.routes.draw do
     resources :projects, only: %i[new create show edit update destroy] do
       # All of a project's cards in five columns, one per category (ADR 0004).
       get :overview, on: :member
+      get 'suggested-code', on: :collection, action: :suggested_code, as: :suggested_code
 
       # Which workflows the project uses, each change a command (Projects::*). Removing one
       # previews where its cards land first.

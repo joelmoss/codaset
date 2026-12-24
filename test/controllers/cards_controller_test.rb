@@ -348,8 +348,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get cards_path(project_id: board_project.id)
 
     assert_response :success
-    assert_select "#dropzone-#{on_hold.id} article", text: waiting.title
-    assert_select "#dropzone-#{doing.id} article", text: working.title
+    assert_select "#dropzone-#{on_hold.id} article h4", text: waiting.title
+    assert_select "#dropzone-#{doing.id} article h4", text: working.title
     assert_no_match(/#{Regexp.escape(closed.title)}/, response.body)
     assert_no_match(/#{Regexp.escape(elsewhere.title)}/, response.body)
     assert_no_match(/#{Regexp.escape(@card.title)}/, response.body) # @card has no project

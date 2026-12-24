@@ -38,6 +38,7 @@ class Card::Candidates
       id = @query[CARD_ID]
       cards = visible.cards(view: 'recent', search: (@query if !id))
       cards = cards.where(id:) if id
-      cards.where.not(id: @card.id).with_current_status.preload(:project, :source, :parent)
+      cards.where.not(id: @card.id).with_current_status.preload(:project, :current_number,
+                                                                :source, :parent)
     end
 end

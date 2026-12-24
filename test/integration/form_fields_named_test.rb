@@ -22,6 +22,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
     '/.well-known/oauth-protected-resource/mcp' => 'MCP resource metadata, JSON',
     '/.well-known/oauth-protected-resource' => 'MCP resource metadata, JSON',
     '/mcp' => 'MCP protocol endpoint, no HTML',
+    '/organisations/:organisation_id/projects/suggested-code' => 'a code as plain text, no HTML',
     '/cli/install.sh' => 'redirects to the CLI installer on GitHub, renders no form',
     '/session/verify/link' => 'magic link: signs in and redirects, renders nothing'
   }.freeze

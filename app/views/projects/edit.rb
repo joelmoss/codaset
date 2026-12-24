@@ -2,8 +2,6 @@
 
 module Views
   class Projects::Edit < Application
-    include Phlex::Rails::Helpers::FormWith
-
     controller_variable :organisation, :project
 
     def view_template
@@ -11,21 +9,8 @@ module Views
         h1 { 'Manage project' }
 
         section do
-          h2 { 'Rename' }
-          form_with model: [@organisation, @project] do |form|
-            if @project.errors.any?
-              ul do
-                @project.errors.full_messages.each { |msg| li { msg } }
-              end
-            end
-
-            form.label :name
-            form.text_field :name, required: true, autofocus: true
-
-            hr
-
-            form.submit 'Rename project'
-          end
+          h2 { 'Name and code' }
+          render Components::ProjectForm.new(project: @project, submit: 'Save changes')
         end
 
         render_workflows

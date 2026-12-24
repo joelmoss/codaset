@@ -8,6 +8,23 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     @project = Project.create!(name: 'Roadrunner', organisation: organisations(:acme))
   end
 
+  test 'offers a free code, gives one to a project left without, and says when one is taken' do
+    acme = organisations(:acme)
+    get suggested_code_organisation_projects_path(acme, name: 'Roads')
+    assert_equal ['ROAD2', 'text/plain'], [response.body, response.media_type]
+    get suggested_code_organisation_projects_path(organisations(:globex), name: 'Roads')
+    assert_response :not_found
+
+    post organisation_projects_path(acme), params: { project: { name: 'Roads', code: '' } }
+    roads = Project.find_by!(name: 'Roads')
+    assert_equal 'ROAD2', roads.code
+
+    patch organisation_project_path(acme, roads), params: { project: { code: 'road' } }
+    assert_response :unprocessable_content
+    assert_select '[role=alert] li', count: 1
+    assert_equal 'ROAD2', roads.reload.code
+  end
+
   test 'show lists cards under the same tabs as home, scoped to the project' do
     here  = Card.create!(title: 'In the project', type: :feature, creator: users(:one),
                          assignee: users(:one), organisation: organisations(:acme),

@@ -62,9 +62,11 @@ module Seeds
         defaults, others = exports.partition do |_, data|
           !data.key?('default_workflow') || data['default_workflow'] == data.dig('workflow', 'name')
         end
-        (defaults + others).each do |key, data|
-          yield key if block_given?
-          Snapshot.new(data, operator:, people:).load!(dataset)
+        CardNumber.by_age do
+          (defaults + others).each do |key, data|
+            yield key if block_given?
+            Snapshot.new(data, operator:, people:).load!(dataset)
+          end
         end
         dataset
       end

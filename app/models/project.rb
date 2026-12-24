@@ -21,14 +21,22 @@ class Project < ApplicationRecord
   # The workflow new cards in this project start on, unless the person picks another it uses.
   belongs_to :default_workflow, class_name: 'Workflow', inverse_of: false
 
+  # What its cards' numbers start with, the CODA in CODA-12 (ProjectCode).
+  normalizes :code, with: ->(code) { code.strip.upcase }
+
   validates :name, presence: true, uniqueness: { scope: :organisation_id }
+  validates :code, format: { with: ProjectCode::FORMAT }
+  validate :code_is_free, if: :code_changed?
   validate :default_workflow_belongs_to_organisation
   validate :default_workflow_is_used, on: :update
 
   before_validation :default_to_organisation_workflow, on: :create
+  before_validation :default_to_suggested_code, on: :create
   before_create :share_default_workflow
   # A new project uses its default from the start, so it never has no workflow.
   after_create { project_workflows.create!(workflow: default_workflow) }
+
+  after_save :keep_code, if: :saved_change_to_code?
 
   # Whether this project uses the workflow. Reads the loaded association when there is one.
   def uses?(workflow) = workflow && project_workflows.any? { it.workflow_id == workflow.id }
@@ -72,6 +80,23 @@ class Project < ApplicationRecord
       return if workflow.archived_at.nil?
 
       errors.add(:base, :workflow_changed)
+      raise ActiveRecord::RecordInvalid, self
+    end
+
+    def default_to_suggested_code
+      self.code = ProjectCode.suggest(name, organisation:) if code.blank? && organisation
+    end
+
+    def code_is_free
+      errors.add(:code, :taken) if organisation && !ProjectCode.free?(code, project: self)
+    end
+
+    # The unique index has the last word on two projects taking one code at once.
+    def keep_code
+      codes = ProjectCode.where(organisation_id:, project_id: id, code:)
+      codes.create! if codes.none?
+    rescue ActiveRecord::RecordNotUnique
+      errors.add(:code, :taken)
       raise ActiveRecord::RecordInvalid, self
     end
 

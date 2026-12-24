@@ -67,7 +67,8 @@ module Components
 
       # What tells two cards with one title apart, and the parent a card would leave.
       def detail(card)
-        [card.source&.reference, card.project&.name || I18n.t('cards.parent.no_project'),
+        [card.number, card.source&.reference,
+         card.project&.name || I18n.t('cards.parent.no_project'),
          card.status_label, (I18n.t('cards.children.closed') if card.closed?),
          ("#{I18n.t('cards.parent.child_of')} #{card.parent.title}" if card.parent),
          I18n.t('cards.picker.created', date: card.created_at.to_fs(:long))].compact.join(', ')

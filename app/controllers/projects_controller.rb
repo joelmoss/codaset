@@ -16,7 +16,7 @@ class ProjectsController < ApplicationController
   def overview
     @card_filters = card_filters
     cards = filtered(@project.cards.where(closed_at: nil))
-            .with_current_status.includes(:assignee, :parent)
+            .with_current_status.includes(:assignee, :project, :current_number, :parent)
             .reorder('statuses.position', :board_position, created_at: :desc).to_a
     Card.count_open_blockers(cards)
     @overview = Status.categories.keys.index_with { [] }
@@ -31,6 +31,11 @@ class ProjectsController < ApplicationController
   def show
     load_card_tabs(within: @project)
     super
+  end
+
+  # The code a new project with this name would be given, for its form to offer.
+  def suggested_code
+    render plain: ProjectCode.suggest(params[:name].to_s, organisation:)
   end
 
   # Deleting a project detaches its cards, which is Projects::Destroy's to do (ADR 0005). Anyone
@@ -70,6 +75,6 @@ class ProjectsController < ApplicationController
       @organisation ||= Current.user.organisations.find(params[:organisation_id])
     end
 
-    def creatable_params = params.expect project: [:name]
-    def updatable_params = params.expect project: [:name]
+    def creatable_params = params.expect project: %i[name code]
+    def updatable_params = params.expect project: %i[name code]
 end

@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import '/app/components/project_form/ns.js'
+
+const pause = (ms = 300) => new Promise(resolve => setTimeout(resolve, ms))
+const realFetch = globalThis.fetch
+
+const render = (code = '') => {
+  document.body.innerHTML = `
+    <project-form data-suggest-url="/projects/suggested-code">
+      <input name="name" data-target="name" on-input="suggest">
+      <input name="code" data-target="code" on-input="typed" value="${code}">
+    </project-form>`
+  return ['name', 'code'].map(name => document.querySelector(`[name="${name}"]`))
+}
+
+const type = (input, value) => {
+  input.value = value
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+describe('project-form', () => {
+  beforeEach(() => {
+    globalThis.fetch = mock(async url => ({
+      ok: true,
+      text: async () => new URL(url, location.href).searchParams.get('name').slice(0, 4).toUpperCase()
+    }))
+  })
+  afterEach(() => { globalThis.fetch = realFetch })
+
+  test('the code follows the name, asking once typing stops', async () => {
+    const [name, code] = render()
+    type(name, 'Cod')
+    type(name, 'Codaset')
+    await pause()
+
+    expect(code.value).toBe('CODA')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('leaves a code the person typed, until they clear it', async () => {
+    const [name, code] = render()
+    type(name, 'Codaset')
+    type(code, 'CDS')
+    await pause()
+    expect(code.value).toBe('CDS')
+
+    type(code, '')
+    await pause()
+    expect(code.value).toBe('CODA')
+  })
+
+  test('leaves the code a refused form came back with', async () => {
+    const [name, code] = render('TAKEN')
+    type(name, 'Hue')
+    await pause()
+    expect(code.value).toBe('TAKEN')
+  })
+})

@@ -322,7 +322,7 @@ class CardsController < ApplicationController
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
         cards = scope.selecting_current_state.in_board_order
-                     .includes(:project, :parent).limit(PER_COLUMN_LIMIT).to_a
+                     .includes(:project, :current_number, :parent).limit(PER_COLUMN_LIMIT).to_a
 
         shown = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 

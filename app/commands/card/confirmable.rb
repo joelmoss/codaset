@@ -33,7 +33,9 @@ module Card::Confirmable
       refuse!(:confirmation_needed, what: confirmation.summary, confirmation:)
     end
 
-    def listed(cards) = cards.unclosed.with_current_status.preload(:project, :assignee).to_a
+    def listed(cards)
+      cards.unclosed.with_current_status.preload(:project, :current_number, :assignee).to_a
+    end
 
     # `reopened` says that the card was closed until this same action reopened it.
     def starts?(...) = Card::Confirmation.starts?(@card, ...)

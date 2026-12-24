@@ -77,7 +77,7 @@ module Components
 
       def children
         @children ||= @card.children.in_child_order.with_current_status
-                           .preload(:project, :assignee).to_a
+                           .preload(:project, :current_number, :assignee).to_a
       end
 
       def render_child(child, index: nil)

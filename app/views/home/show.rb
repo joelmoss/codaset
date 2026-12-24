@@ -97,7 +97,7 @@ module Views
             label do
               plain 'Search all cards'
               input(type: 'search', name: 'q', value: @dashboard_params[:q],
-                    placeholder: 'Title, description or reference')
+                    placeholder: 'Title, description or number')
             end
             render_scope_filters
             label(class: :@view) do
@@ -241,6 +241,7 @@ module Views
             li(class: :@row) do
               div do
                 a(href: view_context.card_path(card), class: :@title) { card.title }
+                render Components::Card::Number.new(card)
                 render Components::Card::ParentLink.new(card)
                 render Components::Card::BlockedBadge.new(card)
                 render_source(card.source) if card.source

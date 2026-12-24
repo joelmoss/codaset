@@ -43,6 +43,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     Transition.delete_all
     Card.delete_all
+    CardNumber.delete_all
     Dataset.delete_all
     ProjectWorkflow.delete_all
     Project.delete_all

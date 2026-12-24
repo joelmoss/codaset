@@ -5,6 +5,8 @@
 - **Card**: a unit of work of any size. **Parent** and **child** describe how two cards relate,
   not different types of card. A card can have at most one parent. A child cannot have children.
   A parent and child can belong to different projects but must share an **organisation**.
+- **Card number**: a project's **code** and the card's place in it, such as CODA-12. A card in no
+  project has none. An old number still finds its card after the card or the code changes.
 - **Dependency**: a relationship between two cards that specifies which should come first.
   The first card is a **blocker** for the second while it remains open.
 - **Related to**: a two-way link between cards that gives context without implying a hierarchy

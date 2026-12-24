@@ -101,6 +101,7 @@ module Views
         header(class: :@header) do
           div(class: :@heading) do
             render_parent_link if @card.parent
+            render Components::Card::Number.new(@card)
             h1(class: :@title) { @card.title }
             render_closure_note if @card.closed?
           end

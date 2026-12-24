@@ -42,5 +42,6 @@ class Card::DashboardQuery
       pattern = "%#{Card.sanitize_sql_like(text)}%"
       matches = @scope.where('cards.title ILIKE :q OR cards.description ILIKE :q', q: pattern)
       matches.or(@scope.where(id: CardSource.matching_reference(text).select(:card_id)))
+             .or(@scope.where(id: CardNumber.matching(text).select(:card_id)))
     end
 end
