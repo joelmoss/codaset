@@ -74,4 +74,29 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
     left_with ||= top if deleted.refused?
     assert_equal [left_with&.id], [middle.reload.parent_id]
   end
+
+  test 'two people reordering at once leave one complete order' do
+    parent, *children = @cards
+    children << Card.create!(title: 'Fourth', type: :feature, creator: users(:one),
+                             organisation: organisations(:acme))
+    @cards += children.last(1)
+    children.each { assert_predicate link(it, parent), :ok? }
+    ids = children.map(&:id)
+
+    10.times do
+      results = race(
+        ->(card, *) { reorder(card, ids[0], after: ids[2]) },
+        ->(card, *) { reorder(card, ids[2], before: ids[1]) }
+      )
+
+      assert_equal [true, true], results.map(&:ok?)
+      ordered = parent.children.in_child_order.pluck(:id, :child_position)
+      assert_equal ids.sort, ordered.map(&:first).sort
+      assert_equal [1, 2, 3], ordered.map(&:last)
+    end
+  end
+
+  def reorder(card, child_id, **anchor)
+    Card::ReorderChild.call(card:, actor: users(:one), child_id:, **anchor)
+  end
 end

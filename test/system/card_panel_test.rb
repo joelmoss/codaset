@@ -181,4 +181,44 @@ class CardPanelTest < ApplicationSystemTestCase
     assert_text I18n.t('cards.children.progress', closed: 0, total: 2)
     assert_equal ['Booking form', 'Date picker'], parent.children.in_child_order.pluck(:title)
   end
+
+  test 'children are reordered by button and by dragging, and the other browser follows' do
+    project = project_on(:support)
+    parent = card_on(project, 'Improve booking', 'Open')
+    children = %w[One Two Three].map do |title|
+      card_on(project, title, 'Open').tap { Card::SetParent.call(card: it, actor: ada, parent:) }
+    end
+    sign_in(second_session, ada)
+    second_session.visit card_path(parent)
+    second_session.assert_selector 'sync-stream[data-sync-status="live"]'
+    open_card(parent)
+
+    down = "move-down-#{children[0].id}"
+    2.times { find("##{down}").send_keys(:enter) }
+    assert_child_order page, %w[Two Three One]
+    assert_equal down, page.evaluate_script('document.activeElement.id')
+    assert_selector '#children-status', visible: :all, text: 'position 3 of 3: One'
+    assert_child_order second_session, %w[Two Three One]
+
+    drag_child(children[0], onto: children[1])
+    assert_child_order page, %w[One Two Three]
+    assert_child_order second_session, %w[One Two Three]
+    assert_equal %w[One Two Three], parent.children.in_child_order.pluck(:title)
+  end
+
+  def assert_child_order(session, titles)
+    session.assert_selector 'card-children ol', text: /#{titles.join('.*')}/m
+  end
+
+  # A real pointer, from the handle of one row to just inside the top of another.
+  def drag_child(child, onto:)
+    page.driver.with_playwright_page do |browser|
+      from = browser.locator("#child-#{child.id} [data-handle]").bounding_box
+      to = browser.locator("#child-#{onto.id}").bounding_box
+      browser.mouse.move(from['x'] + 5, from['y'] + 5)
+      browser.mouse.down
+      browser.mouse.move(from['x'] + 5, to['y'] + 3, steps: 5)
+      browser.mouse.up
+    end
+  end
 end

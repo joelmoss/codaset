@@ -37,20 +37,122 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.25rem var(--space);
   padding: calc(var(--space) / 1.5) var(--space);
 
   & + & {
     border-top: 1px solid var(--line-1);
   }
+
+  /* Follows the pointer, above the rows it passes. Its slot stays, so nothing else shifts. */
+  &[data-dragging] {
+    z-index: 1;
+    background: var(--bg-2);
+    box-shadow: var(--shadow-card);
+    outline: 1px solid var(--line-2);
+    pointer-events: none;
+  }
+
+  /* Where it would land, above the dragged row, which is usually over it. */
+  &[data-insert]::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset-inline: 0;
+    height: 3px;
+    background: var(--accent);
+    pointer-events: none;
+
+    @media (forced-colors: active) {
+      background: Highlight;
+    }
+  }
+
+  &[data-insert="before"]::after {
+    top: -2px;
+  }
+
+  &[data-insert="after"]::after {
+    bottom: -2px;
+  }
+
+  /* Where it landed, as a card dropped on the board says. */
+  &[data-landed] {
+    animation: child-landed 1.4s ease-out;
+  }
+}
+
+@keyframes child-landed {
+  from {
+    background: var(--accent-soft);
+  }
+}
+
+/* The handle is the script's, so it stays hidden until the element is defined. */
+.handle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  min-height: 1.75rem;
+  color: var(--text-2);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  @media (pointer: coarse) {
+    width: 44px;
+    min-height: 44px;
+    margin-inline-start: calc(var(--space) / -2);
+  }
+}
+
+.reorderable:not(:defined) .handle {
+  display: none;
+}
+
+.steps {
+  display: flex;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+
+  & button {
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    margin: 0;
+    padding: 0;
+
+    @media (pointer: coarse) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    &[aria-disabled="true"] {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+
+.visually_hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .link {
-  flex: 1 1 16rem;
+  flex: 1 1 12rem;
   min-width: 0;
   font-weight: 500;
   color: var(--text-1);

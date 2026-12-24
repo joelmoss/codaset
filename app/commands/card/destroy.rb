@@ -28,16 +28,9 @@ class Card::Destroy < Card::Command
 
     def lock_family
       parent = current_parent
-      children = @card.children.to_a
-      lock_in_order!(cards: [@card, parent, *children])
-      # Linking a child locks this card, so the family can no longer change.
-      if @card.parent_id != parent&.id || @card.children.ids.sort != children.map(&:id).sort
-        refuse!(:family_changed)
-      end
-      [parent, children]
-    rescue ActiveRecord::RecordNotFound
-      raise if !::Card.exists?(@card.id)
+      children = lock_children(parent:)
+      refuse!(:family_changed) if @card.parent_id != parent&.id
 
-      refuse!(:family_changed)
+      [parent, children]
     end
 end

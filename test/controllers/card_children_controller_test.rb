@@ -117,4 +117,21 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
       assert_select "form[action='#{card_children_path(child)}']", count: 0
     end
   end
+
+  test 'reorders for the script with no body, or the reason, and for a plain form by a redirect' do
+    one, two = %w[One Two].map { |title| card(title).tap { link(it, @parent) } }
+    path = reorder_card_child_path(@parent, two)
+
+    patch path, params: { before_card_id: one.id }, headers: { 'X-Sync-Request' => '1' }
+    assert_response :no_content
+    assert_equal [two, one], @parent.children.in_child_order.to_a
+
+    patch path, params: { before_card_id: @parent.id }, headers: { 'X-Sync-Request' => '1' }
+    assert_response :unprocessable_content
+    assert_equal I18n.t('commands.refused.anchor_moved'), response.body
+
+    patch path, params: { after_card_id: one.id }
+    assert_redirected_to card_path(@parent, anchor: 'children')
+    assert_equal [one, two], @parent.children.in_child_order.to_a
+  end
 end

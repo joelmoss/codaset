@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# What the commands that change a card's parent or children share (Card::SetParent and
-# Card::Destroy): finding the parent as the database has it, saving the link, and recording the
-# change on every card it touches.
+# What the commands that change a card's parent or children share (Card::SetParent, Card::Destroy
+# and Card::ReorderChild): finding and locking the family as the database has it, saving the link,
+# and recording the change on every card it touches.
 #
 # Each entry keeps the other card's title by value, so the history still reads once that card is
 # deleted.
@@ -15,6 +15,20 @@ module Card::Family
     # Not from the card in hand, which may have been read before somebody else changed it. Read
     # before the locks are taken; the caller checks it again under them.
     def current_parent = ::Card.joins(:children).find_by(children: { id: @card.id })
+
+    # Locks the card with its children, and `parent` when it has one, in the one order, and answers
+    # the children. Giving a card a child locks that card, so once it is held the children can no
+    # longer change, and any that did meanwhile refuse the command.
+    def lock_children(parent: nil)
+      children = @card.children.to_a
+      lock_in_order!(cards: [@card, parent, *children])
+      refuse!(:family_changed) if @card.children.ids.sort != children.map(&:id).sort
+      children
+    rescue ActiveRecord::RecordNotFound
+      raise if !::Card.exists?(@card.id)
+
+      refuse!(:family_changed)
+    end
 
     # Saved without validations, as Projects::Destroy saves a detached card: the rules of a link are
     # the command's, and a rule about something else, such as an assignee who has left the

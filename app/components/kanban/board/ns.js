@@ -1,5 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
+import { showReason } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const SAVE_TIMEOUT_MS = 15_000
@@ -52,15 +53,6 @@ WebComponent.register(
     clearRefused() {
       this.$$('kanban-column[data-refused]').forEach((column) => delete column.dataset.refused)
       this.refusedOver = null
-    }
-
-    // Through the app's own toast: <pui-flash> shows an alert whenever its attribute is set, so it
-    // is cleared first to show the same reason twice in a row.
-    showReason(reason) {
-      const flash = document.querySelector('pui-flash')
-      if (!flash || !reason) return
-      flash.removeAttribute('data-flash-alert')
-      flash.dataset.flashAlert = reason
     }
 
     // The bar the move answered with (Components::Card::UndoBar), the same one the card page shows
@@ -120,7 +112,7 @@ WebComponent.register(
       delete card.dataset.dragging
       this.draggedCard = null
       this.clearIndicators()
-      this.showReason(this.refusedOver?.dataset.refused)
+      showReason(this.refusedOver?.dataset.refused)
       this.clearRefused()
     }
 
@@ -130,7 +122,7 @@ WebComponent.register(
       const card = this.$(`[data-card-id="${cardId}"]`)
       if (!card || card !== this.draggedCard || this.saving) return
       if (column.dataset.refused) {
-        this.showReason(column.dataset.refused)
+        showReason(column.dataset.refused)
         this.clearIndicators()
         this.clearRefused()
         return
@@ -168,7 +160,7 @@ WebComponent.register(
           await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
         ok = result.ok
         // Somebody else's change got there first: the server's reason, from the same rules.
-        if (!ok) this.showReason(result.reason)
+        if (!ok) showReason(result.reason)
         else if (result.undoBar) this.showUndo(result.undoBar)
       } catch {
         ok = false

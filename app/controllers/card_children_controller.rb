@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Building up a parent from its own page: `new` and `create` make a child (Card::CreateChild),
-# `search` finds a card that already exists and `update` puts it here (Card::SetParent).
+# `search` finds a card that already exists and `update` puts it here (Card::SetParent), and
+# `reorder` changes its place among the children (Card::ReorderChild).
 class CardChildrenController < ApplicationController
   before_action :set_card
 
@@ -35,6 +36,20 @@ class CardChildrenController < ApplicationController
 
     redirect_to card_path(@card), status: :see_other,
                                   notice: t('flash.cards.child_added', child: title(child))
+  end
+
+  # The page's script sends the write itself and refetches, so it wants only a refusal's reason.
+  def reorder
+    result = Card::ReorderChild.call(card: @card, actor: Current.user, child_id: params[:id],
+                                     before: params[:before_card_id].presence,
+                                     after: params[:after_card_id].presence)
+    if request.headers.key?('X-Sync-Request')
+      return head :no_content if result.ok?
+
+      return render plain: result.message, status: :unprocessable_content
+    end
+
+    redirect_to card_path(@card, anchor: 'children'), status: :see_other, alert: result.message
   end
 
   private
