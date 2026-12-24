@@ -22,6 +22,10 @@ for this viewer, including when Undo asks to make the reverse move.
 
 ## Parent cards
 
+Each parent has its own ordered list of children. People can drag children to reorder them
+without changing their board positions. The order expresses preference, not a dependency.
+When asked to work through a parent, an agent picks the first eligible child in that order.
+
 Show progress as the number of closed children out of all children, for example "3 of 5 closed".
 Each child counts equally. Count every closure, including cancellation. Update the count as soon
 as a child closes or reopens, without changing the parent's status or closing it.
