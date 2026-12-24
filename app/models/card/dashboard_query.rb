@@ -9,11 +9,11 @@ class Card::DashboardQuery
     'in-progress' => 'In progress', 'recent' => 'Recently updated', 'closed' => 'Closed'
   }.freeze
 
-  def initialize(user:, organisation_id: nil, project_id: nil, hide_children: false)
+  def initialize(user:, organisation_id: nil, project_id: nil, children: nil, blocked: nil)
     @user = user
     @scope = Card.visible_to(user).recently_active
     @scope = @scope.where(organisation_id:) if organisation_id.present?
-    @scope = @scope.parentless if hide_children
+    @scope = @scope.with_filters(children:, blocked:)
     return if project_id.blank?
 
     @scope = @scope.where(project_id: project_id == 'none' ? nil : project_id)

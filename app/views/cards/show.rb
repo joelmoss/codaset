@@ -108,17 +108,8 @@ module Views
             end
             render_state_badge(@card.status_colour, label: @card.status_label)
             span(class: :@closed_badge) { 'closed' } if @card.closed?
-            render_blocked_badge if !@card.closed?
+            render Components::Card::BlockedBadge.new(@card, href: '#dependencies')
           end
-        end
-      end
-
-      def render_blocked_badge
-        count = @card.blockers.unclosed.count
-        return if count.zero?
-
-        a(href: '#dependencies', class: :@blocked_badge) do
-          I18n.t('cards.dependencies.blocked', count:)
         end
       end
 

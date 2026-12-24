@@ -177,6 +177,28 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector "#count-#{status('In progress').id}", text: '1'
   end
 
+  test 'a board of blocked cards follows a blocker in another project' do
+    elsewhere = Project.create!(name: 'Elsewhere', organisation: @organisation,
+                                default_workflow: @project.default_workflow)
+    blocked = create_card('Booking form', 'Backlog')
+    blocker = Card.create!(title: 'Date picker', type: :feature, creator: alice,
+                           organisation: @organisation, project: elsewhere)
+    sign_in(page, alice)
+    visit cards_path(project_id: @project.id, blocked: 'yes')
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_no_link 'Booking form'
+
+    as_bob { Card::AddBlocker.call(card: blocked, actor: bob, blocker:) }
+    assert_link 'Booking form'
+    outcome = blocker.workflow.outcomes.first
+    as_bob { Card::Close.call(card: blocker.reload, actor: bob, outcome:) }
+    assert_no_link 'Booking form'
+    as_bob { Card::Reopen.call(card: blocker.reload, actor: bob) }
+    assert_link 'Booking form'
+    as_bob { Card::RemoveBlocker.call(card: blocked.reload, actor: bob, blocker:) }
+    assert_no_link 'Booking form'
+  end
+
   test 'both cards in a dependency follow it, and the blocked one follows its blocker' do
     blocked = create_card('Booking form', 'Backlog')
     blocker = create_card('Date picker', 'Backlog')
@@ -219,7 +241,7 @@ class MultiplayerTest < ApplicationSystemTestCase
 
     as_bob { Card::SetParent.call(card: child, actor: bob, parent:) }
     assert_no_link 'Booking form'
-    assert_text I18n.t('cards.child_filter.hidden.one')
+    assert_text I18n.t('cards.filters.hidden.one')
     click_on I18n.t('cards.child_filter.show')
     assert_selector '[data-parent-link]', text: 'Improve booking'
     assert_selector 'sync-stream[data-sync-status="live"]'

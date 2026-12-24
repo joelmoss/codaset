@@ -262,6 +262,7 @@ en:
       blocked:
         one: "Blocked by 1 open card"
         other: "Blocked by %{count} open cards"
+      blocked_short: "Blocked by %{count}"
       blocked_by: "Blocked by"
       blocks: "Blocks"
       add_blocked_by: "Add a blocker"
@@ -277,12 +278,18 @@ en:
     child_filter:
       hide: "Hide child cards"
       show: "Show child cards"
+    blocked_filter:
+      label: "Blocked"
+      all: "All cards"
+      only_yes: "Blocked"
+      only_no: "Not blocked"
+    filters:
       hidden:
-        one: "1 child card hidden"
-        other: "%{count} child cards hidden"
+        one: "1 card hidden"
+        other: "%{count} cards hidden"
       hidden_in_limit:
-        one: "1 hidden child card counts towards the limit"
-        other: "%{count} hidden child cards count towards the limit"
+        one: "1 hidden card counts towards the limit"
+        other: "%{count} hidden cards count towards the limit"
     children:
       title: "Children"
       empty: "No children yet. Split this card into smaller ones."

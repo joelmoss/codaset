@@ -5,7 +5,7 @@ class CardsController < ApplicationController
   include ControllerConcerns::FieldLevelWrites
   include ControllerConcerns::SyncFragment
   include ControllerConcerns::CardCommandParams
-  include ControllerConcerns::ChildFilter
+  include ControllerConcerns::CardFilters
 
   syncs :index, :show, :edit
 
@@ -14,7 +14,7 @@ class CardsController < ApplicationController
   PER_COLUMN_LIMIT = 50
 
   # `total` counts every open card in the status, because a card limit does. `hidden` of those are
-  # children the viewer chose not to see.
+  # left out by the viewer's filters.
   KanbanColumn = Data.define(:status, :cards, :total, :hidden) do
     def initialize(hidden: 0, **) = super
   end
@@ -27,7 +27,7 @@ class CardsController < ApplicationController
   # cannot know — see `resolve_board_project`. A workflow the project no longer uses (a refetch
   # after somebody removed it) falls back to the default rather than failing.
   def index
-    @child_filter = child_filter
+    @card_filters = card_filters
     return load_organisation_board if organisation_board?
     # A refetch of an organisation-wide board whose workflow was archived, or of a project board
     # whose project stopped using the workflow on screen, answers 404 like any other board that no
@@ -315,10 +315,9 @@ class CardsController < ApplicationController
     # Closed cards are excluded. They keep their status so reopening changes nothing, but they are
     # not work in progress and a board is a list of work in progress.
     def kanban_columns_for(workflow)
-      workflow.statuses.active.in_board_order.includes(:stage).map do |status|
+      columns = workflow.statuses.active.in_board_order.includes(:stage).map do |status|
         everything = board_scope.at_status(status)
-        scope = without_hidden_children(everything)
-        hidden = hide_children? ? everything.where.not(parent_id: nil).count : 0
+        scope = filtered(everything)
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
@@ -327,8 +326,13 @@ class CardsController < ApplicationController
 
         shown = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
-        KanbanColumn.new(status:, cards:, total: shown + hidden, hidden:)
+        # At least what is shown, if a card came or went between the two counts.
+        total = card_filters.any? ? [everything.count, shown].max : shown
+
+        KanbanColumn.new(status:, cards:, total:, hidden: total - shown)
       end
+      Card.count_open_blockers(columns.flat_map(&:cards))
+      columns
     end
 
     def collection = Card.visible_to(Current.user)

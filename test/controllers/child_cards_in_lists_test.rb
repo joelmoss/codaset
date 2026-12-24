@@ -60,13 +60,13 @@ class ChildCardsInListsTest < ActionDispatch::IntegrationTest
 
     assert_select "#column-#{@fixing.id}[data-total='2'] #count-#{@fixing.id}", text: '2 / 2'
     assert_select "#hidden-#{@fixing.id}",
-                  text: I18n.t('cards.child_filter.hidden_in_limit.one')
+                  text: I18n.t('cards.filters.hidden_in_limit.one')
     assert_select '[id^=hidden-]', count: 1
 
     @fixing.update!(card_limit: nil)
     get board(children: 'hidden')
     assert_select "#count-#{@fixing.id}", text: '1'
-    assert_select "#hidden-#{@fixing.id}", text: I18n.t('cards.child_filter.hidden.one')
+    assert_select "#hidden-#{@fixing.id}", text: I18n.t('cards.filters.hidden.one')
   end
 
   test 'the filter stays through the board links, and a refetch leaves no trace in them' do

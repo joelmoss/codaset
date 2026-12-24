@@ -35,9 +35,28 @@ class Card::DashboardQueryTest < ActiveSupport::TestCase
     all = Card::DashboardQuery.new(user: users(:one))
     assert_equal [parent], all.cards(search: 'booking')
     assert_equal [child], all.cards(search: 'form')
-    top = Card::DashboardQuery.new(user: users(:one), hide_children: true)
+    top = Card::DashboardQuery.new(user: users(:one), children: 'hidden')
     assert_empty top.cards(search: 'form')
     assert_equal [parent], top.cards(view: 'open')
+  end
+
+  test 'blocked and unblocked cards are told apart in any status, with the other filters' do
+    blocker = create_card(:acme_plan_doing, title: 'Blocker')
+    waiting = create_card(:acme_triage, title: 'Waiting')
+    under_way = create_card(:acme_plan_doing, title: 'Under way')
+    [waiting, under_way].each do |card|
+      Card::AddBlocker.call(card:, actor: users(:one), blocker:)
+    end
+    Card::SetParent.call(card: waiting, actor: users(:one), parent: under_way)
+
+    found = lambda do |**filters|
+      Card::DashboardQuery.new(user: users(:one), **filters).cards(view: 'open').to_set
+    end
+    assert_equal [waiting, under_way].to_set, found.call(blocked: 'yes')
+    assert_equal [blocker].to_set, found.call(blocked: 'no')
+    assert_equal [under_way].to_set, found.call(blocked: 'yes', children: 'hidden')
+    Card::Close.call(card: blocker, actor: users(:one), outcome: outcomes(:acme_wont_do))
+    assert_empty found.call(blocked: 'yes')
   end
 
   test 'search ignores the preset but keeps both filters and matches literal text' do

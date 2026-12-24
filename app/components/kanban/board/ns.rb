@@ -117,11 +117,12 @@ module Components
         end
       end
 
-      # A limit still counts the children a viewer hides, so a column can be full with few to see.
+      # A limit still counts the cards a viewer's filters leave out, so a column can be full with
+      # few to see.
       def render_hidden_note(column)
         limited = column.status.card_limit && !@organisation_wide
         p(id: "hidden-#{column.status.id}", class: :@hidden_note) do
-          I18n.t(limited ? 'hidden_in_limit' : 'hidden', scope: 'cards.child_filter',
+          I18n.t(limited ? 'hidden_in_limit' : 'hidden', scope: 'cards.filters',
                                                          count: column.hidden)
         end
       end
@@ -147,6 +148,7 @@ module Components
             end
           end
           render Components::Card::ParentLink.new(card)
+          render Components::Card::BlockedBadge.new(card)
           p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide
         end
       end

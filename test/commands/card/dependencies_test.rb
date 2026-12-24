@@ -166,7 +166,7 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     link = CardDependency.create!(blocker: @b, blocked: @a)
 
     streams = link.sync_streams(Sync::Snapshot.new(before: link.attributes, after: nil))
-    assert_equal ["card:#{@b.id}", "card:#{@a.id}"], streams
+    assert_equal ["card:#{@b.id}", "card:#{@a.id}", "cards:org:#{@a.organisation_id}"], streams
     assert_includes Sync::Streams.for_card_page(@a), "card:#{@b.id}"
     assert_includes Sync::Streams.for_card_page(@b), "card:#{@a.id}"
 

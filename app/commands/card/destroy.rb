@@ -26,8 +26,7 @@ class Card::Destroy < Card::Command
   def self.unblocks(card)
     return ::Card.none if card.closed?
 
-    waiting = CardDependency.joins(:blocker).where(cards: { closed_at: nil })
-                            .where.not(blocker_id: card.id)
+    waiting = CardDependency.open.where.not(blocker_id: card.id)
     card.blocked_cards.where.not(id: waiting.select(:blocked_id))
   end
 

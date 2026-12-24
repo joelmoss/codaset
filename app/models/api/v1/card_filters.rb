@@ -14,7 +14,7 @@ class Api::V1::CardFilters
     validate!
     query = Card::DashboardQuery.new(user: @user, organisation_id: @params['organisation_id'],
                                      project_id: @params['project_id'],
-                                     hide_children: @params['children'] == 'hidden')
+                                     children: @params['children'])
     default = @params.key?('closed') ? 'recent' : 'open'
     cards = query.cards(view: @params.fetch('view', default), search: @params['search'])
     cards = cards.where(type: @params['type']) if @params.key?('type')

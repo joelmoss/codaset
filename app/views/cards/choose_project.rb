@@ -5,7 +5,7 @@ module Views
   # this session, and more than one project to choose from. Asking beats guessing — landing on the
   # wrong project's board without noticing is worse than one extra click.
   class Cards::ChooseProject < Application
-    controller_variable :projects, :child_filter
+    controller_variable :projects, :card_filters
 
     def view_template
       main do
@@ -36,7 +36,7 @@ module Views
         ul do
           @projects.each do |project|
             li do
-              a(href: view_context.cards_path(project_id: project.id, **@child_filter)) do
+              a(href: view_context.cards_path(project_id: project.id, **@card_filters)) do
                 project.name
               end
             end

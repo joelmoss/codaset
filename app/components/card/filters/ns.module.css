@@ -1,0 +1,22 @@
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+
+.link {
+  font-size: 0.85rem;
+
+  &[aria-current="true"] {
+    color: var(--text-1);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

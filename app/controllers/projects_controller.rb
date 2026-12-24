@@ -14,10 +14,11 @@ class ProjectsController < ApplicationController
   # (ADR 0004). Within a column, cards follow their workflows' board order, then each status's one
   # card order. Read-only: moving a card is a board's job, where the statuses are.
   def overview
-    @child_filter = child_filter
-    cards = without_hidden_children(@project.cards.where(closed_at: nil))
+    @card_filters = card_filters
+    cards = filtered(@project.cards.where(closed_at: nil))
             .with_current_status.includes(:assignee, :parent)
             .reorder('statuses.position', :board_position, created_at: :desc).to_a
+    Card.count_open_blockers(cards)
     @overview = Status.categories.keys.index_with { [] }
     cards.each { (@overview[it.status_category] ||= []) << it }
     @workflows = @project.workflows.active.order(:name).to_a

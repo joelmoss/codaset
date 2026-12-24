@@ -202,6 +202,18 @@ class Card < ApplicationRecord
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
   # The cards left when children are hidden: parents and cards on their own.
   scope :parentless, -> { where(parent_id: nil) }
+  # Waiting for a card that is still open, whatever either one's status; and the rest.
+  scope :blocked, -> { where(id: CardDependency.open.select(:blocked_id)) }
+  scope :unblocked, -> { where.not(id: CardDependency.open.select(:blocked_id)) }
+  # What a list's own filters add (ControllerConcerns::CardFilters).
+  scope :with_filters, lambda { |children: nil, blocked: nil|
+    cards = children == 'hidden' ? parentless : all
+    case blocked
+    when 'yes' then cards.blocked
+    when 'no' then cards.unblocked
+    else cards
+    end
+  }
   # Blocked by one that is only Done still: closing is what finishes a card.
   scope :unclosed, -> { where(closed_at: nil) }
   scope :in_child_order, -> { order(:child_position, :id) }
@@ -214,6 +226,17 @@ class Card < ApplicationRecord
     parent_ids = [snapshot.before, snapshot.after].compact.pluck('parent_id').compact.uniq
     super | parent_ids.map { Sync::Streams.for_children(it) }
   end
+
+  # Counts the open blockers of every card in a list with one query, for Card::BlockedBadge.
+  def self.count_open_blockers(cards)
+    cards = cards.to_a
+    counts = CardDependency.open.where(blocked_id: cards.map(&:id)).group(:blocked_id).count
+    cards.each { it.open_blocker_count = counts.fetch(it.id, 0) }
+  end
+
+  attr_writer :open_blocker_count
+
+  def open_blocker_count = @open_blocker_count || blockers.unclosed.count
 
   # The warnings its placement carried when it was created — a card limit passed — as
   # `[key, interpolations]` under `commands.warnings`, like a command's. Empty otherwise.
