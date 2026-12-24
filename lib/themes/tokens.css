@@ -137,6 +137,11 @@
   --status-pink: light-dark(#c2417c, #f07ab0);
   --status-purple: light-dark(#7b52c7, #b394f5);
 
+  /* Something that went through but needs a look, such as a column past a limit that only warns.
+     Amber, darkened in light mode to about 5.1:1 on --bg-0 (--status-amber is about 2.9:1 there),
+     so it can carry small text. */
+  --warning: light-dark(#92560b, #f0a13a);
+
   --danger: light-dark(#b91c1c, #f06464);
   /* Text on --danger: white in light mode (about 6.5:1), near-black in dark mode, where white on
      #f06464 is only about 3.1:1. */

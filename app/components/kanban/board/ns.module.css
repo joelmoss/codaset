@@ -157,7 +157,8 @@
 
   /* Past a card limit that only warns: the move went through, and the count says so. */
   &[data-over-limit] {
-    color: var(--warning-text);
+    color: var(--warning);
+    font-weight: 600;
   }
 }
 
