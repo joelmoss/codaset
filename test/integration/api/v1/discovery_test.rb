@@ -25,6 +25,16 @@ class DiscoveryTest < ActionDispatch::IntegrationTest
                  row['allowed_destination_ids']
   end
 
+  test 'production context reports permanent data' do
+    environment = Rails.env
+    Rails.env = 'production'
+    get('/api/v1/context', headers:)
+    assert_api_response :ok
+    assert_not response.parsed_body.fetch('disposable')
+  ensure
+    Rails.env = environment
+  end
+
   test 'context identifies the configured operator and snapshot, regardless of client claims' do
     get '/api/v1/context', headers: headers.merge('X-Codaset-Client' => users(:two).id)
     assert_api_response :ok

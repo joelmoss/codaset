@@ -22,6 +22,10 @@ module Dogfood
     end
 
     def run
+      if !Dataset.disposable?
+        raise Failed, 'Reset is limited to development and test; current dataset retained.'
+      end
+
       if ENV['DOGFOOD_RESET_ENABLED'] != 'true'
         raise Failed, 'Reset disabled; current dataset retained. ' \
                       'Set DOGFOOD_RESET_ENABLED=true and rerun.'
@@ -35,10 +39,17 @@ module Dogfood
       end
 
       @started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      @stage = 'Acquiring reset lock'
+      @stage = 'Checking database environment'
       @outcome = 'current dataset retained'
       @disconnects_failed = 0
       ApplicationRecord.with_connection do |connection|
+        # A local process can still point at a production database through DATABASE_URL.
+        metadata = connection.pool.internal_metadata
+        if !metadata.table_exists? || metadata[:environment] != Rails.env
+          raise Failed, 'Database environment does not match Rails; current dataset retained.'
+        end
+
+        @stage = 'Acquiring reset lock'
         ApplicationRecord.uncached { run_locked(connection) }
       end
     rescue Failed

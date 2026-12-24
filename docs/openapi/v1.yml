@@ -5,7 +5,7 @@ info:
   description: |
     All discovery operations require read. Scopes are upper bounds, subject to current
     membership and workflow roles. Use IDs, never display names, to identify resources.
-    Reads describe a disposable dataset. After replacement discard stored IDs, cursors
+    Production data is permanent. After local dataset replacement discard stored IDs, cursors
     and Undo tokens and read context again. Never replay a mutation on another dataset.
     Send the observed dataset ID on writes; retain the same idempotency key for retries
     of the same operation only. Re-read on a conflict. Retry transient errors with backoff.
@@ -1056,7 +1056,9 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Scope' }
         environment: { type: string }
-        disposable: { type: boolean }
+        disposable:
+          type: boolean
+          description: True only in development and test, where dataset replacement is supported.
         dataset_id: { $ref: '#/components/schemas/Id' }
         imported_at: { type: string, format: date-time }
         categories:

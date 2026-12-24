@@ -174,7 +174,11 @@ module Views
             time(datetime: @imported_at.iso8601) { @imported_at.strftime('%-d %b %Y, %H:%M %Z') }
           end
           p do
-            'Changes stay in Codaset. A full reset discards your edits and any cards you create.'
+            if Dataset.disposable?
+              'Changes stay in Codaset. A full reset discards your edits and any cards you create.'
+            else
+              'Changes are saved in Codaset and are not sent to GitHub or Shortcut.'
+            end
           end
         end
       end

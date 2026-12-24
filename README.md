@@ -17,8 +17,9 @@ code. Development mail is at `/letter_thief`.
 
 ## Private production access
 
-Follow the [operator runbook](docs/dogfooding.md) for Hatchbox configuration, both imports,
-launch checks, recovery and retirement.
+Production data is permanent. Deploys keep the current dataset. `dogfood:reset` refuses to
+replace it even with the reset switch enabled. See the [operator runbook](docs/dogfooding.md)
+for Hatchbox configuration, access checks and recovery.
 
 Set `PRIVATE_ACCESS=1` and `PRIVATE_ACCESS_EMAILS` to a comma-separated list of allowed email
 addresses, then restart the app. Bookmark `/session/new`. Visitors see the landing page at `/`;
@@ -60,20 +61,14 @@ fetches all nine sources and loads them into temporary PostgreSQL tables. The cu
 stays available. Check the counts and warnings on success. If the command exits with status 1,
 correct the problem at the reported stage and run it again.
 
-### Replace the dogfood dataset
-
-Set `DOGFOOD_RESET_ENABLED=true` for the import process and run `bin/rails dogfood:reset`
-manually. There is no prompt. This setting is independent of private access. A second reset
-is refused while one is running. Ordinary deploys migrate and synchronise workflow templates
-without resetting the dataset.
-
-Reset fetches and validates all nine sources again. Check the counts and warnings. A failed
-preflight leaves the dataset available. Replacement discards local work, customisations, sessions
-and sign-in codes in one transaction. If it rolls back, correct the reported problem and rerun.
-If the commit result is uncertain, check the current dataset ID before retrying. On success,
-sign in again and refresh any saved card IDs. The configured API credential and its revocation
-history survive replacement.
 Use `bin/rails dogfood:status` to check the committed dataset and operator with access off.
+
+### Replace a local dataset
+
+Only in development or test, run `DOGFOOD_RESET_ENABLED=true bin/dev dogfood:reset` against
+a disposable database marked for that same environment. There is no prompt. Replacement deletes
+local work, customisations, sessions and sign-in codes. On success, sign in again and refresh
+saved card IDs. Never point a local checkout at the production database.
 
 ## Checks
 

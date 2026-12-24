@@ -21,7 +21,7 @@ namespace :dogfood do
     end
   end
 
-  desc 'Fetch, verify and replace the entire disposable dogfood dataset'
+  desc 'Replace the entire dataset in development or test only'
   task reset: :environment do
     Dogfood::Reset.new.run
   rescue Dogfood::Reset::Failed => e

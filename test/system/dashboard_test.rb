@@ -3,6 +3,20 @@
 require 'application_system_test_case'
 
 class DashboardTest < ApplicationSystemTestCase
+  test 'the production dashboard explains where changes are saved without a reset warning' do
+    environment = Rails.env
+    Dataset.create!(imported_at: Time.current)
+    sign_in(page, users(:one))
+    assert_text 'Your cards'
+    Rails.env = 'production'
+    visit root_path
+    find('summary', text: 'Local changes only').click
+    assert_text 'Changes are saved in Codaset'
+    assert_no_text 'A full reset'
+  ensure
+    Rails.env = environment
+  end
+
   test 'a saved multiline title survives delete confirmation' do
     user = User.create!(email_address: 'reader@example.test')
     card = Card.create!(title: "Repair\nprinter", type: :bug, creator: user)

@@ -26,12 +26,35 @@ class DogfoodResetTest < ActiveSupport::TestCase
       @connection.execute("CREATE TABLE #{@schema}.#{name} (LIKE #{name} INCLUDING ALL)")
     end
     @connection.schema_search_path = @schema
+    @connection.pool.internal_metadata.create_table_and_set_flags(Rails.env)
     keys.each { @connection.add_foreign_key(it.from_table, it.to_table, **it.options) }
   end
 
   teardown do
     @connection.schema_search_path = @previous_path
     @connection.drop_schema(@schema, if_exists: true)
+  end
+
+  test 'production refuses even an explicitly enabled reset before contacting providers' do
+    environment = Rails.env
+    old = Dataset.create!(imported_at: 1.day.ago)
+    Rails.env = 'production'
+    assert_includes reset(failure: true), 'limited to development and test'
+    assert_not_requested :post, 'https://api.github.com/graphql'
+    assert_equal old, Dataset.current
+  ensure
+    Rails.env = environment
+  end
+
+  test 'a local reset refuses a production database or missing environment' do
+    old = Dataset.create!(imported_at: 1.day.ago)
+    metadata = @connection.pool.internal_metadata
+    metadata[:environment] = 'production'
+    assert_includes reset(failure: true), 'Database environment'
+    metadata.delete_all_entries
+    assert_includes reset(failure: true), 'Database environment'
+    assert_not_requested :post, 'https://api.github.com/graphql'
+    assert_equal old, Dataset.current
   end
 
   test 'requires explicit reset enablement before contacting any provider' do

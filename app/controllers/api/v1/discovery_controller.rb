@@ -5,7 +5,7 @@ class Api::V1::DiscoveryController < Api::V1::BaseController
     user = person(Current.user).merge(email: Current.user.email_address)
     render json: { user:, client: Current.api_client,
                    scopes: api_scopes,
-                   environment: Rails.env, disposable: true, dataset_id: dataset.id,
+                   environment: Rails.env, disposable: Dataset.disposable?, dataset_id: dataset.id,
                    imported_at: dataset.imported_at, categories: Status.categories.keys }
   end
 
