@@ -17,17 +17,17 @@ class CreateCardNumbers < ActiveRecord::Migration[8.1]
     create_table :card_numbers, id: :uuid do |t|
       t.uuid :project_id, null: false
       t.references :card, type: :uuid, foreign_key: { on_delete: :nullify }
-      t.integer :number, null: false
+      t.integer :place, null: false
       t.boolean :current, null: false, default: true
       t.timestamps
-      t.index %i[project_id number], unique: true
+      t.index %i[project_id place], unique: true
       t.index %i[project_id card_id], unique: true
       t.index :card_id, unique: true, where: 'current', name: 'index_card_numbers_on_current_card'
     end
 
     give_codes
     execute <<~SQL.squish
-      INSERT INTO card_numbers (project_id, card_id, number, created_at, updated_at)
+      INSERT INTO card_numbers (project_id, card_id, place, created_at, updated_at)
       SELECT project_id, id, row_number() OVER (PARTITION BY project_id ORDER BY created_at, id),
              now(), now()
       FROM cards WHERE project_id IS NOT NULL

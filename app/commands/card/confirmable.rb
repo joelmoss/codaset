@@ -34,7 +34,7 @@ module Card::Confirmable
     end
 
     def listed(cards)
-      cards.unclosed.with_current_status.preload(:project, :current_number, :assignee).to_a
+      cards.unclosed.with_current_status.with_number.preload(:assignee).to_a
     end
 
     # `reopened` says that the card was closed until this same action reopened it.

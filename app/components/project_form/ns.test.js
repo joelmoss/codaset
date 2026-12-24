@@ -8,7 +8,7 @@ const render = (code = '') => {
   document.body.innerHTML = `
     <project-form data-suggest-url="/projects/suggested-code">
       <input name="name" data-target="name" on-input="suggest">
-      <input name="code" data-target="code" on-input="typed" value="${code}">
+      <input name="code" data-target="code" on-input="typed" on-change="settled" value="${code}">
     </project-form>`
   return ['name', 'code'].map(name => document.querySelector(`[name="${name}"]`))
 }
@@ -37,7 +37,15 @@ describe('project-form', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  test('leaves a code the person typed, until they clear it', async () => {
+  test('a form sent before the new code arrives has none, not the last name’s', async () => {
+    const [name, code] = render()
+    type(name, 'Codaset')
+    await pause()
+    type(name, 'Hue')
+    expect(code.value).toBe('')
+  })
+
+  test('leaves a code the person typed, until they leave it blank', async () => {
     const [name, code] = render()
     type(name, 'Codaset')
     type(code, 'CDS')
@@ -45,6 +53,9 @@ describe('project-form', () => {
     expect(code.value).toBe('CDS')
 
     type(code, '')
+    await pause()
+    expect(code.value).toBe('')
+    code.dispatchEvent(new Event('change', { bubbles: true }))
     await pause()
     expect(code.value).toBe('CODA')
   })

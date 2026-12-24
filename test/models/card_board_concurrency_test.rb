@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'test_helpers/project_cleanup_helper'
 
 class CardBoardConcurrencyTest < ActiveSupport::TestCase
+  include ProjectCleanupHelper
+
   # Independent connections must see the setup rows and contend on real PostgreSQL row locks.
   self.use_transactional_tests = false
 
@@ -21,7 +24,7 @@ class CardBoardConcurrencyTest < ActiveSupport::TestCase
     @worker&.join
   ensure
     @card&.destroy!
-    @project&.destroy!
+    destroy_with_numbers!(@project) if @project
   end
 
   test 'only one agent can claim an unassigned card even for the same operator' do

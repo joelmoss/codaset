@@ -201,8 +201,9 @@ class Card < ApplicationRecord
   # Before Stateful's after_save, which would otherwise try to apply a state given at creation as a
   # move from nowhere. See `enter_workflow`.
   after_create :enter_workflow
+  # Before the saves below, which can move the card and so reload it, forgetting what changed.
+  after_update :renumber, if: :saved_change_to_project_id?
   after_save :keep_on_a_project_workflow
-  after_save :renumber, if: -> { saved_change_to_project_id? && !previously_new_record? }
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
@@ -222,12 +223,19 @@ class Card < ApplicationRecord
   }
   # Blocked by one that is only Done still: closing is what finishes a card.
   scope :unclosed, -> { where(closed_at: nil) }
+  # For a list that shows each card's number.
+  scope :with_number, -> { preload(:project, :current_number) }
   scope :in_child_order, -> { order(:child_position, :id) }
 
   def to_s = title
 
-  # Such as CODA-12, or nil for a card in no project.
-  def number = current_number && "#{project.code}-#{current_number.number}"
+  # Such as CODA-12, or nil for a card in no project. Nil too when the card moved between the reads
+  # of it and of its place, which belong to different projects then and would name another card.
+  def number
+    return if project.nil? || current_number&.project_id != project_id
+
+    "#{project.code}-#{current_number.place}"
+  end
 
   # A write to a child is also a write to its parent's page, which lists it, and after a change
   # of parent to both.
@@ -510,12 +518,7 @@ class Card < ApplicationRecord
       ProjectWorkflow.exists?(project_id:, workflow_id: workflow.id)
     end
 
-    # Under the project's lock, which every command that changes a card's project holds already.
-    # Taken here too, so a save outside one still can't give out a number twice.
-    def renumber
-      LockOrder.lock!(projects: [Project.find(project_id)]) if project_id
-      CardNumber.assign!(self)
-    end
+    def renumber = CardNumber.assign!(self)
 
     # A card is always on one of its project's workflows (ADR 0004). People move a card between
     # projects through Card::Relocate, which picks the workflow and status first, so this is the

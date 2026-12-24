@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'test_helpers/project_cleanup_helper'
 
 # Real connections, so that the project's lock is what keeps two cards from taking one number.
 class CardNumberConcurrencyTest < ActiveSupport::TestCase
+  include ProjectCleanupHelper
+
   self.use_transactional_tests = false
 
   setup { @project = Project.create!(name: 'Racing', organisation: organisations(:acme)) }
 
   teardown do
     Card.where(project: @project).find_each(&:destroy!)
-    CardNumber.where(project_id: @project.id).delete_all
-    ProjectCode.where(project_id: @project.id).delete_all
-    @project.reload.destroy!
+    destroy_with_numbers!(@project.reload)
   end
 
   test 'cards created at once each have their own number' do
@@ -31,6 +32,6 @@ class CardNumberConcurrencyTest < ActiveSupport::TestCase
     end
     threads.each(&:join)
 
-    assert_equal (1..20).to_a, CardNumber.where(project_id: @project.id).pluck(:number).sort
+    assert_equal (1..20).to_a, CardNumber.where(project_id: @project.id).pluck(:place).sort
   end
 end

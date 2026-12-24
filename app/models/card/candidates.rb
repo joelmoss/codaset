@@ -9,8 +9,8 @@ class Card::Candidates
 
   attr_reader :query
 
-  # `query` is what the person typed: words, a reference, or a card's link or id, which finds that
-  # card alone however many share its title.
+  # `query` is what the person typed: words, a reference, or a card's number, link or id, which
+  # finds that card alone however many share its title or mention it.
   def initialize(card, viewer:, query: nil)
     @card = card
     @viewer = viewer
@@ -35,10 +35,15 @@ class Card::Candidates
 
     def matching
       visible = Card::DashboardQuery.new(user: @viewer, organisation_id: @card.organisation_id)
-      id = @query[CARD_ID]
-      cards = visible.cards(view: 'recent', search: (@query if !id))
-      cards = cards.where(id:) if id
-      cards.where.not(id: @card.id).with_current_status.preload(:project, :current_number,
-                                                                :source, :parent)
+      cards = named(visible.cards(view: 'recent')) || visible.cards(view: 'recent', search: @query)
+      cards.where.not(id: @card.id).with_current_status.with_number.preload(:source, :parent)
+    end
+
+    # The one card that an id or a number names, if it does. Other cards may mention the number.
+    def named(cards)
+      return cards.where(id: @query[CARD_ID]) if @query.match?(CARD_ID)
+
+      numbered = cards.where(id: CardNumber.matching(@query).select(:card_id))
+      numbered if numbered.exists?
     end
 end

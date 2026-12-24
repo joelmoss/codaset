@@ -16,7 +16,7 @@ class ProjectsController < ApplicationController
   def overview
     @card_filters = card_filters
     cards = filtered(@project.cards.where(closed_at: nil))
-            .with_current_status.includes(:assignee, :project, :current_number, :parent)
+            .with_current_status.with_number.includes(:assignee, :parent)
             .reorder('statuses.position', :board_position, created_at: :desc).to_a
     Card.count_open_blockers(cards)
     @overview = Status.categories.keys.index_with { [] }

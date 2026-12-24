@@ -5,7 +5,7 @@ const PAUSE = 250
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'project-form'
-    static actions = { input: ['suggest', 'typed'] }
+    static actions = { input: ['suggest', 'typed'], change: ['settled'] }
 
     disconnectedCallback() {
       this.cancel()
@@ -18,24 +18,27 @@ WebComponent.register(
       return code !== '' && code !== this.offered
     }
 
-    // Clearing the code hands it back to the name.
     typed() {
       this.cancel()
+    }
+
+    // Leaving the code blank hands it back to the name. Not while they are still in the field, where
+    // it would land in the middle of their typing.
+    settled() {
       this.suggest()
     }
 
     suggest() {
       if (this.chosen || !this.dataset.suggestUrl) return
       this.cancel()
+      // The last one was for another name. Blank, a form sent early gets the server's choice.
+      this.$codeTarget.value = ''
       this.timer = setTimeout(() => this.fetchCode(), PAUSE)
     }
 
     async fetchCode() {
       const name = this.$nameTarget.value.trim()
-      if (!name) {
-        this.$codeTarget.value = ''
-        return
-      }
+      if (!name) return
       const request = (this.request = new AbortController())
       try {
         const url = `${this.dataset.suggestUrl}?${new URLSearchParams({ name })}`

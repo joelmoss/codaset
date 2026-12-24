@@ -72,6 +72,27 @@ class CardNumberTest < ActiveSupport::TestCase
     assert_equal [numbered], found(' cds-1 ')
   end
 
+  test 'a card moved while it was being read shows no number rather than another card’s' do
+    read = Card.find(card.id)
+    relocate(Card.find(read.id), @hue)
+    assert_nil read.number
+  end
+
+  test 'a plain save that changes project and workflow together renumbers too' do
+    bugs = project('Bugs', default_workflow: bug_triage)
+    moved = card
+    moved.update!(project: bugs)
+    assert_equal ['BUGS-1', bugs.default_workflow], [moved.number, moved.workflow]
+  end
+
+  test 'the linking pages offer only the card whose number was typed' do
+    cards = Array.new(11) { card }
+    cards.last.update!(description: 'See CODA-1 and CODA-10')
+    offered = ->(q) { Card::Candidates.new(cards[1], viewer: me, query: q).related.to_a }
+    assert_equal [cards.first], offered.call('coda-1')
+    assert_equal [cards.last], offered.call('See CODA')
+  end
+
   test 'finds only the whole number, and only for somebody who can see the card' do
     12.times { card }
     theirs = card(project('Codaset', organisation: organisations(:globex)),
@@ -85,7 +106,7 @@ class CardNumberTest < ActiveSupport::TestCase
 
   test 'an import numbers its cards by age, whatever order it made them in' do
     first = card
-    newer, older = CardNumber.by_age do
+    newer, older = CardNumber.assign_afterwards do
       [1, 2].map { |days| card.tap { it.update!(created_at: days.days.ago) } }
     end
     numbers = [first, older, newer].map { Card.find(it.id).number }

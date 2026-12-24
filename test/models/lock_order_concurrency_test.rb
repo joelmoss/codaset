@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'test_helpers/project_cleanup_helper'
 
 # The interleavings from the #94 design review that only two real connections show (ADR 0005):
 # this test's connection holds what one command holds at the moment that matters, a worker runs
@@ -8,6 +9,8 @@ require 'test_helper'
 # rather than strand a card, overwrite a write or deadlock. LockOrderCommandsTest pins down the
 # rest without threads.
 class LockOrderConcurrencyTest < ActiveSupport::TestCase
+  include ProjectCleanupHelper
+
   # Independent connections must see the setup rows and contend on real PostgreSQL row locks.
   self.use_transactional_tests = false
 
@@ -25,7 +28,7 @@ class LockOrderConcurrencyTest < ActiveSupport::TestCase
     @worker&.join
   ensure
     Card.where(id: @cards).find_each(&:destroy!)
-    @platform&.destroy!
+    destroy_with_numbers!(@platform) if @platform
     [@triage, @delivery].compact.each { Workflow.find_by(id: it.id)&.destroy! }
   end
 

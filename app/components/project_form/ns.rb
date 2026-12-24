@@ -23,7 +23,8 @@ module Components
             form.text_field :code, required: !new?, maxlength: ProjectCode::LONGEST,
                                    autocomplete: 'off', autocapitalize: 'characters',
                                    spellcheck: 'false', aria: { describedby: 'project-code-hint' },
-                                   data: { target: 'code' }, 'on-input': 'typed'
+                                   data: { target: 'code' }, 'on-input': 'typed',
+                                   'on-change': 'settled'
           end
           p(id: 'project-code-hint', class: :@hint) do
             I18n.t(new? ? 'new' : 'edit', scope: 'projects.code_hint')

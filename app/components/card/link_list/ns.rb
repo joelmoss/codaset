@@ -29,7 +29,7 @@ module Components
       # A card may be deleted between reading its link and reading the card.
       def rows
         cards = ::Card.where(id: @links.map(&:last)).with_current_status
-                      .preload(:project, :current_number, :assignee).index_by(&:id)
+                      .with_number.preload(:assignee).index_by(&:id)
         @links.map { |link, id| [link, cards[id]] }.select { |_, card| card }
               .partition { |_, card| !card.closed? }.flatten(1)
       end

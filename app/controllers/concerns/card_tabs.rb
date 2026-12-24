@@ -19,8 +19,8 @@ module ControllerConcerns::CardTabs
       else
         load_dashboard_tabs
       end
-      @cards = @cards.with_current_status.includes(:assignee, :creator, :organisation, :project,
-                                                   :current_number, :parent)
+      @cards = @cards.with_current_status.with_number
+                     .includes(:assignee, :creator, :organisation, :parent)
       Card.count_open_blockers(@cards) if within
     end
 

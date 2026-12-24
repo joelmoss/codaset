@@ -71,14 +71,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_175006) do
   create_table "card_numbers", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "project_id", null: false
     t.uuid "card_id"
-    t.integer "number", null: false
+    t.integer "place", null: false
     t.boolean "current", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["card_id"], name: "index_card_numbers_on_card_id"
     t.index ["card_id"], name: "index_card_numbers_on_current_card", unique: true, where: "current"
     t.index ["project_id", "card_id"], name: "index_card_numbers_on_project_id_and_card_id", unique: true
-    t.index ["project_id", "number"], name: "index_card_numbers_on_project_id_and_number", unique: true
+    t.index ["project_id", "place"], name: "index_card_numbers_on_project_id_and_place", unique: true
   end
 
   create_table "card_relations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
