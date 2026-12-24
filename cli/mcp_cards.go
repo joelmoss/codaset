@@ -246,18 +246,18 @@ func (s *mcpServer) cardsPage(ctx context.Context, c *api.Client, in cardsInput,
 	return cardsOutput(pageData(c, tool, page), page), nil
 }
 
-func (s *mcpServer) listChildren(ctx context.Context, c *api.Client, in refInput) (toolOutput, error) {
+func (s *mcpServer) listRelated(ctx context.Context, c *api.Client, tool, section string, in refInput) (toolOutput, error) {
 	id, err := s.resolve(ctx, c, in)
 	if err != nil {
 		return toolOutput{}, err
 	}
-	page, err := c.Children(ctx, id, in.pagination(10))
+	page, err := c.Related(ctx, id, section, in.pagination(10))
 	if err != nil {
 		return toolOutput{}, err
 	}
-	data := pageData(c, "list_children", page)
+	data := pageData(c, tool, page)
 	if page.NextCursor != nil {
-		data["next"] = "Call list_children again with ref " + id + " and cursor set to next_cursor."
+		data["next"] = "Call " + tool + " again with ref " + id + " and cursor set to next_cursor."
 	}
 	return cardsOutput(data, page), nil
 }
@@ -292,6 +292,12 @@ func cardText(c *api.Client, card api.Record) string {
 	if closed := progress(card); closed != "" {
 		fmt.Fprintf(&b, "\nChildren: %s. Call list_children with ref %s to read them.", closed, id)
 	}
+	if open := blockers(card); open != "" {
+		fmt.Fprintf(&b, "\nBlocked by: %s. Call list_blockers with ref %s to read them.", open, id)
+	}
+	if waiting := blocks(card); waiting != "" {
+		fmt.Fprintf(&b, "\nBlocks: %s. Call list_blocked_cards with ref %s to read them.", waiting, id)
+	}
 	textField(&b, card, "title", "Title", "get_card with ref "+id)
 	b.WriteString("\nActions:")
 	actions := card.Rows("actions")
@@ -310,6 +316,9 @@ func cardText(c *api.Client, card api.Record) string {
 			b.WriteString(" (current)")
 		case action["allowed"] == true:
 			b.WriteString(" · allowed")
+			if action["needs_confirmation"] == true {
+				b.WriteString(" · needs a person to confirm")
+			}
 		default:
 			b.WriteString(" · blocked")
 			if message := action.Object("refusal").String("message"); message != "" {

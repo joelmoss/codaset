@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module HostedMcp
-  # The hosted Codaset MCP server: the stdio server's 25 tools (cli/mcp*.go) over the in-process
+  # The hosted Codaset MCP server: the stdio server's 29 tools (cli/mcp*.go) over the in-process
   # v1 API. Tools.build registers the tools the credential's scopes allow. Each call reads /context
   # and checks its scopes again, so a revoked scope takes effect before the next listing.
   #
@@ -99,7 +99,10 @@ module HostedMcp
           creator: string('User UUID or me'),
           closed: { type: %w[null boolean], description: 'True for closed, false for open' },
           active_since: string('RFC 3339 timestamp'),
-          hide_children: { type: 'boolean', description: 'Leave out cards that have a parent' } }
+          hide_children: { type: 'boolean', description: 'Leave out cards that have a parent' },
+          blocked: { type: %w[null boolean],
+                     description: 'True for cards waiting for an open card, ' \
+                                  'false for the others' } }
       end
 
       def card_fields
@@ -165,11 +168,15 @@ module HostedMcp
             page_output(c, "list_#{section}", page, Text.event_text(id), 0)
           end
         end
-        read_tool('list_children', "List a card's children in their order.",
-                  read_schema(card_fields.except(:text_offset, :text_offsets), 'ref')) do |c, input|
-          id = resolve(c, input)
-          page = c.children(id, **pagination(input, 10))
-          summaries_output(c, 'list_children', page, same: "ref #{id}")
+        { 'children' => "List a card's children in their order.",
+          'blockers' => 'List the cards that must be finished before a card.',
+          'blocked_cards' => 'List the cards that wait for a card.' }.each do |kind, description|
+          fields = card_fields.except(:text_offset, :text_offsets)
+          read_tool("list_#{kind}", description, read_schema(fields, 'ref')) do |c, input|
+            id = resolve(c, input)
+            page = c.related(id, kind, **pagination(input, 10))
+            summaries_output(c, "list_#{kind}", page, same: "ref #{id}")
+          end
         end
       end
 
@@ -219,6 +226,12 @@ module HostedMcp
           if input.key?('before_id') == input.key?('after_id')
             'supply exactly one of before_id or after_id.'
           end
+        end
+        { 'add' => 'Say that blocker_id must be finished before card_id.',
+          'remove' => 'Say that card_id no longer waits for blocker_id.' }.each do |verb, says|
+          blocker = { blocker_id: id_schema('The card that must be finished first.') }
+          write_tool("#{verb}_blocker", "#{verb}Blocker", says, 'cards:write',
+                     object_schema(blocker, 'blocker_id'))
         end
         # Some hosts reject top-level oneOf, anyOf and allOf.
         move = { verb: string(enum: %w[move advance pause resume]), status_id: id_schema }
@@ -291,7 +304,7 @@ module HostedMcp
           schema[:required] << 'card_id'
         end
         ids = fields.filter_map { |key, field| key.to_s if field[:format] == 'uuid' }
-        # Writes carry either a key or the observed state they change.
+        # Writes carry a key or the observed state they change, or the server refuses a repeat.
         annotations = { destructive_hint: !additive, idempotent_hint: true, open_world_hint: false,
                         read_only_hint: nil }
         register(name, "#{description} Changes Codaset only.", schema, annotations,
@@ -533,6 +546,7 @@ module HostedMcp
         query['assignee_id'] = 'none' if input['unassigned']
         query['closed'] = input['closed'].to_s if !input['closed'].nil?
         query['children'] = 'hidden' if input['hide_children']
+        query['blocked'] = input['blocked'].to_s if !input['blocked'].nil?
         org = client.id('organisations', input['org'], '')
         query['organisation_id'] = org if org.present?
         # Workflow names repeat across organisations. Look one up in the organisation that the

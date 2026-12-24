@@ -72,7 +72,10 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 	card := &cobra.Command{Use: "card", Short: "Inspect and change Codaset cards"}
 	a.writes(root, card)
 	card.AddCommand(a.cards("list", "List cards (default: open in the current repository)"))
-	card.AddCommand(a.children(), a.inspect("view", "Show details, description and available actions"),
+	card.AddCommand(a.related("children", "List children in the parent's order, with progress", "Children", progress, "parent_id"),
+		a.related("blockers", "List the cards that must be finished before a card", "Blockers", blockers),
+		a.related("blocked-cards", "List the cards that wait for a card", "Blocked cards", blockedCount))
+	card.AddCommand(a.inspect("view", "Show details, description and available actions"),
 		a.inspect("actions", "Show actions, destinations, warnings and refusals"),
 		a.inspect("comments", "Read discussion"), a.inspect("activity", "Read history"))
 	root.AddCommand(card, a.command("status", "Show environment and repository context", cobra.NoArgs, a.status))

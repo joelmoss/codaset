@@ -148,6 +148,33 @@ func TestMCPParentAndChildren(t *testing.T) {
 	}
 }
 
+func TestMCPDependencies(t *testing.T) {
+	rows := reply(page(`{"id":"`+org+`","title":"Picker"}`, `"more"`))
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		cardPath: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `,
+			"blocker_count":3,"open_blocker_count":1,"blocked_card_count":1,
+			"actions":[{"verb":"advance","allowed":true,"needs_confirmation":true}]}}`),
+		cardPath + "/blockers":      rows,
+		cardPath + "/blocked-cards": rows,
+	}).connect("--read-only")
+	_, text := p.text("get_card", object{"ref": card})
+	for _, want := range []string{
+		"\nBlocked by: 1 open of 3. Call list_blockers with ref " + card + " to read them.",
+		"\nBlocks: 1 card. Call list_blocked_cards with ref " + card + " to read them.",
+		"\n  advance · allowed · needs a person to confirm",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("get_card text lacks %q: %s", want, text)
+		}
+	}
+	for _, tool := range []string{"list_blockers", "list_blocked_cards"} {
+		_, text := p.text(tool, object{"ref": card})
+		if !strings.Contains(text, "Picker") || !strings.Contains(text, "Call "+tool+" again with ref "+card+" and cursor set to next_cursor. Cursor: more") {
+			t.Errorf("%s: %s", tool, text)
+		}
+	}
+}
+
 func TestMCPPerFieldTextOffsets(t *testing.T) {
 	title := strings.Repeat("t", 9000) + "Title end"
 	description := strings.Repeat("d", 10000) + "Description end"

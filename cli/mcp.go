@@ -122,7 +122,15 @@ func (s *mcpServer) registerReads() {
 			return pageOutput(c, "list_"+section, page, eventText(id), 0), nil
 		})
 	}
-	readTool(s, "list_children", "List a card's children in their order.", s.listChildren)
+	for _, list := range []struct{ tool, section, description string }{
+		{"list_children", "children", "List a card's children in their order."},
+		{"list_blockers", "blockers", "List the cards that must be finished before a card."},
+		{"list_blocked_cards", "blocked-cards", "List the cards that wait for a card."},
+	} {
+		readTool(s, list.tool, list.description, func(ctx context.Context, c *api.Client, in refInput) (toolOutput, error) {
+			return s.listRelated(ctx, c, list.tool, list.section, in)
+		})
+	}
 }
 
 type toolOutput struct {

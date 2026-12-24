@@ -805,13 +805,43 @@ func TestParentChangesNeverObserveHistory(t *testing.T) {
 		s.run(0, "card", "set-parent", card, project)
 		s.run(7, "card", "reopen", card)
 	}
-	// The second session never saw the change that this token takes back.
+	// The second session never saw the change that this token takes back. It could be a blocker's.
 	for _, session := range []string{"first", "second"} {
 		got := s.invoke(session, "", nil, 0, "card", "undo", card, "--token", "specific")
-		if !strings.Contains(got, "Parent: none") {
+		if strings.Contains(got, "Parent:") || !strings.Contains(got, "Blocked by: none") {
 			t.Error(got)
 		}
 		s.invoke(session, "", nil, 7, "card", "reopen", card)
+	}
+}
+
+func TestAddAndRemoveBlocker(t *testing.T) {
+	blocked := strings.Replace(saved, summary, summary+`,"blocker_count":1,"open_blocker_count":1,"history_seq":9007199254740993`, 1)
+	var removals atomic.Int32
+	keys := make(chan string, 2)
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                         reply(detail),
+		"POST " + cardPath + "/blockers": mutation(t, `{"dataset_id":"`+dataset+`","blocker_id":"`+project+`"}`, 200, blocked),
+		"DELETE " + cardPath + "/blockers/" + project: func(w http.ResponseWriter, r *http.Request) {
+			keys <- r.Header.Get("Idempotency-Key")
+			if removals.Add(1) == 1 {
+				panic(http.ErrAbortHandler)
+			}
+			mutation(t, `{"dataset_id":"`+dataset+`"}`, 200, saved)(w, r)
+		},
+	})
+	s.run(0, "status")
+	if got := s.run(0, "card", "add-blocker", card, project); !strings.Contains(got, "\nBlocked by: 1 open of 1\n") {
+		t.Error(got)
+	}
+	// Neither change checks history, so the card's was never read.
+	s.run(7, "card", "reopen", card)
+	s.run(8, "card", "remove-blocker", card, project)
+	if got := s.run(0, "card", "remove-blocker", card, project); !strings.Contains(got, "Blocked by: none") {
+		t.Error(got)
+	}
+	if first, retry := <-keys, <-keys; first == "" || first != retry {
+		t.Errorf("unsafe retry: %q then %q", first, retry)
 	}
 }
 

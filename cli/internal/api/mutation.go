@@ -25,6 +25,8 @@ const (
 	AssignCard     = "assignCard"
 	SetParent      = "setParent"
 	ReorderChild   = "reorderChild"
+	AddBlocker     = "addBlocker"
+	RemoveBlocker  = "removeBlocker"
 	MoveCard       = "moveCard"
 	RelocateCard   = "relocateCard"
 	CloseCard      = "closeCard"
@@ -42,6 +44,7 @@ type Mutation struct {
 	DatasetID string
 	CardID    string
 	CommentID string
+	BlockerID string `json:",omitempty"` // Only removeBlocker names it in the path.
 	DryRun    bool
 	Fields    Record
 	Key       string
@@ -367,6 +370,13 @@ func (m Mutation) endpoint() (string, string, error) {
 		return http.MethodPost, path + "/parent", nil
 	case ReorderChild:
 		return http.MethodPost, path + "/children/reorder", nil
+	case AddBlocker:
+		return http.MethodPost, path + "/blockers", nil
+	case RemoveBlocker:
+		if !uuid.MatchString(m.BlockerID) {
+			return "", "", Invalid("Specify a resolved blocker UUID.")
+		}
+		return http.MethodDelete, path + "/blockers/" + m.BlockerID, nil
 	case MoveCard:
 		return http.MethodPost, path + "/move", nil
 	case RelocateCard:

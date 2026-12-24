@@ -90,14 +90,14 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
 
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
-    assert_equal 12, tool_names(server(scopes: %w[read])).size
+    assert_equal 14, tool_names(server(scopes: %w[read])).size
     names = tool_names(server(scopes: %w[read cards:write]))
-    assert_equal 23, names.size
+    assert_equal 27, names.size
     assert_not_includes names, 'add_comment'
     tools = rpc(server(scopes: %w[read cards:write]), 'tools/list').dig('result', 'tools')
     close = tools.find { it['name'] == 'close_card' }
     assert_not close.dig('inputSchema', 'properties').key?('comment')
-    assert_equal 25, tool_names(server).uniq.size
+    assert_equal 29, tool_names(server).uniq.size
   end
 
   test 'list_children keeps the order given, bounds titles and continues by ref and cursor' do
@@ -124,6 +124,35 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_equal 'hidden', @api.calls.last.dig(:query, 'children')
     call(mcp, 'list_cards', hide_children: false)
     assert_not @api.calls.last[:query].key?('children')
+  end
+
+  test 'blocked filters a list and a search either way, and null is no filter' do
+    mcp = server({ [:get, '/cards'] => ->(*) { page([]) } })
+    call(mcp, 'list_cards', blocked: true)
+    assert_equal 'true', @api.calls.last.dig(:query, 'blocked')
+    call(mcp, 'search_cards', query: 'Plan', blocked: false)
+    assert_equal 'false', @api.calls.last.dig(:query, 'blocked')
+    call(mcp, 'list_cards', blocked: nil)
+    assert_not @api.calls.last[:query].key?('blocked')
+  end
+
+  test 'get_card text counts blockers and blocked cards, and marks what a person must confirm' do
+    close = { 'verb' => 'close', 'allowed' => true, 'needs_confirmation' => true }
+    card = { 'id' => CARD, 'blocker_count' => 3, 'open_blocker_count' => 1,
+             'blocked_card_count' => 1, 'actions' => [close] }
+    detail = { 'dataset_id' => DATASET, 'data' => card }
+    mcp = server({ [:get, "/cards/#{CARD}"] => ->(*) { detail } })
+    text = call(mcp, 'get_card', ref: CARD).dig('result', 'content', 0, 'text')
+    assert_includes text, "\nBlocked by: 1 open of 3. Call list_blockers with ref #{CARD} to " \
+                          "read them.\nBlocks: 1 card. Call list_blocked_cards with ref #{CARD} " \
+                          'to read them.'
+    assert_includes text, "\n  close · allowed · needs a person to confirm\n"
+
+    card.merge!('blocker_count' => 0, 'open_blocker_count' => 0, 'blocked_card_count' => 2)
+    close['needs_confirmation'] = false
+    text = call(mcp, 'get_card', ref: CARD).dig('result', 'content', 0, 'text')
+    assert_includes text, "\nBlocks: 2 cards."
+    assert_no_match(/Blocked by:|to confirm/, text)
   end
 
   test 'get_card text shows the parent quoted, and progress over the children' do

@@ -194,11 +194,21 @@ module HostedMcp
 
     def relationships(card)
       out = +''
+      id = str(card, 'id')
       parent = str(card, 'parent_id')
       out << "\nParent: #{clip(str(card, 'parent'), 240)}  #{parent}" if !parent.empty?
       if card['child_count'].to_i.positive?
         out << "\nChildren: #{card['closed_child_count']} of #{card['child_count']} closed. " \
-               "Call list_children with ref #{str(card, 'id')} to read them."
+               "Call list_children with ref #{id} to read them."
+      end
+      if card['blocker_count'].to_i.positive?
+        out << "\nBlocked by: #{card['open_blocker_count']} open of #{card['blocker_count']}. " \
+               "Call list_blockers with ref #{id} to read them."
+      end
+      blocked = card['blocked_card_count'].to_i
+      if blocked.positive?
+        out << "\nBlocks: #{blocked} #{'card'.pluralize(blocked)}. " \
+               "Call list_blocked_cards with ref #{id} to read them."
       end
       out
     end
@@ -210,7 +220,9 @@ module HostedMcp
         out << " #{clip(value, 120)}" if !value.empty?
       end
       if action['current'] == true then out << ' (current)'
-      elsif action['allowed'] == true then out << ' · allowed'
+      elsif action['allowed'] == true
+        out << ' · allowed'
+        out << ' · needs a person to confirm' if action['needs_confirmation'] == true
       else
         out << ' · blocked'
         message = str(object(action, 'refusal'), 'message')

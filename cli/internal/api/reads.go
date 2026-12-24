@@ -255,12 +255,12 @@ func (c *Client) Detail(ctx context.Context, resource, id string) (Record, error
 	return detail.Data, nil
 }
 
-// Children lists a card's children in the parent's own order.
-func (c *Client) Children(ctx context.Context, id string, p Pagination) (Page, error) {
-	if !uuid.MatchString(id) {
-		return Page{}, Invalid("Specify a card UUID.")
+// Related lists the cards linked to a card: its children, blockers or blocked-cards.
+func (c *Client) Related(ctx context.Context, id, section string, p Pagination) (Page, error) {
+	if !uuid.MatchString(id) || (section != "children" && section != "blockers" && section != "blocked-cards") {
+		return Page{}, Invalid("Specify a card UUID and children, blockers or blocked-cards.")
 	}
-	return c.list(ctx, "cards/"+id+"/children", url.Values{}, p)
+	return c.list(ctx, "cards/"+id+"/"+section, url.Values{}, p)
 }
 
 func (c *Client) Discussion(ctx context.Context, id, section string, p Pagination) (Page, error) {

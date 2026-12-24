@@ -101,6 +101,14 @@ func (s *mcpServer) registerWrites(scopes []string) {
 			}
 			return ""
 		})
+	for _, change := range []struct{ tool, operation, description string }{
+		{"add_blocker", api.AddBlocker, "Say that blocker_id must be finished before card_id."},
+		{"remove_blocker", api.RemoveBlocker, "Say that card_id no longer waits for blocker_id."},
+	} {
+		blocker := properties{"blocker_id": idSchema()}
+		blocker["blocker_id"].Description = "The card that must be finished first."
+		s.writeTool(change.tool, change.operation, change.description, "cards:write", objectSchema(blocker, "blocker_id"), nil)
+	}
 
 	// Keep each schema a flat object: some hosts reject top-level oneOf, anyOf or allOf.
 	move := historySchema(properties{
@@ -197,6 +205,10 @@ func (s *mcpServer) writeTool(name, operation, description, scope string, schema
 		}
 		for _, key := range []string{"dataset_id", "card_id", "comment_id", "idempotency_key", "dry_run"} {
 			delete(in, key)
+		}
+		if operation == api.RemoveBlocker {
+			m.BlockerID = in.String("blocker_id")
+			delete(in, "blocker_id")
 		}
 		result, err := c.Mutate(ctx, m)
 		if err != nil {

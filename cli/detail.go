@@ -63,6 +63,12 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if closed := progress(card); closed != "" {
 			fmt.Fprintln(&b, "Children:", closed)
 		}
+		if open := blockers(card); open != "" {
+			fmt.Fprintln(&b, "Blocked by:", open)
+		}
+		if waiting := blocks(card); waiting != "" {
+			fmt.Fprintln(&b, "Blocks:", waiting)
+		}
 		fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), actions)
 		if activity && comments && p.Cursor != "" {
 			return api.Invalid("Continue one section at a time with card comments or card activity.")
@@ -149,6 +155,8 @@ func actionText(card api.Record, canWrite bool) string {
 			b.WriteString(" (current)")
 		case action["allowed"] != true:
 			fmt.Fprint(&b, " · blocked: ", action.Object("refusal").String("message"))
+		case action["needs_confirmation"] == true:
+			b.WriteString(" · needs a person to confirm")
 		}
 		for _, warning := range action.Rows("warnings") {
 			fmt.Fprint(&b, " · warning: ", warning.String("message"))

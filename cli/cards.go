@@ -76,13 +76,42 @@ func parentName(card api.Record) string {
 	return card.String("parent") + " (" + id + ")"
 }
 
-// progress is empty for a card without children, and for a summary, which does not count them.
-func progress(card api.Record) string {
-	count, _ := card["child_count"].(json.Number)
-	if count == "" || count == "0" {
+// count is empty for none, and for a summary, which leaves most counts out.
+func count(card api.Record, key string) string {
+	n, _ := card[key].(json.Number)
+	if n == "0" {
 		return ""
 	}
-	return fmt.Sprintf("%v of %v closed", card["closed_child_count"], count)
+	return n.String()
+}
+
+func progress(card api.Record) string {
+	total := count(card, "child_count")
+	if total == "" {
+		return ""
+	}
+	return fmt.Sprintf("%v of %s closed", card["closed_child_count"], total)
+}
+
+func blockers(card api.Record) string {
+	total := count(card, "blocker_count")
+	if total == "" {
+		return ""
+	}
+	return fmt.Sprintf("%v open of %s", card["open_blocker_count"], total)
+}
+
+func blockedCount(card api.Record) string { return count(card, "blocked_card_count") }
+
+func blocks(card api.Record) string {
+	switch total := blockedCount(card); total {
+	case "":
+		return ""
+	case "1":
+		return "1 card"
+	default:
+		return total + " cards"
+	}
 }
 
 // Only the title is visible in every summary. A JSON reader gets every returned
@@ -106,32 +135,33 @@ func (a *app) cardPage(title string, page api.Page, shown ...string) error {
 	return nil
 }
 
-func (a *app) children() *cobra.Command {
+// related lists the cards linked to a card, below a heading with their total. A text reader has
+// seen the shown fields of each one from the heading and the command.
+func (a *app) related(section, short, title string, total func(api.Record) string, shown ...string) *cobra.Command {
 	var p api.Pagination
-	cmd := a.command("children <ref>", "List children in the parent's order, with progress", cobra.ExactArgs(1), func(ctx context.Context, args []string) error {
+	cmd := a.command(section+" <ref>", short, cobra.ExactArgs(1), func(ctx context.Context, args []string) error {
 		id, err := a.client.Resolve(ctx, args[0], api.Repo(ctx, ""))
 		if err != nil {
 			return err
 		}
-		title := "Children"
+		heading := title
 		if !a.json {
-			// A page cannot give the progress over every child. Only the parent has it.
+			// A page cannot give the total over every page. Only the card has it.
 			card, err := a.client.Detail(ctx, "cards", id)
 			if err != nil {
 				return err
 			}
-			if closed := progress(card); closed != "" {
-				title += " · " + closed
+			if all := total(card); all != "" {
+				heading += " · " + all
 			}
 		}
-		page, err := a.client.Children(ctx, id, p)
+		page, err := a.client.Related(ctx, id, section, p)
 		if err != nil {
 			return err
 		}
-		// The heading and the command name the parent, so its children's parent_id was seen.
-		return a.cardPage(title, page, "parent_id")
+		return a.cardPage(heading, page, shown...)
 	})
-	cmd.Example = "  codaset card children owner/repo#42\n  codaset card children sc-1042"
+	cmd.Example = "  codaset card " + section + " owner/repo#42\n  codaset card " + section + " sc-1042"
 	pagination(cmd, &p)
 	return cmd
 }
@@ -187,6 +217,7 @@ func (a *app) cards(use, short string) *cobra.Command {
 		f.String("category", "", "Status category")
 		f.String("type", "", "Card type")
 		f.Bool("closed", false, "Only closed cards (use --closed=false for open)")
+		f.Bool("blocked", false, "Only cards waiting for an open card (use --blocked=false for the others)")
 		f.Bool("hide-children", false, "Leave out cards that have a parent")
 		f.String("active-since", "", "Only cards with activity since this RFC 3339 time")
 	}
@@ -208,6 +239,10 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 	if f.Changed("closed") {
 		closed := on("closed")
 		filters.Closed = &closed
+	}
+	if f.Changed("blocked") {
+		blocked := on("blocked")
+		filters.Blocked = &blocked
 	}
 	if since := value("active-since"); since != "" {
 		if _, err := time.Parse(time.RFC3339, since); err != nil {
@@ -238,6 +273,7 @@ type cardFilters struct {
 	Unassigned   bool   `json:"unassigned,omitempty"`
 	Creator      string `json:"creator,omitempty" jsonschema:"User UUID or me"`
 	Closed       *bool  `json:"closed,omitempty" jsonschema:"True for closed only or false for open only"`
+	Blocked      *bool  `json:"blocked,omitempty" jsonschema:"True for cards waiting for an open card, false for the others"`
 	HideChildren bool   `json:"hide_children,omitempty" jsonschema:"Leave out cards that have a parent"`
 	ActiveSince  string `json:"active_since,omitempty" jsonschema:"RFC 3339 timestamp"`
 }
@@ -262,6 +298,9 @@ func (f cardFilters) apply(ctx context.Context, c *api.Client, q url.Values, rep
 	}
 	if f.Closed != nil {
 		q.Set("closed", strconv.FormatBool(*f.Closed))
+	}
+	if f.Blocked != nil {
+		q.Set("blocked", strconv.FormatBool(*f.Blocked))
 	}
 	if f.HideChildren {
 		q.Set("children", "hidden")

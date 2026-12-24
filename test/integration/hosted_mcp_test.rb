@@ -6,10 +6,12 @@ require 'test_helpers/api_test_helper'
 class HostedMcpTest < ActionDispatch::IntegrationTest
   include ApiTestHelper
 
-  READS = %w[get_card get_context get_workflow list_activity list_cards list_children list_comments
-             list_members list_organisations list_projects list_workflows search_cards].freeze
-  WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child move_card
-              relocate_card close_card reopen_card undo_card_action add_comment edit_comment].freeze
+  READS = %w[get_card get_context get_workflow list_activity list_blocked_cards list_blockers
+             list_cards list_children list_comments list_members list_organisations list_projects
+             list_workflows search_cards].freeze
+  WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child add_blocker
+              remove_blocker move_card relocate_card close_card reopen_card undo_card_action
+              add_comment edit_comment].freeze
 
   setup do
     @client = Doorkeeper::Application.create!(name: 'Editor', confidential: false,
@@ -76,6 +78,26 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_equal [first], listed.call
     call_tool('undo_card_action', **child, undo_token: token)
     assert_equal [second, first], listed.call
+  end
+
+  test 'a blocker is added, listed from both sides, removed and put back' do
+    card = new_card
+    blocker = new_card
+    link = { dataset_id: @dataset.id, card_id: card.id, blocker_id: blocker.id }
+    blockers = -> { call_tool('list_blockers', ref: card.id).fetch('data').pluck('id') }
+
+    call_tool('add_blocker', **link)
+    assert_equal [blocker.id], blockers.call
+    waiting = call_tool('list_blocked_cards', ref: blocker.id).fetch('data')
+    assert_equal [card.id], waiting.pluck('id')
+    assert_equal [card.id], call_tool('list_cards', blocked: true).fetch('data').pluck('id')
+
+    call_tool('remove_blocker', **link, dry_run: true)
+    assert_equal [blocker.id], blockers.call
+    token = call_tool('remove_blocker', **link).fetch('undo_token')
+    assert_empty blockers.call
+    call_tool('undo_card_action', **link.except(:blocker_id), undo_token: token)
+    assert_equal [blocker.id], blockers.call
   end
 
   test 'closing a parent with an open child names the page a person finishes it on' do
