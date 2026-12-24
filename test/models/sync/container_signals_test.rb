@@ -78,6 +78,7 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
   test 'a card page subscribes to the card, its organisation and its project' do
     assert_equal [
       Sync::Streams.for_record(@card.id),
+      Sync::Streams.for_children(@card.id),
       Sync::Streams.for_organisation(@organisation.id),
       Sync::Streams.for_project(@project.id)
     ], Sync::Streams.for_card_page(@card)
@@ -86,7 +87,7 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
   test 'a card with no project subscribes to its own stream and its organisation only' do
     personal = Card.create!(title: 'No home', type: :feature, creator: users(:one))
 
-    assert_equal [Sync::Streams.for_record(personal.id),
+    assert_equal [Sync::Streams.for_record(personal.id), Sync::Streams.for_children(personal.id),
                   Sync::Streams.for_organisation(organisations(:personal_one).id)],
                  Sync::Streams.for_card_page(personal)
   end

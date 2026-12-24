@@ -96,7 +96,8 @@ class Api::V1::CardsController < Api::V1::BaseController
       if row.is_a?(CardEvent)
         details = row.details.slice('comment_id', 'outcome_id', 'outcome_name', 'on_arrival',
                                     'from_project_id', 'from_project_name', 'to_project_id',
-                                    'to_project_name')
+                                    'to_project_name', 'other_card_id', 'other_card_title',
+                                    'former_parent_id', 'former_parent_title')
         return data.merge(details).merge(action: row.action, undo: row.undo?)
       end
 

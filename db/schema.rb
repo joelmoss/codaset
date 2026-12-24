@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_192231) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_135321) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -95,14 +95,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_192231) do
     t.bigint "history_seq", default: 0, null: false
     t.datetime "activity_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.boolean "closed_at_unknown", default: false, null: false
+    t.uuid "parent_id"
+    t.integer "child_position"
     t.index ["activity_at", "id"], name: "index_cards_on_activity_at_and_id"
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["closed_by_id"], name: "index_cards_on_closed_by_id"
     t.index ["creator_id"], name: "index_cards_on_creator_id"
     t.index ["organisation_id"], name: "index_cards_on_organisation_id"
     t.index ["outcome_id"], name: "index_cards_on_outcome_id"
+    t.index ["parent_id", "child_position"], name: "index_cards_on_parent_id_and_child_position"
     t.index ["project_id"], name: "index_cards_on_project_id"
     t.index ["type"], name: "index_cards_on_type"
+    t.check_constraint "parent_id <> id", name: "cards_parent_is_another_card"
   end
 
   create_table "comments", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -414,6 +418,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_192231) do
   add_foreign_key "card_sources", "cards", on_delete: :cascade
   add_foreign_key "card_sources", "datasets"
   add_foreign_key "card_sources", "users", column: "source_closed_by_id"
+  add_foreign_key "cards", "cards", column: "parent_id", on_delete: :nullify
   add_foreign_key "cards", "organisations"
   add_foreign_key "cards", "outcomes"
   add_foreign_key "cards", "projects"

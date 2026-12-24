@@ -60,6 +60,13 @@
   gap: 0.35rem;
 }
 
+.parent {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 .closure_note {
   margin: 0;
   font-size: 0.875rem;
@@ -216,6 +223,17 @@
   word-break: break-word;
 }
 
+.meta_action {
+  display: inline-block;
+  font-style: normal;
+
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .meta_value_muted {
   color: var(--text-2);
   font-style: italic;
@@ -298,6 +316,7 @@
 
 .timeline_state {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
@@ -319,7 +338,8 @@
 /* What a close was closed as, or the project a relocation went to: the name, outlined rather
    than filled so it never reads as a status the card moved to. */
 .outcome_chip,
-.project_chip {
+.project_chip,
+.card_chip {
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.15rem 0.55rem;

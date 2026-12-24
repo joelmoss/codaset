@@ -419,7 +419,7 @@ class CardsController < ApplicationController
     # being full (Sync::Streams.for_card_page_ids).
     #
     # Named before the card is loaded, per the head-before-data rule, which is why this reads the
-    # three ids on their own rather than using @resource: at this point in the filter chain there
+    # four ids on their own rather than using @resource: at this point in the filter chain there
     # is no @resource yet. One extra `pick` per card page view, against a primary key, and one
     # query for the workflow's blocking-limited statuses.
     #
@@ -431,7 +431,7 @@ class CardsController < ApplicationController
     # another project in that gap means we read the old project's head — but the card's own stream
     # bumped for that same move, so the client refetches and picks up the new set.
     def show_stream_names
-      ids = collection.where(id: params[:id]).pick(:id, :organisation_id, :project_id)
+      ids = collection.where(id: params[:id]).pick(:id, :organisation_id, :parent_id, :project_id)
       return [Sync::Streams.for_record(params[:id])] if ids.nil?
 
       Sync::Streams.for_card_page_ids(*ids)

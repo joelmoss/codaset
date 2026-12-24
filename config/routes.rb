@@ -102,6 +102,8 @@ Rails.application.routes.draw do
       get :relocation
       patch :relocate
     end
+    # The card this one is a child of (Card::SetParent), with a search to pick it from.
+    resource :parent, only: %i[edit update destroy], controller: 'card_parents'
     # Commenting, each write a command (Card::AddComment and the rest).
     resources :comments, only: %i[create update destroy]
   end

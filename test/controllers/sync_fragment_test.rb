@@ -121,7 +121,8 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     # stale. They get streams of their own rather than bumping every card they contain — an
     # organisation with ten thousand cards would otherwise pay ten thousand entries to change one
     # word. See Sync::Streams.
-    assert_equal ["card:#{@card.id}", "org:#{organisations(:acme).id}"], names
+    assert_equal ["card:#{@card.id}", "children:#{@card.id}", "org:#{organisations(:acme).id}"],
+                 names
   end
 
   test 'show adds the project stream only when the card has a project' do
@@ -160,7 +161,8 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
       Sync::Stream.define_singleton_method(:head, original)
     end
 
-    assert_equal ["card:#{orphan.id}", "org:#{organisations(:personal_one).id}"], names
+    assert_equal ["card:#{orphan.id}", "children:#{orphan.id}",
+                  "org:#{organisations(:personal_one).id}"], names
   end
 
   # The page's heads and the channel's streams are one derivation. A stream the channel transmits

@@ -835,7 +835,8 @@ components:
             - type: 'null'
         action:
           enum: [import, create, edit, assign, move, close, reopen, relocate,
-                 add_comment, edit_comment, delete_comment]
+                 add_comment, edit_comment, delete_comment,
+                 set_parent, remove_parent, add_child, remove_child]
         comment_id: { $ref: '#/components/schemas/Id' }
         client: { enum: [cli, mcp, null] }
         undo: { type: boolean }
@@ -849,6 +850,10 @@ components:
         from_project_name: { type: [string, 'null'] }
         to_project_id: { type: [string, 'null'], format: uuid }
         to_project_name: { type: [string, 'null'] }
+        other_card_id: { $ref: '#/components/schemas/Id' }
+        other_card_title: { type: string }
+        former_parent_id: { $ref: '#/components/schemas/Id' }
+        former_parent_title: { type: string }
     CommentMutation:
       type: object
       additionalProperties: false

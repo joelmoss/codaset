@@ -69,10 +69,14 @@ module Sync
       # See Card::OccupancySignals for the writes that signal it.
       def for_occupancy(status_id, project_id) = "occupancy:#{project_id || 'none'}:#{status_id}"
 
-      # Everything a card's detail page depends on: the card, the containers whose names it renders,
-      # and the occupancy its panel judges moves by.
+      # Any write to a child of this card. Its page lists them all, so it takes one stream for the
+      # lot rather than one for each.
+      def for_children(parent_id) = "children:#{parent_id}"
+
+      # Everything a card's detail page depends on: the card, its parent and children, the
+      # containers whose names it renders, and the occupancy its panel judges moves by.
       def for_card_page(card)
-        for_card_page_ids(card.id, card.organisation_id, card.project_id)
+        for_card_page_ids(card.id, card.organisation_id, card.parent_id, card.project_id)
       end
 
       # The same set from bare ids, for the controller — which has to name these streams *before*
@@ -86,10 +90,17 @@ module Sync
       # with the workflow (an edit signals the organisation stream) or the card's own workflow
       # (its own stream); either refetch brings new head keys, and `<sync-stream>` re-subscribes so
       # the channel derives the new set. The subscription params stay `{ card_id }` throughout.
-      def for_card_page_ids(card_id, organisation_id, project_id)
-        names = [for_record(card_id)]
+      #
+      # The parent's own stream covers its title. A child's project is named beside it, so those
+      # projects count too; a child that joins or changes project signals `for_children`.
+      def for_card_page_ids(card_id, organisation_id, parent_id, project_id)
+        names = [for_record(card_id), for_children(card_id)]
+        names << for_record(parent_id) if parent_id.present?
         names << for_organisation(organisation_id) if organisation_id.present?
         names << for_project(project_id) if project_id.present?
+        child_projects = ::Card.where(parent_id: card_id).where.not(project_id: nil)
+                               .distinct.order(:project_id).pluck(:project_id)
+        names |= child_projects.map { for_project(it) }
         names + limited_status_ids(card_id).map { for_occupancy(it, project_id) }
       end
 

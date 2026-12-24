@@ -29,6 +29,12 @@ class Card < ApplicationRecord
   belongs_to :organisation
   belongs_to :project, optional: true
 
+  # Two levels only: a parent has no parent of its own. Card::SetParent holds every rule of the
+  # link. Deleting a parent detaches its children in the database.
+  belongs_to :parent, class_name: 'Card', optional: true, inverse_of: :children
+  has_many :children, class_name: 'Card', foreign_key: :parent_id, inverse_of: :parent,
+                      dependent: nil
+
   # Who closed it. No inverse: nobody asks a user for the cards they have closed, and declaring one
   # would put a collection on User that nothing reads.
   belongs_to :closed_by, class_name: 'User', optional: true, inverse_of: false
@@ -165,7 +171,8 @@ class Card < ApplicationRecord
   before_validation :default_to_personal_organisation, on: :create
   before_create { self.activity_at ||= updated_at || created_at || Time.current }
   before_update do
-    if changed.intersect?(%w[title description type assignee_id project_id closed_at outcome_id])
+    if changed.intersect?(%w[title description type assignee_id project_id parent_id closed_at
+                             outcome_id])
       self.activity_at = Time.current
     end
   end
@@ -186,8 +193,16 @@ class Card < ApplicationRecord
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
+  scope :in_child_order, -> { order(:child_position, :id) }
 
   def to_s = title
+
+  # A write to a child is also a write to its parent's page, which lists it, and after a change
+  # of parent to both.
+  def sync_streams(snapshot)
+    parent_ids = [snapshot.before, snapshot.after].compact.pluck('parent_id').compact.uniq
+    super | parent_ids.map { Sync::Streams.for_children(it) }
+  end
 
   # The warnings its placement carried when it was created — a card limit passed — as
   # `[key, interpolations]` under `commands.warnings`, like a command's. Empty otherwise.

@@ -27,4 +27,31 @@ class Card::DestroyTest < ActiveSupport::TestCase
     assert_equal :renamed_before_delete, result.reason
     assert Card.exists?(@card.id)
   end
+
+  test 'a parent leaves its children standing, each saying what it lost' do
+    children = %w[One Two].map do |title|
+      Card.create!(title:, type: :bug, creator: users(:one), organisation: organisations(:acme))
+          .tap { Card::SetParent.call(card: it, actor: users(:one), parent: @card) }
+    end
+
+    assert_predicate destroy(Card::Destroy.title_digest(@card)), :ok?
+
+    children.each do |child|
+      assert_nil child.reload.parent_id
+      event = child.events.oldest_first.last
+      assert_equal %w[remove_parent Card], [event.action, event.details['other_card_title']]
+    end
+  end
+
+  test 'a child leaves its parent and siblings, and the parent says which one went' do
+    parent, sibling = %w[Parent Sibling].map do |title|
+      Card.create!(title:, type: :bug, creator: users(:one), organisation: organisations(:acme))
+    end
+    [@card, sibling].each { Card::SetParent.call(card: it, actor: users(:one), parent:) }
+
+    assert_predicate destroy(Card::Destroy.title_digest(@card)), :ok?
+
+    assert_equal [sibling], parent.children.reload.to_a
+    assert_equal 'Card', parent.events.oldest_first.last.details['other_card_title']
+  end
 end

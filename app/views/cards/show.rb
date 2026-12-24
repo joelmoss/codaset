@@ -34,6 +34,7 @@ module Views
             div(class: :@layout) do
               div(class: :@body) do
                 render_description
+                render Components::Card::Children.new(card: @card)
                 render Components::Card::Comments.new(card: @card, comments:, viewer: Current.user)
                 render_history
               end
@@ -88,6 +89,7 @@ module Views
       def render_header
         header(class: :@header) do
           div(class: :@heading) do
+            render_parent_link if @card.parent
             h1(class: :@title) { @card.title }
             render_closure_note if @card.closed?
           end
@@ -99,6 +101,13 @@ module Views
             render_state_badge(@card.status_colour, label: @card.status_label)
             span(class: :@closed_badge) { 'closed' } if @card.closed?
           end
+        end
+      end
+
+      def render_parent_link
+        p(class: :@parent) do
+          plain "#{I18n.t('cards.parent.child_of')} "
+          a(href: view_context.card_path(@card.parent)) { @card.parent.title }
         end
       end
 
@@ -136,6 +145,7 @@ module Views
             meta_item('Created by', person_label(@card.creator))
             meta_item('Organisation', @card.organisation.name)
             meta_item('Project', @card.project&.name, muted: @card.project.nil?)
+            render_parent_item
             meta_item('Created') do
               time(datetime: @card.created_at.iso8601) { @card.created_at.to_fs(:long) }
             end
@@ -144,6 +154,18 @@ module Views
               meta_item('Moved here',
                         time_in_state_label)
             end
+          end
+        end
+      end
+
+      # Left out for a card with children, which cannot have a parent.
+      def render_parent_item
+        return if @card.children.exists?
+
+        meta_item(I18n.t('cards.parent.label'), muted: @card.parent.nil?) do
+          plain "#{@card.parent&.title || I18n.t('cards.parent.none_set')} "
+          a(href: view_context.edit_card_parent_path(@card), class: :@meta_action) do
+            I18n.t(@card.parent ? 'change' : 'set', scope: 'cards.parent')
           end
         end
       end
@@ -215,6 +237,7 @@ module Views
         timeline_row(event, actor:, kind: event.action) do
           key = event.undo? ? "#{event.action}_undo" : event.action
           next render_relocation(event, key) if event.action == 'relocate'
+          next render_parent_change(event) if CardEvent::PARENT_ACTIONS.include?(event.action)
 
           span(class: :@timeline_verb) { I18n.t(key, scope: 'cards.timeline') }
           if event.action == 'close'
@@ -240,6 +263,21 @@ module Views
           whitespace
           span(class: :@project_chip) { project }
         end
+      end
+
+      # The other card, named as it was then: it may have been renamed or deleted since.
+      def render_parent_change(event)
+        former = event.details['former_parent_title']
+        verb = former ? 'changed_parent' : event.action
+        span(class: :@timeline_verb) { I18n.t(verb, scope: 'cards.timeline') }
+        whitespace
+        span(class: :@card_chip) { event.details['other_card_title'] }
+        return if former.nil?
+
+        whitespace
+        span(class: :@timeline_verb) { I18n.t('cards.timeline.from_parent') }
+        whitespace
+        span(class: :@card_chip) { former }
       end
 
       def timeline_row(entry, actor:, kind: 'move', &)

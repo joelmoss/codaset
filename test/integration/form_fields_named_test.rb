@@ -59,6 +59,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/:organisation_id/projects/:project_id/workflows/:id/removal' =>
         [removal_organisation_project_workflow_path(org, @project, workflows(:acme_delivery))],
       '/cards/:id/relocation' => [relocation_card_path(@card)],
+      '/cards/:card_id/parent/edit' => [edit_card_parent_path(@card)],
       '/workflows/:workflow_id/archive/new' =>
         [new_workflow_archive_path(workflows(:acme_delivery))],
       '/workflows' => [workflows_path],

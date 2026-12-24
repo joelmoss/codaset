@@ -138,4 +138,29 @@ class CardPanelTest < ApplicationSystemTestCase
     panel.find('summary', text: 'Move to…').click
     assert_selector 'details button[disabled]', text: 'Resolved'
   end
+
+  test 'picking a parent by keyboard, and progress that follows the child in another browser' do
+    project = project_on(:support)
+    parent = card_on(project, 'Improve booking', 'Open')
+    child = card_on(project, 'Booking form', 'Open')
+    sign_in(second_session, ada)
+    second_session.visit card_path(parent)
+    second_session.assert_selector 'sync-stream[data-sync-status="live"]'
+
+    open_card(child)
+    click_on I18n.t('cards.parent.set')
+    fill_in I18n.t('cards.parent.search'), with: "improve\n"
+    assert_current_path edit_card_parent_path(child, q: 'improve')
+    find("#choose-#{parent.id}").send_keys(:enter)
+
+    within('main header') { assert_link 'Improve booking' }
+    second_session.assert_text I18n.t('cards.children.progress', closed: 0, total: 1)
+    panel.click_on 'Solved'
+    second_session.assert_text I18n.t('cards.children.progress', closed: 1, total: 1)
+
+    second_session.click_link 'Edit card'
+    second_session.fill_in 'Title', with: 'Rework booking'
+    second_session.click_button 'Update Card'
+    within('main header') { assert_link 'Rework booking' }
+  end
 end

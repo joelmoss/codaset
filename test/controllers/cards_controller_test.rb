@@ -272,10 +272,10 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/card_id[^"]*#{@card.id}/, response.body)
 
     heads = sync_stream_heads(response.body)
-    # The card's own stream plus its organisation's — NOT the board's `cards:org:` collection
-    # stream. A detail page on that would refetch for every card in the organisation, so one
-    # person dragging would cost everyone else a request per drop.
-    assert_equal [Sync::Streams.for_record(@card.id),
+    # The card's own stream, its children's and its organisation's — NOT the board's `cards:org:`
+    # collection stream. A detail page on that would refetch for every card in the organisation,
+    # so one person dragging would cost everyone else a request per drop.
+    assert_equal [Sync::Streams.for_record(@card.id), Sync::Streams.for_children(@card.id),
                   Sync::Streams.for_organisation(@card.organisation_id)], heads.keys
     assert_not_includes heads.keys, "cards:org:#{@card.organisation_id}"
   end

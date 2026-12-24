@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# Two real connections changing one family at once. Each command locks every card it touches, so
+# the second waits, then judges the family as the first left it.
+class Card::ParentConcurrencyTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+
+  setup do
+    @cards = %w[Top Middle Bottom].map do |title|
+      Card.create!(title:, type: :feature, creator: users(:one), organisation: organisations(:acme))
+    end
+  end
+
+  teardown { Card.where(id: @cards).find_each(&:destroy!) }
+
+  # Runs both at once, each on its own connection and its own copies of the cards.
+  def race(*commands)
+    ready = Concurrent::CyclicBarrier.new(commands.size)
+    commands.map do |command|
+      Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          cards = @cards.map { Card.find(it.id) }
+          ready.wait
+          command.call(*cards)
+        end
+      end
+    end.map(&:value)
+  end
+
+  def link(child, parent) = Card::SetParent.call(card: child, actor: users(:one), parent:)
+
+  test 'a third level cannot be built from both ends at once' do
+    10.times do
+      results = race(->(top, middle, _) { link(middle, top) },
+                     ->(_, middle, bottom) { link(bottom, middle) })
+
+      assert_equal 1, results.count(&:ok?)
+      assert_equal 1, Card.where(id: @cards).where.not(parent_id: nil).count
+      Card.where(id: @cards).find_each { link(it, nil) }
+    end
+  end
+
+  test 'two parents set at once leave one, and one refusal, when both saw none' do
+    set = lambda do |child, parent|
+      Card::SetParent.call(card: child, actor: users(:one), parent:, original_parent_id: nil)
+    end
+    results = race(->(top, middle, _) { set.call(middle, top) },
+                   ->(_, middle, bottom) { set.call(middle, bottom) })
+
+    assert_equal [:parent_changed], results.filter_map(&:reason)
+    child = @cards.second.reload
+    assert_equal [child], child.parent.children.to_a
+    assert_equal 1, child.events.where(action: 'set_parent').count
+  end
+
+  test 'deleting a parent while a child is moved away neither deadlocks nor loses the child' do
+    top, middle, bottom = @cards
+    assert_predicate link(middle, top), :ok?
+
+    results = race(
+      lambda { |t, _, _|
+        Card::Destroy.call(card: t, actor: users(:one), title_digest: Card::Destroy.title_digest(t))
+      },
+      ->(_, m, b) { link(m, b) }
+    )
+
+    assert_operator results.count(&:ok?), :>=, 1
+    assert_includes [bottom.id, nil, top.id], middle.reload.parent_id
+  end
+end
