@@ -67,6 +67,12 @@ dependency never moves a card. Let people filter for blocked or unblocked cards 
 Before someone starts blocked work, show the open blockers and ask for confirmation.
 Autonomous agents must skip blocked cards when selecting work and must not start them.
 
+## Relationship history
+
+Record who added or removed a parent link or dependency on both cards' timelines. When a child
+changes parents, show the change on the child, the former parent and the new parent. Offer Undo
+when the change can still be reversed. Omit child reordering and progress updates from the timeline.
+
 ## What counts
 
 Cards share a column order across projects. A limit instead counts open cards in one project
