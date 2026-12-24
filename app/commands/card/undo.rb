@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-# Undoes a move, a relocation, a close, a reopen or a change of parent by running the opposite
-# command (ADR 0004): Card::Move back to where the card came from, Card::Relocate back to the
-# project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had, or
-# Card::SetParent with the parent it had. The opposite passes the same rules as any other action, so
-# an Undo that has become illegal is refused with the rules' own reason, and history keeps both the
-# action and its undo.
+# Undoes a move, a relocation, a close, a reopen, or a change of parent or blocker by running the
+# opposite command (ADR 0004): Card::Move back to where the card came from, Card::Relocate back to
+# the project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had, or
+# Card::SetParent with the parent it had. The opposite passes the same rules as any other action,
+# so an Undo that has become illegal is refused with the rules' own reason, and history keeps both
+# the action and its undo.
 #
 # One rule says whether an Undo of the card's position is stale (ADR 0005): `seq` is the card's
 # history number as the action left it, and the Undo runs only while the card's is unchanged —
@@ -41,7 +41,10 @@ class Card::Undo < Card::Command
     case @action
     when 'move' then undo_move
     when 'relocate' then undo_relocate
-    when 'close' then undo_closure { Card::Reopen.call(card: @card, actor: @actor, undo: true) }
+    when 'close'
+      undo_closure do
+        Card::Reopen.call(card: @card, actor: @actor, undo: true, confirmed: @confirmed)
+      end
     when 'reopen'
       undo_closure do
         Card::Close.call(card: @card, actor: @actor, outcome:, undo: true, confirmed: @confirmed)
@@ -88,8 +91,9 @@ class Card::Undo < Card::Command
                      statuses: [@card.status, back_to], cards: [@card])
       refuse_stale!
 
-      reopen_closed_on_arrival
-      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s,
+      reopened = closed_on_arrival?
+      reopen_closed_on_arrival if reopened
+      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s, reopened:,
                             confirmed: @confirmed, metadata: { undo_of: @undone_transition_id }))
     end
 
@@ -110,9 +114,10 @@ class Card::Undo < Card::Command
       # Relocate reads a blank status as "keep it", but going back always names one.
       refuse!(:status_missing) if @status_id.blank?
 
-      reopen_closed_on_arrival
+      reopened = closed_on_arrival?
+      reopen_closed_on_arrival if reopened
       adopt(Card::Relocate.call(card: @card, actor: @actor, project: @project_id.to_s,
-                                status: @status_id, confirmed: @confirmed,
+                                status: @status_id, confirmed: @confirmed, reopened:,
                                 metadata: { undo_of: @undone_transition_id }))
     end
 
@@ -134,10 +139,11 @@ class Card::Undo < Card::Command
       @undone_transition_id = @card.current_transition&.id
     end
 
-    def reopen_closed_on_arrival
-      return if !@reopen || !@card.closed?
+    def closed_on_arrival? = @reopen && @card.closed?
 
-      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true, moving_on: moving_on?))
+    def reopen_closed_on_arrival
+      adopt(Card::Reopen.call(card: @card, actor: @actor, undo: true, moving_on: moving_on?,
+                              confirmed: @confirmed))
     end
 
     # The reopen may skip its card limit only because the opposite action then takes the card out

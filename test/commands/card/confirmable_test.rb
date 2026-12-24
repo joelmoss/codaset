@@ -54,7 +54,8 @@ class Card::ConfirmableTest < ActiveSupport::TestCase
     child_of(@parent)
 
     asked = close(confirmed: first)
-    assert_equal [:confirmation_needed, 3], [asked.reason, asked.interpolations[:count]]
+    assert_equal [:confirmation_needed, 3],
+                 [asked.reason, asked.interpolations[:confirmation].open_children.size]
     # A different child in the same number counts too.
     Card::Close.call(card: @children.first, actor: users(:one), outcome: @shipped)
     child = @children.last

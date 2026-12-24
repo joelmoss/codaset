@@ -50,21 +50,38 @@ module Views
           url: view_context.edit_card_path(@card),
           heads: controller.sync_heads
         ) do
-          p(id: 'delete-detail', aria: { live: 'polite' }) do
-            strong { @card.title_in_database }
-            plain ' and its comments and history will be permanently deleted from Codaset.'
-            plain " The original stays on #{@card.source.provider_label}." if @card.source
-            render_children_left
+          div(id: 'delete-detail', aria: { live: 'polite' }) do
+            p do
+              strong { @card.title_in_database }
+              plain ' and its comments and history will be permanently deleted from Codaset.'
+              plain " The original stays on #{@card.source.provider_label}." if @card.source
+              render_children_left
+            end
+            render_unblocked
           end
           form(id: 'confirm-delete', method: 'post', action: view_context.card_path(@card)) do
             input(type: 'hidden', name: '_method', value: 'delete')
             input(type: 'hidden', name: 'title_digest', value: ::Card::Destroy.title_digest(@card))
+            input(type: 'hidden', name: 'unblocked_digest',
+                  value: ::Card::Destroy.digest_ids(unblocked.map(&:id)))
             input(type: 'hidden', name: 'children_digest',
-                  value: ::Card::Destroy.digest_children(child_ids))
+                  value: ::Card::Destroy.digest_ids(child_ids))
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)
           end
         end
+      end
+
+      # Read once, like the children.
+      def unblocked
+        @unblocked ||= ::Card::Destroy.unblocks(@card).order(:title).select(:id, :title).to_a
+      end
+
+      def render_unblocked
+        return if unblocked.empty?
+
+        p { I18n.t('cards.confirmation.unblocked', count: unblocked.size) }
+        ul(class: :@unblocked) { unblocked.each { |card| li { card.title } } }
       end
 
       # Read once, so the number shown and the digest posted are of the same children.

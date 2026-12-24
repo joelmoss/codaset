@@ -17,29 +17,14 @@
 
 .item {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--space);
   padding: calc(var(--space) / 1.5) var(--space);
-  overflow-wrap: anywhere;
 
   & + & {
     border-top: 1px solid var(--line-1);
   }
-
-  & a {
-    font-weight: 500;
-    color: var(--text-1);
-
-    @media (pointer: coarse) {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-    }
-  }
-}
-
-.detail {
-  font-size: 0.85rem;
-  color: var(--text-2);
 }
 
 .actions {

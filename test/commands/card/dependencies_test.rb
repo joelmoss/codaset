@@ -153,7 +153,8 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     block(@c, by: @b)
     block(@d, by: @c)
     Card::Destroy.call(card: fresh(@b), actor: users(:one),
-                       title_digest: Card::Destroy.title_digest(@b))
+                       title_digest: Card::Destroy.title_digest(@b),
+                       unblocked_digest: Card::Destroy.unblocked_digest(@b))
 
     assert_equal [[@c.id, @d.id]], CardDependency.pluck(:blocker_id, :blocked_id)
     assert_equal %w[remove_blocked B], entries(@a).last

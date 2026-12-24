@@ -22,7 +22,7 @@ class Card::Close < Card::HistoryCommand
     refuse!(:card_moved) if @card.workflow&.id != workflow&.id
     refuse!(:already_closed) if @card.closed?
     outcome = live_outcome(workflow) || refuse!(:outcome_unavailable)
-    confirm_closing!('close', outcome_id: outcome.id)
+    confirm!('close', closing: true, outcome_id: outcome.id)
 
     @card.update!(closed_at: Time.current, outcome:, closed_by: @actor)
     @card.record_event!('close', actor_id: @actor.id, **(@undo ? { undo: true } : {}))

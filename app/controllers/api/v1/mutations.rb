@@ -86,8 +86,10 @@ module Api::V1::Mutations
       if request.request_parameters.key?('comment')
         message = "#{message} #{I18n.t('commands.refused.comment_not_saved')}"
       end
-      cards = confirmation.open_children.first(CONFIRMATION_CARDS).map do |child|
-        { id: child.id, title: child.title.truncate(200), url: card_url(child) }
+      cards = { open_blocker: confirmation.open_blockers, open_child: confirmation.open_children }
+              .flat_map { |relation, list| list.map { [relation, it] } }
+      cards = cards.first(CONFIRMATION_CARDS).map do |relation, listed|
+        { id: listed.id, title: listed.title.truncate(200), url: card_url(listed), relation: }
       end
       render json: { error: { code: refusal.reason, message:, retryable: false, cards:,
                               review_url: card_confirmation_url(card, confirmation.query) } },

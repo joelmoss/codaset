@@ -4,7 +4,7 @@
 # them, and CardConfirmationsController tries them to show what there is to confirm, so both read
 # the same fields the same way.
 module ControllerConcerns::CardCommandParams
-  CONFIRMABLE = %w[move close relocate undo].freeze
+  CONFIRMABLE = %w[move close reopen relocate undo].freeze
 
   private
 
@@ -27,6 +27,8 @@ module ControllerConcerns::CardCommandParams
                                   before: params[:before_card_id], after: params[:after_card_id])
       when 'close'
         Card::Close.call(**common, outcome: Outcome.find_by(id: params[:outcome_id]))
+      when 'reopen'
+        Card::Reopen.call(**common)
       when 'relocate'
         Card::Relocate.call(**common, project: params[:project_id].to_s,
                                       status: params[:status_id].to_s)

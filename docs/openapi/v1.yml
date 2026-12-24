@@ -1182,11 +1182,12 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [id, title, url]
+                required: [id, title, url, relation]
                 properties:
                   id: { $ref: '#/components/schemas/Id' }
                   title: { type: string }
                   url: { type: string, format: uri }
+                  relation: { enum: [open_child, open_blocker] }
     Named:
       type: object
       additionalProperties: false

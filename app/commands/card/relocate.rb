@@ -32,6 +32,8 @@ class Card::Relocate < Card::HistoryCommand
   prop :status, _Nilable(_Union(::Status, String)), default: nil
   # Recorded on the transition beside the actor — Card::Undo names the relocation it undoes.
   prop :metadata, Hash, default: -> { {} }
+  # Card::Undo reopened the card first, in this transaction.
+  prop :reopened, _Boolean, default: false
 
   def perform
     @project = find_project
@@ -108,6 +110,10 @@ class Card::Relocate < Card::HistoryCommand
         @status = @card.status
         adopt(Workflow::Rules.new(@card.workflow, actor: @actor)
                 .check_entry(@card, @status, occupancy:))
+        # Closed on arrival is for a card that arrives, so only a reopening can start it here.
+        if @reopened
+          confirm!('relocate', starting: @status.in_progress?, project_id: @project&.id.to_s)
+        end
       end
       change_project
     end
@@ -130,9 +136,11 @@ class Card::Relocate < Card::HistoryCommand
     end
 
     def confirm_arrival!
-      return if @card.closed? || @status.arrival_outcome.nil?
+      return if @card.closed?
 
-      confirm_closing!('relocate', project_id: @project&.id.to_s, status_id: @status.id)
+      confirm!('relocate', closing: !@status.arrival_outcome.nil?,
+                           starting: starts?(@status, reopened: @reopened),
+                           project_id: @project&.id.to_s, status_id: @status.id)
     end
 
     # A project change goes into the card's history (CardEvent) whether or not a move came with

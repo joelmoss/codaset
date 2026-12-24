@@ -55,6 +55,38 @@ class CardConfirmationsControllerTest < ActionDispatch::IntegrationTest
     assert_predicate @parent.reload, :closed?
   end
 
+  test 'starting a blocked card shows its blockers, on the page and before deleting one' do
+    Card::AddBlocker.call(card: @child, actor: users(:one), blocker: @parent)
+    patch move_card_path(@child), params: { status_id: statuses(:acme_plan_doing).id }
+    follow_redirect!
+    assert_select 'h1', text: I18n.t('cards.confirmation.heading_start', card: 'Booking form')
+    assert_select "[aria-labelledby=open_blockers] a[href='#{card_path(@parent)}']"
+    form = css_select("form[action='#{move_card_path(@child)}']").first
+    patch form['action'], params: form.css('input').to_h { [it['name'], it['value']] }
+                                      .except('_method', 'authenticity_token')
+    assert_equal statuses(:acme_plan_doing), @child.reload.status
+
+    get edit_card_path(@parent)
+    assert_select '#delete-detail li', text: 'Booking form'
+    fields = css_select('#confirm-delete input').to_h { [it['name'], it['value']] }
+    delete card_path(@parent), params: fields.except('unblocked_digest', '_method')
+    assert Card.exists?(@parent.id)
+    delete card_path(@parent), params: fields.except('_method')
+    assert_not Card.exists?(@parent.id)
+  end
+
+  test 'reopening a blocked card into In progress asks' do
+    doing = statuses(:acme_plan_doing)
+    Card::Move.call(card: @child, actor: users(:one), to: doing)
+    Card::AddBlocker.call(card: @child, actor: users(:one), blocker: @parent)
+    Card::Close.call(card: @child, actor: users(:one), outcome: @shipped)
+    patch reopen_card_path(@child)
+
+    assert_redirected_to card_confirmation_path(@child, perform: 'reopen')
+    follow_redirect!
+    assert_select 'p', text: I18n.t('cards.confirmation.actions.reopen', status: doing.label)
+  end
+
   test 'an undo is finished from the page too' do
     Card::Close.call(card: @child, actor: users(:one), outcome: @shipped)
     Card::Close.call(card: @parent, actor: users(:one), outcome: @shipped)

@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Views
-  # The children still open under a card about to be closed, and the button that closes it anyway.
+  # The children still open under a card about to be closed, or the blockers still open on one about
+  # to be started, and the button that goes ahead anyway.
   # When there is nothing to confirm any more, it says so, or why the action is refused now.
   class CardConfirmations::Show < Application
     controller_variable :card, :perform, :confirmation, :refusal, :action, :fields, :back
@@ -11,8 +12,7 @@ module Views
     def view_template
       main(class: :@page) do
         h1(class: :@title) do
-          I18n.t(@confirmation ? 'heading' : 'review', scope: 'cards.confirmation',
-                                                       card: @card.title)
+          I18n.t(heading, scope: 'cards.confirmation', card: @card.title)
         end
         p { @action } if @action
         @confirmation ? render_confirmation : render_nothing_to_confirm
@@ -20,6 +20,13 @@ module Views
     end
 
     private
+
+      # Closing is the bigger step when an action both starts and closes a card.
+      def heading
+        return 'review' if @confirmation.nil?
+
+        @confirmation.open_children.any? ? 'heading' : 'heading_start'
+      end
 
       def render_nothing_to_confirm
         p { @refusal || I18n.t('cards.confirmation.not_needed') }
@@ -32,25 +39,24 @@ module Views
       end
 
       def render_confirmation
-        children = @confirmation.open_children
-        p { I18n.t('cards.confirmation.open_children', count: children.size) }
-        ul(class: :@list) { children.each { render_child(it) } }
+        render_open('open_blockers', @confirmation.open_blockers)
+        render_open('open_children', @confirmation.open_children)
         div(class: :@actions) do
           # The safe choice comes first.
           a(href: @back, data: { variant_button: true, variant: 'quiet' }) do
             I18n.t('cards.confirmation.cancel')
           end
-          render_form(I18n.t('cards.confirmation.close'), confirmed: @confirmation.digest)
+          label = @confirmation.open_blockers.any? ? 'go_ahead' : 'close'
+          render_form(I18n.t(label, scope: 'cards.confirmation'), confirmed: @confirmation.digest)
         end
       end
 
-      def render_child(child)
-        li(class: :@item) do
-          a(href: view_context.card_path(child)) { child.title }
-          span(class: :@detail) do
-            [child.status_label, child.project&.name || I18n.t('cards.parent.no_project'),
-             child.assignee&.email_address || I18n.t('cards.children.unassigned')].join(', ')
-          end
+      def render_open(key, cards)
+        return if cards.empty?
+
+        p(id: key) { I18n.t(key, scope: 'cards.confirmation', count: cards.size) }
+        ul(class: :@list, aria: { labelledby: key }) do
+          cards.each { |card| li(class: :@item) { render Components::Card::LinkedCard.new(card) } }
         end
       end
 

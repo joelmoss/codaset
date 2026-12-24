@@ -219,13 +219,15 @@ en:
       more: "Showing the first %{count}. Search for more, or paste a card's link."
       created: "created %{date}"
     confirmation:
-      title: "Confirm closing this card"
+      title: "Confirm this change"
       heading: "Close %{card}?"
+      heading_start: "Start %{card} while it is blocked?"
       review: "Review %{card}"
       actions:
         close: "This closes the card as %{outcome}."
         move: "This moves the card to %{status}."
         relocate: "This moves the card to %{project}, in %{status}."
+        reopen: "This reopens the card in %{status}."
         on_arrival: "It is closed as %{outcome} when it gets there."
         undo:
           move: "This undoes the card's last move."
@@ -238,7 +240,14 @@ en:
       open_children:
         one: "1 child is still open. It stays open and keeps its place."
         other: "%{count} children are still open. They stay open and keep their places."
-      changed: "The open children have changed since you looked. Check them again."
+      open_blockers:
+        one: "It is blocked by 1 card that is still open."
+        other: "It is blocked by %{count} cards that are still open."
+      unblocked:
+        one: "1 card will no longer be blocked:"
+        other: "%{count} cards will no longer be blocked:"
+      changed: "The open cards have changed since you looked. Check them again."
+      go_ahead: "Go ahead anyway"
       close: "Close anyway"
       cancel: "Cancel"
       not_needed: "There is nothing left to confirm. You can go ahead."
@@ -374,6 +383,13 @@ en:
     workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
 
   commands:
+    confirmation:
+      open_children:
+        one: "1 child of this card is still open."
+        other: "%{count} children of this card are still open."
+      open_blockers:
+        one: "This card is blocked by 1 open card."
+        other: "This card is blocked by %{count} open cards."
     effects:
       link_undone: "Put back the link between the cards."
     removed_status: "a removed status"
@@ -385,11 +401,10 @@ en:
       parent_elsewhere: "%{parent} is in another organisation. A parent and child must share one."
       parent_is_a_child: "%{parent} is a child of another card, so it can't have children."
       parent_has_children: "This card has children, so it can't be a child itself."
-      family_changed: "This card, its parent or its children changed just now. Check them, then try again."
-      confirmation_needed:
-        one: "1 child of this card is still open. Review it in Codaset before closing the card."
-        other: "%{count} children of this card are still open. Review them in Codaset before closing the card."
+      family_changed: "This card or one linked to it changed just now. Check them, then try again."
+      confirmation_needed: "%{what} Review this in Codaset before going ahead."
       comment_not_saved: "Your comment was not saved. Add it separately."
+      unblocked_changed_before_delete: "The cards this one blocks have changed since you opened it. Check which will be unblocked, then delete it again."
       children_changed_before_delete: "This card's children have changed since you opened it. Check how many will be left on their own, then delete it again."
       child_gone: "That card is no longer a child of this one. Check the list, then try again."
       renamed_before_delete: "This card was renamed after you opened it. Check it is the one you mean, then delete it again."

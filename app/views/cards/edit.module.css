@@ -39,6 +39,14 @@
   }
 }
 
+/* Every card is named, so a long list scrolls inside the dialog. */
+.unblocked {
+  max-block-size: 10rem;
+  overflow-y: auto;
+  margin: 0 0 var(--space);
+  padding-inline-start: 1.25rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

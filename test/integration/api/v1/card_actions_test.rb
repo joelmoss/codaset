@@ -65,6 +65,21 @@ class ApiCardActionsTest < ActionDispatch::IntegrationTest
     assert_not @card.reload.closed?
   end
 
+  test 'a blocked card is started only on the page, even after an allowed preview' do
+    body = { verb: 'advance', expected_history_seq: 0 }
+    act('move', **body, dry_run: true)
+    blocker = Card.create!(organisation: organisations(:acme), creator: @operator, type: :bug,
+                           title: 'First')
+    Card::AddBlocker.call(card: @card, actor: @operator, blocker:)
+
+    error = act('move', **body, expect: :unprocessable_content).fetch('error')
+    assert_equal ['confirmation_needed', [[blocker.id, 'open_blocker']]],
+                 [error['code'], error['cards'].map { it.values_at('id', 'relation') }]
+    assert_equal card_confirmation_url(@card, perform: 'move', status_id: @doing.id),
+                 error['review_url']
+    assert_equal statuses(:acme_plan_todo), @card.reload.status
+  end
+
   test 'an ambiguous pause asks for a waiting status' do
     Status.create!(workflow: @doing.workflow, name: 'Blocked', category: :waiting,
                    colour: 'red', position: 99)

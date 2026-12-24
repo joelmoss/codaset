@@ -109,7 +109,7 @@ class CardsController < ApplicationController
   end
 
   def reopen
-    result = Card::Reopen.call(card: @resource, actor: Current.user)
+    result = run_card_command('reopen', @resource)
     respond_to_command(result) { [t('flash.cards.reopened'), it] }
   end
 
@@ -166,7 +166,8 @@ class CardsController < ApplicationController
   def destroy
     result = Card::Destroy.call(card: @resource, actor: Current.user,
                                 title_digest: params[:title_digest].to_s,
-                                children_digest: params[:children_digest])
+                                children_digest: params[:children_digest],
+                                unblocked_digest: params[:unblocked_digest])
     if result.refused?
       return redirect_to edit_card_path(@resource), alert: result.message, status: :see_other
     end

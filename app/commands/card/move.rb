@@ -25,6 +25,8 @@ class Card::Move < Card::Command
   prop :after, _Nilable(String), default: nil
   # Recorded on the transition beside the actor — Card::Undo names the move it undoes.
   prop :metadata, Hash, default: -> { {} }
+  # Card::Undo reopened the card first, in this transaction.
+  prop :reopened, _Boolean, default: false
 
   def perform
     before = @before.presence
@@ -70,9 +72,10 @@ class Card::Move < Card::Command
 
       index = anchor_index(siblings, before:, after:)
       refuse!(:anchor_moved) if index.nil?
-      if !reorder && destination.arrival_outcome
-        confirm_closing!('move', status_id: destination.id, before_card_id: before,
-                                 after_card_id: after)
+      if !reorder
+        confirm!('move', closing: !destination.arrival_outcome.nil?,
+                         starting: starts?(destination, reopened: @reopened),
+                         status_id: destination.id, before_card_id: before, after_card_id: after)
       end
 
       siblings.insert(index, @card)

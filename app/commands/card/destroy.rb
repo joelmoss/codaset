@@ -13,20 +13,37 @@ class Card::Destroy < Card::Command
   # Of the children the person was told would be left on their own. None given means none seen.
   prop :children_digest, _Nilable(String), default: nil
 
+  # Of the cards the person was told would no longer be blocked.
+  prop :unblocked_digest, _Nilable(String), default: nil
+
   # Browsers convert newlines to CRLF on submission, even in hidden fields.
   def self.title_digest(card) = Digest::SHA256.hexdigest(card.title_in_database)
 
-  def self.children_digest(card) = digest_children(card.children.ids)
+  def self.children_digest(card) = digest_ids(card.children.ids)
 
-  def self.digest_children(ids)
+  # The open cards that wait for this one and for nothing else.
+  def self.unblocks(card)
+    return ::Card.none if card.closed?
+
+    waiting = CardDependency.joins(:blocker).where(cards: { closed_at: nil })
+                            .where.not(blocker_id: card.id)
+    card.blocked_cards.unclosed.where.not(id: waiting.select(:blocked_id))
+  end
+
+  def self.unblocked_digest(card) = digest_ids(unblocks(card).ids)
+
+  def self.digest_ids(ids)
     ids.empty? ? nil : Card::Confirmation.digest(ids)
   end
 
   def perform
     parent, children = lock_relatives
     refuse!(:renamed_before_delete) if self.class.title_digest(@card) != @title_digest
-    seen = self.class.digest_children(children.map(&:id)) == @children_digest.presence
+    seen = self.class.digest_ids(children.map(&:id)) == @children_digest.presence
     refuse!(:children_changed_before_delete) if !seen
+    if self.class.unblocked_digest(@card) != @unblocked_digest.presence
+      refuse!(:unblocked_changed_before_delete)
+    end
     children.each do |child|
       save_link(child, nil)
       record_link(child, 'remove_parent', @card)

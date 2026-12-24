@@ -5,11 +5,9 @@
 # own endpoint, with the digest of what it showed.
 class CardConfirmationsController < ApplicationController
   include ControllerConcerns::CardCommandParams
+  include ControllerConcerns::OnCard
 
   def show
-    @card = Card.visible_to(Current.user).find(params[:card_id])
-    @organisation = @card.organisation
-    @project = @card.project
     @perform = params[:perform]
     return head :bad_request if CONFIRMABLE.exclude?(@perform)
 
@@ -35,13 +33,15 @@ class CardConfirmationsController < ApplicationController
       if @perform == 'close'
         return t('close', scope:, outcome: Outcome.find(params[:outcome_id]).name)
       end
+      return t('reopen', scope:, status: @card.status_label) if @perform == 'reopen'
 
       status = Status.find_by(id: params[:status_id]) || @card.status
       project = Project.find_by(id: params[:project_id])&.name || t('cards.parent.no_project')
       sentence = t(@perform, scope:, status: status.label, project:)
-      return sentence if @confirmation.nil?
+      outcome = status.arrival_outcome if status.id != @card.current_state
+      return sentence if outcome.nil?
 
-      "#{sentence} #{t('on_arrival', scope:, outcome: status.arrival_outcome.name)}"
+      "#{sentence} #{t('on_arrival', scope:, outcome: outcome.name)}"
     end
 
     # Runs the command and takes it back, so what is shown is what the action would be refused with

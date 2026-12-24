@@ -200,7 +200,8 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_text badge
     as_bob do
       Card::Destroy.call(card: blocker.reload, actor: bob,
-                         title_digest: Card::Destroy.title_digest(blocker))
+                         title_digest: Card::Destroy.title_digest(blocker),
+                         unblocked_digest: Card::Destroy.unblocked_digest(blocker))
     end
     assert_no_text badge
     assert_text I18n.t('cards.dependencies.empty')
