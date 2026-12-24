@@ -2,6 +2,8 @@
 
 - **Organisation**: the access boundary. A personal organisation is a tenant too. A project
   groups work inside it. A card can have no project, but always has an organisation.
+- **Card**: a unit of work of any size. **Parent** and **child** describe how two cards relate,
+  not different types of card.
 - **Workflow**: a team's process. **Status** is a card's position in it. A **stage** groups
   statuses. A **category** gives a status meaning across workflows, regardless of its name.
 - **Board position**: order among cards at one status. A **transition** changes status.
