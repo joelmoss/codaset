@@ -47,7 +47,7 @@ func (a *app) next() *cobra.Command {
 		}
 		return a.remember(a.rememberView(card))
 	})
-	cmd.Example = "  codaset card next owner/repo#42 --status <status-id> --start <status-id>"
+	cmd.Example = "  codaset card next CODA-12 --status <status-id> --start <status-id>"
 	readyFlags(cmd, &statuses, &starts)
 	return cmd
 }
@@ -63,13 +63,13 @@ func nextChild(ctx context.Context, c *api.Client, parent string, eligible any) 
 }
 
 // nextChildText puts the card found between its name and why the children before it were skipped.
-// Its title names a card without a reference.
+// Its title names a card without a number or reference.
 func nextChildText(found api.Record, title, card string) string {
 	var b strings.Builder
 	skips := found.Rows("skipped")
 	switch {
 	case card != "":
-		name := found.Object("data").String("reference")
+		name := cardName(found.Object("data"))
 		if name == "" {
 			name = title
 		}

@@ -213,6 +213,43 @@ func TestMCPFindNextChild(t *testing.T) {
 	}
 }
 
+func TestMCPCardNumbers(t *testing.T) {
+	numbered := `{` + summary + `,"number":"HUE-3","parent_id":"` + project + `","parent":"Improve booking","parent_number":"CODA-1"}`
+	name := strings.Repeat("x", 200)
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		"/api/v1/projects": reply(page(`{"id":"`+project+`","name":"`+name+`","code":"CODA"}`, `null`)),
+		cardPath:           reply(`{"dataset_id":"` + dataset + `","data":` + numbered + `}`),
+		"/api/v1/cards/resolve": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("ref") == "coda-12" {
+				fmt.Fprint(w, page(numbered, `null`))
+				return
+			}
+			fmt.Fprint(w, page(`{"id":"`+org+`","number":"CODA-2","title":"Ours"},{"id":"`+user+`","number":"CODA-2","title":"Theirs"}`, `null`))
+		},
+		"POST " + cardPath + "/reopen": reply(strings.Replace(saved, summary, summary+`,"number":"HUE-3"`, 1)),
+	}).connect()
+	result, text := p.text("get_card", object{"ref": "coda-12"})
+	for _, want := range []string{"HUE-3  (joelmoss/codaset#42)", "\nNumber: HUE-3\norganisation_id", "\nParent: CODA-1 \"Improve booking\" (" + project + ")"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q: %s", want, text)
+		}
+	}
+	if row := result["structuredContent"].(object)["data"].(object); row["number"] != "HUE-3" || row["parent_number"] != "CODA-1" {
+		t.Error(row)
+	}
+	result, text = p.text("get_card", object{"ref": "CODA-2"})
+	if candidates := result["structuredContent"].(object)["candidates"].(object)["data"].([]any); result["isError"] != true || len(candidates) != 2 ||
+		!strings.Contains(text, "Use the UUID") || !strings.Contains(text, org+"  CODA-2  Ours") {
+		t.Error(text)
+	}
+	if _, text := p.text("list_projects", object{}); !strings.Contains(text, "x (CODA)  "+project+`"`) {
+		t.Error(text)
+	}
+	if _, text := p.text("reopen_card", object{"dataset_id": dataset, "card_id": card, "expected_history_seq": 1}); !strings.Contains(text, "ID: "+card+" · Number: HUE-3 · Dataset: ") {
+		t.Error(text)
+	}
+}
+
 func TestMCPPerFieldTextOffsets(t *testing.T) {
 	title := strings.Repeat("t", 9000) + "Title end"
 	description := strings.Repeat("d", 10000) + "Description end"

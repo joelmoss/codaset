@@ -14,7 +14,7 @@ import (
 
 type cardRef struct {
 	repoInput
-	Ref             string `json:"ref" jsonschema:"Card UUID, owner/repo#42, repo#42, sc-1042, original URL or a number in a recognised GitHub Issues repository"`
+	Ref             string `json:"ref" jsonschema:"Card number (CODA-12), UUID, owner/repo#42, repo#42, sc-1042, URL or a bare number with a GitHub repo"`
 	CandidateCursor string `json:"candidate_cursor,omitempty" jsonschema:"Continue ambiguous reference candidates without selecting a card"`
 }
 
@@ -219,7 +219,7 @@ type listInput struct {
 
 type searchInput struct {
 	cardsInput
-	Query string `json:"query" jsonschema:"Text or reference to search for"`
+	Query string `json:"query" jsonschema:"Text, card number or reference to search for"`
 }
 
 func (s *mcpServer) listCards(ctx context.Context, c *api.Client, in listInput) (toolOutput, error) {
@@ -318,13 +318,21 @@ func cardText(c *api.Client, card api.Record) string {
 	}
 	fmt.Fprintf(&b, "Codaset: %s\nID: %s · Dataset: %s · History: %v · Comments: %v",
 		clip(summary(header), 240), id, c.Context.DatasetID, card["history_seq"], card["comment_count"])
+	if number := card.String("number"); number != "" {
+		b.WriteString("\nNumber: " + number)
+	}
 	for _, key := range []string{"organisation_id", "project_id", "workflow_id", "status_id", "assignee_id"} {
 		if value := card.String(key); value != "" {
 			fmt.Fprintf(&b, "\n%s: %s", key, value)
 		}
 	}
 	if parent := card.String("parent_id"); parent != "" {
-		fmt.Fprintf(&b, "\nParent: %s  %s", clip(card.String("parent"), 240), parent)
+		title := clip(card.String("parent"), 240)
+		if number := card.String("parent_number"); number != "" {
+			fmt.Fprintf(&b, "\nParent: %s %s (%s)", number, title, parent)
+		} else {
+			fmt.Fprintf(&b, "\nParent: %s  %s", title, parent)
+		}
 	}
 	if closed := progress(card); closed != "" {
 		fmt.Fprintf(&b, "\nChildren: %s. Call list_children with ref %s to read them.", closed, id)

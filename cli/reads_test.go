@@ -246,6 +246,41 @@ func TestDependenciesAndRelatedCards(t *testing.T) {
 	}
 }
 
+func TestCardNumbers(t *testing.T) {
+	numbered := `{` + summary + `,"number":"HUE-3","parent_id":"` + project + `","parent":"Improve booking","parent_number":"CODA-1"}`
+	routes := directory()
+	routes["/api/v1/projects"] = reply(page(`{"id":"`+project+`","name":"Codaset","code":"CODA"}`, `null`))
+	routes[cardPath] = reply(`{"dataset_id":"` + dataset + `","data":` + numbered + `}`)
+	routes["/api/v1/cards/resolve"] = func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("ref") {
+		case "coda-12":
+			fmt.Fprint(w, page(numbered, `null`))
+		case "CODA-2":
+			fmt.Fprint(w, page(`{"id":"`+org+`","number":"CODA-2","title":"Ours"},{"id":"`+user+`","number":"CODA-2","title":"Theirs"}`, `null`))
+		default:
+			t.Errorf("unexpected reference: %s", r.URL)
+		}
+	}
+	s := setup(t, routes)
+	got := s.run(0, "card", "view", "coda-12")
+	for _, want := range []string{"HUE-3  (joelmoss/codaset#42)  Test the printer", "\nNumber: HUE-3\n", "\nParent: CODA-1 Improve booking (" + project + ")\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q: %s", want, got)
+		}
+	}
+	got = s.run(2, "card", "view", "CODA-2")
+	if !strings.Contains(got, "Use the UUID") || !strings.Contains(got, "\n"+org+"  CODA-2  Ours") || !strings.Contains(got, "\n"+user+"  CODA-2  Theirs") {
+		t.Error(got)
+	}
+	if got := s.run(2, "card", "view", "CODA-2", "--json"); !strings.Contains(got, `"candidates":{"data":[{`) {
+		t.Error(got)
+	}
+	s.run(2, "card", "view", "12")
+	if got := s.run(0, "project", "list"); !strings.Contains(got, "Codaset (CODA)  "+project) {
+		t.Error(got)
+	}
+}
+
 func TestActiveSinceFlag(t *testing.T) {
 	queries := make(chan string, 2)
 	s := setup(t, map[string]http.HandlerFunc{

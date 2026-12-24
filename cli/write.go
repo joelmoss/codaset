@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -357,7 +358,13 @@ func (w *write) text(operation string, result api.Record) string {
 	if strings.HasSuffix(operation, "Comment") {
 		return text + "\n" + event(data)
 	}
-	text += "\n" + summary(data)
+	shown := data
+	if w.dryRun && (operation == api.CreateCard || operation == api.CreateChild || operation == api.RelocateCard) {
+		// A preview does not reserve the new number it shows.
+		shown = maps.Clone(data)
+		delete(shown, "number")
+	}
+	text += "\n" + summary(shown)
 	if w.dryRun && (operation == api.EditCard || operation == api.CreateCard || operation == api.CreateChild) {
 		text += "\n" + data.String("type") + "\n" + data.String("description")
 	}

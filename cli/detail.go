@@ -71,7 +71,7 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		}
 		return nil
 	})
-	cmd.Example = "  codaset card " + verb + " owner/repo#42\n  codaset card " + verb + " sc-1042"
+	cmd.Example = "  codaset card " + verb + " CODA-12\n  codaset card " + verb + " owner/repo#42\n  codaset card " + verb + " sc-1042"
 	if verb != "actions" {
 		pagination(cmd, &p)
 	}
@@ -93,6 +93,9 @@ func (a *app) viewText(card api.Record) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n%s · %s · %v comments\n", summary(card), card.String("workflow"),
 		card.String("type"), card["comment_count"])
+	if number := card.String("number"); number != "" {
+		fmt.Fprintln(&b, "Number:", number)
+	}
 	assignee := card.Object("assignee").String("name")
 	if assignee == "" {
 		assignee = "Unassigned"

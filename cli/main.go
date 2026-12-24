@@ -31,6 +31,7 @@ type result struct {
 	Environment    string     `json:"environment,omitempty"`
 	DatasetID      string     `json:"dataset_id,omitempty"`
 	Error          *api.Error `json:"error,omitempty"`
+	Candidates     *api.Page  `json:"candidates,omitempty"`
 }
 
 func main() {
@@ -49,7 +50,7 @@ Sign in with "codaset auth login", which keeps the credential in the system keyr
 Scripts can set CODASET_TOKEN instead, which takes precedence over the sign-in.
 CODASET_HOST defaults to https://codaset.app; each host has its own sign-in.
 Use "codaset status" to check the repository inferred from Git origin.
-Card references can be UUIDs, owner/repo#42, repo#42, sc-1042 or original URLs.
+Name a card by its number (CODA-12), UUID, owner/repo#42, repo#42, sc-1042 or original URL.
 Bare numbers require a recognised GitHub Issues repository.
 
 Changes affect Codaset only. Start each independent terminal or agent with:
@@ -109,12 +110,21 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 	}
 	if a.json || jsonRequested(os.Args[1:]) {
 		r := a.result(nil)
-		r.Error = failure
+		r.Error, r.Candidates = failure, failure.Candidates
 		// Agents read stdout; people and logs read stderr.
 		json.NewEncoder(os.Stdout).Encode(r)
 		json.NewEncoder(os.Stderr).Encode(r)
 	} else {
-		fmt.Fprintln(os.Stderr, "Codaset:", plain(failure.Error()))
+		text := failure.Error()
+		if p := failure.Candidates; p != nil {
+			for _, row := range p.Data {
+				text += "\n" + row.String("id") + "  " + summary(row)
+			}
+			if p.NextCursor != nil {
+				text += "\nMore cards match."
+			}
+		}
+		fmt.Fprintln(os.Stderr, "Codaset:", plain(text))
 	}
 	return failure.Exit
 }

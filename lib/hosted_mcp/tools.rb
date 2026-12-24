@@ -109,7 +109,8 @@ module HostedMcp
 
       def card_fields
         { **repo_field, **page_fields,
-          ref: string('UUID, owner/repo#42, repo#42, sc-1042, URL or a number with a GitHub repo'),
+          ref: string('Card number (CODA-12), UUID, owner/repo#42, repo#42, sc-1042, URL or a ' \
+                      'bare number with a GitHub repo'),
           candidate_cursor: string('Continue ambiguous candidates without selecting a card'),
           text_offset: { type: 'integer', minimum: 0, description: 'Continue all long fields.' },
           text_offsets: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 },
@@ -150,7 +151,7 @@ module HostedMcp
           query['view'] = input['view'] if input['view']
           cards_page(c, input, query, 'list_cards')
         end
-        search = filters.merge(query: string('Text or reference to search for'))
+        search = filters.merge(query: string('Text, card number or reference to search for'))
         read_tool('search_cards', 'Search open and closed cards. Pass repo for one project.',
                   read_schema(search, 'query')) do |c, input|
           cards_page(c, input, { 'search' => input['query'] }, 'search_cards')
@@ -384,7 +385,13 @@ module HostedMcp
 
       def failure(error)
         if error.exit_code == 2
-          error.next_step = 'Check the tool schema or use a qualified reference or UUID.'
+          # A number can be the same in two organisations, so only an id tells candidates apart.
+          error.next_step =
+            if error.candidates
+              'Call again with ref set to the id of a candidate.'
+            else
+              'Check the tool schema or use a card number, qualified reference or UUID.'
+            end
         end
         if error.code == 'key_conflict'
           error.next_step = 'Use a new key for a new request, or repeat the original exactly.'
@@ -394,7 +401,8 @@ module HostedMcp
         data = { 'error' => error.to_h }
         text = "#{error.code}: #{error.message} #{error.next_step}"
         error.review&.fetch('cards', nil)&.each do |card|
-          text += "\n#{card['id']}  #{Text.clip(Text.str(card, 'title'), 240)}"
+          names = [Text.str(card, 'number'), card['id'], Text.clip(Text.str(card, 'title'), 240)]
+          text += "\n#{names.compact_blank.join('  ')}"
           text += " (#{card['relation'].tr('_', ' ')})" if card['relation'].is_a?(String)
         end
         if (page = error.candidates)
@@ -473,8 +481,8 @@ module HostedMcp
         page = client.directory(resource, id, **pagination(input, 10))
         notices = +''
         page.data.each do |row|
-          # Leave room for the UUID in the 180-character text summary.
-          name = Text.str(row, 'name')[0, 142]
+          # Leave room for a project's code and the UUID in the 180-character text summary.
+          name = Text.str(row, 'name')[0, 142 - Text.code(row).length]
           workflows = row['workflow_ids'].is_a?(Array) ? row['workflow_ids'] : []
           next if name == Text.str(row, 'name') && workflows.size <= 10
 
@@ -731,8 +739,12 @@ module HostedMcp
 
       # The text fallback carries what the server generated and leaves out imported text.
       def write_text(result, row)
-        text = "#{Text.str(result, 'confirmation')}\nID: #{Text.str(row, 'id')} · Dataset: " \
-               "#{Text.str(result, 'dataset_id')} · Key: #{Text.str(result, 'idempotency_key')}"
+        text = "#{Text.str(result, 'confirmation')}\nID: #{Text.str(row, 'id')}"
+        # A preview gives no number: another card can take the one it shows.
+        number = result['dry_run'] == true ? '' : Text.str(row, 'number')
+        text << " · Number: #{number}" if !number.empty?
+        text << " · Dataset: #{Text.str(result, 'dataset_id')} · " \
+                "Key: #{Text.str(result, 'idempotency_key')}"
         card = Text.str(row, 'card_id')
         text << " · Card: #{card}" if !card.empty?
         text << " · History: #{Text.value(row['history_seq'])}" if row.key?('history_seq')

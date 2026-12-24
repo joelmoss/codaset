@@ -51,10 +51,21 @@ func pageText(title string, page api.Page, format func(api.Record) string) strin
 	return b.String()
 }
 
+// cardName is empty for a card with neither a number nor a reference.
+func cardName(card api.Record) string {
+	if number := card.String("number"); number != "" {
+		return number
+	}
+	return card.String("reference")
+}
+
 func summary(row api.Record) string {
-	ref := row.String("reference")
+	ref := cardName(row)
 	if ref == "" {
 		ref = row.String("id")
+	}
+	if reference := row.String("reference"); reference != "" && reference != ref {
+		ref += "  (" + reference + ")"
 	}
 	project := row.String("project")
 	if project == "" {
@@ -76,7 +87,11 @@ func parentName(card api.Record) string {
 	if id == "" {
 		return ""
 	}
-	return card.String("parent") + " (" + id + ")"
+	name := card.String("parent") + " (" + id + ")"
+	if number := card.String("parent_number"); number != "" {
+		name = number + " " + name
+	}
+	return name
 }
 
 // count is empty for none, and for a summary, which leaves most counts out.
@@ -166,7 +181,7 @@ func (a *app) linked(section, short, title string, total func(api.Record) string
 		}
 		return a.cardPage(heading, page, shown...)
 	})
-	cmd.Example = "  codaset card " + section + " owner/repo#42\n  codaset card " + section + " sc-1042"
+	cmd.Example = "  codaset card " + section + " CODA-12\n  codaset card " + section + " owner/repo#42\n  codaset card " + section + " sc-1042"
 	pagination(cmd, &p)
 	return cmd
 }

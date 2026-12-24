@@ -91,7 +91,8 @@ module HostedMcp
       if NUMBER.match?(ref)
         if repo.provider != 'github'
           raise Error.new(2, 'ambiguous',
-                          'Use owner/repo#number or a Codaset UUID without a GitHub repository.')
+                          'Use a card number, owner/repo#number or a Codaset UUID without a ' \
+                          'GitHub repository.')
         end
 
         ref = "#{repo.name}##{ref.delete_prefix('#')}"
@@ -104,7 +105,7 @@ module HostedMcp
 
       if page.data.size != 1 || page.next_cursor || filled?(cursor)
         failure = Error.new(2, 'ambiguous',
-                            'Multiple cards match. Use a qualified reference or UUID.')
+                            'Multiple cards match. Use the UUID of the one you mean.')
         failure.candidates = page
         raise failure
       end

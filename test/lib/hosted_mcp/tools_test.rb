@@ -73,7 +73,7 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
 
   test 'a confirmation names the page a person finishes it on, and the cards it is about' do
     review = "https://codaset.test/cards/#{CARD}/confirmation?perform=close"
-    cards = [{ id: PROJECT, title: 'Still open', relation: 'open_child',
+    cards = [{ id: PROJECT, number: 'CODA-2', title: 'Still open', relation: 'open_child',
                url: 'https://codaset.test/cards/x' }]
     error = { code: 'confirmation_needed', message: 'One is open.', retryable: false,
               review_url: review, cards: }
@@ -85,7 +85,28 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_equal review, failure['review_url']
     assert_equal 'Still open', failure.dig('cards', 0, 'title')
     assert_includes failure['next'], review
-    assert_includes result.dig('content', 0, 'text'), '"Still open" (open child)'
+    assert_includes result.dig('content', 0, 'text'),
+                    %(\nCODA-2  #{PROJECT}  "Still open" (open child))
+  end
+
+  test 'text names a card by its number, then its reference, then its id' do
+    summary = ->(card) { HostedMcp::Text.summary({ 'id' => CARD, 'title' => 'Form', **card }) }
+    reference = 'joelmoss/codaset#170'
+    { "CODA-12  (#{reference})" => { 'number' => 'CODA-12', 'reference' => reference },
+      'CODA-12' => { 'number' => 'CODA-12', 'reference' => nil },
+      reference => { 'number' => nil, 'reference' => reference },
+      CARD => {} }.each do |name, card|
+      assert_equal "#{name}  Form", summary.call(card).split('  ·  ').first
+    end
+  end
+
+  test 'list_projects shows the code, and shortens a long name to keep the id' do
+    rows = [{ 'id' => PROJECT, 'name' => 'Codaset', 'code' => 'CODA' },
+            { 'id' => ORG, 'name' => 'n' * 200, 'code' => 'LONG' }]
+    mcp = server({ [:get, '/projects'] => ->(*) { page(rows) } })
+    text = call(mcp, 'list_projects').dig('result', 'content', 0, 'text')
+    assert_includes text, %("Codaset (CODA)  #{PROJECT}")
+    assert_includes text, %(n (LONG)  #{ORG}")
   end
 
   test 'a summary marks a blocked card' do

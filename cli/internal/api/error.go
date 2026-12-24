@@ -24,7 +24,11 @@ type Error struct {
 func (e *Error) Error() string {
 	text := e.Message + " " + e.Next
 	for _, card := range e.Cards {
-		text += fmt.Sprintf("\n%s  %q", card.String("id"), card.String("title"))
+		text += "\n"
+		if number := card.String("number"); number != "" {
+			text += number + "  "
+		}
+		text += fmt.Sprintf("%s  %q", card.String("id"), card.String("title"))
 		if relation := card.String("relation"); relation != "" {
 			text += " (" + strings.ReplaceAll(relation, "_", " ") + ")"
 		}
@@ -37,7 +41,7 @@ func Failure(exit int, code, message string) *Error {
 		1:   "Check the server response and CLI version.",
 		2:   "See --help for usage.",
 		3:   "Run codaset auth login, or set CODASET_TOKEN to a valid credential.",
-		4:   "Check the reference and your access.",
+		4:   "Check the card number, reference or UUID and your access.",
 		5:   "Check your scopes and membership.",
 		6:   "Check the input and available actions.",
 		7:   "Read the current data again before making changes.",

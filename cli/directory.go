@@ -68,7 +68,17 @@ func (a *app) directory(name, resource string) *cobra.Command {
 	return group
 }
 
-func named(row api.Record) string { return row.String("name") + "  " + row.String("id") }
+func named(row api.Record) string {
+	return row.String("name") + codeSuffix(row) + "  " + row.String("id")
+}
+
+// codeSuffix is empty for anything but a project, whose code starts its cards' numbers.
+func codeSuffix(row api.Record) string {
+	if code := row.String("code"); code != "" {
+		return " (" + code + ")"
+	}
+	return ""
+}
 
 func workflowText(row api.Record) string {
 	var b strings.Builder

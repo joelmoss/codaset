@@ -138,6 +138,41 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_equal 'next_child_changed', changed.dig('structuredContent', 'error', 'code')
   end
 
+  test 'a card is found by an old number, shows its new one, and one number can match two' do
+    acme = organisations(:acme)
+    coda, hue = %w[Codaset Hue].map { Project.create!(name: it, organisation: acme) }
+    parent, card = %w[Plan Form].map do |title|
+      Card.create!(title:, type: :bug, creator: @operator, project: coda, organisation: acme)
+    end
+    Card::SetParent.call(card:, actor: @operator, parent:)
+    Card::Relocate.call(card:, actor: @operator, project: hue)
+
+    result = tool('get_card', ref: 'coda-2')
+    assert_equal %w[HUE-1 CODA-1],
+                 result.dig('structuredContent', 'data').values_at('number', 'parent_number')
+    text = result.dig('content', 0, 'text')
+    assert_includes text, "\nNumber: HUE-1\n"
+    assert_includes text, %(\nParent: CODA-1 "Plan" (#{parent.id})\n)
+
+    edit = { dataset_id: @dataset.id, card_id: card.id, changes: { title: 'Booking' },
+             originals: { title: 'Form' } }
+    preview, saved = [true, false].map do |dry_run|
+      tool('edit_card', **edit, dry_run:).dig('content', 0, 'text')
+    end
+    assert_not_includes preview, 'Number:'
+    assert_includes saved, "\nID: #{card.id} · Number: HUE-1 · Dataset: "
+
+    globex = organisations(:globex)
+    OrganisationMembership.create!(user: @operator, organisation: globex)
+    theirs = Card.create!(title: 'Theirs', type: :bug, creator: @operator, organisation: globex,
+                          project: Project.create!(name: 'Codaset', organisation: globex))
+    ambiguous = tool('get_card', ref: 'CODA-1')
+    assert ambiguous['isError']
+    data = ambiguous['structuredContent']
+    assert_equal [parent.id, theirs.id].sort, data.dig('candidates', 'data').pluck('id').sort
+    assert_equal 'Call again with ref set to the id of a candidate.', data.dig('error', 'next')
+  end
+
   test 'closing a parent with an open child names the page a person finishes it on' do
     parent = new_card
     child = Card.create!(title: 'Still open', type: :bug, creator: @operator,

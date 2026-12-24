@@ -285,7 +285,12 @@ func mutationOutput(result api.Record) toolOutput {
 // The text fallback carries what the server generated and leaves out imported text.
 func writeText(result, row api.Record) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\nID: %s · Dataset: %s · Key: %s", result.String("confirmation"), row.String("id"), result.String("dataset_id"), result.String("idempotency_key"))
+	fmt.Fprintf(&b, "%s\nID: %s", result.String("confirmation"), row.String("id"))
+	// A preview does not reserve the number it shows.
+	if number := row.String("number"); number != "" && result["dry_run"] != true {
+		b.WriteString(" · Number: " + number)
+	}
+	fmt.Fprintf(&b, " · Dataset: %s · Key: %s", result.String("dataset_id"), result.String("idempotency_key"))
 	if card := row.String("card_id"); card != "" {
 		fmt.Fprintf(&b, " · Card: %s", card)
 	}

@@ -215,7 +215,7 @@ func (c *Client) ResolvePage(ctx context.Context, ref string, repo Repository, p
 	}
 	if number.MatchString(ref) {
 		if repo.Provider != "github" {
-			return "", Failure(2, "ambiguous", "Use owner/repo#number or a Codaset UUID outside a recognised GitHub Issues repository.")
+			return "", Failure(2, "ambiguous", "Use a card number, owner/repo#number or a Codaset UUID without a GitHub repository.")
 		}
 		ref = repo.Name + "#" + strings.TrimPrefix(ref, "#")
 	}
@@ -227,7 +227,8 @@ func (c *Client) ResolvePage(ctx context.Context, ref string, repo Repository, p
 		return "", Failure(4, "not_found", "No matching card.")
 	}
 	if len(page.Data) != 1 || page.NextCursor != nil || p.Cursor != "" {
-		failure := Failure(2, "ambiguous", "Multiple cards match. Use a qualified reference or UUID.")
+		// Two organisations can use the same card number, so only a UUID is sure to name one card.
+		failure := Failure(2, "ambiguous", "Multiple cards match. Use the UUID of the one you mean.")
 		failure.Candidates = &page
 		return "", failure
 	}

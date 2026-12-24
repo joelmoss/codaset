@@ -282,7 +282,10 @@ func toolFailure(err error) *mcp.CallToolResult {
 		failure = api.Failure(1, "unexpected", "Codaset request failed.")
 	}
 	if failure.Exit == 2 {
-		failure.Next = "Check the tool schema or use a qualified reference or UUID."
+		failure.Next = "Check the tool schema or use a card number, qualified reference or UUID."
+	}
+	if failure.Candidates != nil {
+		failure.Next = "Call again with ref set to the id of a candidate."
 	}
 	if failure.Code == "key_conflict" {
 		failure.Next = "This idempotency key was already used for a different request. Use a new key for a new request, or repeat the original request exactly."

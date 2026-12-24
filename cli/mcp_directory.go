@@ -47,8 +47,8 @@ func directoryPage(ctx context.Context, c *api.Client, resource, org string, p p
 	}
 	var notices strings.Builder
 	for _, row := range page.Data {
-		// Leave room for the UUID in the 180-character text summary.
-		name := fmt.Sprintf("%.142s", row.String("name"))
+		// Leave room for a project's code and the UUID in the 180-character text summary.
+		name := fmt.Sprintf("%.*s", 142-len(codeSuffix(row)), row.String("name"))
 		workflows, _ := row["workflow_ids"].([]any)
 		if name == row.String("name") && len(workflows) <= 10 {
 			continue

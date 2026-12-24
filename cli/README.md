@@ -121,6 +121,12 @@ current values before trying again. A list or saved edit also counts as a read f
 the fields it shows. For example, a text list shows titles but not descriptions.
 Failed output and `--quiet` without `--json` don't count as reads.
 
+Every card in a project has a number, such as `CODA-12`. It starts with the project's code, which
+`codaset project list` shows. A card number works anywhere a reference such as `owner/repo#42`
+does, in either case, and a card's old numbers still find it. Two organisations can use the same
+number. The command then lists the cards that match, so you can use the UUID of the one you mean.
+A bare number such as `42` always means a GitHub issue in the current repository.
+
 A card can have one parent, and a child can't have children of its own. `card children <ref>`
 shows how many are closed and lists them in order. Use `card create-child`, `card set-parent`,
 `card remove-parent` and `card reorder-child` to change them. `--hide-children` leaves cards
@@ -140,10 +146,10 @@ To work through a parent, find its next child, claim it and then start it:
 
 ```sh
 codaset workflow view Engineering                                  # copy the status UUIDs
-codaset card next owner/repo#42 --status <ready-id> --start <doing-id>
-codaset card claim-next owner/repo#42 <child-ref> --status <ready-id> --start <doing-id>
-codaset card view <child-ref>                                      # check it is still yours
-codaset card move <child-ref> --to <doing-id>
+codaset card next CODA-12 --status <ready-id> --start <doing-id>   # finds CODA-15
+codaset card claim-next CODA-12 CODA-15 --status <ready-id> --start <doing-id>
+codaset card view CODA-15                                          # check it is still yours
+codaset card move CODA-15 --to <doing-id>
 ```
 
 `card next` finds the first child that is open, unassigned, not blocked and in a `--status` you

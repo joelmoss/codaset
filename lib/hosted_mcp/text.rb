@@ -48,9 +48,17 @@ module HostedMcp
       "#{quote(value[0, size])}… [truncated]"
     end
 
+    # What people call the card, or empty for one without a number or an imported reference.
+    def card_name(row)
+      number = str(row, 'number')
+      number.empty? ? str(row, 'reference') : number
+    end
+
     def summary(row)
-      ref = str(row, 'reference')
+      ref = card_name(row)
       ref = str(row, 'id') if ref.empty?
+      imported = str(row, 'reference')
+      ref += "  (#{imported})" if !imported.empty? && imported != ref
       project = str(row, 'project')
       project = 'No project' if project.empty?
       state = str(row, 'status')
@@ -60,7 +68,13 @@ module HostedMcp
       "#{ref}  #{str(row, 'title')}  ·  #{str(row, 'organisation')} / #{project}  ·  #{state}"
     end
 
-    def named(row) = "#{str(row, 'name')}  #{str(row, 'id')}"
+    def named(row) = "#{str(row, 'name')}#{code(row)}  #{str(row, 'id')}"
+
+    # Only a project has one.
+    def code(row)
+      code = str(row, 'code')
+      code.empty? ? '' : " (#{code})"
+    end
 
     def bound_summary_title(row)
       title = str(row, 'title')
@@ -180,6 +194,7 @@ module HostedMcp
       out = "Codaset: #{clip(summary(card.except('title')),
                              240)}\nID: #{id} · Dataset: #{dataset_id} · " \
              "History: #{value(card['history_seq'])} · Comments: #{value(card['comment_count'])}"
+      out << "\nNumber: #{str(card, 'number')}" if !str(card, 'number').empty?
       %w[organisation_id project_id workflow_id status_id assignee_id].each do |key|
         out << "\n#{key}: #{str(card, key)}" if !str(card, key).empty?
       end
@@ -198,7 +213,7 @@ module HostedMcp
     def next_child(body)
       skipped = rows(body, 'skipped')
       if (found = body['data'])
-        name = str(found, 'reference')
+        name = card_name(found)
         name = clip(str(found, 'title'), 240) if name.empty?
         out = "Next child: #{name}\n#{card(found, body['dataset_id'])}"
       elsif skipped.empty? # Every child is either the next one or skipped.
@@ -215,8 +230,7 @@ module HostedMcp
     def relationships(card)
       out = +''
       id = str(card, 'id')
-      parent = str(card, 'parent_id')
-      out << "\nParent: #{clip(str(card, 'parent'), 240)}  #{parent}" if !parent.empty?
+      out << parent(card)
       if card['child_count'].to_i.positive?
         out << "\nChildren: #{card['closed_child_count']} of #{card['child_count']} closed. " \
                "Call list_children with ref #{id} to read them."
@@ -234,6 +248,15 @@ module HostedMcp
                "Call #{tool} with ref #{id} to read them."
       end
       out
+    end
+
+    def parent(card)
+      id = str(card, 'parent_id')
+      return '' if id.empty?
+
+      title = clip(str(card, 'parent'), 240)
+      number = str(card, 'parent_number')
+      number.empty? ? "\nParent: #{title}  #{id}" : "\nParent: #{number} #{title} (#{id})"
     end
 
     def action(action)
