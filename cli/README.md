@@ -81,8 +81,8 @@ needed. For example, in a client that uses `mcpServers`:
 }
 ```
 
-Authorise each client in the browser. **Read only** exposes the 15 read tools.
-**Read and write** adds 17 write tools. Disconnect individual grants in **Account menu → Connected
+Authorise each client in the browser. **Read only** exposes the 16 read tools.
+**Read and write** adds 18 write tools. Disconnect individual grants in **Account menu → Connected
 apps**. The CLI and MCP clients have separate grants.
 
 The hosted server can't read your checkout. Pass `repo` as `owner/repo` on tools that accept
@@ -135,6 +135,22 @@ them. `--blocked` on `card list` and `search` shows only cards that wait for an 
 Related cards are linked for context only. `card related <ref>` lists them. Use
 `card add-related <ref> <related-ref>` and `card remove-related <ref> <related-ref>` to change
 them. The link reads the same from both cards.
+
+To work through a parent, find its next child, claim it and then start it:
+
+```sh
+codaset workflow view Engineering                                  # copy the status UUIDs
+codaset card next owner/repo#42 --status <ready-id> --start <doing-id>
+codaset card claim-next owner/repo#42 <child-ref> --status <ready-id> --start <doing-id>
+codaset card move <child-ref> --to <doing-id>
+```
+
+`card next` finds the first child that is open, unassigned, not blocked and in a `--status` you
+name, and says why it skipped others. Both flags take status UUIDs only, because a status name
+doesn't say that its cards are ready. Repeat `--status` for each ready status. `--start` also
+requires that you could move the card there, and each workflow can have one. `card claim-next`
+assigns the card to you only if it is still the next, and doesn't start it. Start it with
+`card move`, not `card advance`, because Advance can skip a status.
 
 A person must confirm closing a parent with open children or starting a blocked card.
 `card actions` marks these actions, and the error gives the page where a person can confirm.

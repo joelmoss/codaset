@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -262,6 +264,29 @@ func (c *Client) Linked(ctx context.Context, id, section string, p Pagination) (
 		return Page{}, Invalid("Specify a card UUID and children, blockers, blocked-cards or related.")
 	}
 	return c.list(ctx, "cards/"+id+"/"+section, url.Values{}, p)
+}
+
+// NextChild finds the first child that could be taken now. It is a read, sent as a POST only
+// because the request does not fit a query, so it has no idempotency key and is never journalled.
+func (c *Client) NextChild(ctx context.Context, id string, eligible any) (Record, error) {
+	if !uuid.MatchString(id) {
+		return nil, Invalid("Specify a card UUID.")
+	}
+	body, err := json.Marshal(Record{"dataset_id": c.Context.DatasetID, "eligible": eligible})
+	if err != nil {
+		return nil, Invalid("Invalid eligible statuses.")
+	}
+	var found Record
+	if err := c.request(ctx, http.MethodPost, "cards/"+id+"/next-child", nil, "", body, &found); err != nil {
+		return nil, err
+	}
+	if err := c.check(found.String("dataset_id")); err != nil {
+		return nil, err
+	}
+	if data, ok := found["data"]; !ok || data != nil && !uuid.MatchString(found.Object("data").String("id")) {
+		return nil, invalidResponse()
+	}
+	return found, nil
 }
 
 func (c *Client) Discussion(ctx context.Context, id, section string, p Pagination) (Page, error) {

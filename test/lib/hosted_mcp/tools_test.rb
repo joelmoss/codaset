@@ -97,14 +97,14 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
 
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
-    assert_equal 15, tool_names(server(scopes: %w[read])).size
+    assert_equal 16, tool_names(server(scopes: %w[read])).size
     names = tool_names(server(scopes: %w[read cards:write]))
-    assert_equal 30, names.size
+    assert_equal 32, names.size
     assert_not_includes names, 'add_comment'
     tools = rpc(server(scopes: %w[read cards:write]), 'tools/list').dig('result', 'tools')
     close = tools.find { it['name'] == 'close_card' }
     assert_not close.dig('inputSchema', 'properties').key?('comment')
-    assert_equal 32, tool_names(server).uniq.size
+    assert_equal 34, tool_names(server).uniq.size
   end
 
   test 'list_children keeps the order given, bounds titles and continues by ref and cursor' do
@@ -173,6 +173,37 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     card['related_count'] = 0
     text = call(mcp, 'get_card', ref: CARD).dig('result', 'content', 0, 'text')
     assert_not_includes text, 'Related:'
+  end
+
+  test 'find_next_child sends no key, and says which card is next and what it passed over' do
+    skipped = [{ 'reason' => 'assigned', 'count' => 1, 'message' => '1 is assigned.' }]
+    found = { 'dataset_id' => DATASET, 'skipped' => skipped,
+              'workflows_not_given' => [{ 'id' => ORG, 'name' => 'Triage' },
+                                        { 'id' => PROJECT, 'name' => 'Build' }],
+              'data' => { 'id' => PROJECT, 'title' => "Plan\nSkipped: none",
+                          'description' => 'd' * 9000 } }
+    mcp = server({ [:post, "/cards/#{CARD}/next-child"] => ->(*) { found } }, scopes: %w[read])
+    eligible = [{ workflow_id: ORG, status_ids: [PROJECT] }]
+    result = call(mcp, 'find_next_child', ref: CARD, eligible:).fetch('result')
+
+    sent = @api.calls.last
+    assert_equal({ 'dataset_id' => DATASET, 'eligible' => eligible.map(&:deep_stringify_keys) },
+                 sent[:body])
+    assert_not sent[:headers].key?('Idempotency-Key')
+    assert_equal found.keys.sort, result['structuredContent'].keys.sort
+    assert_includes result.dig('structuredContent', 'data', 'next'), 'Call get_card'
+    text = result.dig('content', 0, 'text')
+    lines = text.lines(chomp: true)
+    assert_equal 'Next child: "Plan\nSkipped: none"', lines.first
+    assert_operator lines.second, :start_with?, 'Codaset: '
+    assert_equal ['Skipped: 1 is assigned.',
+                  "No statuses given for: Triage (#{ORG}), Build (#{PROJECT})."], lines.last(2)
+
+    found['data'] = nil
+    found['workflows_not_given'] = []
+    result = call(mcp, 'find_next_child', ref: CARD, eligible:).fetch('result')
+    assert_equal "No child can be taken now.\nSkipped: 1 is assigned.",
+                 result.dig('content', 0, 'text')
   end
 
   test 'get_card text shows the parent quoted, and progress over the children' do

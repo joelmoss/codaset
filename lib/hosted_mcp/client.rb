@@ -138,6 +138,19 @@ module HostedMcp
       list("/cards/#{id}/#{kind.dasherize}", {}, limit:, cursor:)
     end
 
+    # A read sent as a POST: it changes nothing, so it carries no idempotency key.
+    def next_child(id, eligible)
+      raise Error.invalid('Specify a card UUID.') if !self.class.uuid?(id)
+
+      body = request(:post, "/cards/#{id}/next-child",
+                     body: { 'dataset_id' => dataset_id, 'eligible' => eligible },
+                     headers: { 'Content-Type' => 'application/json' })
+      check(body['dataset_id'])
+      raise Error.invalid_response if !(body['data'].nil? || body['data'].is_a?(Hash))
+
+      body
+    end
+
     ENDPOINTS = {
       'editCard' => [:patch, ''], 'assignCard' => [:post, '/assign'],
       'moveCard' => [:post, '/move'],
@@ -145,7 +158,8 @@ module HostedMcp
       'reopenCard' => [:post, '/reopen'], 'undoCardAction' => [:post, '/undo'],
       'addComment' => [:post, '/comments'], 'createChild' => [:post, '/children'],
       'reorderChild' => [:post, '/children/reorder'], 'setParent' => [:post, '/parent'],
-      'addBlocker' => [:post, '/blockers'], 'addRelated' => [:post, '/related']
+      'addBlocker' => [:post, '/blockers'], 'addRelated' => [:post, '/related'],
+      'claimNextChild' => [:post, '/next-child/claim']
     }.freeze
 
     # The field that names the other card, and the path it goes in.

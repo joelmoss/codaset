@@ -38,41 +38,14 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if web || source {
 			return a.link(ctx, card, source)
 		}
-		actions := actionText(card, slices.Contains(a.client.Context.Scopes, "cards:write"))
 		if verb == "actions" {
-			if err := a.print(a.result(card["actions"]), actions); err != nil || !a.observing() {
+			if err := a.print(a.result(card["actions"]), a.actionText(card)); err != nil || !a.observing() {
 				return err
 			}
 			return a.remember(a.client.RememberCard(card, "history_seq"))
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "%s\n%s · %s · %v comments\n", summary(card), card.String("workflow"),
-			card.String("type"), card["comment_count"])
-		assignee := card.Object("assignee").String("name")
-		if assignee == "" {
-			assignee = "Unassigned"
-		}
-		fmt.Fprintf(&b, "Assignee: %s · Created by %s on %s\n", assignee,
-			card.Object("creator").String("name"), card.String("created_at"))
-		if outcome := card.String("outcome"); outcome != "" {
-			fmt.Fprintln(&b, "Outcome:", outcome)
-		}
-		if parent := parentName(card); parent != "" {
-			fmt.Fprintln(&b, "Parent:", parent)
-		}
-		if closed := progress(card); closed != "" {
-			fmt.Fprintln(&b, "Children:", closed)
-		}
-		if open := blockers(card); open != "" {
-			fmt.Fprintln(&b, "Blocked by:", open)
-		}
-		if waiting := cardCount(blockedCount(card)); waiting != "" {
-			fmt.Fprintln(&b, "Blocks:", waiting)
-		}
-		if related := cardCount(relatedCount(card)); related != "" {
-			fmt.Fprintln(&b, "Related:", related)
-		}
-		fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), actions)
+		b.WriteString(a.viewText(card))
 		if activity && comments && p.Cursor != "" {
 			return api.Invalid("Continue one section at a time with card comments or card activity.")
 		}
@@ -90,7 +63,7 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if err := a.print(a.result(card), b.String()); err != nil || !a.observing() {
 			return err
 		}
-		if err := a.remember(a.client.RememberCard(card, "title", "description", "type", "assignee_id", "parent_id", "history_seq")); err != nil || a.cacheLost {
+		if err := a.remember(a.rememberView(card)); err != nil || a.cacheLost {
 			return err
 		}
 		if page, ok := card["comments"].(api.Page); ok {
@@ -114,6 +87,43 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		}
 	}
 	return cmd
+}
+
+func (a *app) viewText(card api.Record) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n%s · %s · %v comments\n", summary(card), card.String("workflow"),
+		card.String("type"), card["comment_count"])
+	assignee := card.Object("assignee").String("name")
+	if assignee == "" {
+		assignee = "Unassigned"
+	}
+	fmt.Fprintf(&b, "Assignee: %s · Created by %s on %s\n", assignee,
+		card.Object("creator").String("name"), card.String("created_at"))
+	if outcome := card.String("outcome"); outcome != "" {
+		fmt.Fprintln(&b, "Outcome:", outcome)
+	}
+	if parent := parentName(card); parent != "" {
+		fmt.Fprintln(&b, "Parent:", parent)
+	}
+	if closed := progress(card); closed != "" {
+		fmt.Fprintln(&b, "Children:", closed)
+	}
+	if open := blockers(card); open != "" {
+		fmt.Fprintln(&b, "Blocked by:", open)
+	}
+	if waiting := cardCount(blockedCount(card)); waiting != "" {
+		fmt.Fprintln(&b, "Blocks:", waiting)
+	}
+	if related := cardCount(relatedCount(card)); related != "" {
+		fmt.Fprintln(&b, "Related:", related)
+	}
+	fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), a.actionText(card))
+	return b.String()
+}
+
+// rememberView records the fields that viewText shows.
+func (a *app) rememberView(card api.Record) error {
+	return a.client.RememberCard(card, "title", "description", "type", "assignee_id", "parent_id", "history_seq")
 }
 
 func (a *app) link(ctx context.Context, card api.Record, source bool) error {
@@ -141,7 +151,8 @@ func (a *app) link(ctx context.Context, card api.Record, source bool) error {
 }
 
 // v1 lists no actions without cards:write, which must not read as a card with no legal moves.
-func actionText(card api.Record, canWrite bool) string {
+func (a *app) actionText(card api.Record) string {
+	canWrite := slices.Contains(a.client.Context.Scopes, "cards:write")
 	var b strings.Builder
 	b.WriteString("Actions:")
 	actions := card.Rows("actions")

@@ -901,6 +901,41 @@ func TestReorderChild(t *testing.T) {
 	s.run(0, "card", "reorder-child", card, "sc-42", "--before", project)
 }
 
+func TestClaimNextChild(t *testing.T) {
+	routes := nextRoutes()
+	var claims atomic.Int32
+	keys := make(chan string, 2)
+	body := `{"dataset_id":"` + dataset + `","child_id":"` + org + `","eligible":[{"workflow_id":"` + user + `","status_ids":["` + org + `"]}]`
+	claimed := strings.Replace(saved, `"assignee_id":null,"assignee":null`, `"assignee_id":"`+user+`","assignee":{"id":"`+user+`","name":"Ada"},"history_seq":9007199254740993`, 1)
+	routes["POST "+cardPath+"/next-child/claim"] = func(w http.ResponseWriter, r *http.Request) {
+		switch claims.Add(1) {
+		case 1:
+			mutation(t, body+`,"dry_run":true}`, 200, strings.Replace(claimed, `"dry_run":false`, `"dry_run":true`, 1))(w, r)
+			return
+		case 2:
+			keys <- r.Header.Get("Idempotency-Key")
+			panic(http.ErrAbortHandler)
+		}
+		keys <- r.Header.Get("Idempotency-Key")
+		mutation(t, body+`}`, 200, claimed)(w, r)
+	}
+	s := setup(t, routes)
+	s.run(0, "status")
+	args := []string{"card", "claim-next", card, org, "--status", org}
+	if got := s.run(0, append(args, "--dry-run")...); !strings.Contains(got, "nothing saved") || strings.Contains(got, "assigned to you") {
+		t.Error(got)
+	}
+	s.run(8, args...)
+	if got := s.run(0, args...); !strings.Contains(got, "Assignee: Ada\nIt is assigned to you and not started.") {
+		t.Error(got)
+	}
+	if first, retry := <-keys, <-keys; first == "" || first != retry {
+		t.Errorf("unsafe retry: %q then %q", first, retry)
+	}
+	// Like an assignment, a claim does not check history.
+	s.run(7, "card", "reopen", card)
+}
+
 func TestClaimAndUnassign(t *testing.T) {
 	for _, tc := range []struct {
 		args             []string

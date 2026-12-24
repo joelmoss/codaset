@@ -511,8 +511,8 @@ func TestMCPRejectsOversizedPage(t *testing.T) {
 }
 
 func TestMCPRegistration(t *testing.T) {
-	reads := strings.Fields("get_context list_organisations list_projects list_members list_workflows get_workflow list_cards search_cards get_card list_comments list_activity list_children list_blockers list_blocked_cards list_related")
-	cards := strings.Fields("create_card create_child edit_card assign_card set_parent reorder_child add_blocker remove_blocker add_related remove_related move_card relocate_card close_card reopen_card undo_card_action")
+	reads := strings.Fields("get_context list_organisations list_projects list_members list_workflows get_workflow list_cards search_cards get_card list_comments list_activity list_children list_blockers list_blocked_cards list_related find_next_child")
+	cards := strings.Fields("create_card create_child edit_card assign_card set_parent reorder_child claim_next_child add_blocker remove_blocker add_related remove_related move_card relocate_card close_card reopen_card undo_card_action")
 	comments := strings.Fields("add_comment edit_comment")
 	for _, tc := range []struct {
 		scopes string

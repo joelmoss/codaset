@@ -12,11 +12,15 @@ import (
 	"github.com/joelmoss/codaset/cli/internal/api"
 )
 
-type refInput struct {
+type cardRef struct {
 	repoInput
-	pageInput
 	Ref             string `json:"ref" jsonschema:"Card UUID, owner/repo#42, repo#42, sc-1042, original URL or a number in a recognised GitHub Issues repository"`
 	CandidateCursor string `json:"candidate_cursor,omitempty" jsonschema:"Continue ambiguous reference candidates without selecting a card"`
+}
+
+type refInput struct {
+	cardRef
+	pageInput
 }
 
 type cardInput struct {
@@ -126,7 +130,7 @@ type detailInput struct {
 	Include []string `json:"include,omitempty" jsonschema:"Optional sections. Pass cursor with only the section to continue."`
 }
 
-func (s *mcpServer) resolve(ctx context.Context, c *api.Client, in refInput) (string, error) {
+func (s *mcpServer) resolve(ctx context.Context, c *api.Client, in cardRef) (string, error) {
 	repo, err := s.repository(ctx, in.Repo)
 	if err != nil {
 		return "", err
@@ -138,7 +142,7 @@ func (s *mcpServer) getCard(ctx context.Context, c *api.Client, in detailInput) 
 	if in.Cursor != "" && len(in.Include) != 1 {
 		return toolOutput{}, api.Invalid("Continue one included section at a time.")
 	}
-	id, err := s.resolve(ctx, c, in.refInput)
+	id, err := s.resolve(ctx, c, in.cardRef)
 	if err != nil {
 		return toolOutput{}, err
 	}
@@ -247,7 +251,7 @@ func (s *mcpServer) cardsPage(ctx context.Context, c *api.Client, in cardsInput,
 }
 
 func (s *mcpServer) listLinked(ctx context.Context, c *api.Client, tool, section string, in refInput) (toolOutput, error) {
-	id, err := s.resolve(ctx, c, in)
+	id, err := s.resolve(ctx, c, in.cardRef)
 	if err != nil {
 		return toolOutput{}, err
 	}
@@ -260,6 +264,38 @@ func (s *mcpServer) listLinked(ctx context.Context, c *api.Client, tool, section
 		data["next"] = "Call " + tool + " again with ref " + id + " and cursor set to next_cursor."
 	}
 	return cardsOutput(data, page), nil
+}
+
+type nextInput struct {
+	cardRef
+	Eligible any `json:"eligible"`
+}
+
+func (s *mcpServer) findNextChild(ctx context.Context, c *api.Client, in nextInput) (toolOutput, error) {
+	id, err := s.resolve(ctx, c, in.cardRef)
+	if err != nil {
+		return toolOutput{}, err
+	}
+	lowerIDs(in.Eligible)
+	found, err := c.NextChild(ctx, id, in.Eligible)
+	if err != nil {
+		return toolOutput{}, err
+	}
+	var name, text string
+	if card := found.Object("data"); card != nil {
+		if name = card.String("reference"); name == "" {
+			name = clip(card.String("title"), 240)
+		}
+		for _, field := range []string{"description", "title"} {
+			boundText(card, field, 0, false)
+		}
+		if card["truncated"] == true {
+			// This tool takes no offsets, and a later call can find another card.
+			card["next"] = "Call get_card with ref set to id and text_offsets set to next_text_offsets."
+		}
+		text = cardText(c, card)
+	}
+	return toolOutput{found, nextChildText(found, name, text)}, nil
 }
 
 func cardsOutput(data api.Record, page api.Page) toolOutput {

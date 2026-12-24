@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module HostedMcp
-  # The hosted Codaset MCP server: the stdio server's 32 tools (cli/mcp*.go) over the in-process
+  # The hosted Codaset MCP server: the stdio server's 34 tools (cli/mcp*.go) over the in-process
   # v1 API. Tools.build registers the tools the credential's scopes allow. Each call reads /context
   # and checks its scopes again, so a revoked scope takes effect before the next listing.
   #
@@ -18,6 +18,8 @@ module HostedMcp
     UUID_PATTERN = '^[A-Fa-f0-9]{8}-([A-Fa-f0-9]{4}-){3}[A-Fa-f0-9]{12}$'
     READ = { read_only_hint: true, open_world_hint: false, destructive_hint: nil,
              idempotent_hint: nil }.freeze
+    CARD_CONTINUATION =
+      'Call get_card with ref set to id and text_offsets set to next_text_offsets.'
 
     # MCP::Tool.define creates a class and schema. Share those by permission set, never the
     # server, transport or caller. The fixed scope list bounds the cache and orders its keys.
@@ -168,17 +170,37 @@ module HostedMcp
             page_output(c, "list_#{section}", page, Text.event_text(id), 0)
           end
         end
-        { 'children' => "List a card's children in their order.",
-          'blockers' => 'List the cards that must be finished before a card.',
-          'blocked_cards' => 'List the cards that wait for a card.',
-          'related' => 'List the cards linked to a card for context.' }.each do |kind, description|
-          fields = card_fields.except(:text_offset, :text_offsets)
-          read_tool("list_#{kind}", description, read_schema(fields, 'ref')) do |c, input|
-            id = resolve(c, input)
-            page = c.linked(id, kind, **pagination(input, 10))
-            summaries_output(c, "list_#{kind}", page, same: "ref #{id}")
-          end
+        linked_tool('children', "List a card's children in their order.")
+        parent = card_fields.slice(:repo, :ref, :candidate_cursor)
+        read_tool('find_next_child',
+                  'Find the first child of a card that you could take now: open, unassigned, not ' \
+                  'blocked and in a status you name. It changes nothing.',
+                  read_schema(parent.merge(eligible: eligible_field), 'ref',
+                              'eligible')) do |c, input|
+          find_next_child(c, input)
         end
+        linked_tool('blockers', 'List the cards that must be finished before a card.')
+        linked_tool('blocked_cards', 'List the cards that wait for a card.')
+        linked_tool('related', 'List the cards linked to a card for context.')
+      end
+
+      def linked_tool(kind, description)
+        fields = card_fields.except(:text_offset, :text_offsets)
+        read_tool("list_#{kind}", description, read_schema(fields, 'ref')) do |c, input|
+          id = resolve(c, input)
+          page = c.linked(id, kind, **pagination(input, 10))
+          summaries_output(c, "list_#{kind}", page, same: "ref #{id}")
+        end
+      end
+
+      def eligible_field
+        statuses = { type: 'array', minItems: 1, maxItems: 100, items: id_schema }
+        workflow = { workflow_id: id_schema, status_ids: statuses, start_status_id: id_schema }
+        { type: 'array', minItems: 1, maxItems: 50,
+          items: object_schema(workflow, 'workflow_id', 'status_ids'),
+          description: 'The statuses whose cards are ready to take, given once for each ' \
+                       'workflow. Read them with get_workflow. Set start_status_id to also ' \
+                       'require that you could move the card there once it is yours.' }
       end
 
       def register_writes
@@ -228,6 +250,12 @@ module HostedMcp
             'supply exactly one of before_id or after_id.'
           end
         end
+        claim = { child_id: id_schema('The child that find_next_child returned.'),
+                  eligible: eligible_field }
+        write_tool('claim_next_child', 'claimNextChild',
+                   'Assign the card that find_next_child returned to yourself, if it is still ' \
+                   'the next. It does not start the card: move it afterwards.',
+                   'cards:write', object_schema(claim, 'child_id', 'eligible'))
         { 'add' => 'Say that blocker_id must be finished before card_id.',
           'remove' => 'Say that card_id no longer waits for blocker_id.' }.each do |verb, says|
           blocker = { blocker_id: id_schema('The card that must be finished first.') }
@@ -648,9 +676,22 @@ module HostedMcp
         [detail_data(client, card), text]
       end
 
+      def find_next_child(client, input)
+        body = client.next_child(resolve(client, input), input['eligible'])
+        card = body['data']
+        if card
+          %w[description title].each { Text.bound(card, it, 0, false) }
+          card['next'] = CARD_CONTINUATION if card['truncated'] == true
+        end
+        [body, Text.next_child(body)]
+      end
+
       def write(client, operation, scope, ids, input)
         # UUIDs are case-insensitive, but dataset checks, paths and idempotency compare exact text.
         ids.each { input[it] = input[it].downcase if input[it].is_a?(String) }
+        input['eligible']&.each do |workflow|
+          workflow.transform_values! { it.is_a?(Array) ? it.map(&:downcase) : it.downcase }
+        end
         if client.scopes.exclude?(scope)
           raise Error.new(5, 'insufficient_scope',
                           "Requires #{scope} scope.")
@@ -682,7 +723,7 @@ module HostedMcp
               'Find this id in list_comments with ref set to card_id. ' \
                 'Continue that page with text_offsets set to next_text_offsets.'
             else
-              'Call get_card with ref set to id and text_offsets set to next_text_offsets.'
+              CARD_CONTINUATION
             end
         end
         [result, write_text(result, row)]

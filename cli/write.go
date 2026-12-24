@@ -20,6 +20,7 @@ type write struct {
 	commentCard                      string
 	newParent, child, before, after  string
 	blocker, related                 string
+	statuses, starts                 []string
 	dryRun, claim, noProject         bool
 }
 
@@ -59,6 +60,8 @@ func (a *app) writes(root, card *cobra.Command) {
 	reorder.cmd.Flags().StringVar(&reorder.after, "after", "", "Place it just after this child")
 	reorder.cmd.MarkFlagsMutuallyExclusive("before", "after")
 	reorder.cmd.MarkFlagsOneRequired("before", "after")
+	claim := a.change(card, "claim-next <parent-ref> <child-ref>", "Assign the next child to yourself, without starting it", api.ClaimNextChild, cobra.ExactArgs(2))
+	readyFlags(claim.cmd, &claim.statuses, &claim.starts)
 	a.change(card, "add-blocker <ref> <blocker-ref>", "Say that another card must be finished before a card", api.AddBlocker, cobra.ExactArgs(2))
 	a.change(card, "remove-blocker <ref> <blocker-ref>", "Say that a card no longer waits for another", api.RemoveBlocker, cobra.ExactArgs(2))
 	a.change(card, "add-related <ref> <related-ref>", "Link two cards for context", api.AddRelated, cobra.ExactArgs(2))
@@ -199,9 +202,9 @@ func (w *write) run(a *app, operation string) action {
 				return api.Invalid("Pass --card with the comment's card, or read codaset card comments <ref> first.")
 			}
 			prepare = func(m *api.Mutation) error { return w.changeComment(ctx, c, m) }
-		case api.SetParent, api.ReorderChild, api.AddBlocker, api.RemoveBlocker, api.AddRelated, api.RemoveRelated:
+		case api.SetParent, api.ReorderChild, api.ClaimNextChild, api.AddBlocker, api.RemoveBlocker, api.AddRelated, api.RemoveRelated:
 			switch operation {
-			case api.ReorderChild:
+			case api.ReorderChild, api.ClaimNextChild:
 				w.child = args[1]
 			case api.AddBlocker, api.RemoveBlocker:
 				w.blocker = args[1]
@@ -301,7 +304,7 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 		fields = append(fields, "description", "type", "assignee_id", "parent_id")
 	}
 	switch operation {
-	case api.AssignCard:
+	case api.AssignCard, api.ClaimNextChild:
 		fields = append(fields, "assignee_id")
 	case api.SetParent:
 		fields = append(fields, "parent_id")
@@ -392,12 +395,15 @@ func (w *write) text(operation string, result api.Record) string {
 		}
 		text += "\nRelated: " + related
 	}
-	if operation == api.AssignCard || operation == api.CreateCard || operation == api.CreateChild {
+	if operation == api.AssignCard || operation == api.CreateCard || operation == api.CreateChild || operation == api.ClaimNextChild {
 		name := data.Object("assignee").String("name")
 		if name == "" {
 			name = "Unassigned"
 		}
 		text += "\nAssignee: " + name
+	}
+	if operation == api.ClaimNextChild && !w.dryRun {
+		text += "\nIt is assigned to you and not started. Start it with codaset card move."
 	}
 	for _, effect := range result.Rows("effects") {
 		text += "\n" + effect.String("message")
@@ -426,6 +432,13 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 		} else {
 			m.Fields["after_id"] = w.after
 		}
+		return nil
+	case api.ClaimNextChild:
+		ready, err := eligible(ctx, c, m.CardID, w.statuses, w.starts)
+		if err != nil {
+			return err
+		}
+		m.Fields["child_id"], m.Fields["eligible"] = w.child, ready
 		return nil
 	case api.AddBlocker:
 		m.Fields["blocker_id"] = w.blocker

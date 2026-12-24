@@ -177,6 +177,42 @@ func TestMCPDependenciesAndRelatedCards(t *testing.T) {
 	}
 }
 
+func TestMCPFindNextChild(t *testing.T) {
+	ready := []object{{"workflow_id": user, "status_ids": []string{org}, "start_status_id": project}}
+	var none atomic.Bool
+	s := mcpFixture(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/resolve": reply(page("{"+summary+"}", `null`)),
+		cardPath:                reply(detail),
+		"POST " + cardPath + "/next-child": func(w http.ResponseWriter, r *http.Request) {
+			findRequest(t, r, `{"dataset_id":"`+dataset+`","eligible":[{"workflow_id":"`+user+`","status_ids":["`+org+`"],"start_status_id":"`+project+`"}]}`)
+			if none.Load() {
+				fmt.Fprint(w, noNextChild)
+				return
+			}
+			fmt.Fprint(w, nextChild)
+		},
+	})
+	p := s.connect("--read-only")
+	args := object{"ref": "codaset#42", "eligible": ready}
+	result, text := p.text("find_next_child", args)
+	_, detail := p.text("get_card", object{"ref": card})
+	if want := "Next child: joelmoss/codaset#42\n" + detail + "\nSkipped: 1 is assigned."; text != want {
+		t.Errorf("want %s, got %s", want, text)
+	}
+	if data := result["structuredContent"].(object); data["data"].(object)["id"] != card || len(data["skipped"].([]any)) != 1 || data["environment"] != nil {
+		t.Error(data)
+	}
+	none.Store(true)
+	result, text = p.text("find_next_child", args)
+	if result["isError"] == true || text != noNextChildText {
+		t.Error(text)
+	}
+	response := p.request("tools/call", object{"name": "find_next_child", "arguments": object{"ref": card, "eligible": []object{}}})
+	if fmt.Sprint(response["error"].(object)["code"]) != "-32602" {
+		t.Error(response)
+	}
+}
+
 func TestMCPPerFieldTextOffsets(t *testing.T) {
 	title := strings.Repeat("t", 9000) + "Title end"
 	description := strings.Repeat("d", 10000) + "Description end"

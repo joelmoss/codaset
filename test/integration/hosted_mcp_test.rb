@@ -6,12 +6,12 @@ require 'test_helpers/api_test_helper'
 class HostedMcpTest < ActionDispatch::IntegrationTest
   include ApiTestHelper
 
-  READS = %w[get_card get_context get_workflow list_activity list_blocked_cards list_blockers
-             list_cards list_children list_comments list_members list_organisations list_projects
-             list_related list_workflows search_cards].freeze
-  WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child add_blocker
-              remove_blocker add_related remove_related move_card relocate_card close_card
-              reopen_card undo_card_action add_comment edit_comment].freeze
+  READS = %w[find_next_child get_card get_context get_workflow list_activity list_blocked_cards
+             list_blockers list_cards list_children list_comments list_members list_organisations
+             list_projects list_related list_workflows search_cards].freeze
+  WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child
+              claim_next_child add_blocker remove_blocker add_related remove_related move_card
+              relocate_card close_card reopen_card undo_card_action add_comment edit_comment].freeze
 
   setup do
     @client = Doorkeeper::Application.create!(name: 'Editor', confidential: false,
@@ -115,6 +115,27 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_empty related.call(card.id)
     call_tool('undo_card_action', **link.except(:related_id), undo_token: token)
     assert_equal [other.id], related.call(card.id)
+  end
+
+  test 'the next child is found, claimed where it is, and then no longer next' do
+    parent = new_card
+    child = new_card
+    Card::SetParent.call(card: child, actor: @operator, parent:)
+    status = child.status
+    eligible = [{ workflow_id: status.workflow_id.upcase, status_ids: [status.id.upcase] }]
+
+    found = call_tool('find_next_child', ref: parent.id, eligible:)
+    assert_equal child.id, found.dig('data', 'id')
+    claim = { dataset_id: found['dataset_id'], card_id: parent.id, child_id: child.id, eligible: }
+    call_tool('claim_next_child', **claim, dry_run: true)
+    assert_nil child.reload.assignee_id
+    claimed = call_tool('claim_next_child', **claim)
+    assert_equal [child.id, @operator.id], claimed['data'].values_at('id', 'assignee_id')
+    assert_equal status, child.reload.status
+
+    assert_nil call_tool('find_next_child', ref: parent.id, eligible:)['data']
+    changed = tool('claim_next_child', **claim)
+    assert_equal 'next_child_changed', changed.dig('structuredContent', 'error', 'code')
   end
 
   test 'closing a parent with an open child names the page a person finishes it on' do

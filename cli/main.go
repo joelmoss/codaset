@@ -76,7 +76,7 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 		a.linked("blockers", "List the cards that must be finished before a card", "Blockers", blockers),
 		a.linked("blocked-cards", "List the cards that wait for a card", "Blocked cards", blockedCount),
 		a.linked("related", "List the cards linked to a card for context", "Related cards", relatedCount))
-	card.AddCommand(a.inspect("view", "Show details, description and available actions"),
+	card.AddCommand(a.next(), a.inspect("view", "Show details, description and available actions"),
 		a.inspect("actions", "Show actions, destinations, warnings and refusals"),
 		a.inspect("comments", "Read discussion"), a.inspect("activity", "Read history"))
 	root.AddCommand(card, a.command("status", "Show environment and repository context", cobra.NoArgs, a.status))
@@ -183,24 +183,33 @@ func (a *app) observing() bool {
 }
 
 func (a *app) print(r result, text string) error {
-	if !a.observing() {
+	return a.observe(r.DatasetID, func(changed bool) error {
+		r.DatasetChanged = changed
 		return a.output(r, text)
+	})
+}
+
+// observe outputs a read, telling it whether the dataset changed since the last one, and then
+// records the dataset.
+func (a *app) observe(dataset string, output func(changed bool) error) error {
+	if !a.observing() {
+		return output(false)
 	}
 	old, err := a.client.ObservedDataset()
 	if err != nil {
-		if err := a.output(r, text); err != nil {
+		if err := output(false); err != nil {
 			return err
 		}
 		return a.remember(err)
 	}
-	r.DatasetChanged = old != "" && old != r.DatasetID
-	if err := a.output(r, text); err != nil {
+	changed := old != "" && old != dataset
+	if err := output(changed); err != nil {
 		return err
 	}
-	if r.DatasetChanged && !a.json {
+	if changed && !a.json {
 		fmt.Fprintln(os.Stderr, "Codaset dataset changed. Discard old IDs, cursors and Undo tokens.")
 	}
-	if old != r.DatasetID {
+	if old != dataset {
 		_, err = a.client.RememberRead()
 	}
 	return a.remember(err)

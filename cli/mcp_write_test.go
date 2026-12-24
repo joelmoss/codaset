@@ -159,6 +159,7 @@ func TestMCPWriteRequests(t *testing.T) {
 		{"create_child", "POST " + cardPath + "/children", base + `"project_id":null,"workflow_id":"` + user + `","title":"Print"}`, saved, 201},
 		{"set_parent", "POST " + cardPath + "/parent", base + `"original_parent_id":null,"parent_id":"` + project + `"}`, saved, 200},
 		{"reorder_child", "POST " + cardPath + "/children/reorder", base + `"child_id":"` + org + `","after_id":"` + project + `"}`, saved, 200},
+		{"claim_next_child", "POST " + cardPath + "/next-child/claim", base + `"child_id":"` + org + `","eligible":[{"workflow_id":"` + user + `","status_ids":["` + project + `"]}]}`, saved, 200},
 		{"add_blocker", "POST " + cardPath + "/blockers", base + `"blocker_id":"` + project + `"}`, saved, 200},
 		{"remove_blocker", "DELETE " + cardPath + "/blockers/" + project, base + `"dry_run":true}`, strings.Replace(saved, `"dry_run":false`, `"dry_run":true`, 1), 200},
 		{"add_related", "POST " + cardPath + "/related", base + `"related_id":"` + project + `"}`, saved, 200},
@@ -324,7 +325,7 @@ func writeTools(t *testing.T, p *peer) map[string]object {
 func TestMCPSchemasAreFlatObjects(t *testing.T) {
 	p := mcpFixture(t, map[string]http.HandlerFunc{"/api/v1/context": reply(fullAccess)}).connect()
 	tools := writeTools(t, p)
-	if len(tools) != 32 {
+	if len(tools) != 34 {
 		t.Fatalf("expected every tool, got %d", len(tools))
 	}
 	for name, tool := range tools {
@@ -400,10 +401,13 @@ func TestMCPCanonicalisesUUIDs(t *testing.T) {
 	const ds, id, status = "abcdef00-0000-4000-8000-0000000000aa", "abcdef00-0000-4000-8000-0000000000bb", "abcdef00-0000-4000-8000-0000000000cc"
 	swap := strings.NewReplacer(dataset, ds, card, id)
 	p := mcpFixture(t, map[string]http.HandlerFunc{
-		"/api/v1/context":                    reply(swap.Replace(fullAccess)),
-		"POST /api/v1/cards/" + id + "/move": mutation(t, swap.Replace(history)+`,"verb":"move","status_id":"`+status+`"}`, 200, swap.Replace(saved)),
+		"/api/v1/context": reply(swap.Replace(fullAccess)),
+		"POST /api/v1/cards/" + id + "/next-child/claim": mutation(t, `{"dataset_id":"`+ds+`","child_id":"`+status+`","eligible":[{"workflow_id":"`+ds+`","status_ids":["`+status+`"]}]}`, 200, swap.Replace(saved)),
+		"POST /api/v1/cards/" + id + "/move":             mutation(t, swap.Replace(history)+`,"verb":"move","status_id":"`+status+`"}`, 200, swap.Replace(saved)),
 	}).connect()
 	p.call("get_context", object{})
+	p.call("claim_next_child", object{"dataset_id": ds, "card_id": id, "child_id": strings.ToUpper(status),
+		"eligible": []object{{"workflow_id": strings.ToUpper(ds), "status_ids": []string{strings.ToUpper(status)}}}})
 	p.call("move_card", object{"dataset_id": strings.ToUpper(ds), "card_id": strings.ToUpper(id),
 		"status_id": strings.ToUpper(status), "verb": "move", "expected_history_seq": json.Number("9007199254740993")})
 }

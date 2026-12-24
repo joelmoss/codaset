@@ -30,6 +30,40 @@ func nullableID(description string) *jsonschema.Schema {
 	return id
 }
 
+func eligibleSchema() *jsonschema.Schema {
+	entry := objectSchema(properties{
+		"workflow_id":     idSchema(),
+		"status_ids":      listSchema(idSchema(), 100),
+		"start_status_id": idSchema(),
+	}, "workflow_id", "status_ids")
+	list := listSchema(entry, 50)
+	list.Description = "The statuses whose cards are ready to take, given once for each workflow. Read them with get_workflow. Set start_status_id to also require that you could move the card there once it is yours."
+	return list
+}
+
+func listSchema(items *jsonschema.Schema, most int) *jsonschema.Schema {
+	least := 1
+	return &jsonschema.Schema{Type: "array", Items: items, MinItems: &least, MaxItems: &most}
+}
+
+// lowerIDs lowercases every UUID in the eligible statuses, which hold nothing else.
+func lowerIDs(eligible any) {
+	entries, _ := eligible.([]any)
+	for _, item := range entries {
+		entry, _ := item.(map[string]any)
+		for key, value := range entry {
+			switch value := value.(type) {
+			case string:
+				entry[key] = strings.ToLower(value)
+			case []any:
+				for i, id := range value {
+					value[i] = strings.ToLower(fmt.Sprint(id))
+				}
+			}
+		}
+	}
+}
+
 func editableFields() properties {
 	return properties{
 		"title":       {Type: "string"},
@@ -101,6 +135,10 @@ func (s *mcpServer) registerWrites(scopes []string) {
 			}
 			return ""
 		})
+	claim := properties{"child_id": idSchema(), "eligible": eligibleSchema()}
+	claim["child_id"].Description = "The child that find_next_child returned."
+	s.writeTool("claim_next_child", api.ClaimNextChild, "Assign the card that find_next_child returned to yourself, if it is still the next. It does not start the card: move it afterwards.", "cards:write",
+		objectSchema(claim, "child_id", "eligible"), nil)
 	for _, change := range []struct{ tool, operation, description, field, other string }{
 		{"add_blocker", api.AddBlocker, "Say that blocker_id must be finished before card_id.", "blocker_id", "The card that must be finished first."},
 		{"remove_blocker", api.RemoveBlocker, "Say that card_id no longer waits for blocker_id.", "blocker_id", "The card that must be finished first."},
@@ -185,6 +223,7 @@ func (s *mcpServer) writeTool(name, operation, description, scope string, schema
 				in[field] = strings.ToLower(id)
 			}
 		}
+		lowerIDs(in["eligible"])
 		if !slices.Contains(c.Context.Scopes, scope) {
 			return toolOutput{}, api.Failure(5, "insufficient_scope", "Requires "+scope+" scope.")
 		}

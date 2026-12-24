@@ -25,6 +25,7 @@ const (
 	AssignCard     = "assignCard"
 	SetParent      = "setParent"
 	ReorderChild   = "reorderChild"
+	ClaimNextChild = "claimNextChild"
 	AddBlocker     = "addBlocker"
 	RemoveBlocker  = "removeBlocker"
 	AddRelated     = "addRelated"
@@ -372,6 +373,8 @@ func (m Mutation) endpoint() (string, string, error) {
 		return http.MethodPost, path + "/parent", nil
 	case ReorderChild:
 		return http.MethodPost, path + "/children/reorder", nil
+	case ClaimNextChild:
+		return http.MethodPost, path + "/next-child/claim", nil
 	case AddBlocker:
 		return http.MethodPost, path + "/blockers", nil
 	case AddRelated:
