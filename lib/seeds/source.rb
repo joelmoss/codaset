@@ -71,6 +71,8 @@ module Seeds
         end
         yield 'links between issues' if block_given?
         Links.new(exports).load!(dataset)
+        # When the import ended (Dogfood::LocalChanges).
+        dataset.update!(updated_at: Time.current)
         dataset
       end
     end

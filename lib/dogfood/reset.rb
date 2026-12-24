@@ -23,6 +23,10 @@ module Dogfood
     end
 
     def run
+      @started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @stage = 'Checking the current dataset'
+      @outcome = 'current dataset retained'
+      @disconnects_failed = 0
       check_replaceable!
       if ENV['DOGFOOD_RESET_ENABLED'] != 'true'
         raise Failed, 'Reset disabled; current dataset retained. ' \
@@ -36,10 +40,7 @@ module Dogfood
                       'no changes made by this run.'
       end
 
-      @started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @stage = 'Checking database environment'
-      @outcome = 'current dataset retained'
-      @disconnects_failed = 0
       ApplicationRecord.with_connection do |connection|
         # A local process can still point at a production database through DATABASE_URL.
         metadata = connection.pool.internal_metadata
@@ -62,7 +63,8 @@ module Dogfood
     private
 
       # Production's dataset can be replaced once, by naming it: the setting then says nothing about
-      # the one that follows, which is marked permanent besides.
+      # the one that follows, which is marked permanent besides. Access must be off, since a change
+      # made after the copy was saved would be in neither the copy nor the import.
       def check_replaceable!
         return if Dataset.disposable?
 
@@ -70,7 +72,13 @@ module Dogfood
         if dataset.nil? || dataset.permanent?
           raise Failed, 'Production data is permanent; current dataset retained.'
         end
-        return if ENV['DOGFOOD_REPLACE_DATASET'] == dataset.id
+
+        if ENV['DOGFOOD_REPLACE_DATASET'] == dataset.id
+          return if !PrivateAccess.current&.enabled?
+
+          raise Failed, 'Set PRIVATE_ACCESS=0 and restart web first, so that nothing changes ' \
+                        'meanwhile; current dataset retained.'
+        end
 
         raise Failed, 'Reset is limited to development and test; current dataset retained. ' \
                       'For the one replacement of production, follow docs/dogfooding.md.'

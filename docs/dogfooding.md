@@ -116,82 +116,98 @@ Restore the agreed mode, restart and verify access again.
 
 This replaces every card, comment, project, workflow and session with a fresh import. It works once:
 the new dataset is marked permanent, and no setting replaces it. Only the operator runs these
-commands, in the persistent terminal of §2, in the current release. Stop at the first one that
-fails. Nothing changes before step 5, and a failure there keeps the current data.
+commands, one at a time, in the persistent terminal of §2, in the current release. Stop if one doesn't
+do what is said here. Nothing changes before step 6, and a failure there keeps the current data.
 
-Do not deploy, and leave GitHub and Shortcut alone, until step 6 passes. Allow half an hour.
+Allow half an hour, and don't deploy meanwhile. Leave GitHub and Shortcut alone until step 7 passes.
 
-1. Check the release and what would be lost. Copy anything worth keeping to GitHub first.
+1. Close Codaset, so that nothing is written after the copy is saved. Set `PRIVATE_ACCESS=0`, restart
+   web, wait for old processes to exit and check the closed site as in §2. In this terminal too:
 
    ```sh
-   bin/rails db:migrate:status | grep -w down    # prints nothing
-   bin/rails dogfood:status                      # note the dataset ID
+   export PRIVATE_ACCESS=0
+   ```
+
+2. Check that every migration is up, note the dataset ID, and see what would be lost. Copy anything
+   worth keeping to GitHub. The list names what it can't see.
+
+   ```sh
+   bin/rails db:migrate:status
+   bin/rails dogfood:status
    bin/rails dogfood:changes
    ```
 
-2. Give this terminal the provider tokens, without saving them to its history.
+3. Give this terminal the provider tokens, which `read` keeps out of its history. The check ends with
+   "Verified 9 sources". Reconcile its counts as in §3.
 
    ```sh
    read -rs DOGFOOD_GITHUB_TOKEN && export DOGFOOD_GITHUB_TOKEN
    read -rs SHORTCUT_API_TOKEN && export SHORTCUT_API_TOKEN
-   bin/rails dogfood:validate                    # ends with "Verified 9 sources"
+   bin/rails dogfood:validate
    ```
 
-   Reconcile its counts as in §3.
-
-3. Save a copy of the database, outside the releases, and prove that all of it can be read. The tools
-   must be at least as new as the server.
+4. Save a copy of the database outside the releases, and prove that all of it can be read. The first
+   two lines keep the password out of the process list. `pg_dump` must be at least as new as the
+   server. The last two numbers, cards in the copy and in the database, must be the same.
 
    ```sh
-   umask 077
+   export PGPASSWORD="$(ruby -ruri -e 'print URI.decode_www_form_component(URI(ENV["DATABASE_URL"]).password.to_s)')"
+   export DB="$(ruby -ruri -e 'u = URI(ENV["DATABASE_URL"]); u.userinfo = u.user if u.user; print u')"
    export COPY="$HOME/codaset-before-final-import.dump"
-   pg_dump --version && psql "$DATABASE_URL" -Atc 'show server_version'
-   pg_dump --format=custom --no-owner --file="$COPY" "$DATABASE_URL"
+   umask 077
+   pg_dump --version
+   psql "$DB" -Atc 'show server_version'
+   pg_dump --format=custom --no-owner --file="$COPY" "$DB"
    pg_restore --file=/dev/null "$COPY" && ls -lh "$COPY"
    pg_restore --data-only --table=cards --file=- "$COPY" | grep -c '^[0-9a-f-]\{36\}'
-   psql "$DATABASE_URL" -Atc 'select count(*) from cards'    # the same number
+   psql "$DB" -Atc 'select count(*) from cards'
    ```
 
-4. Allow the replacement, in this terminal only.
+5. Allow the replacement, in this terminal only. Give the dataset ID from step 2.
 
    ```sh
    export DOGFOOD_RESET_ENABLED=true
-   export DOGFOOD_REPLACE_DATASET=<the dataset ID from step 1>
+   read -r DOGFOOD_REPLACE_DATASET && export DOGFOOD_REPLACE_DATASET
    ```
 
-5. Replace it. It fetches again, checks everything in temporary tables, then swaps the data in one
-   transaction. The site answers 503 for the last part.
+6. Replace it. It fetches again, checks everything in temporary tables, then swaps the data in one
+   transaction. It ends with "Committed dataset … Sign in again." If it says the replacement was
+   committed but a later step failed, don't rerun it. Follow what it says about Redis.
 
    ```sh
-   bin/rails dogfood:reset                       # ends with "Committed dataset … Sign in again."
+   bin/rails dogfood:reset
    ```
 
-   If it says the replacement was committed but a later step failed, don't rerun it. Follow what it
-   says about Redis.
-
-6. Check the result, then turn the setting off. The second reset must be refused.
+7. Check the result: a new dataset ID, no cards changed, and "Production data is permanent" when asked
+   to replace it again. Then forget the settings and revoke the provider tokens.
 
    ```sh
-   bin/rails dogfood:status                      # a new dataset ID
-   bin/rails dogfood:changes                     # 0 cards changed
-   bin/rails dogfood:reset                       # "Production data is permanent"
-   unset DOGFOOD_RESET_ENABLED DOGFOOD_REPLACE_DATASET DOGFOOD_GITHUB_TOKEN SHORTCUT_API_TOKEN
+   bin/rails dogfood:status
+   bin/rails dogfood:changes
+   bin/rails dogfood:reset
+   unset DOGFOOD_RESET_ENABLED DOGFOOD_REPLACE_DATASET DOGFOOD_GITHUB_TOKEN SHORTCUT_API_TOKEN PGPASSWORD
    ```
 
-   Sign in, open a parent card and compare its children and blockers with GitHub. Connected apps
-   keep working, but must read the new data before they write. Old card IDs, retry keys and Undo
-   tokens are refused. Revoke the provider tokens.
+8. Set `PRIVATE_ACCESS=1` and restart web. Sign in, open a parent card and compare its number,
+   children and blockers with GitHub. Connected apps keep working, but must read the new data before
+   they write. Old card IDs, retry keys and Undo tokens are refused.
 
-To go back to the copy, set `PRIVATE_ACCESS=0`, stop the web and worker processes in Hatchbox, then:
+To go back to the copy, set `PRIVATE_ACCESS=0` and stop the web and worker processes in Hatchbox. Set
+`PGPASSWORD`, `DB` and `COPY` as in step 4. The copy also brings back sign-ins, app connections and
+API tokens ended since, so end them all: everybody signs in again, every app is approved again and
+`DOGFOOD_API_TOKEN`, if still in use, needs a new value.
 
 ```sh
-pg_restore --clean --if-exists --no-owner --single-transaction --dbname="$DATABASE_URL" "$COPY"
-bin/rails runner 'Sync::Store.clear!'
-bin/rails dogfood:status                         # the dataset ID from step 1
+pg_restore --clean --if-exists --no-owner --single-transaction --dbname="$DB" "$COPY"
+bin/rails runner 'Session.destroy_all; Oauth::Grant.retire_except!([]); Sync::Store.clear!'
+bin/rails runner 'ApiCredential.where(revoked_at: nil).find_each { it.update!(revoked_at: Time.current) }'
+bin/rails dogfood:status
 ```
 
-Start both processes and restore `PRIVATE_ACCESS`. The restored data can be replaced again. Keep the
-copy until the new data is in daily use, then delete it.
+It shows the dataset ID from step 2, which can be replaced again. Start both processes and restore
+`PRIVATE_ACCESS`. This works only until a later migration is deployed. After one, restore the copy
+into an empty database and migrate that. Keep the copy until the new data is in daily use, then delete
+it.
 
 ## Recovery and retirement
 
@@ -224,7 +240,7 @@ copy until the new data is in daily use, then delete it.
 
 ## Local reset recovery
 
-Only development and test support [dataset replacement](../README.md#replace-a-local-dataset).
+Development and test support [dataset replacement](../README.md#replace-a-local-dataset) at any time.
 If a reset fails before commit, the old data remains. If the result is uncertain, check
 `bin/dev dogfood:status` before retrying. If replacement committed but live updates failed,
 do not repeat the reset. Restore local Redis connectivity, clear stale sync state with

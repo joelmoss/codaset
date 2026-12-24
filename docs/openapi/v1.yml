@@ -5,8 +5,8 @@ info:
   description: |
     All discovery operations require read. Scopes are upper bounds, subject to current
     membership and workflow roles. Use IDs, never display names, to identify resources.
-    Production data is permanent. After local dataset replacement discard stored IDs, cursors
-    and Undo tokens and read context again. Never replay a mutation on another dataset.
+    Production data is permanent once its final import is done. After a dataset is replaced
+    discard stored IDs, cursors and Undo tokens and read context again. Never replay a mutation on another dataset.
     Send the observed dataset ID on writes; retain the same idempotency key for retries
     of the same operation only. Re-read on a conflict. Retry transient errors with backoff.
 servers:
@@ -1602,7 +1602,7 @@ components:
         environment: { type: string }
         disposable:
           type: boolean
-          description: True only in development and test, where dataset replacement is supported.
+          description: True only in development and test, where a dataset can be replaced at any time.
         dataset_id: { $ref: '#/components/schemas/Id' }
         imported_at: { type: string, format: date-time }
         categories:

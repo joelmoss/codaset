@@ -46,67 +46,87 @@ class DogfoodResetTest < ActiveSupport::TestCase
     Rails.env = environment
   end
 
-  test 'production is replaced once, by naming its dataset, and then never again' do
+  # The settings for replacing `dataset`, as production has them.
+  def in_production(dataset)
     environment = Rails.env
+    ENV['DOGFOOD_REPLACE_DATASET'] = dataset.id
+    @connection.pool.internal_metadata[:environment] = 'production'
+    Rails.env = 'production'
+    yield
+  ensure
+    Rails.env = environment
+    ENV.delete('DOGFOOD_REPLACE_DATASET')
+    Rails.application.config.x.access.policy = nil
+  end
+
+  test 'production is replaced once, by naming its dataset, and then never again' do
     github(workroom: [issue(1)])
     shortcut
     old = Dataset.create!(imported_at: 1.day.ago)
-    ENV['DOGFOOD_REPLACE_DATASET'] = SecureRandom.uuid
-    @connection.pool.internal_metadata[:environment] = 'production'
-    Rails.env = 'production'
-    assert_includes reset(failure: true), 'one replacement'
+    in_production(old) do
+      ENV['DOGFOOD_REPLACE_DATASET'] = SecureRandom.uuid
+      assert_includes reset(failure: true), 'one replacement'
 
-    ENV['DOGFOOD_REPLACE_DATASET'] = old.id
-    assert_includes reset, 'Committed dataset'
-    kept = Dataset.sole
-    assert_not_equal old, kept
-    assert_predicate kept, :permanent?
+      ENV['DOGFOOD_REPLACE_DATASET'] = old.id
+      assert_includes reset, 'Committed dataset'
+      kept = Dataset.sole
+      assert_not_equal old, kept
+      assert_predicate kept, :permanent?
 
-    [old.id, kept.id].each do |id|
-      ENV['DOGFOOD_REPLACE_DATASET'] = id
-      assert_includes reset(failure: true), 'permanent'
+      [old.id, kept.id].each do |id|
+        ENV['DOGFOOD_REPLACE_DATASET'] = id
+        assert_includes reset(failure: true), 'permanent'
+      end
+      assert_equal kept, Dataset.sole
     end
-    assert_equal kept, Dataset.sole
     assert_requested :post, 'https://api.github.com/graphql', times: 7
-  ensure
-    Rails.env = environment
-    ENV.delete('DOGFOOD_REPLACE_DATASET')
+  end
+
+  test 'production is not replaced while people can still change it' do
+    old = Dataset.create!(imported_at: 1.day.ago)
+    in_production(old) do
+      Rails.application.config.x.access.policy =
+        PrivateAccess.new(ENV.to_h.merge('PRIVATE_ACCESS' => '1'))
+      assert_includes reset(failure: true), 'PRIVATE_ACCESS=0'
+    end
+    assert_not_requested :post, 'https://api.github.com/graphql'
+    assert_equal old, Dataset.sole
   end
 
   test 'a production replacement that fails can be tried again' do
-    environment = Rails.env
     github
     shortcut
     old = Dataset.create!(imported_at: 1.day.ago)
-    ENV['DOGFOOD_REPLACE_DATASET'] = old.id
-    @connection.pool.internal_metadata[:environment] = 'production'
-    Rails.env = 'production'
-    assert_raises(Interrupt) { during_replacement { raise Interrupt } }
-    assert_equal [old, false], [Dataset.sole, Dataset.sole.permanent?]
-    assert_includes reset, 'Committed dataset'
-  ensure
-    Rails.env = environment
-    ENV.delete('DOGFOOD_REPLACE_DATASET')
+    in_production(old) do
+      assert_raises(Interrupt) { during_replacement { raise Interrupt } }
+      assert_equal [old, false], [Dataset.sole, Dataset.sole.permanent?]
+      assert_includes reset, 'Committed dataset'
+    end
   end
 
   test 'lists what replacing the dataset would lose, without anybody’s text' do
-    github(workroom: [issue(1), issue(2)])
+    github(workroom: [issue(1), issue(2), issue(3), issue(4)])
     shortcut
     reset
     changes = -> { capture_io { Rake::Task['dogfood:changes'].execute }.first }
-    assert_match(/\A0 cards changed/, changes.call)
+    assert_match(/\A0 cards changed .*\nNot listed: /, changes.call)
 
     operator = User.find_by!(email_address: ENV.fetch('DOGFOOD_OPERATOR_EMAIL'))
-    card = CardSource.find_by!(external_id: '1').card
-    Card::AddComment.call(card:, actor: operator, body: 'private words')
-    Card::AddRelated.call(card: card.reload, actor: operator,
-                          related: CardSource.find_by!(external_id: '2').card)
+    one, two, three, four = %w[1 2 3 4].map { CardSource.find_by!(external_id: it).card }
+    Card::AddComment.call(card: one, actor: operator, body: 'private words')
+    Card::AddRelated.call(card: one.reload, actor: operator, related: two)
+    Card::Move.call(card: three, actor: operator, to: three.status, before: four.id)
+    Card::Destroy.call(card: four, actor: operator, title_digest: Card::Destroy.title_digest(four))
     Card.create!(title: 'private title', type: :bug, creator: operator,
-                 organisation: card.organisation, project: card.project)
+                 organisation: one.organisation, project: one.project)
+    Project.create!(name: 'private project', organisation: operator.personal_organisation)
     output = changes.call
-    assert_match(%r{^WORK-1 joelmoss/workroom#1: commented on, edited, .*add_related}, output)
-    assert_match(/^WORK-3: created here/, output)
-    assert_match(/^3 cards changed/, output)
+    assert_match(%r{^WORK-1 joelmoss/workroom#1: commented on, .*add_related}, output)
+    assert_match(%r{^WORK-3 joelmoss/workroom#3: saved$}, output)
+    assert_match(/^WORK-5: created here/, output)
+    assert_match(/^deleted: WORK-4$/, output)
+    assert_match(/^projects added or changed: 1$/, output)
+    assert_match(/^5 cards changed/, output)
     assert_not_includes output, 'private'
   end
 
