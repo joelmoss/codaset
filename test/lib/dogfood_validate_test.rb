@@ -62,11 +62,13 @@ class DogfoodValidateTest < ActiveSupport::TestCase
     shortcut
     github(workroom: linked_issues)
     assert_includes validate, 'links joelmoss/workroom: parents=1, children=2, dependencies=1'
+    assert_includes validate, 'links joelmoss/codaset: parents=0, children=0, dependencies=0'
 
     issues = linked_issues
     issues.last[:blockedBy] = page('https://github.com/joelmoss/workroom/issues/9')
     github(workroom: issues)
     output = validate(failure: true)
+    assert_includes output, 'links between issues failed'
     assert_includes output, 'joelmoss/workroom#9'
     assert_includes output, 'current dataset retained'
   end

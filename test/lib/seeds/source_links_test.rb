@@ -21,7 +21,8 @@ class SeedsSourceLinksTest < ActiveSupport::TestCase
         'blocked_by' => Array(links[:blocked_by]).map { url(it) },
         'blocking' => blocking.map { url(it) } }
     end
-    { 'workroom' => { 'source' => { 'provider' => provider }, 'tickets' => tickets } }
+    { 'workroom' => { 'source' => { 'provider' => provider, 'name' => 'joelmoss/workroom' },
+                      'tickets' => tickets } }
   end
 
   def load(exports)
@@ -93,6 +94,23 @@ class SeedsSourceLinksTest < ActiveSupport::TestCase
       assert_invalid(message) { Links.new(exports(issues)).load!(@dataset) }
     end
     assert_equal 0, CardDependency.count + Card.where.not(parent_id: nil).count
+  end
+
+  test 'says a linked issue is not in the import whichever end names it' do
+    { 'parent' => url(9), 'children' => [url(9)], 'blocking' => [url(9)],
+      'blocked_by' => [url(9)] }.each do |field, outside|
+      lone = exports({ 1 => {} })
+      lone['workroom']['tickets'].sole[field] = outside
+      assert_invalid(/not in the import: joelmoss.workroom#9\z/) { Links.new(lone).load!(@dataset) }
+    end
+  end
+
+  test 'names the issues in a loop, not the many behind it' do
+    behind = (1..15).index_with { { blocked_by: [98] } }
+    looped = exports({ **behind, 98 => { blocked_by: [99] }, 99 => { blocked_by: [98] } })
+    assert_invalid(/loop: joelmoss.workroom#98, joelmoss.workroom#99\z/) do
+      Links.new(looped).load!(@dataset)
+    end
   end
 
   test 'refuses an issue read before a change beside one read after it' do

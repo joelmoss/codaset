@@ -2,7 +2,7 @@
 
 # One card that must be finished before another (WORKFLOW.md). Written only by Card::AddBlocker and
 # Card::RemoveBlocker, which hold its rules, and by Card::Destroy, which takes a deleted card's
-# links away.
+# links away. An import writes GitHub's (Seeds::Source::Links).
 #
 # It says nothing about where either card is: a card is blocked while any of its blockers is open.
 class CardDependency < ApplicationRecord

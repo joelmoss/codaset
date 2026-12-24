@@ -4,9 +4,9 @@ module Seeds
   # The parents, child order and dependencies that GitHub's issues have, read from the exports and
   # given to the cards made from them. Shortcut's stories are a snapshot, and come without theirs.
   #
-  # Every rule the commands hold (Card::SetParent, Card::AddBlocker) is checked first, because the
+  # The rules the commands hold (Card::SetParent, Card::AddBlocker) are checked first, because the
   # rows are written directly: an import has no actor, and its links are no step in a card's
-  # history.
+  # history. All the repositories are one organisation's, so no link can cross two.
   class Source::Links
     # Its message names issues, which are public references, and nothing else.
     class Invalid < StandardError; end
@@ -16,8 +16,9 @@ module Seeds
     attr_reader :children, :blocks
 
     def initialize(exports)
-      @tickets = exports.values.select { it.dig('source', 'provider') == 'github' }
-                        .flat_map { it.fetch('tickets') }.index_by { it.fetch('url') }
+      github = exports.values.select { it.dig('source', 'provider') == 'github' }
+      @repositories = github.to_h { [it.dig('source', 'name'), it.fetch('tickets').pluck('url')] }
+      @tickets = github.flat_map { it.fetch('tickets') }.index_by { it.fetch('url') }
       @children = @tickets.transform_values { it.fetch('children') }.compact_blank
       @blocks = pairs('blocked_by').to_set(&:reverse)
     end
@@ -64,8 +65,7 @@ module Seeds
     # `{ repository => [parents, children, dependencies] }`, a dependency counted for the issue it
     # blocks.
     def counts
-      by_repository = @tickets.keys.group_by { repository(it) }
-      by_repository.transform_values do |urls|
+      @repositories.transform_values do |urls|
         [urls.count { @children.key?(it) }, urls.sum { @children.fetch(it, []).size },
          @blocks.count { |_, blocked| urls.include?(blocked) }]
       end
@@ -78,7 +78,11 @@ module Seeds
         @tickets.flat_map { |url, ticket| ticket.fetch(field).map { [url, it] } }
       end
 
-      def linked = [*@children.keys, *@children.values.flatten, *@blocks.to_a.flatten].uniq
+      # Every issue at either end of a link, as either end gives it.
+      def linked
+        fields = %w[children blocked_by blocking].flat_map { pairs(it) }.flatten
+        [*fields, *@tickets.values.pluck('parent').compact].uniq
+      end
 
       def check!
         missing = linked - @tickets.keys
@@ -94,8 +98,6 @@ module Seeds
         listed = @children.flat_map { |parent, urls| urls.map { [parent, it] } }
         wrong = (claimed.to_set ^ listed).flat_map(&:itself)
         invalid!('An issue and its parent disagree, so fetch again', wrong) if wrong.any?
-        repeated = listed.map(&:last).tally.select { |_, times| times > 1 }.keys
-        invalid!('An issue has two parents', repeated) if repeated.any?
         middle = @children.keys & listed.map(&:last)
         invalid!('A child has children of its own', middle) if middle.any?
       end
@@ -107,16 +109,24 @@ module Seeds
         invalid!('Issues block each other in a loop', loop) if loop.any?
       end
 
-      # Taking away every issue nothing blocks, again and again, leaves only the ones in a loop, or
-      # behind one.
+      # Taking away every issue nothing blocks, again and again, leaves only the ones in a loop and
+      # behind one. Each of those waits for another, so following them comes round to the loop.
       def in_a_loop
         waiting = @blocks.group_by(&:last).transform_values { it.map(&:first) }
         loop do
           free = waiting.select { |_, blockers| blockers.none? { waiting.key?(it) } }.keys
-          return waiting.keys if free.empty?
+          break if free.empty?
 
           free.each { waiting.delete(it) }
         end
+        way = waiting.keys.first(1)
+        while way.any?
+          following = waiting.fetch(way.last).find { waiting.key?(it) }
+          return way.drop(way.index(following)) if way.include?(following)
+
+          way << following
+        end
+        way
       end
 
       def invalid!(problem, urls)

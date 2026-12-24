@@ -24,6 +24,7 @@ module Seeds
   #       "status": "Done", "outcome": "Done",  // outcome only when closed
   #       "author": "joel.moss", "assignee": null, "closed_by": null,
   #       "created_at": "…", "closed_at": null,
+  #       "parent": "…", "children": ["…"], "blocking": ["…"], "blocked_by": ["…"],  // snapshots
   #       "comments": [{ "author": "joel.moss", "body": "…", "created_at": "…" }]  // oldest first
   #     }]
   #   }
@@ -68,6 +69,7 @@ module Seeds
             Snapshot.new(data, operator:, people:).load!(dataset)
           end
         end
+        yield 'links between issues' if block_given?
         Links.new(exports).load!(dataset)
         dataset
       end

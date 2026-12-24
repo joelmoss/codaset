@@ -85,7 +85,9 @@ archived must equal both Shortcut sources before closure mapping. Investigate di
 
 - Develop with Style: `workroom`, `niptuck`, `codaset`, `proscenium`, `proscenium-ui`, `posthouse`,
   `posthouse-ops`, including verified empty projects. One shared GitHub Issues workflow. Count
-  issues only, no PRs. Check a triage label against [source mappings](../db/seeds/sources.yml)
+  issues only, no PRs. A `links` line counts each repository's parents, children and dependencies,
+  a dependency under the issue it blocks. Each link has been compared with GitHub's by then. One
+  that Codaset can't hold stops the run and names the issues: correct them on GitHub and rerun. Check a triage label against [source mappings](../db/seeds/sources.yml)
   and closure separately (completed → Done, not planned → Won't do, duplicate → Duplicate).
 - Harley Therapy: London (Bert and London Site), Platform (Ernie), Hue, Oscar and Helpscout.
   Each has Engineering (default) and Everyone. Stories with a missing or unknown Technical Area
