@@ -4,7 +4,7 @@
 # puts it there and `destroy` takes it out, both through Card::SetParent. The form says which
 # parent the person was looking at, so a parent somebody else has set meanwhile is not replaced.
 class CardParentsController < ApplicationController
-  before_action :set_card
+  include ControllerConcerns::OnCard
 
   def edit
     @candidates = Card::Candidates.new(@card, viewer: Current.user, query: params[:q])
@@ -36,12 +36,5 @@ class CardParentsController < ApplicationController
     def change_parent(parent)
       Card::SetParent.call(card: @card, actor: Current.user, parent:,
                            original_parent_id: params[:original_parent_id].presence)
-    end
-
-    # The header shows the card's organisation and project, as the card's own page does.
-    def set_card
-      @card = Card.visible_to(Current.user).find(params[:card_id])
-      @organisation = @card.organisation
-      @project = @card.project
     end
 end

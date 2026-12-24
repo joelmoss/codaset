@@ -28,7 +28,8 @@ module Components
         rows = relation.order(:created_at, :id).to_a
         cards = ::Card.where(id: rows.pluck("#{other}_id")).with_current_status
                       .preload(:project, :assignee).index_by(&:id)
-        rows.map { [it, cards.fetch(it["#{other}_id"])] }
+        rows.map { [it, cards[it["#{other}_id"]]] }
+            .select { |_, card| card } # One may be deleted between the two reads.
             .partition { |_, card| !card.closed? }.flatten(1)
       end
 

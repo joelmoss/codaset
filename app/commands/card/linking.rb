@@ -17,7 +17,9 @@ module Card::Linking
 
   private
 
+    # The blocker may come from a posted token, so it is checked before it is locked or named.
     def lock_both
+      refuse!(:blocker_missing) if @actor.organisation_ids.exclude?(@blocker.organisation_id)
       lock_family(@card, @blocker)
       refuse!(:undo_dependency_changed) if @undoing && @undoing != changes
     rescue ActiveRecord::RecordNotFound

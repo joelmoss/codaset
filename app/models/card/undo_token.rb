@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# What Card::Undo needs to take back a move, relocation, close, reopen or change of parent (ADR
-# 0004), carried from the action to the undo bar and back: the command builds one in its transaction
-# and answers it as its result's value, the flash or the bar's hidden fields carry it as strings
-# (`to_params`), and the undo reads it back (`from_params`) and hands it to Card::Undo as keywords
-# (`to_h`).
+# What Card::Undo needs to take back a move, relocation, close, reopen, or change of parent or
+# blocker (ADR 0004), carried from the action to the undo bar and back: the command builds one in
+# its transaction and answers it as its result's value, the flash or the bar's hidden fields carry
+# it as strings (`to_params`), and the undo reads it back (`from_params`) and hands it to
+# Card::Undo as keywords (`to_h`).
 #
 # `seq` is the card's history number as the action left it (ADR 0005): Card::Undo takes the action
 # back only while the card's is unchanged. The rest is where to go back to — `status_id`,

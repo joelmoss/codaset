@@ -4,10 +4,15 @@ module Components
   # Another card, as a card's page lists it: its title, where it is, whether it is closed, and
   # whose it is. The list preloads `project` and `assignee`, and selects the status
   # (Card.with_current_status).
+  #
+  # With no card it renders nothing but still loads its stylesheet, for a row that a live refresh
+  # adds to a page that had none.
   class Card::LinkedCard < Application
-    prop :card, ::Card, :positional
+    prop :card, _Nilable(::Card), :positional, default: nil
 
     def view_template
+      return if @card.nil?
+
       a(href: view_context.card_path(@card), class: :@link) { @card.title }
       div(class: :@meta) do
         span(class: :@badge, data: { colour: @card.status_colour }) { @card.status_label }

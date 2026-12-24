@@ -61,6 +61,14 @@ class Card::DependenciesTest < ActiveSupport::TestCase
                  block(@a, by: foreign, actor: User.find(users(:one).id)).reason
   end
 
+  test 'an edited undo names nothing of a card in another organisation' do
+    foreign = card('Secret', organisation: organisations(:globex), creator: users(:two))
+    token = Card::UndoToken.new(action: 'add_blocker', link: 0, other_id: foreign.id)
+
+    assert_equal :blocker_missing,
+                 Card::Undo.call(card: fresh(@a), actor: users(:one), **token.to_h).reason
+  end
+
   test 'refuses a loop of any length, through closed cards too, and names the way round' do
     block(@b, by: @a)
     direct = block(@a, by: @b)

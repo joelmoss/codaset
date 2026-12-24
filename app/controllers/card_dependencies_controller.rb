@@ -6,7 +6,8 @@
 class CardDependenciesController < ApplicationController
   WAYS = %w[blocked_by blocks].freeze
 
-  before_action :set_card
+  include ControllerConcerns::OnCard
+
   before_action :set_way, only: %i[new create]
 
   def new
@@ -22,7 +23,7 @@ class CardDependenciesController < ApplicationController
 
     blocked, blocker = @as == 'blocks' ? [other, @card] : [@card, other]
     answer(Card::AddBlocker.call(card: blocked, actor: Current.user, blocker:), blocked,
-           'dependency_added', other, refused_to: again)
+           "dependency_added.#{@as}", other, refused_to: again)
   end
 
   def destroy
@@ -33,10 +34,10 @@ class CardDependenciesController < ApplicationController
                                            alert: t('flash.cards.dependency_gone')
     end
 
-    other = link.blocker == @card ? link.blocked : link.blocker
+    as, other = link.blocker == @card ? ['blocks', link.blocked] : ['blocked_by', link.blocker]
     result = Card::RemoveBlocker.call(card: link.blocked, actor: Current.user,
                                       blocker: link.blocker)
-    answer(result, link.blocked, 'dependency_removed', other)
+    answer(result, link.blocked, "dependency_removed.#{as}", other)
   end
 
   private
@@ -53,12 +54,5 @@ class CardDependenciesController < ApplicationController
     def set_way
       @as = params[:as]
       head :bad_request if WAYS.exclude?(@as)
-    end
-
-    # The header shows the card's organisation and project, as the card's own page does.
-    def set_card
-      @card = Card.visible_to(Current.user).find(params[:card_id])
-      @organisation = @card.organisation
-      @project = @card.project
     end
 end

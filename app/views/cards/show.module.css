@@ -405,6 +405,18 @@
 
 /* A closed card is closed AND somewhere, so this sits beside the position badge rather than
    replacing it. */
+.closed_badge {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  font-weight: 600;
+  /* The page colour, not white: white on --text-2's light dark-mode value was 2.4:1. */
+  color: var(--bg-0);
+  background: var(--text-2);
+  border-radius: var(--radius);
+  padding: 0.15rem 0.45rem;
+}
+
 .blocked_badge {
   display: inline-flex;
   align-items: center;
@@ -420,16 +432,4 @@
   @media (pointer: coarse) {
     min-height: 44px;
   }
-}
-
-.closed_badge {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.7rem;
-  font-weight: 600;
-  /* The page colour, not white: white on --text-2's light dark-mode value was 2.4:1. */
-  color: var(--bg-0);
-  background: var(--text-2);
-  border-radius: var(--radius);
-  padding: 0.15rem 0.45rem;
 }

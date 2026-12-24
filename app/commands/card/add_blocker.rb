@@ -24,7 +24,6 @@ class Card::AddBlocker < Card::Command
   private
 
     def check_blocker
-      refuse!(:blocker_missing) if @actor.organisation_ids.exclude?(@blocker.organisation_id)
       refuse!(:blocks_itself) if @blocker.id == @card.id
       if @blocker.organisation_id != @card.organisation_id
         refuse!(:blocker_elsewhere, blocker: short(@blocker))
@@ -58,6 +57,8 @@ class Card::AddBlocker < Card::Command
     # Everybody who can see one card of an organisation can see them all, so each may be named.
     def named(ids)
       titles = ::Card.where(id: ids).pluck(:id, :title).to_h
+      # One deleted while the loop was being followed, which opens it.
+      refuse!(:family_changed) if titles.size < ids.uniq.size
       names = ids.map { titles[it].squish.truncate(40) }
       names = [*names.first(NAMED / 2), '…', *names.last(NAMED / 2)] if names.size > NAMED + 1
       names.join(' → ')

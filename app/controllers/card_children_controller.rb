@@ -4,7 +4,7 @@
 # `search` finds a card that already exists and `update` puts it here (Card::SetParent), and
 # `reorder` changes its place among the children (Card::ReorderChild).
 class CardChildrenController < ApplicationController
-  before_action :set_card
+  include ControllerConcerns::OnCard
 
   def new
     @child = Card.new(organisation: @card.organisation, project: @card.project, type: @card.type,
@@ -61,13 +61,6 @@ class CardChildrenController < ApplicationController
     end
 
     def title(card) = card.title.truncate(Card::Family::TITLE_IN_MESSAGE)
-
-    # The header shows the card's organisation and project, as the card's own page does.
-    def set_card
-      @card = Card.visible_to(Current.user).find(params[:card_id])
-      @organisation = @card.organisation
-      @project = @card.project
-    end
 
     # Not the organisation, which is the parent's, or an assignee, which a new child does not have.
     def child_params

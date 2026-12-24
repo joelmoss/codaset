@@ -104,8 +104,12 @@ en:
       moved_and_closed: "Moved to %{status}, which closed it as %{outcome}."
       undone: "Undone."
       parent_set: "Now a child of %{parent}."
-      dependency_added: "Linked %{card}."
-      dependency_removed: "Removed the link to %{card}."
+      dependency_added:
+        blocked_by: "Now blocked by %{card}."
+        blocks: "Now blocks %{card}."
+      dependency_removed:
+        blocked_by: "No longer blocked by %{card}."
+        blocks: "No longer blocks %{card}."
       dependency_gone: "That dependency has been removed already."
       parent_removed: "Taken out of its parent."
       child_created: "Created %{child}."
