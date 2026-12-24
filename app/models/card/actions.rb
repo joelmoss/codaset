@@ -63,6 +63,17 @@ class Card::Actions
     @moves ||= live_source? ? statuses.map { action(:move, it) } : []
   end
 
+  # Whether a person has to review it first (Card::Confirmable), which the commands decide again.
+  def needs_confirmation?(action)
+    return false if !action.allowed? || action.current?
+    return open_children? if action.verb == :close
+
+    status = action.status || @card.status
+    starts = status.in_progress? && (@card.closed? || !@card.status.in_progress?)
+    closes = action.verb != :reopen && !status.arrival_outcome.nil?
+    (starts && @card.open_blocker_count.positive?) || (closes && open_children?)
+  end
+
   def closure
     if @card.closed?
       status = @card.status
@@ -75,6 +86,12 @@ class Card::Actions
   end
 
   private
+
+    def open_children?
+      return @open_children if defined?(@open_children)
+
+      @open_children = @card.children.unclosed.exists?
+    end
 
     def live_source? = !@current.nil?
 

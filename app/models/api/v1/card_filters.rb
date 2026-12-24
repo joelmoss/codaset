@@ -12,9 +12,10 @@ class Api::V1::CardFilters
 
   def cards
     validate!
+    blocked = { 'true' => 'yes', 'false' => 'no' }[@params['blocked']]
     query = Card::DashboardQuery.new(user: @user, organisation_id: @params['organisation_id'],
                                      project_id: @params['project_id'],
-                                     children: @params['children'])
+                                     children: @params['children'], blocked:)
     default = @params.key?('closed') ? 'recent' : 'open'
     cards = query.cards(view: @params.fetch('view', default), search: @params['search'])
     cards = cards.where(type: @params['type']) if @params.key?('type')
@@ -40,6 +41,7 @@ class Api::V1::CardFilters
     def validate!
       allowed = { 'view' => Card::DashboardQuery::VIEWS.keys, 'type' => Card.types.keys,
                   'category' => Status.categories.keys, 'closed' => %w[true false],
+                  'blocked' => %w[true false],
                   'organisation_id' => [UUID], 'project_id' => [UUID, 'none'],
                   'status_id' => [UUID], 'workflow_id' => [UUID],
                   'assignee_id' => [UUID, 'me', 'none'], 'creator_id' => [UUID, 'me'],

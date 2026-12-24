@@ -215,6 +215,10 @@ paths:
           in: query
           description: Send hidden to leave out cards that have a parent. Combines with every filter.
           schema: { type: string, enum: [hidden] }
+        - name: blocked
+          in: query
+          description: Whether a card waits for another that is still open, in any status.
+          schema: { type: boolean }
         - name: closed
           in: query
           description: Intersects search and explicit views. When supplied without view, defaults view to recent.
@@ -603,6 +607,97 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/blockers:
+    post:
+      operationId: addBlocker
+      summary: Say that another card must be finished before this one (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddBlocker' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      operationId: listBlockers
+      summary: List the cards that must be finished before this one
+      description: By ID. Totals for them all are blocker_count and open_blocker_count on the card.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Card summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/blockers/{blocker_id}:
+    delete:
+      operationId: removeBlocker
+      summary: Say that this card no longer waits for another (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - name: blocker_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RemoveBlocker' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/blocked-cards:
+    get:
+      operationId: listBlockedCards
+      summary: List the cards that wait for this one
+      description: By ID. The total is blocked_card_count on the card.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Card summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards/{id}/activity:
     get:
       operationId: listActivity
@@ -792,6 +887,26 @@ components:
         child_id: { $ref: '#/components/schemas/Id' }
         before_id: { $ref: '#/components/schemas/Id' }
         after_id: { $ref: '#/components/schemas/Id' }
+    AddBlocker:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, blocker_id]
+      description: |
+        Both cards are in one organisation. Refused with dependency_loop when the blocker already
+        waits for this card, directly or through others, and with already_blocks for a repeat.
+        It moves neither card.
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        blocker_id: { $ref: '#/components/schemas/Id' }
+    RemoveBlocker:
+      type: object
+      additionalProperties: false
+      required: [dataset_id]
+      description: A link somebody else removed first is a 409 not_blocked_by.
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
     AddComment:
       type: object
       additionalProperties: false
@@ -853,8 +968,9 @@ components:
             Opaque token from the original response for this actor, dataset and card.
             Carries the exact history sequence. Later history returns 409 undo_stale.
             Edits, assignments and reorders leave the token valid.
-            A token from a change of parent instead returns 409 undo_link_changed once the parent
-            has changed again, and any other change leaves it valid.
+            A token from a change of parent or blocker instead returns 409 undo_link_changed or
+            undo_dependency_changed once that link has changed again, and any other change leaves
+            it valid.
     ExpectedHistory:
       type: integer
       minimum: 0
@@ -1046,7 +1162,8 @@ components:
       type: object
       required: [id, title, type, organisation_id, organisation, project_id, project, workflow_id,
                  status_id, status, category, creator_id, assignee_id, assignee, activity_at,
-                 closed, reference, source_url, url, parent_id, parent]
+                 closed, reference, source_url, url, parent_id, parent,
+                 open_blocker_count]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         title: { type: string }
@@ -1055,6 +1172,10 @@ components:
         organisation: { type: string }
         project_id: { type: [string, 'null'], format: uuid }
         project: { type: [string, 'null'] }
+        open_blocker_count:
+          type: integer
+          minimum: 0
+          description: Above 0, the card is blocked and a person must confirm starting it.
         parent_id: { type: [string, 'null'], format: uuid }
         parent: { type: [string, 'null'], description: The parent's title. A long one is shortened. }
         workflow_id: { $ref: '#/components/schemas/Id' }
@@ -1086,7 +1207,7 @@ components:
         - type: object
           required: [description, history_seq, creator, workflow, outcome_id, outcome, closed_by,
                      closed_at, created_at, updated_at, source, comment_count, child_count,
-                     closed_child_count, actions]
+                     closed_child_count, blocker_count, blocked_card_count, actions]
           properties:
             description: { type: [string, 'null'] }
             history_seq:
@@ -1117,6 +1238,8 @@ components:
               type: integer
               minimum: 0
               description: Every closure counts, whatever its outcome.
+            blocker_count: { type: integer, minimum: 0, description: Open and closed. }
+            blocked_card_count: { type: integer, minimum: 0, description: Cards that wait for this one. }
             actions:
               type: array
               description: Empty without cards:write. Commands recheck eligibility under lock.
@@ -1135,13 +1258,18 @@ components:
     CardAction:
       type: object
       additionalProperties: false
-      required: [verb, status_id, status, current, allowed, warnings, refusal]
+      required: [verb, status_id, status, current, allowed, needs_confirmation, warnings, refusal]
       properties:
         verb: { enum: [advance, pause, resume, move, close, reopen] }
         status_id: { type: [string, 'null'], format: uuid }
         status: { type: [string, 'null'] }
         current: { type: boolean, description: Marks the current position rather than a refusal. }
         allowed: { type: boolean }
+        needs_confirmation:
+          type: boolean
+          description: >-
+            Allowed, but it would start a blocked card or close a parent with open children. A
+            request is refused with confirmation_needed and the page where a person can finish it.
         warnings:
           type: array
           items: { $ref: '#/components/schemas/Notice' }
@@ -1228,7 +1356,8 @@ components:
       enum: [read, 'cards:write', 'comments:write']
       description: |
         read lists visible resources. cards:write covers creation, edits, assignments,
-        moves, relocation, closure, reopening, parents, children and Undo. comments:write covers adding
+        moves, relocation, closure, reopening, parents, children, dependencies and
+        Undo. comments:write covers adding
         comments and permitted edits and deletions. No scope grants administration.
     Context:
       type: object

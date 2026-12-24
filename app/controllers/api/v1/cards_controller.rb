@@ -5,6 +5,7 @@ class Api::V1::CardsController < Api::V1::BaseController
   include Api::V1::CardActions
   include Api::V1::CardChildren
   include Api::V1::CardComments
+  include Api::V1::CardDependencies
 
   def index
     render_cards(Api::V1::CardFilters.new(request.query_parameters, Current.user).cards)
@@ -124,7 +125,9 @@ class Api::V1::CardsController < Api::V1::BaseController
     def render_cards(cards, by: :activity_at, direction: :desc)
       records = cards.select('statuses.workflow_id AS workflow_id')
                      .preload(:source, :project, :organisation, :assignee, :parent)
-      render_page(records, by:, direction:) { summary(it) }
+      render_rows(records, by:, direction:) do |rows|
+        Card.count_open_blockers(rows).map { summary(it) }
+      end
     end
 
     def summary(card)
@@ -134,6 +137,7 @@ class Api::V1::CardsController < Api::V1::BaseController
         organisation: card.organisation.name, project: card.project&.name,
         # Enough to recognise it by. Its own detail has the whole title.
         parent: card.parent&.title&.truncate(200),
+        open_blocker_count: card.open_blocker_count,
         workflow_id: card[:workflow_id] || card.workflow.id,
         status_id: card.current_state, status: card.status_label, category: card.status_category,
         assignee: card.assignee && person(card.assignee), closed: card.closed?,
@@ -151,6 +155,7 @@ class Api::V1::CardsController < Api::V1::BaseController
         source: source&.slice(:provider, :scope, :external_id, :source_created_at,
                               :source_updated_at, :source_closed_at),
         comment_count: card.comments.count, **child_progress(card),
+        blocker_count: card.blockers.count, blocked_card_count: card.blocked_cards.count,
         actions: available_actions(card)
       )
     end
@@ -170,6 +175,7 @@ class Api::V1::CardsController < Api::V1::BaseController
         warnings = warning_details(Array(action.result&.warnings))
         { verb: action.verb, status_id: action.status&.id, status: action.status&.label,
           current: action.current?, allowed: action.allowed? && !action.current?, warnings:,
+          needs_confirmation: panel.needs_confirmation?(action),
           refusal: refusal && { code: refusal.reason, message: refusal.message } }
       end
     end

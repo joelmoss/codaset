@@ -64,6 +64,10 @@ Rails.application.routes.draw do
         post :children, on: :member, action: :create_child
         post 'children/reorder', on: :member, action: :reorder_child
         post :parent, on: :member, action: :set_parent
+        get :blockers, on: :member
+        post :blockers, on: :member, action: :add_blocker
+        delete 'blockers/:blocker_id', on: :member, action: :remove_blocker
+        get 'blocked-cards', on: :member, action: :blocked_cards
       end
     end
   end
