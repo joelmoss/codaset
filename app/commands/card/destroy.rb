@@ -21,13 +21,14 @@ class Card::Destroy < Card::Command
 
   def self.children_digest(card) = digest_ids(card.children.ids)
 
-  # The open cards that wait for this one and for nothing else.
+  # The cards that wait for this one and for nothing else, closed ones too: reopened, they would no
+  # longer be blocked.
   def self.unblocks(card)
     return ::Card.none if card.closed?
 
     waiting = CardDependency.joins(:blocker).where(cards: { closed_at: nil })
                             .where.not(blocker_id: card.id)
-    card.blocked_cards.unclosed.where.not(id: waiting.select(:blocked_id))
+    card.blocked_cards.where.not(id: waiting.select(:blocked_id))
   end
 
   def self.unblocked_digest(card) = digest_ids(unblocks(card).ids)

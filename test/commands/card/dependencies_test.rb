@@ -169,5 +169,9 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     assert_equal ["card:#{@b.id}", "card:#{@a.id}"], streams
     assert_includes Sync::Streams.for_card_page(@a), "card:#{@b.id}"
     assert_includes Sync::Streams.for_card_page(@b), "card:#{@a.id}"
+
+    # Whether deleting one blocker frees the card depends on the other.
+    CardDependency.create!(blocker: @c, blocked: @a)
+    assert_includes Sync::Streams.for_card_page(@b), "card:#{@c.id}"
   end
 end

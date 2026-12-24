@@ -19,7 +19,7 @@ Card::Confirmation = Data.define(:perform, :params, :open_children, :open_blocke
 
   # What is still open, in a sentence for each.
   def summary
-    { open_children:, open_blockers: }.filter_map do |key, cards|
+    { open_blockers:, open_children: }.filter_map do |key, cards|
       I18n.t(key, scope: 'commands.confirmation', count: cards.size) if cards.any?
     end.join(' ')
   end

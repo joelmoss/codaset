@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 type Error struct {
@@ -24,6 +25,9 @@ func (e *Error) Error() string {
 	text := e.Message + " " + e.Next
 	for _, card := range e.Cards {
 		text += fmt.Sprintf("\n%s  %q", card.String("id"), card.String("title"))
+		if relation := card.String("relation"); relation != "" {
+			text += " (" + strings.ReplaceAll(relation, "_", " ") + ")"
+		}
 	}
 	return text
 }

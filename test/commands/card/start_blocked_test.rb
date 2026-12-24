@@ -129,7 +129,10 @@ class Card::StartBlockedTest < ActiveSupport::TestCase
     still_blocked = card
     block(still_blocked, @blocker)
     block(still_blocked, card)
-    assert_equal [@card.id], Card::Destroy.unblocks(@blocker).ids
+    finished = card
+    block(finished, @blocker)
+    act(Card::Close, finished, outcome: shipped)
+    assert_equal [@card, finished].to_set, Card::Destroy.unblocks(@blocker).to_set
 
     delete = lambda do |digest|
       act(Card::Destroy, @blocker, title_digest: Card::Destroy.title_digest(@blocker),

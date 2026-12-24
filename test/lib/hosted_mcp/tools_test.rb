@@ -73,7 +73,8 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
 
   test 'a confirmation names the page a person finishes it on, and the cards it is about' do
     review = "https://codaset.test/cards/#{CARD}/confirmation?perform=close"
-    cards = [{ id: PROJECT, title: 'Still open', url: 'https://codaset.test/cards/x' }]
+    cards = [{ id: PROJECT, title: 'Still open', relation: 'open_child',
+               url: 'https://codaset.test/cards/x' }]
     error = { code: 'confirmation_needed', message: 'One is open.', retryable: false,
               review_url: review, cards: }
     mcp = server({ [:post, "/cards/#{CARD}/close"] => ->(*) { { status: 422, error: } } })
@@ -84,7 +85,7 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_equal review, failure['review_url']
     assert_equal 'Still open', failure.dig('cards', 0, 'title')
     assert_includes failure['next'], review
-    assert_includes result.dig('content', 0, 'text'), 'Still open'
+    assert_includes result.dig('content', 0, 'text'), '"Still open" (open child)'
   end
 
   test 'lists only the tools the granted scopes allow' do

@@ -143,6 +143,11 @@ module Sync
 
       projects = ::Card.where(id: ids).where.not(project_id: nil).distinct.order(:project_id)
                        .pluck(:project_id)
+      # Deleting this card says which of the cards it blocks would then be free, which their other
+      # blockers decide.
+      blocked = ::CardDependency.where(blocker_id: card_id).select(:blocked_id)
+      ids |= ::CardDependency.where(blocked_id: blocked).distinct.order(:blocker_id)
+                             .pluck(:blocker_id) - [card_id]
       ids.map { for_record(it) } + projects.map { for_project(it) }
     end
     private_class_method :linked_card_streams

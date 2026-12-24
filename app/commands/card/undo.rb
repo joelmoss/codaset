@@ -2,10 +2,10 @@
 
 # Undoes a move, a relocation, a close, a reopen, or a change of parent or blocker by running the
 # opposite command (ADR 0004): Card::Move back to where the card came from, Card::Relocate back to
-# the project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had, or
-# Card::SetParent with the parent it had. The opposite passes the same rules as any other action,
-# so an Undo that has become illegal is refused with the rules' own reason, and history keeps both
-# the action and its undo.
+# the project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had,
+# Card::SetParent with the parent it had, or Card::AddBlocker or Card::RemoveBlocker. The opposite
+# passes the same rules as any other action, so an Undo that has become illegal is refused with the
+# rules' own reason, and history keeps both the action and its undo.
 #
 # One rule says whether an Undo of the card's position is stale (ADR 0005): `seq` is the card's
 # history number as the action left it, and the Undo runs only while the card's is unchanged —
