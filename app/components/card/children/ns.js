@@ -1,6 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
-import { showReason } from '/app/components/sync/runtime/reason.js'
+import { refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
 
 const SAVE_TIMEOUT_MS = 15_000
 // Long enough for a screen reader to finish with the refocused button before the news.
@@ -80,8 +80,9 @@ WebComponent.register(
         }
       }
       // The first runs at once, so a dropped row lands where it was let go.
-      this.queue = this.waiting === 1 ? run() : this.queue.then(run)
-      return this.queue
+      // One that throws must not stop those after it.
+      const turn = this.waiting === 1 ? run() : this.queue.then(run)
+      this.queue = turn.catch((error) => console.error(error))
     }
 
     // ── Dragging ────────────────────────────────────────────────────────────────────────────────
@@ -248,8 +249,7 @@ WebComponent.register(
       })
       if (response.ok) return { ok: true }
 
-      const refused = response.status === 422
-      return { ok: false, reason: refused ? await response.text() : this.dataset.failed }
+      return { ok: false, reason: await refusalReason(response) ?? this.dataset.failed }
     }
 
     // morph.js keeps the attribute through the refresh this move causes.

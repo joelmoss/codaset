@@ -98,6 +98,19 @@ describe('card-children', () => {
     expect(document.activeElement.localName).toBe('textarea')
   })
 
+  test('an error page is not shown as a reason, and later presses still work', async () => {
+    const headers = new Headers({ 'content-type': 'text/html; charset=utf-8' })
+    answer({ ok: false, status: 422, headers, text: async () => '<!doctype html>' })
+    press('move-down-A')
+    await settle()
+    expect(flash()).toBe('Not saved.')
+
+    answer({ ok: true, status: 204 })
+    press('move-down-A')
+    await settle()
+    expect(order()).toBe('BAC')
+  })
+
   test('a list replaced during the write is left alone, and sync is released', async () => {
     answer(async () => {
       document.querySelector('card-children').remove()

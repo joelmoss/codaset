@@ -1,6 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
-import { showReason } from '/app/components/sync/runtime/reason.js'
+import { refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const SAVE_TIMEOUT_MS = 15_000
@@ -249,12 +249,11 @@ WebComponent.register(
           signal: controller.signal
         })
         const hasBody = typeof response.text === 'function'
-        const refused = response.status === 422 && hasBody
         // A move answers with its undo bar; a reorder, which there is nothing to undo, with 204.
         const undoBar = response.ok && response.status !== 204 && hasBody
           ? await response.text()
           : null
-        return { ok: response.ok, reason: refused ? await response.text() : null, undoBar }
+        return { ok: response.ok, reason: hasBody ? await refusalReason(response) : null, undoBar }
       } finally {
         clearTimeout(timeout)
       }
