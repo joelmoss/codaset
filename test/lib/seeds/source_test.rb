@@ -41,7 +41,8 @@ class Seeds::SourceTest < ActiveSupport::TestCase
     entry = ticket(1, status: 'Ready').merge(
       'external_id' => 1, 'url' => "https://github.com/org/#{repo}/issues/1",
       'updated_at' => '2026-02-01T10:00:00Z',
-      'comments' => [reply.merge('external_id' => 'C1')]
+      'comments' => [reply.merge('external_id' => 'C1')],
+      'children' => [], 'blocking' => [], 'blocked_by' => []
     )
     data(tickets: [entry]).merge('project' => repo,
                                  'source' => { 'provider' => 'github', 'name' => "org/#{repo}" })

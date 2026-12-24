@@ -58,6 +58,19 @@ class DogfoodValidateTest < ActiveSupport::TestCase
     assert_requested :get, 'https://api.app.shortcut.com/api/v3/member', times: 1
   end
 
+  test 'loads the links between issues, and names the issues of one it can’t' do
+    shortcut
+    github(workroom: linked_issues)
+    assert_includes validate, 'links joelmoss/workroom: parents=1, children=2, dependencies=1'
+
+    issues = linked_issues
+    issues.last[:blockedBy] = page('https://github.com/joelmoss/workroom/issues/9')
+    github(workroom: issues)
+    output = validate(failure: true)
+    assert_includes output, 'joelmoss/workroom#9'
+    assert_includes output, 'current dataset retained'
+  end
+
   test 'bad credentials fail without leaking the response or leaving partial files' do
     github
     stub_request(:post, 'https://api.github.com/graphql')
@@ -141,6 +154,24 @@ class DogfoodValidateTest < ActiveSupport::TestCase
   end
 
   private
+
+    def page(*urls)
+      { totalCount: urls.size, nodes: urls.map { { url: it } }, pageInfo: { hasNextPage: false } }
+    end
+
+    # The first is the parent of the other two, last one first, and the second blocks the third.
+    def linked_issues
+      urls = (1..3).map { "https://github.com/joelmoss/workroom/issues/#{it}" }
+      parent = { url: urls[0] }
+      links = [{ subIssues: page(urls[2], urls[1]) }, { parent:, blocking: page(urls[2]) },
+               { parent:, blockedBy: page(urls[1]) }]
+      urls.zip(links).map.with_index(1) do |(url, own), number|
+        { __typename: 'Issue', number:, url:, title: "Issue #{number}", body: '', state: 'OPEN',
+          stateReason: nil, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+          closedAt: nil, author: nil, assignedActors: page, labels: page, comments: page,
+          parent: nil, milestone: nil, subIssues: page, blocking: page, blockedBy: page, **own }
+      end
+    end
 
     def validate(failure: false)
       task = Rake::Task['dogfood:validate']

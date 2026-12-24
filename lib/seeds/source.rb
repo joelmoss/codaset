@@ -68,6 +68,7 @@ module Seeds
             Snapshot.new(data, operator:, people:).load!(dataset)
           end
         end
+        Links.new(exports).load!(dataset)
         dataset
       end
     end

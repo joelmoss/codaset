@@ -39,6 +39,9 @@ module Dogfood
       @verification.report(@output)
       progress "Verified #{@exports.size} sources; current dataset retained"
       self
+    rescue Seeds::Source::Links::Invalid => e
+      raise Invalid, "#{@stage} failed (elapsed #{elapsed}s); current dataset retained. " \
+                     "#{e.message}. Check them on GitHub and rerun.", cause: nil
     rescue StandardError
       # Provider, JSON and database exceptions may contain private records or credentials.
       raise Invalid, "#{@stage} failed (elapsed #{elapsed}s); current dataset retained. " \

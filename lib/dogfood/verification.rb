@@ -47,6 +47,8 @@ module Dogfood
         end
       end
       raise Snapshot::Invalid if cards.any? || comments.any? || Card.count != @workflows.values.sum
+
+      @links = Seeds::Source::Links.new(@exports).tap(&:verify!)
     end
 
     def report(output)
@@ -54,6 +56,10 @@ module Dogfood
         tickets = data.fetch('tickets')
         comments = tickets.sum { it.fetch('comments').size }
         output.puts "source #{key}: cards=#{tickets.size}, comments=#{comments}"
+      end
+      @links.counts.each do |repository, (parents, children, blocks)|
+        output.puts "links #{repository}: parents=#{parents}, children=#{children}, " \
+                    "dependencies=#{blocks}"
       end
       @projects.each { |name, count| output.puts "project #{name}: #{count}" if name }
       output.puts "No project: #{@projects[nil]}"
