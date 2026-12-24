@@ -222,6 +222,24 @@ describe('kanban-board', () => {
     expect(document.querySelector('pui-flash').dataset.flashAlert).toBe('Someone got there first.')
   })
 
+  test('a move that needs confirming goes back and opens the page that asks', async () => {
+    globalThis.fetch = mock(async () => ({
+      ok: false,
+      status: 422,
+      headers: new Headers({ 'x-confirm-page': '/cards/A/confirmation?perform=move' }),
+      text: async () => 'One child is open.'
+    }))
+    const { board, todoCol, doingCol, cardA } = renderBoard()
+    const visit = spyOn(board, 'visit').mockImplementation(() => {})
+
+    performDrag(cardA, doingCol)
+    await flushPromises()
+
+    expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
+    expect(visit).toHaveBeenCalledWith('/cards/A/confirmation?perform=move')
+    expect(document.querySelector('pui-flash')?.dataset.flashAlert).toBeUndefined()
+  })
+
   test('a move the server answers with its undo bar shows the bar outside the board', async () => {
     const bar = '<card-undo data-remote="true"><p>Moved to doing.</p></card-undo>'
     globalThis.fetch = mock(async () => ({ ok: true, status: 200, text: async () => bar }))

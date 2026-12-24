@@ -60,7 +60,8 @@ class LockOrderConcurrencyTest < ActiveSupport::TestCase
     end,
     'deleting a parent' => lambda do |parent, *|
       Card::Destroy.call(card: parent, actor: parent.creator,
-                         title_digest: Card::Destroy.title_digest(parent))
+                         title_digest: Card::Destroy.title_digest(parent),
+                         children_digest: Card::Destroy.children_digest(parent))
     end,
     'creating a child' => lambda do |parent, *|
       child = Card.new(title: 'New', type: :bug, project: parent.project)

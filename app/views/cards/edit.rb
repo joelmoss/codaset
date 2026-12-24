@@ -54,14 +54,24 @@ module Views
             strong { @card.title_in_database }
             plain ' and its comments and history will be permanently deleted from Codaset.'
             plain " The original stays on #{@card.source.provider_label}." if @card.source
+            render_children_left
           end
           form(id: 'confirm-delete', method: 'post', action: view_context.card_path(@card)) do
             input(type: 'hidden', name: '_method', value: 'delete')
             input(type: 'hidden', name: 'title_digest', value: ::Card::Destroy.title_digest(@card))
+            input(type: 'hidden', name: 'children_digest',
+                  value: ::Card::Destroy.children_digest(@card))
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)
           end
         end
+      end
+
+      def render_children_left
+        count = @card.children.count
+        return if count.zero?
+
+        plain " #{I18n.t('cards.confirmation.children_left', count:)}"
       end
   end
 end

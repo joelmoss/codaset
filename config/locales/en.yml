@@ -210,6 +210,21 @@ en:
       recent: "Recently updated cards"
       more: "Showing the first %{count}. Search for more, or paste a card's link."
       created: "created %{date}"
+    confirmation:
+      title: "Confirm closing this card"
+      heading: "Close %{card}?"
+      open_children:
+        one: "1 child is still open. It stays open and keeps its place."
+        other: "%{count} children are still open. They stay open and keep their places."
+      changed: "The open children have changed since you looked. Check them again."
+      close: "Close anyway"
+      cancel: "Cancel"
+      not_needed: "There is nothing left to confirm. You can go ahead."
+      continue: "Continue"
+      back: "Go back"
+      children_left:
+        one: "Its 1 child will become a standalone card."
+        other: "Its %{count} children will become standalone cards."
     children:
       title: "Children"
       empty: "No children yet. Split this card into smaller ones."
@@ -307,6 +322,10 @@ en:
       parent_is_a_child: "%{parent} is a child of another card, so it can't have children."
       parent_has_children: "This card has children, so it can't be a child itself."
       family_changed: "This card, its parent or its children changed just now. Check them, then try again."
+      confirmation_needed:
+        one: "1 child of this card is still open. Review it in Codaset before closing the card."
+        other: "%{count} children of this card are still open. Review them in Codaset before closing the card."
+      children_changed_before_delete: "This card's children have changed since you opened it. Check how many will be left on their own, then delete it again."
       child_gone: "That card is no longer a child of this one. Check the list, then try again."
       renamed_before_delete: "This card was renamed after you opened it. Check it is the one you mean, then delete it again."
       stale_history: "The card's history has changed. Read the card again before retrying."

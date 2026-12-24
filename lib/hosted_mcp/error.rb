@@ -17,7 +17,7 @@ module HostedMcp
     STATUS_EXITS = { 401 => 3, 404 => 4, 403 => 5, 422 => 6, 409 => 7, 429 => 8, 408 => 8 }.freeze
 
     attr_reader :exit_code, :code
-    attr_accessor :next_step, :retryable, :idempotency_key, :candidates
+    attr_accessor :next_step, :retryable, :idempotency_key, :candidates, :review
 
     def initialize(exit_code, code, message)
       super(message)
@@ -47,7 +47,19 @@ module HostedMcp
         return failure
       end
 
-      new(exit_code, code, message).tap { it.retryable = error['retryable'] == true }
+      new(exit_code, code, message).tap do |failure|
+        failure.retryable = error['retryable'] == true
+        failure.needs_review(error)
+      end
+    end
+
+    # Only a person can confirm, on the page the server named.
+    def needs_review(error)
+      return if !error['review_url'].is_a?(String)
+
+      self.review = error.slice('review_url', 'cards')
+      self.next_step = "A person must review and finish this at #{error['review_url']} " \
+                       'Do not try to confirm it another way.'
     end
 
     def keep_key(key)
@@ -57,7 +69,7 @@ module HostedMcp
 
     def to_h
       { 'code' => code, 'message' => message, 'retryable' => retryable,
-        'next' => next_step }.tap { it['idempotency_key'] = idempotency_key if idempotency_key }
+        'next' => next_step, 'idempotency_key' => idempotency_key, **review.to_h }.compact
     end
   end
 end

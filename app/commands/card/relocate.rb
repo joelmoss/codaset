@@ -26,6 +26,8 @@
 # `project_missing` or `status_missing`, never "no project" or "keep its status" — that would
 # quietly detach the card from its project. A blank id is none.
 class Card::Relocate < Card::HistoryCommand
+  include Card::Confirmable
+
   prop :project, _Nilable(_Union(::Project, String))
   prop :status, _Nilable(_Union(::Status, String)), default: nil
   # Recorded on the transition beside the actor — Card::Undo names the relocation it undoes.
@@ -115,14 +117,22 @@ class Card::Relocate < Card::HistoryCommand
       metadata = { **@metadata, actor_id: @actor.id }
       if @status.workflow_id == @card.workflow.id
         adopt(rules.check(@card, @status, occupancy:))
+        confirm_arrival!
         @card.update!(board_position: last_position)
         @card.transition_to!(@status.id, metadata:)
       else
         adopt(rules.check_entry(@card, @status, occupancy:))
+        confirm_arrival!
         @card.update!(board_position: last_position)
         @card.arrive!(@status.id, metadata: metadata.merge(source: 'relocate'))
       end
       change_project
+    end
+
+    def confirm_arrival!
+      return if @card.closed? || @status.arrival_outcome.nil?
+
+      confirm_closing!('relocate', project_id: @project&.id.to_s, status_id: @status.id)
     end
 
     # A project change goes into the card's history (CardEvent) whether or not a move came with

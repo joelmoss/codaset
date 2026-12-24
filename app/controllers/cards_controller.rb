@@ -4,6 +4,7 @@ class CardsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::FieldLevelWrites
   include ControllerConcerns::SyncFragment
+  include ControllerConcerns::CardCommandParams
 
   syncs :index, :show, :edit
 
@@ -71,9 +72,7 @@ class CardsController < ApplicationController
   # command's locks: what the card was, and the history number the action left it at. Read after
   # the commit instead, it could name somebody else's change made since, and undo theirs.
   def relocate
-    result = Card::Relocate.call(card: @resource, actor: Current.user,
-                                 project: params[:project_id].to_s,
-                                 status: params[:status_id].to_s)
+    result = run_card_command('relocate', @resource)
     refused_to = relocation_card_path(@resource, project_id: params[:project_id].presence)
 
     respond_to_command(result, refused_to:) do |token|
@@ -88,8 +87,7 @@ class CardsController < ApplicationController
   # Pause, Resume and Move to. The board sends a destination anchor too. A reorder within the
   # card's own status is not a move, so it offers no undo.
   def move
-    result = Card::Move.call(card: @resource, to: params[:status_id].to_s, actor: Current.user,
-                             before: params[:before_card_id], after: params[:after_card_id])
+    result = run_card_command('move', @resource)
 
     respond_to_command(result) do |token|
       @resource.reload
@@ -100,9 +98,8 @@ class CardsController < ApplicationController
   end
 
   def close
-    outcome = Outcome.find_by(id: params[:outcome_id])
-    result = Card::Close.call(card: @resource, outcome:, actor: Current.user)
-    respond_to_command(result) { [t('flash.cards.closed', outcome: outcome.name), it] }
+    result = run_card_command('close', @resource)
+    respond_to_command(result) { [t('flash.cards.closed', outcome: @resource.outcome.name), it] }
   end
 
   def reopen
@@ -113,8 +110,7 @@ class CardsController < ApplicationController
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
   # leaves behind is a plain notice.
   def undo
-    token = Card::UndoToken.from_params(params.expect(undo: Card::UndoToken.fields))
-    result = Card::Undo.call(card: @resource, actor: Current.user, **token.to_h)
+    result = run_card_command('undo', @resource)
     respond_to_command(result) { t('flash.cards.undone') }
   end
 
@@ -150,7 +146,8 @@ class CardsController < ApplicationController
 
   def destroy
     result = Card::Destroy.call(card: @resource, actor: Current.user,
-                                title_digest: params[:title_digest].to_s)
+                                title_digest: params[:title_digest].to_s,
+                                children_digest: params[:children_digest])
     if result.refused?
       return redirect_to edit_card_path(@resource), alert: result.message, status: :see_other
     end
@@ -176,7 +173,12 @@ class CardsController < ApplicationController
     # The board's sync write gets a 422 whose body is the reason, which it shows as it puts the
     # card back; else the undo bar itself, rendered bare for it to show outside its <sync-stream>
     # (there is no page to carry a flash), or 204 when there is nothing to undo.
+    # One that needs confirming goes to the page that shows what there is to confirm. A person who
+    # had already confirmed is told that it has changed since. The board opens the page itself.
     def respond_to_command(result, refused_to: card_path(@resource))
+      confirmation = result.interpolations[:confirmation]
+      return ask_to_confirm(result, confirmation) if confirmation
+
       if sync_write?
         return render plain: result.message, status: :unprocessable_content if result.refused?
 
@@ -199,6 +201,18 @@ class CardsController < ApplicationController
         flash[:alert] = result.message
         redirect_to refused_to, status: :see_other
       end
+    end
+
+    def ask_to_confirm(result, confirmation)
+      query = { **confirmation.query, return_to: url_from(params[:return_to]) }.compact
+      page = card_confirmation_path(@resource, query)
+      if sync_write?
+        response.headers['X-Confirm-Page'] = page
+        return render plain: result.message, status: :unprocessable_content
+      end
+
+      flash[:alert] = t('cards.confirmation.changed') if params[:confirmed].present?
+      redirect_to page, status: :see_other
     end
 
     def render_undo_bar(token, message:)

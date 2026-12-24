@@ -102,6 +102,8 @@ Rails.application.routes.draw do
       get :relocation
       patch :relocate
     end
+    # What a person has to see before an action goes ahead, and the button that finishes it.
+    resource :confirmation, only: :show, controller: 'card_confirmations'
     # The card this one is a child of (Card::SetParent), with a search to pick it from.
     resource :parent, only: %i[edit update destroy], controller: 'card_parents'
     # Its children: a new one (Card::CreateChild), or an existing card found by a search.

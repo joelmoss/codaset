@@ -13,7 +13,10 @@ type Error struct {
 	Retryable      bool   `json:"retryable"`
 	Next           string `json:"next"`
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
-	Candidates     *Page  `json:"-"`
+	// Where a signed-in person finishes an action that only a person can confirm, and what they see.
+	ReviewURL  string   `json:"review_url,omitempty"`
+	Cards      []Record `json:"cards,omitempty"`
+	Candidates *Page    `json:"-"`
 }
 
 func (e *Error) Error() string { return e.Message + " " + e.Next }
@@ -81,6 +84,11 @@ func responseError(res *http.Response) *Error {
 	if json.NewDecoder(res.Body).Decode(&body) == nil && body.Error.Code != "" && body.Error.Message != "" {
 		failure = Failure(exit, body.Error.Code, body.Error.Message)
 		failure.Retryable = body.Error.Retryable
+		if body.Error.ReviewURL != "" {
+			failure.ReviewURL = body.Error.ReviewURL
+			failure.Cards = body.Error.Cards
+			failure.Next = "A person must review and finish this at " + failure.ReviewURL + " Do not try to confirm it another way."
+		}
 	}
 	return failure
 }

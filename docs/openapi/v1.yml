@@ -1008,6 +1008,23 @@ components:
             code: { type: string, minLength: 1 }
             message: { type: string, minLength: 1 }
             retryable: { type: boolean }
+            review_url:
+              type: string
+              format: uri
+              description: >-
+                With confirmation_needed, the page where a signed in person reviews and finishes
+                the action. No request can confirm it.
+            cards:
+              type: array
+              description: With confirmation_needed, the cards the person has to see.
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, title, url]
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  title: { type: string }
+                  url: { type: string, format: uri }
     Named:
       type: object
       additionalProperties: false

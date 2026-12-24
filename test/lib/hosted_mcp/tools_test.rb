@@ -71,6 +71,18 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_not_includes result.to_json, 'LockWaitTimeout'
   end
 
+  test 'a confirmation names the page a person finishes it on, and the cards it is about' do
+    review = "https://codaset.test/cards/#{CARD}/confirmation?perform=close"
+    cards = [{ id: PROJECT, title: 'Still open', url: 'https://codaset.test/cards/x' }]
+    error = { code: 'confirmation_needed', message: 'One is open.', retryable: false,
+              review_url: review, cards: }
+    failure = HostedMcp::Error.from_response(422, JSON.parse({ error: }.to_json)).to_h
+
+    assert_equal review, failure['review_url']
+    assert_equal 'Still open', failure.dig('cards', 0, 'title')
+    assert_includes failure['next'], review
+  end
+
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
     assert_equal 11, tool_names(server(scopes: %w[read])).size

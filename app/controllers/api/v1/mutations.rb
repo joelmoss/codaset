@@ -59,6 +59,8 @@ module Api::V1::Mutations
         return render_error(:not_found, 'not_found', 'Resource not found.')
       end
 
+      return render_confirmation_needed(target, e) if e.reason == :confirmation_needed
+
       status = case e.reason
                when :not_comment_author then :forbidden
                when :conflict, :stale_history, :card_moved, :undo_stale then :conflict
@@ -68,6 +70,17 @@ module Api::V1::Mutations
                    I18n.t(e.reason, scope: 'commands.refused', **e.interpolations))
     rescue ActiveRecord::RecordInvalid => e
       render_error(:unprocessable_content, 'invalid', e.record.errors.full_messages.to_sentence)
+    end
+
+    # Nothing in a request can confirm: whoever holds the credential may be an agent. A person
+    # finishes the action on the page linked here, signed in.
+    def render_confirmation_needed(card, refusal)
+      confirmation = refusal.interpolations.fetch(:confirmation)
+      message = I18n.t(refusal.reason, scope: 'commands.refused', **refusal.interpolations)
+      cards = confirmation.open_children.map { { id: it.id, title: it.title, url: card_url(it) } }
+      render json: { error: { code: refusal.reason, message:, retryable: false, cards:,
+                              review_url: card_confirmation_url(card, confirmation.query) } },
+             status: :unprocessable_content
     end
 
     # Commands return refusals; propagate them out of the enclosing receipt transaction so

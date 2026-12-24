@@ -43,6 +43,25 @@ class ApiCardActionsTest < ActionDispatch::IntegrationTest
     assert_equal @doing.id, resumed.dig('data', 'status_id')
   end
 
+  test 'a parent with open children is closed only on the page the refusal links to' do
+    child = Card.create!(organisation: organisations(:acme), creator: @operator, type: :bug,
+                         title: 'Still open')
+    Card::SetParent.call(card: child, actor: @operator, parent: @card)
+    body = { outcome_id: outcomes(:acme_shipped).id, expected_history_seq: 0 }
+
+    [{ dry_run: true }, {}].each do |options|
+      error = act('close', **body, **options, expect: :unprocessable_content).fetch('error')
+      assert_equal 'confirmation_needed', error['code']
+      assert_equal([[child.id, 'Still open', card_url(child)]],
+                   error['cards'].map { it.values_at('id', 'title', 'url') })
+      assert_equal card_confirmation_url(@card, perform: 'close', outcome_id: body[:outcome_id]),
+                   error['review_url']
+    end
+    assert_not @card.reload.closed?
+    act('close', **body, confirmed: 'x', expect: :unprocessable_content)
+    assert_not @card.reload.closed?
+  end
+
   test 'an ambiguous pause asks for a waiting status' do
     Status.create!(workflow: @doing.workflow, name: 'Blocked', category: :waiting,
                    colour: 'red', position: 99)

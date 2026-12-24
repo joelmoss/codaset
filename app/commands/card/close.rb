@@ -11,6 +11,8 @@
 # is refused, never written as a dangling reference or an archived outcome. A card moved on to
 # another workflow meanwhile has outcomes this command holds no lock on, so it is refused too.
 class Card::Close < Card::HistoryCommand
+  include Card::Confirmable
+
   prop :outcome, _Nilable(::Outcome)
   prop :undo, _Boolean, default: false
 
@@ -20,6 +22,7 @@ class Card::Close < Card::HistoryCommand
     refuse!(:card_moved) if @card.workflow&.id != workflow&.id
     refuse!(:already_closed) if @card.closed?
     outcome = live_outcome(workflow) || refuse!(:outcome_unavailable)
+    confirm_closing!('close', outcome_id: outcome.id)
 
     @card.update!(closed_at: Time.current, outcome:, closed_by: @actor)
     @card.record_event!('close', actor_id: @actor.id, **(@undo ? { undo: true } : {}))

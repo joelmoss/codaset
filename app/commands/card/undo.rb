@@ -18,6 +18,8 @@
 # it closed. `project_id` is the project a relocation goes back to, nil for none; one that is
 # named but no longer there is refused, never read as "no project".
 class Card::Undo < Card::Command
+  include Card::Confirmable
+
   ACTIONS = %w[move relocate close reopen].freeze
 
   prop :action, String
@@ -33,12 +35,25 @@ class Card::Undo < Card::Command
     when 'relocate' then undo_relocate
     when 'close' then undo_closure { Card::Reopen.call(card: @card, actor: @actor, undo: true) }
     when 'reopen'
-      undo_closure { Card::Close.call(card: @card, actor: @actor, outcome:, undo: true) }
+      undo_closure { Card::Close.call(card: @card, actor: @actor, outcome:, undo: true, confirmed: @confirmed) }
     else refuse!(:undo_unknown)
     end
   end
 
   private
+
+    # What the opposite command asks to have confirmed is finished by this Undo, not by running that
+    # command on its own.
+    def adopt(result)
+      confirmation = result.interpolations[:confirmation]
+      return super if confirmation.nil?
+
+      token = ::Card::UndoToken.new(action: @action, seq: @seq, status_id: @status_id,
+                                    reopen: @reopen, outcome_id: @outcome_id,
+                                    project_id: @project_id)
+      confirmation = confirmation.with(perform: 'undo', params: { undo: token.to_params })
+      refuse!(result.reason, **result.interpolations, confirmation:)
+    end
 
     # Everything the command it runs will lock, taken first, in the one order (LockOrder, ADR 0005):
     # the workflows, both projects, the status the card is in and the one it goes
@@ -51,7 +66,7 @@ class Card::Undo < Card::Command
       refuse_stale!
 
       reopen_closed_on_arrival
-      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s,
+      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s, confirmed: @confirmed,
                             metadata: { undo_of: @undone_transition_id }))
     end
 
@@ -74,7 +89,8 @@ class Card::Undo < Card::Command
 
       reopen_closed_on_arrival
       adopt(Card::Relocate.call(card: @card, actor: @actor, project: @project_id.to_s,
-                                status: @status_id, metadata: { undo_of: @undone_transition_id }))
+                                status: @status_id, confirmed: @confirmed,
+                                metadata: { undo_of: @undone_transition_id }))
     end
 
     # Card::Reopen locks the card's workflow and status, so they are taken first. Card::Close

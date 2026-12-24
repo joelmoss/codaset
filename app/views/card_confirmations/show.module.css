@@ -1,0 +1,51 @@
+.page {
+  max-width: 40rem;
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.list {
+  list-style: none;
+  margin: var(--space) 0;
+  padding: 0;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--space) / 1.5) var(--space);
+  overflow-wrap: anywhere;
+
+  & + & {
+    border-top: 1px solid var(--line-1);
+  }
+
+  & a {
+    font-weight: 500;
+    color: var(--text-1);
+  }
+}
+
+.detail {
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) / 2);
+}
+
+.form {
+  margin: 0;
+
+  & button {
+    margin: 0;
+  }
+}

@@ -94,6 +94,29 @@ class WorkflowMovesTest < ApplicationSystemTestCase
     assert_equal status('Drafting'), draft.reload.status
   end
 
+  test 'dragging a parent into a status that closes it asks first, and can be cancelled' do
+    outcome = @workflow.outcomes.create!(name: 'Printed', position: 1)
+    status('Editing').update!(closes_with_outcome: outcome)
+    parent = story('Long read', 'Drafting')
+    child = story('Photo captions', 'Pitches')
+    Card::SetParent.call(card: child, actor: ada, parent:)
+    open_board(page, ada)
+
+    drag(page, parent, to: 'Editing')
+    assert_text I18n.t('cards.confirmation.open_children.one')
+    assert_link 'Photo captions'
+    click_on I18n.t('cards.confirmation.cancel')
+    assert_selector "#{column('Drafting')} #card-#{parent.id}"
+    assert_not parent.reload.closed?
+
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    drag(page, parent, to: 'Editing')
+    click_on I18n.t('cards.confirmation.close')
+    assert_current_path card_path(parent)
+    assert(eventually { parent.reload.closed? })
+    assert_not child.reload.closed?
+  end
+
   test 'Scheduled refuses a viewer without the Legal role, and admits one with it' do
     reviewed = story('Reviewed piece', 'Legal review')
 

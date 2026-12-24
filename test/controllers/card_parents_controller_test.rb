@@ -123,7 +123,8 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
 
   test 'both timelines name the other card, even once it is deleted' do
     link(@child, @parent)
-    delete card_path(@parent), params: { title_digest: Card::Destroy.title_digest(@parent) }
+    delete card_path(@parent), params: { title_digest: Card::Destroy.title_digest(@parent),
+                                         children_digest: Card::Destroy.children_digest(@parent) }
     get card_path(@child)
 
     assert_nil @child.reload.parent_id

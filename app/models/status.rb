@@ -38,6 +38,9 @@ class Status < ApplicationRecord
   # Card#transition_to!). One of the workflow's own live outcomes.
   belongs_to :closes_with_outcome, class_name: 'Outcome', optional: true, inverse_of: false
 
+  # The outcome a card a person moves here is closed with, or nil when it stays open.
+  def arrival_outcome = closes_with_outcome&.archived_at.nil? ? closes_with_outcome : nil
+
   # Entry rules: the roles a card may be moved in by (none means anybody), and whether it needs an
   # assignee first. A card limit counts one project's open cards, and warns or, with
   # `card_limit_blocks`, refuses a move past it. Judged by Workflow::Rules.

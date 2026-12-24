@@ -9,7 +9,9 @@ class Card::DestroyTest < ActiveSupport::TestCase
                          organisation: organisations(:acme))
   end
 
-  def destroy(title_digest) = Card::Destroy.call(card: @card, actor: users(:one), title_digest:)
+  def destroy(title_digest, **)
+    Card::Destroy.call(card: @card, actor: users(:one), title_digest:, **)
+  end
 
   test 'deletes the card whose title was confirmed' do
     assert_predicate destroy(Card::Destroy.title_digest(@card)), :ok?
@@ -34,7 +36,10 @@ class Card::DestroyTest < ActiveSupport::TestCase
           .tap { Card::SetParent.call(card: it, actor: users(:one), parent: @card) }
     end
 
-    assert_predicate destroy(Card::Destroy.title_digest(@card)), :ok?
+    title_digest = Card::Destroy.title_digest(@card)
+    assert_equal :children_changed_before_delete, destroy(title_digest).reason
+    children_digest = Card::Destroy.children_digest(@card)
+    assert_predicate destroy(title_digest, children_digest:), :ok?
 
     children.each do |child|
       assert_nil child.reload.parent_id

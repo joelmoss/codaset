@@ -1,6 +1,8 @@
 package api
 
 import (
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -13,5 +15,14 @@ func TestUnobservedDatasetMentionsAKeyOnlyWhenSent(t *testing.T) {
 	retry := UnobservedDataset("get_context", "comment-once")
 	if !strings.Contains(retry.Next, "original key") || retry.IdempotencyKey != "comment-once" {
 		t.Error(retry.Next)
+	}
+}
+
+func TestAConfirmationNamesThePageAPersonFinishesItOn(t *testing.T) {
+	const page = "https://codaset.test/cards/1/confirmation?perform=close"
+	body := `{"error":{"code":"confirmation_needed","message":"1 child is open.","retryable":false,"review_url":"` + page + `","cards":[{"id":"2","title":"Still open"}]}}`
+	failure := responseError(&http.Response{StatusCode: 422, Body: io.NopCloser(strings.NewReader(body))})
+	if failure.Exit != 6 || failure.ReviewURL != page || len(failure.Cards) != 1 || !strings.Contains(failure.Next, page) {
+		t.Errorf("%+v", failure)
 	}
 }

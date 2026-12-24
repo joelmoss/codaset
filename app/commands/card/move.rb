@@ -18,6 +18,8 @@
 # defined; cards with no project count as their own group. The move itself goes through
 # Card#transition_to!, so a status that closes the cards arriving in it closes this one.
 class Card::Move < Card::Command
+  include Card::Confirmable
+
   prop :to, _Union(String, ::Status)
   prop :before, _Nilable(String), default: nil
   prop :after, _Nilable(String), default: nil
@@ -68,6 +70,10 @@ class Card::Move < Card::Command
 
       index = anchor_index(siblings, before:, after:)
       refuse!(:anchor_moved) if index.nil?
+      if !reorder && destination.arrival_outcome
+        confirm_closing!('move', status_id: destination.id, before_card_id: before,
+                                 after_card_id: after)
+      end
 
       siblings.insert(index, @card)
       @card.update!(board_position: index + 1, updated_at: Time.current)

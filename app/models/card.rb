@@ -375,8 +375,8 @@ class Card < ApplicationRecord
     def close_on_arrival(by_id:)
       return if closed?
 
-      outcome = status&.closes_with_outcome
-      return if outcome.nil? || outcome.archived_at
+      outcome = status&.arrival_outcome
+      return if outcome.nil?
 
       update!(outcome:, closed_at: Time.current, closed_by_id: by_id)
       record_event!('close', actor_id: by_id, on_arrival: true)
