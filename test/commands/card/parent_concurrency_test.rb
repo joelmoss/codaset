@@ -66,7 +66,12 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
       ->(_, m, b) { link(m, b) }
     )
 
-    assert_operator results.count(&:ok?), :>=, 1
-    assert_includes [bottom.id, nil, top.id], middle.reload.parent_id
+    # Whichever went second either saw the family as the first left it, or was refused.
+    deleted, moved = results
+    assert_includes results.map(&:ok?), true
+    assert_equal deleted.refused?, Card.exists?(top.id)
+    left_with = moved.ok? ? bottom : nil
+    left_with ||= top if deleted.refused?
+    assert_equal [left_with&.id], [middle.reload.parent_id]
   end
 end

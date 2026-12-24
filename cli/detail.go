@@ -169,6 +169,12 @@ func event(row api.Record) string {
 	if from || to {
 		fields = append(fields, projectName(row, "from")+" → "+projectName(row, "to"))
 	}
+	if other := row.String("other_card_title"); other != "" {
+		if former := row.String("former_parent_title"); former != "" {
+			other = former + " → " + other
+		}
+		fields = append(fields, other)
+	}
 	return strings.Join(fields, " ")
 }
 

@@ -36,6 +36,23 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, details.uniq.size
   end
 
+  test 'the link of one card finds it alone, however many share its title' do
+    Array.new(CardParentsController::RESULTS + 1) { card('Improve booking') }
+    get edit_card_parent_path(@child, q: 'Improve booking')
+    assert_not_includes offered, @parent.id
+
+    get edit_card_parent_path(@child, q: card_url(@parent))
+    assert_equal [@parent.id], offered
+  end
+
+  # The notice travels in the session cookie, which holds 4KB.
+  test 'a very long title does not break the answer' do
+    long = card('Long ' * 1000)
+    patch card_parent_path(@child), params: { parent_id: long.id, original_parent_id: '' }
+    assert_redirected_to card_path(@child)
+    assert_equal long, @child.reload.parent
+  end
+
   test 'names the current parent before it is replaced, and does not offer it again' do
     link(@child, @parent)
     get edit_card_parent_path(@child)

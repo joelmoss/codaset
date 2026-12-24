@@ -110,6 +110,17 @@ func TestActivityShowsRelocationDirection(t *testing.T) {
 	}
 }
 
+func TestActivityNamesTheOtherCard(t *testing.T) {
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath + "/activity": reply(page(`{"id":"`+project+`","created_at":"2026-05-04T00:00:00Z","actor":null,
+			"action":"set_parent","undo":false,"other_card_id":"`+project+`","other_card_title":"Rework booking",
+			"former_parent_id":"`+project+`","former_parent_title":"Improve booking"}`, `null`)),
+	})
+	if got := s.run(0, "card", "activity", card); !strings.Contains(got, "set_parent Improve booking → Rework booking") {
+		t.Error(got)
+	}
+}
+
 func TestReadOnlyTokenExplainsMissingActions(t *testing.T) {
 	s := setup(t, map[string]http.HandlerFunc{
 		"/api/v1/context": reply(strings.Replace(identity, `"read","cards:write"`, `"read"`, 1)),

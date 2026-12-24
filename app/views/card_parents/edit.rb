@@ -74,7 +74,8 @@ module Views
       def render_candidate(candidate)
         li(class: :@result) do
           div(class: :@result_text) do
-            span(id: "candidate-#{candidate.id}", class: :@result_title) { candidate.title }
+            a(href: view_context.card_path(candidate), id: "candidate-#{candidate.id}",
+              class: :@result_title) { candidate.title }
             span(id: "candidate-#{candidate.id}-detail", class: :@result_detail) do
               detail(candidate)
             end

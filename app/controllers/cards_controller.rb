@@ -420,8 +420,8 @@ class CardsController < ApplicationController
     #
     # Named before the card is loaded, per the head-before-data rule, which is why this reads the
     # four ids on their own rather than using @resource: at this point in the filter chain there
-    # is no @resource yet. One extra `pick` per card page view, against a primary key, and one
-    # query for the workflow's blocking-limited statuses.
+    # is no @resource yet. One extra `pick` per card page view, against a primary key, one
+    # query for its children's projects and one for the workflow's blocking-limited statuses.
     #
     # A limit made blocking between that query and the head read leaves the page without that
     # status's stream until the next refetch for any other reason, or the reconcile — the edit's

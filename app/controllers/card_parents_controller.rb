@@ -5,6 +5,7 @@
 # parent the person was looking at, so a parent somebody else has set meanwhile is not replaced.
 class CardParentsController < ApplicationController
   RESULTS = 20
+  CARD_ID = /\h{8}-\h{4}-\h{4}-\h{4}-\h{12}/
 
   before_action :set_card
 
@@ -22,8 +23,8 @@ class CardParentsController < ApplicationController
                                                        alert: t('commands.refused.parent_missing')
     end
 
-    result = change_parent(parent)
-    answer(result) { t('flash.cards.parent_set', parent: parent.title) }
+    title = parent.title.truncate(Card::Family::TITLE_IN_MESSAGE)
+    answer(change_parent(parent)) { t('flash.cards.parent_set', parent: title) }
   end
 
   def destroy
@@ -49,10 +50,13 @@ class CardParentsController < ApplicationController
       @project = @card.project
     end
 
+    # A card's link, or its id, finds that card alone, however many share its title.
     def candidates
-      Card::DashboardQuery.new(user: Current.user, organisation_id: @card.organisation_id)
-                          .cards(view: 'recent', search: @query)
-                          .where(parent_id: nil).where.not(id: [@card.id, @card.parent_id].compact)
-                          .with_current_status.preload(:project, :source, :assignee)
+      query = Card::DashboardQuery.new(user: Current.user, organisation_id: @card.organisation_id)
+      id = @query[CARD_ID]
+      cards = query.cards(view: 'recent', search: (@query if !id))
+      cards = cards.where(id:) if id
+      cards.where(parent_id: nil).where.not(id: [@card.id, @card.parent_id].compact)
+           .with_current_status.preload(:project, :source, :assignee)
     end
 end

@@ -46,6 +46,17 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'activity text names the parent a card moved to and the one it left' do
+    child, first, second = ['Booking form', 'Improve booking', 'Rework booking'].map do |title|
+      Card.create!(title:, type: :feature, creator: @operator, organisation: organisations(:acme))
+    end
+    [first, second].each { Card::SetParent.call(card: child, actor: @operator, parent: it) }
+
+    text = tool('list_activity', ref: child.id).fetch('content').pluck('text').join
+
+    assert_includes text, 'set_parent Improve booking → Rework booking'
+  end
+
   test 'repository filters and explicit project selection find the same newly assigned card' do
     org = organisations(:acme)
     org.update!(name: 'Develop with Style')

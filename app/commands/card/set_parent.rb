@@ -8,14 +8,12 @@
 # change to either end of a link takes the same locks, so two changes that would build a third
 # level between them take turns, and the second is refused.
 #
-# Saved without validations, as Projects::Destroy saves a detached card: the rules of a link are
-# all here, and a rule about something else, such as an assignee who has left the organisation,
-# must not stop it. Nothing about the card changes but its parent and its place among the children.
+# Nothing about the card changes but its parent and its place among the children.
 #
 # A link is not a step in the card's position, so it leaves the history number alone and an Undo
 # of a move survives it (CardEvent::HISTORY_ACTIONS).
 class Card::SetParent < Card::Command
-  include Card::ParentHistory
+  include Card::Family
 
   prop :parent, _Nilable(::Card)
   # The parent the caller saw. When given, a card whose parent has changed since is left alone.
@@ -26,9 +24,7 @@ class Card::SetParent < Card::Command
     return if @parent&.id == former&.id
 
     check_parent if @parent
-    @card.parent = @parent
-    @card.child_position = @parent && ((@parent.children.maximum(:child_position) || 0) + 1)
-    @card.save!(validate: false)
+    save_link(@card, @parent)
     record_parent_change(@card, from: former, to: @parent)
   end
 
@@ -36,7 +32,7 @@ class Card::SetParent < Card::Command
 
     # Answers the parent the card has now, locked with the card and the parent it is to have.
     def lock_family
-      former = ::Card.joins(:children).find_by(children: { id: @card.id })
+      former = current_parent
       begin
         lock_in_order!(cards: [@card, @parent, former])
       rescue ActiveRecord::RecordNotFound
@@ -56,9 +52,9 @@ class Card::SetParent < Card::Command
       refuse!(:parent_missing) if @actor.organisation_ids.exclude?(@parent.organisation_id)
       refuse!(:parent_is_itself) if @parent.id == @card.id
       if @parent.organisation_id != @card.organisation_id
-        refuse!(:parent_elsewhere, parent: @parent.title)
+        refuse!(:parent_elsewhere, parent: short(@parent))
       end
-      refuse!(:parent_is_a_child, parent: @parent.title) if @parent.parent_id
+      refuse!(:parent_is_a_child, parent: short(@parent)) if @parent.parent_id
       refuse!(:parent_has_children) if @card.children.exists?
     end
 end

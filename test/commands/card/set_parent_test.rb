@@ -25,8 +25,7 @@ class Card::SetParentTest < ActiveSupport::TestCase
     other = Project.create!(name: 'Mag', organisation: organisations(:acme),
                             default_workflow: workflows(:acme_editorial))
     second = card('Date picker', project: other, assignee: users(:two))
-    before = second.reload.attributes.except('parent_id', 'child_position', 'updated_at',
-                                             'activity_at')
+    before = second.reload.attributes.except('parent_id', 'child_position', 'updated_at')
     status = second.status
 
     link!(@child, @parent)

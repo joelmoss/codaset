@@ -1,0 +1,44 @@
+# frozen_string_literal: true
+
+# What the commands that change a card's parent or children share (Card::SetParent and
+# Card::Destroy): finding the parent as the database has it, saving the link, and recording the
+# change on every card it touches.
+#
+# Each entry keeps the other card's title by value, so the history still reads once that card is
+# deleted.
+module Card::Family
+  # Titles have no limit, and a message naming one goes through the session cookie.
+  TITLE_IN_MESSAGE = 120
+
+  private
+
+    # Not from the card in hand, which may have been read before somebody else changed it. Read
+    # before the locks are taken; the caller checks it again under them.
+    def current_parent = ::Card.joins(:children).find_by(children: { id: @card.id })
+
+    # Saved without validations, as Projects::Destroy saves a detached card: the rules of a link are
+    # the command's, and a rule about something else, such as an assignee who has left the
+    # organisation, must not stop it. A new child goes last.
+    def save_link(child, parent)
+      child.parent = parent
+      child.child_position = parent && ((parent.children.maximum(:child_position) || 0) + 1)
+      child.save!(validate: false)
+    end
+
+    def record_parent_change(child, from:, to:)
+      record_link(child, to ? 'set_parent' : 'remove_parent', to || from, former: to && from)
+      record_link(from, 'remove_child', child) if from
+      record_link(to, 'add_child', child) if to
+    end
+
+    def record_link(card, action, other, former: nil)
+      details = { other_card_id: other.id, other_card_title: other.title }
+      if former
+        details[:former_parent_id] = former.id
+        details[:former_parent_title] = former.title
+      end
+      card.events.create!(action:, actor: @actor, details:)
+    end
+
+    def short(card) = card.title.truncate(TITLE_IN_MESSAGE)
+end

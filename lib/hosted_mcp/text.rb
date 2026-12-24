@@ -147,6 +147,8 @@ module HostedMcp
       if row.key?('from_project_id') || row.key?('to_project_id')
         fields << "#{project_name(row, 'from')} → #{project_name(row, 'to')}"
       end
+      cards = %w[former_parent_title other_card_title].map { str(row, it) }.reject(&:empty?)
+      fields << cards.join(' → ') if cards.any?
       fields.join(' ')
     end
 

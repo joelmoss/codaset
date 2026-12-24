@@ -171,8 +171,7 @@ class Card < ApplicationRecord
   before_validation :default_to_personal_organisation, on: :create
   before_create { self.activity_at ||= updated_at || created_at || Time.current }
   before_update do
-    if changed.intersect?(%w[title description type assignee_id project_id parent_id closed_at
-                             outcome_id])
+    if changed.intersect?(%w[title description type assignee_id project_id closed_at outcome_id])
       self.activity_at = Time.current
     end
   end

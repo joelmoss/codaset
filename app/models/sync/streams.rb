@@ -80,7 +80,7 @@ module Sync
       end
 
       # The same set from bare ids, for the controller — which has to name these streams *before*
-      # loading the card, so it reads the three ids on their own first. See
+      # loading the card, so it reads the four ids on their own first. See
       # ControllerConcerns::SyncFragment for why the head read cannot come after the data.
       #
       # The panel refuses a move into a full status whose limit blocks, so the page also depends

@@ -12,7 +12,7 @@
 # names, `on_arrival` for a close the move made, and `undo` for one Card::Undo ran. A relocation
 # that also changes status writes a transition too; the event is what records the project.
 #
-# A change of parent is recorded on each card it touches (Card::ParentHistory), with the other
+# A change of parent is recorded on each card it touches (Card::Family), with the other
 # card's title by value.
 #
 # Append-only: a row is never changed or removed once written. Only deleting the card itself
