@@ -12,7 +12,7 @@ If Postgres.app cannot verify trust authentication, ask the owner to approve the
 
 Visit `https://codaset.localhost/` (`https://<directory>.localhost/` in a worktree).
 Signed-out visitors see the public homepage. Sign in at `/session/new` to see the dashboard.
-Only on a local development host, use the seed `margaret.hamilton@codaset.dev` and the prefilled
+Only on a local development host, use the seed `margaret.hamilton@codaset.app` and the prefilled
 code. Development mail is at `/letter_thief`.
 
 ## Private production access
