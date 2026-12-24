@@ -208,6 +208,23 @@ class CardPanelTest < ApplicationSystemTestCase
     assert_equal %w[One Two Three], parent.children.in_child_order.pluck(:title)
   end
 
+  test 'a child added by mistake is taken back out from the bar on the parent' do
+    project = project_on(:support)
+    parent = card_on(project, 'Improve booking', 'Open')
+    child = card_on(project, 'Booking form that has a rather long title to fit on a phone', 'Open')
+    open_card(parent)
+    click_on I18n.t('cards.children.add')
+    fill_in 'q', with: 'form'
+    find('[role=search] button').click
+    find('li', text: 'Booking form').click_button
+
+    within('card-undo') { click_on I18n.t('cards.panel.undo') }
+    assert_text I18n.t('flash.cards.undone')
+    assert_current_path card_path(parent)
+    assert_text I18n.t('cards.children.empty')
+    assert_nil child.reload.parent_id
+  end
+
   def assert_child_order(session, titles)
     session.assert_selector 'card-children ol', text: /#{titles.join('.*')}/m
   end

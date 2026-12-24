@@ -11,21 +11,25 @@
 # Nothing about the card changes but its parent and its place among the children.
 #
 # A link is not a step in the card's position, so it leaves the history number alone and an Undo
-# of a move survives it (CardEvent::HISTORY_ACTIONS).
+# of a move survives it (CardEvent::HISTORY_ACTIONS). It answers the Card::UndoToken that takes it
+# back, or nil when the card already had that parent.
 class Card::SetParent < Card::Command
   include Card::Family
 
   prop :parent, _Nilable(::Card)
   # The parent the caller saw. When given, a card whose parent has changed since is left alone.
   prop? :original_parent_id, _Nilable(String)
+  prop :undo, _Boolean, default: false
 
   def perform
     former = lock_link
     return if @parent&.id == former&.id
 
     check_parent if @parent
+    place = former_place(former)
     save_link(@card, @parent)
-    record_parent_change(@card, from: former, to: @parent)
+    entry = record_parent_change(@card, from: former, to: @parent, undo: @undo)
+    ::Card::UndoToken.new(action: 'parent', link: entry.id, parent_id: former&.id, **place)
   end
 
   private
@@ -42,6 +46,15 @@ class Card::SetParent < Card::Command
       end
       refuse!(:parent_changed) if @card.parent_id != former&.id || !seen_by_caller?
       former
+    end
+
+    # The children on either side of the card, which its Undo puts it back between.
+    def former_place(former)
+      return {} if former.nil?
+
+      ids = former.children.in_child_order.ids
+      index = ids.index(@card.id)
+      { after_id: (ids[index - 1] if index.positive?), before_id: ids[index + 1] }
     end
 
     def seen_by_caller?

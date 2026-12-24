@@ -12,3 +12,10 @@ An optimistic row version would invalidate Undo after harmless edits and miss tr
 don't save the card row. Instead capture the history number under lock. Moves (including system
 moves), closes, reopens and relocations invalidate older undo tokens. Reorders, edits and
 assignments do not. Undo adds history rather than erasing it.
+
+The number says nothing about links between cards, which are no part of a card's position, and
+advancing it for one would throw away the Undo of a move. An Undo of a link compares the link
+instead: its token names the activity entry the change left, and it runs only while that is still
+the card's last entry about that link. Comparing the parent alone would miss a card moved away and
+back. The child's place is kept as the siblings it stood between, because numbers change as others
+join, leave and are reordered.

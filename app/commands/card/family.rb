@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# What the commands that change a card's parent or children share (Card::SetParent, Card::Destroy
-# and Card::ReorderChild): finding and locking the family as the database has it, saving the link,
-# and recording the change on every card it touches.
+# What the commands that change a card's parent or children share (Card::SetParent, Card::Destroy,
+# Card::ReorderChild and Card::UndoParent): finding and locking the family as the database has it,
+# saving the link, and recording the change on every card it touches.
 #
 # Each entry keeps the other card's title by value, so the history still reads once that card is
 # deleted.
@@ -51,18 +51,33 @@ module Card::Family
       child.save!(validate: false)
     end
 
-    def record_parent_change(child, from:, to:)
-      record_link(child, to ? 'set_parent' : 'remove_parent', to || from, former: to && from)
-      record_link(from, 'remove_child', child) if from
-      record_link(to, 'add_child', child) if to
+    def in_child_order(children) = children.sort_by { [it.child_position, it.id] }
+
+    # Numbers the children from one in the order given. All of them are locked by the caller, and
+    # saved without validations, as a link is. A card's own edit time is not about its siblings.
+    def number_children(children)
+      children.each.with_index(1) do |child, position|
+        next if child.child_position == position
+
+        child.child_position = position
+        child.save!(validate: false, touch: false)
+      end
     end
 
-    def record_link(card, action, other, former: nil)
+    # Answers the child's own entry.
+    def record_parent_change(child, from:, to:, undo: false)
+      record_link(from, 'remove_child', child, undo:) if from
+      record_link(to, 'add_child', child, undo:) if to
+      record_link(child, to ? 'set_parent' : 'remove_parent', to || from, former: to && from, undo:)
+    end
+
+    def record_link(card, action, other, former: nil, undo: false)
       details = { other_card_id: other.id, other_card_title: other.title }
       if former
         details[:former_parent_id] = former.id
         details[:former_parent_title] = former.title
       end
+      details[:undo] = true if undo
       card.events.create!(action:, actor: @actor, details:)
     end
 

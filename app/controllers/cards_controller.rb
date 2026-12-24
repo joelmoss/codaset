@@ -9,7 +9,7 @@ class CardsController < ApplicationController
 
   syncs :index, :show, :edit
 
-  before_action :set_command_resource, only: %i[move close reopen undo relocation relocate]
+  before_action :set_command_resource, only: %i[move close reopen relocation relocate]
 
   PER_COLUMN_LIMIT = 50
 
@@ -114,10 +114,21 @@ class CardsController < ApplicationController
   end
 
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
-  # leaves behind is a plain notice.
+  # leaves behind is a plain notice. The bar may be on another page, such as the parent's a child
+  # was just added to, and goes back there.
   def undo
-    result = run_card_command('undo', @resource)
-    respond_to_command(result) { t('flash.cards.undone') }
+    back = url_from(params[:return_to])
+    @resource = collection.find_by(id: params[:id])
+    if @resource.nil?
+      raise ActiveRecord::RecordNotFound if back.nil?
+
+      return redirect_to back, status: :see_other, alert: t('commands.refused.undo_card_gone')
+    end
+
+    to = back || card_path(@resource)
+    respond_to_command(run_card_command('undo', @resource), to:, refused_to: to) do
+      t('flash.cards.undone')
+    end
   end
 
   # Crud's create, plus whatever the card's placement warned of — a card limit passed
@@ -181,7 +192,7 @@ class CardsController < ApplicationController
     # (there is no page to carry a flash), or 204 when there is nothing to undo.
     # One that needs confirming goes to the page that shows what there is to confirm. A person who
     # had already confirmed is told that it has changed since. The board opens the page itself.
-    def respond_to_command(result, refused_to: card_path(@resource))
+    def respond_to_command(result, to: card_path(@resource), refused_to: to)
       confirmation = result.interpolations[:confirmation]
       return ask_to_confirm(result, confirmation) if confirmation
 
@@ -198,11 +209,11 @@ class CardsController < ApplicationController
         message, undo = yield(result.value)
         message = [message, *result.warning_messages].join(' ')
         if undo
-          flash[:undo] = undo_flash(undo, message)
+          flash[:undo] = undo.to_flash(message)
         else
           flash[:notice] = message
         end
-        redirect_to card_path(@resource), status: :see_other
+        redirect_to to, status: :see_other
       else
         flash[:alert] = result.message
         redirect_to refused_to, status: :see_other
@@ -225,9 +236,6 @@ class CardsController < ApplicationController
       render Components::Card::UndoBar.new(card: @resource, token:, message:, remote: true),
              layout: false
     end
-
-    # The token's fields and the message beside them, as the card page reads them back.
-    def undo_flash(token, message) = { **token.to_params, 'message' => message }
 
     # Expose the card's org and project so SiteHeader (which reads them as
     # controller variables) can render the matching selections.

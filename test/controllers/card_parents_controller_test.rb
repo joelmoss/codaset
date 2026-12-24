@@ -72,11 +72,12 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
   test 'sets the parent, then takes the card out of it' do
     patch card_parent_path(@child), params: { parent_id: @parent.id, original_parent_id: '' }
     assert_redirected_to card_path(@child)
-    assert_equal I18n.t('flash.cards.parent_set', parent: 'Improve booking'), flash[:notice]
+    assert_equal I18n.t('flash.cards.parent_set', parent: 'Improve booking'),
+                 flash[:undo]['message']
     assert_equal @parent, @child.reload.parent
 
     delete card_parent_path(@child), params: { original_parent_id: @parent.id }
-    assert_equal I18n.t('flash.cards.parent_removed'), flash[:notice]
+    assert_equal I18n.t('flash.cards.parent_removed'), flash[:undo]['message']
     assert_nil @child.reload.parent
   end
 
@@ -119,6 +120,39 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select '[data-children-progress]', count: 0
     assert_select "header a[href='#{card_path(@parent)}']", text: 'Improve booking'
+  end
+
+  # Posts what the undo bar on the page holds.
+  def press_undo
+    form = css_select('card-undo form').first
+    fields = form.css('input').to_h { [it['name'], it['value']] }
+    patch form['action'], params: fields.except('_method', 'authenticity_token')
+  end
+
+  test 'the page a parent was set on offers to undo it' do
+    patch card_parent_path(@child), params: { parent_id: @parent.id, original_parent_id: '' }
+    follow_redirect!
+    press_undo
+
+    assert_redirected_to card_path(@child)
+    assert_nil @child.reload.parent_id
+    follow_redirect!
+    assert_select '[data-timeline-verb]', text: /#{I18n.t('cards.timeline.remove_parent_undo')}/
+  end
+
+  test 'adding a child offers its Undo on the parent, and comes back there, even if it has gone' do
+    patch card_child_path(@parent, @child), params: { original_parent_id: '' }
+    follow_redirect!
+    press_undo
+    assert_redirected_to card_path(@parent)
+    assert_nil @child.reload.parent_id
+
+    patch card_child_path(@parent, @child), params: { original_parent_id: '' }
+    follow_redirect!
+    @child.destroy!
+    press_undo
+    assert_redirected_to card_path(@parent)
+    assert_equal I18n.t('commands.refused.undo_card_gone'), flash[:alert]
   end
 
   test 'both timelines name the other card, even once it is deleted' do

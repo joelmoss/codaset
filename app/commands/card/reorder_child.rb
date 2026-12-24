@@ -14,18 +14,12 @@ class Card::ReorderChild < Card::Command
   prop :after, _Nilable(String), default: nil
 
   def perform
-    children = lock_children.sort_by { [it.child_position, it.id] }
+    children = in_child_order(lock_children)
     child = children.find { it.id == @child_id } || refuse!(:child_gone)
     children.delete(child)
     children.insert(place(children), child)
 
-    # Without validations, as a link is saved. A card's own edit time is not about its siblings.
-    children.each.with_index(1) do |sibling, position|
-      next if sibling.child_position == position
-
-      sibling.child_position = position
-      sibling.save!(validate: false, touch: false)
-    end
+    number_children(children)
     nil
   end
 

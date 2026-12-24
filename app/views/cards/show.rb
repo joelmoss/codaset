@@ -82,8 +82,14 @@ module Views
         undo = view_context.flash[:undo]
         return if !undo.is_a?(Hash)
 
-        render Components::Card::UndoBar.new(card: @card, token: ::Card::UndoToken.from_params(undo),
-                                             message: undo.to_h.stringify_keys['message'])
+        undo = undo.to_h.stringify_keys
+        # The change may have been to a child, added from this page.
+        other = undo['card_id'] && ::Card.visible_to(Current.user).find_by(id: undo['card_id'])
+        return if undo['card_id'] && other.nil?
+
+        render Components::Card::UndoBar.new(card: other || @card, message: undo['message'],
+                                             token: ::Card::UndoToken.from_params(undo),
+                                             return_to: (view_context.card_path(@card) if other))
       end
 
       def render_header
@@ -269,6 +275,7 @@ module Views
       def render_parent_change(event)
         former = event.details['former_parent_title']
         verb = former ? 'changed_parent' : event.action
+        verb = "#{verb}_undo" if event.undo?
         span(class: :@timeline_verb) { I18n.t(verb, scope: 'cards.timeline') }
         whitespace
         span(class: :@card_chip) { event.details['other_card_title'] }

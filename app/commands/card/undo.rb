@@ -1,17 +1,19 @@
 # frozen_string_literal: true
 
-# Undoes a move, a relocation, a close or a reopen by running the opposite command (ADR 0004):
-# Card::Move back to where the card came from, Card::Relocate back to the project, workflow and
-# status it left, Card::Reopen, or Card::Close with the outcome it had. The opposite
-# passes the same rules as any other action, so an Undo that has become illegal is refused with
-# the rules' own reason, and history keeps both the action and its undo.
+# Undoes a move, a relocation, a close, a reopen or a change of parent by running the opposite
+# command (ADR 0004): Card::Move back to where the card came from, Card::Relocate back to the
+# project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had, or
+# Card::SetParent with the parent it had. The opposite passes the same rules as any other action, so
+# an Undo that has become illegal is refused with the rules' own reason, and history keeps both the
+# action and its undo.
 #
-# One rule says whether an Undo is stale, whatever it undoes (ADR 0005): `seq` is the card's
+# One rule says whether an Undo of the card's position is stale (ADR 0005): `seq` is the card's
 # history number as the action left it, and the Undo runs only while the card's is unchanged —
 # checked under the card lock, after every lock the opposite command will take. Anything that
 # happened to the card since — a move, a system move such as a status deleted, a close, a reopen,
 # a relocation, or this Undo itself — has moved the number on. A reorder, an edit or an assignment
-# has not, so an Undo survives them.
+# has not, so an Undo survives them. A change of parent has not either, and its own Undo is judged
+# by the link alone (Card::UndoParent).
 #
 # A move into a status that closes the cards arriving in it closed the card too (`reopen`);
 # undoing it reopens the card and moves it back in one transaction, so a refused move back leaves
@@ -20,7 +22,7 @@
 class Card::Undo < Card::Command
   include Card::Confirmable
 
-  ACTIONS = %w[move relocate close reopen].freeze
+  ACTIONS = %w[move relocate close reopen parent].freeze
 
   prop :action, String
   prop :seq, _Nilable(Integer), default: nil
@@ -28,6 +30,10 @@ class Card::Undo < Card::Command
   prop :reopen, _Boolean, default: false
   prop :outcome_id, _Nilable(String), default: nil
   prop :project_id, _Nilable(String), default: nil
+  prop :link, _Nilable(String), default: nil
+  prop :parent_id, _Nilable(String), default: nil
+  prop :after_id, _Nilable(String), default: nil
+  prop :before_id, _Nilable(String), default: nil
 
   def perform
     case @action
@@ -38,6 +44,9 @@ class Card::Undo < Card::Command
       undo_closure do
         Card::Close.call(card: @card, actor: @actor, outcome:, undo: true, confirmed: @confirmed)
       end
+    when 'parent'
+      adopt(Card::UndoParent.call(card: @card, actor: @actor, link: @link, parent_id: @parent_id,
+                                  after_id: @after_id, before_id: @before_id))
     else refuse!(:undo_unknown)
     end
   end

@@ -2,8 +2,8 @@
 
 module Components
   # What just happened to the card, with an Undo for a few seconds (ADR 0004). It stands in for
-  # the toast a move, relocation, close or reopen would otherwise show, so the message appears
-  # once.
+  # the toast a move, relocation, close, reopen or change of parent would otherwise show, so the
+  # message appears once.
   #
   # `token` is what Card::Undo takes to run the opposite command (Card::UndoToken), and `message`
   # what just happened. The form posts the token back as it is; Card::Undo checks it against the
@@ -25,6 +25,8 @@ module Components
     prop :token, _Nilable(::Card::UndoToken), default: nil
     prop :message, _Nilable(String), default: nil
     prop :remote, _Boolean, default: false
+    # Where to go once undone, when the bar is not on the card's own page.
+    prop :return_to, _Nilable(String), default: nil
 
     def view_template
       return if @card.nil?
@@ -39,6 +41,7 @@ module Components
           @token&.to_params&.each do |field, value|
             input(type: 'hidden', name: "undo[#{field}]", value: value.to_s)
           end
+          input(type: 'hidden', name: 'return_to', value: @return_to) if @return_to
           button(type: 'submit', class: :@button,
                  aria: { label: I18n.t('cards.panel.undo_label', message: @message) }) do
             I18n.t('cards.panel.undo')
