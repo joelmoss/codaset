@@ -174,10 +174,8 @@ en:
       you: "you"
     timeline:
       title: "Activity"
-      ago: "%{time} ago"
       system: "system"
       via: "%{actor} via %{client}"
-      you: "you"
       created: "Created in"
       moved: "Moved to"
       undo_move: "Undone, back to"

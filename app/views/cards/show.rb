@@ -307,13 +307,13 @@ module Views
       def user_label(user) = user&.email_address || 'Unassigned'
 
       def person_label(user)
-        user == Current.user ? I18n.t('cards.timeline.you') : user.email_address
+        user == Current.user ? I18n.t('cards.comments.you') : user.email_address
       end
 
       def timestamp(time)
         return nil if time.nil?
 
-        I18n.t('cards.timeline.ago', time: view_context.time_ago_in_words(time))
+        I18n.t('cards.comments.ago', time: view_context.time_ago_in_words(time))
       end
 
       def time_in_state_label
@@ -337,7 +337,7 @@ module Views
 
       def actor_for(transition)
         id = transition.metadata['actor_id']
-        actors_by_id[id]&.email_address || 'system'
+        actors_by_id[id]&.email_address || I18n.t('cards.timeline.system')
       end
 
       def meta_item(label, value = nil, muted: false)

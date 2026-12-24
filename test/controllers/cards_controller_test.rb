@@ -676,9 +676,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_response :success
-    ago = I18n.t('cards.timeline.ago', time: 'less than a minute')
+    ago = I18n.t('cards.comments.ago', time: 'less than a minute')
     note = I18n.t('cards.timeline.closure_by', outcome: "Won't do", time: ago,
-                                               person: I18n.t('cards.timeline.you'))
+                                               person: I18n.t('cards.comments.you'))
     assert_select 'p', text: note do
       assert_select 'time[datetime]', text: ago
     end
