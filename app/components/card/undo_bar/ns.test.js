@@ -1,4 +1,5 @@
-import { describe, test, expect, beforeEach, mock } from 'bun:test'
+import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
+import { confirming } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const render = ({ remote = false } = {}) => {
@@ -55,6 +56,18 @@ describe('card-undo', () => {
   })
 
   describe('on a board (remote)', () => {
+    test('an Undo that needs confirming opens the page that asks', async () => {
+      const headers = new Headers({ 'x-confirm-page': '/cards/1/confirmation?perform=undo' })
+      globalThis.fetch = mock(async () => ({ ok: false, status: 422, headers, text: async () => '' }))
+      const open = spyOn(confirming, 'open').mockImplementation(() => {})
+
+      submit(render({ remote: true }))
+      await flushPromises()
+
+      expect(open).toHaveBeenCalledWith('/cards/1/confirmation?perform=undo')
+      open.mockRestore()
+    })
+
     test('sends its Undo as a sync write and leaves with the notice, staying on the page', async () => {
       const fetchMock = mock(async () => ({ ok: true, status: 204 }))
       globalThis.fetch = fetchMock

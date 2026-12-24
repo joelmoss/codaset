@@ -14,6 +14,8 @@ module Card::Confirmable
   private
 
     # Under the card's lock, which linking a child takes too, so no child can join unseen.
+    # A child reopened at the same moment doesn't wait: that is the same as one reopened just after
+    # its parent closed, which nobody is asked about.
     def confirm_closing!(perform, **params)
       open_children = @card.children.where(closed_at: nil).in_child_order.with_current_status
                            .preload(:project, :assignee).to_a

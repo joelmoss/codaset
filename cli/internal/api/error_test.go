@@ -22,7 +22,7 @@ func TestAConfirmationNamesThePageAPersonFinishesItOn(t *testing.T) {
 	const page = "https://codaset.test/cards/1/confirmation?perform=close"
 	body := `{"error":{"code":"confirmation_needed","message":"1 child is open.","retryable":false,"review_url":"` + page + `","cards":[{"id":"2","title":"Still open"}]}}`
 	failure := responseError(&http.Response{StatusCode: 422, Body: io.NopCloser(strings.NewReader(body))})
-	if failure.Exit != 6 || failure.ReviewURL != page || len(failure.Cards) != 1 || !strings.Contains(failure.Next, page) {
+	if failure.Exit != 6 || failure.ReviewURL != page || len(failure.Cards) != 1 || !strings.Contains(failure.Next, page) || !strings.Contains(failure.Error(), `2  "Still open"`) {
 		t.Errorf("%+v", failure)
 	}
 }

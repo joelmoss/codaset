@@ -1,6 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
-import { refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
+import { confirming, confirmPage, refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const SAVE_TIMEOUT_MS = 15_000
@@ -152,7 +152,7 @@ WebComponent.register(
       // Critical: any failure (server error, fetch reject, network drop) must revert.
       // If we let an exception escape, the optimistic move sticks despite no save.
       let ok = false
-      let confirmPage = null
+      let toConfirm = null
       try {
         dropzone.insertBefore(card, before)
         card.dataset.cardState = toState
@@ -160,9 +160,9 @@ WebComponent.register(
         const result =
           await this.patchCard(cardId, toState, before?.dataset.cardId, after?.dataset.cardId)
         ok = result.ok
-        confirmPage = result.confirmPage
+        toConfirm = result.toConfirm
         // Somebody else's change got there first: the server's reason, from the same rules.
-        if (!ok && !confirmPage) showReason(result.reason)
+        if (!ok && !toConfirm) showReason(result.reason)
         else if (result.undoBar) this.showUndo(result.undoBar)
       } catch {
         ok = false
@@ -179,13 +179,7 @@ WebComponent.register(
         }
       }
       // The card is back where it was. The page asks, and moves it from there if the answer is yes.
-      if (confirmPage) this.visit(confirmPage)
-    }
-
-    visit(page) {
-      const url = new URL(page, location.href)
-      url.searchParams.set('return_to', location.pathname + location.search)
-      location.assign(url)
+      if (toConfirm) confirming.open(toConfirm)
     }
 
     // Both nodes are re-resolved rather than trusted. The barrier makes a morph during the await
@@ -266,7 +260,7 @@ WebComponent.register(
         return {
           ok: response.ok,
           reason: hasBody ? await refusalReason(response) : null,
-          confirmPage: response.headers?.get('x-confirm-page') ?? null,
+          toConfirm: confirmPage(response),
           undoBar
         }
       } finally {

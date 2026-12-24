@@ -213,6 +213,17 @@ en:
     confirmation:
       title: "Confirm closing this card"
       heading: "Close %{card}?"
+      review: "Review %{card}"
+      actions:
+        close: "This closes the card as %{outcome}."
+        move: "This moves the card to %{status}."
+        relocate: "This moves the card to %{project}, in %{status}."
+        on_arrival: "It is closed as %{outcome} when it gets there."
+        undo:
+          move: "This undoes the card's last move."
+          relocate: "This undoes the card's last move to another project or workflow."
+          close: "This undoes closing the card."
+          reopen: "This undoes reopening the card, so it is closed again."
       open_children:
         one: "1 child is still open. It stays open and keeps its place."
         other: "%{count} children are still open. They stay open and keep their places."
@@ -325,6 +336,7 @@ en:
       confirmation_needed:
         one: "1 child of this card is still open. Review it in Codaset before closing the card."
         other: "%{count} children of this card are still open. Review them in Codaset before closing the card."
+      comment_not_saved: "Your comment was not saved. Add it separately."
       children_changed_before_delete: "This card's children have changed since you opened it. Check how many will be left on their own, then delete it again."
       child_gone: "That card is no longer a child of this one. Check the list, then try again."
       renamed_before_delete: "This card was renamed after you opened it. Check it is the one you mean, then delete it again."

@@ -1,3 +1,4 @@
+import { confirming, confirmPage, refusalReason } from '/app/components/sync/runtime/reason.js'
 import { syncFetch } from '/app/components/sync/runtime/writes.js'
 
 // The Undo offered for a few seconds after a move, relocation, close or reopen. The countdown is
@@ -49,8 +50,13 @@ class CardUndo extends HTMLElement {
     }
 
     if (response.ok) this.toast('flashNotice', this.dataset.undone)
-    else if (response.status === 422) this.toast('flashAlert', await response.text())
-    else return this.retry()
+    else if (confirmPage(response)) return confirming.open(confirmPage(response))
+    else {
+      const reason = await refusalReason(response)
+      if (reason === null) return this.retry()
+
+      this.toast('flashAlert', reason)
+    }
 
     this.sent = false
     this.leave()

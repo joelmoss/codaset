@@ -315,6 +315,9 @@ module HostedMcp
         end
         data = { 'error' => error.to_h }
         text = "#{error.code}: #{error.message} #{error.next_step}"
+        error.review&.fetch('cards', nil)&.each do |card|
+          text += "\n#{card['id']}  #{Text.clip(Text.str(card, 'title'), 240)}"
+        end
         if (page = error.candidates)
           text += "\nCandidates (call get_card with ref set to an id):"
           page.data.each do |row|

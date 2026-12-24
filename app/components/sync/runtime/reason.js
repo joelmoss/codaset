@@ -14,3 +14,15 @@ export async function refusalReason(response) {
   const type = response.headers?.get('content-type') ?? 'text/plain'
   return type.startsWith('text/plain') ? response.text() : null
 }
+
+// The page to open when a write needs a person to confirm it first, or null.
+export const confirmPage = (response) => response.headers?.get('x-confirm-page') ?? null
+
+// Opens it, with the way back to this page. An object so that a test can stand in for `open`.
+export const confirming = {
+  open(page) {
+    const url = new URL(page, location.href)
+    url.searchParams.set('return_to', location.pathname + location.search)
+    location.assign(url)
+  }
+}

@@ -61,7 +61,8 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
 
     results = race(
       lambda { |t, _, _|
-        Card::Destroy.call(card: t, actor: users(:one), title_digest: Card::Destroy.title_digest(t))
+        Card::Destroy.call(card: t, actor: users(:one), title_digest: Card::Destroy.title_digest(t),
+                           children_digest: Card::Destroy.children_digest(t))
       },
       ->(_, m, b) { link(m, b) }
     )

@@ -18,7 +18,7 @@ class Card::Destroy < Card::Command
   def self.children_digest(card) = digest_children(card.children.ids)
 
   def self.digest_children(ids)
-    ids.empty? ? nil : Digest::SHA256.hexdigest(ids.sort.join(','))
+    ids.empty? ? nil : Card::Confirmation.digest(ids)
   end
 
   def perform

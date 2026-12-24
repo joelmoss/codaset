@@ -4,13 +4,17 @@ module Views
   # The children still open under a card about to be closed, and the button that closes it anyway.
   # When there is nothing to confirm any more, it says so, or why the action is refused now.
   class CardConfirmations::Show < Application
-    controller_variable :card, :perform, :confirmation, :refusal, :back
+    controller_variable :card, :perform, :confirmation, :refusal, :action, :fields, :back
 
     def page_title = I18n.t('cards.confirmation.title')
 
     def view_template
       main(class: :@page) do
-        h1(class: :@title) { I18n.t('cards.confirmation.heading', card: @card.title) }
+        h1(class: :@title) do
+          I18n.t(@confirmation ? 'heading' : 'review', scope: 'cards.confirmation',
+                                                       card: @card.title)
+        end
+        p { @action } if @action
         @confirmation ? render_confirmation : render_nothing_to_confirm
       end
     end
@@ -56,19 +60,9 @@ module Views
              class: :@form) do
           hidden(_method: 'patch', authenticity_token: view_context.form_authenticity_token,
                  confirmed:)
-          fields.each { |name, value| hidden(name => value) }
+          @fields.each { |name, value| hidden(name => value) }
           button(type: 'submit') { label }
         end
-      end
-
-      def fields
-        params = view_context.params
-        undo = params[:undo]
-        flat = params.permit(:outcome_id, :status_id, :project_id, :before_card_id,
-                             :after_card_id, :return_to).to_h
-        return flat if !undo.respond_to?(:permit)
-
-        flat.merge(undo.permit(*::Card::UndoToken.fields).to_h.transform_keys { "undo[#{it}]" })
       end
 
       def hidden(**inputs)

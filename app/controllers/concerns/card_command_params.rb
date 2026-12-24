@@ -4,7 +4,19 @@
 # them, and CardConfirmationsController tries them to show what there is to confirm, so both read
 # the same fields the same way.
 module ControllerConcerns::CardCommandParams
+  CONFIRMABLE = %w[move close relocate undo].freeze
+
   private
+
+    # What a form posted for one of them, by input name, to be posted again once confirmed.
+    def card_command_fields
+      fields = params.permit(:status_id, :before_card_id, :after_card_id, :outcome_id,
+                             :project_id, :return_to).to_h
+      return fields if params[:undo].blank?
+
+      undo = params.expect(undo: Card::UndoToken.fields).to_h
+      fields.merge(undo.transform_keys { "undo[#{it}]" })
+    end
 
     # `confirmed` is given only by the page that showed what it confirms.
     def run_card_command(name, card)

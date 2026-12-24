@@ -58,6 +58,9 @@ class ApiCardActionsTest < ActionDispatch::IntegrationTest
                    error['review_url']
     end
     assert_not @card.reload.closed?
+    comment = act('close', **body, comment: 'Done', expect: :unprocessable_content)
+    assert_includes comment.dig('error', 'message'),
+                    I18n.t('commands.refused.comment_not_saved')
     act('close', **body, confirmed: 'x', expect: :unprocessable_content)
     assert_not @card.reload.closed?
   end

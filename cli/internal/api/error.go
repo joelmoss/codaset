@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 )
 
@@ -19,7 +20,13 @@ type Error struct {
 	Candidates *Page    `json:"-"`
 }
 
-func (e *Error) Error() string { return e.Message + " " + e.Next }
+func (e *Error) Error() string {
+	text := e.Message + " " + e.Next
+	for _, card := range e.Cards {
+		text += fmt.Sprintf("\n%s  %q", card.String("id"), card.String("title"))
+	}
+	return text
+}
 
 func Failure(exit int, code, message string) *Error {
 	next := map[int]string{

@@ -60,18 +60,20 @@ module Views
             input(type: 'hidden', name: '_method', value: 'delete')
             input(type: 'hidden', name: 'title_digest', value: ::Card::Destroy.title_digest(@card))
             input(type: 'hidden', name: 'children_digest',
-                  value: ::Card::Destroy.children_digest(@card))
+                  value: ::Card::Destroy.digest_children(child_ids))
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)
           end
         end
       end
 
-      def render_children_left
-        count = @card.children.count
-        return if count.zero?
+      # Read once, so the number shown and the digest posted are of the same children.
+      def child_ids = @child_ids ||= @card.children.ids
 
-        plain " #{I18n.t('cards.confirmation.children_left', count:)}"
+      def render_children_left
+        return if child_ids.empty?
+
+        plain " #{I18n.t('cards.confirmation.children_left', count: child_ids.size)}"
       end
   end
 end

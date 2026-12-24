@@ -76,11 +76,15 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     cards = [{ id: PROJECT, title: 'Still open', url: 'https://codaset.test/cards/x' }]
     error = { code: 'confirmation_needed', message: 'One is open.', retryable: false,
               review_url: review, cards: }
-    failure = HostedMcp::Error.from_response(422, JSON.parse({ error: }.to_json)).to_h
+    mcp = server({ [:post, "/cards/#{CARD}/close"] => ->(*) { { status: 422, error: } } })
+    result = call(mcp, 'close_card', dataset_id: DATASET, card_id: CARD, outcome_id: ORG,
+                                     expected_history_seq: 0)['result']
+    failure = result.dig('structuredContent', 'error')
 
     assert_equal review, failure['review_url']
     assert_equal 'Still open', failure.dig('cards', 0, 'title')
     assert_includes failure['next'], review
+    assert_includes result.dig('content', 0, 'text'), 'Still open'
   end
 
   test 'lists only the tools the granted scopes allow' do

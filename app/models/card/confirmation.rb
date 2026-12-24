@@ -9,7 +9,9 @@
 # is not taken for another. It is not a secret, and nothing but the page is told it: the API has no
 # field for it, so an agent cannot answer for the person it works for.
 Card::Confirmation = Data.define(:perform, :params, :open_children) do
+  def self.digest(card_ids) = Digest::SHA256.hexdigest(card_ids.sort.join(','))
+
   def needed? = open_children.any?
-  def digest = Digest::SHA256.hexdigest(open_children.map(&:id).sort.join(','))
+  def digest = self.class.digest(open_children.map(&:id))
   def query = { perform:, **params }.compact
 end

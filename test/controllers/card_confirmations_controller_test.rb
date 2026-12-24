@@ -34,6 +34,7 @@ class CardConfirmationsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :ok
     assert_select "li a[href='#{card_path(@child)}']", text: 'Booking form'
+    assert_select 'p', text: I18n.t('cards.confirmation.actions.close', outcome: @shipped.name)
 
     submit_form
     assert_redirected_to card_path(@parent)
@@ -62,8 +63,20 @@ class CardConfirmationsControllerTest < ActionDispatch::IntegrationTest
 
     patch undo_card_path(@parent), params: { undo: token.to_params }
     follow_redirect!
+    assert_select 'p', text: I18n.t('cards.confirmation.actions.undo.reopen')
     submit_form
     assert_predicate @parent.reload, :closed?
+  end
+
+  test 'a relocation names where the card goes and how it is closed there' do
+    project = Project.create!(name: 'Website', organisation: organisations(:acme))
+    done = statuses(:acme_plan_done).tap { it.update!(closes_with_outcome: @shipped) }
+    get card_confirmation_path(@parent, perform: 'relocate', project_id: project.id,
+                                        status_id: done.id)
+
+    assert_select 'p', text: /Website.+#{done.name}.+#{@shipped.name}/
+    submit_form
+    assert_equal [project, true], [@parent.reload.project, @parent.closed?]
   end
 
   test 'a drag is told which page to open, and that page leads back to the board' do

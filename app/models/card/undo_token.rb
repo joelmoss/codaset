@@ -13,7 +13,8 @@
 # It holds no authority. Card::Undo checks every field against the card as it is now, through the
 # same rules, so a stale or edited token can do no more than the person could do by hand.
 Card::UndoToken = Data.define(:action, :seq, :status_id, :reopen, :outcome_id, :project_id) do
-  # The fields as a form or the flash names them, and so all CardsController#undo permits.
+  # The fields as a form or the flash names them, and so all that
+  # ControllerConcerns::CardCommandParams permits.
   def self.fields = members.map(&:to_s)
 
   # From the flash or the posted form: string keys, string values, anything else ignored. A blank

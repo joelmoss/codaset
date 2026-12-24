@@ -1016,7 +1016,9 @@ components:
                 the action. No request can confirm it.
             cards:
               type: array
-              description: With confirmation_needed, the cards the person has to see.
+              description: >-
+                With confirmation_needed, the cards the person has to see. At most 50, with long
+                titles shortened. The page lists them all.
               items:
                 type: object
                 additionalProperties: false

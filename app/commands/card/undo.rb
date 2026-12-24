@@ -35,7 +35,9 @@ class Card::Undo < Card::Command
     when 'relocate' then undo_relocate
     when 'close' then undo_closure { Card::Reopen.call(card: @card, actor: @actor, undo: true) }
     when 'reopen'
-      undo_closure { Card::Close.call(card: @card, actor: @actor, outcome:, undo: true, confirmed: @confirmed) }
+      undo_closure do
+        Card::Close.call(card: @card, actor: @actor, outcome:, undo: true, confirmed: @confirmed)
+      end
     else refuse!(:undo_unknown)
     end
   end
@@ -66,8 +68,8 @@ class Card::Undo < Card::Command
       refuse_stale!
 
       reopen_closed_on_arrival
-      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s, confirmed: @confirmed,
-                            metadata: { undo_of: @undone_transition_id }))
+      adopt(Card::Move.call(card: @card, actor: @actor, to: @status_id.to_s,
+                            confirmed: @confirmed, metadata: { undo_of: @undone_transition_id }))
     end
 
     def undo_relocate

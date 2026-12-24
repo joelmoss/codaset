@@ -7,6 +7,9 @@ module Api::V1::Mutations
 
   CONTRACT = JSONSchemer.openapi(YAML.safe_load_file(Rails.root.join('docs/openapi/v1.yml')))
 
+  # The message counts every card, and the page lists them all.
+  CONFIRMATION_CARDS = 50
+
   included do
     wrap_parameters false
   end
@@ -77,7 +80,13 @@ module Api::V1::Mutations
     def render_confirmation_needed(card, refusal)
       confirmation = refusal.interpolations.fetch(:confirmation)
       message = I18n.t(refusal.reason, scope: 'commands.refused', **refusal.interpolations)
-      cards = confirmation.open_children.map { { id: it.id, title: it.title, url: card_url(it) } }
+      # Nothing was saved, and the page has no place for a comment, so it is not lost unnoticed.
+      if request.request_parameters.key?('comment')
+        message = "#{message} #{I18n.t('commands.refused.comment_not_saved')}"
+      end
+      cards = confirmation.open_children.first(CONFIRMATION_CARDS).map do |child|
+        { id: child.id, title: child.title.truncate(200), url: card_url(child) }
+      end
       render json: { error: { code: refusal.reason, message:, retryable: false, cards:,
                               review_url: card_confirmation_url(card, confirmation.query) } },
              status: :unprocessable_content
