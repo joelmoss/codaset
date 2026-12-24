@@ -18,11 +18,17 @@ module Card::Linking
     def lock_both
       refuse!(:linked_card_missing) if @actor.organisation_ids.exclude?(other.organisation_id)
       lock_family(@card, other)
-      refuse!(:undo_dependency_changed) if @undoing && @undoing != changes
+      refuse!(:undo_linked_card_changed) if @undoing && @undoing != changes
     rescue ActiveRecord::RecordNotFound
       raise if !::Card.exists?(@card.id)
 
       refuse!(:linked_card_missing)
+    end
+
+    def check_organisation
+      return if other.organisation_id == @card.organisation_id
+
+      refuse!(:linked_card_elsewhere, card: short(other))
     end
 
     # How often this link has been added or removed, from this card's activity.

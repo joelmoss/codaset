@@ -12,7 +12,7 @@ module Components
           p(class: :@empty) { I18n.t('cards.related.empty') }
         else
           render Components::Card::LinkList.new(
-            id: 'related-list', labelledby: 'related-title', links:,
+            id: 'related-list', labelledby: 'related-title', links:, kind: 'related',
             path: ->(link) { view_context.card_relation_path(@card, link) }
           )
         end
@@ -26,8 +26,9 @@ module Components
     private
 
       def links
-        @links ||= CardRelation.of(@card.id).order(:created_at, :id).map do |link|
-          [link, link.first_id == @card.id ? link.second_id : link.first_id]
+        @links ||= begin
+          relations = CardRelation.of(@card.id).order(:created_at, :id)
+          relations.map { [it, it.other_id(@card)] }
         end
       end
   end

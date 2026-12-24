@@ -27,7 +27,7 @@ module Components
       def render_list(as, links)
         h3(id: "#{as}-title", class: :@list_title) { I18n.t(as, scope: 'cards.dependencies') }
         render Components::Card::LinkList.new(
-          id: "#{as}-list", labelledby: "#{as}-title", links:,
+          id: "#{as}-list", labelledby: "#{as}-title", links:, kind: as,
           path: ->(link) { view_context.card_dependency_path(@card, link) }
         )
       end

@@ -1057,7 +1057,7 @@ components:
             Carries the exact history sequence. Later history returns 409 undo_stale.
             Edits, assignments and reorders leave the token valid.
             A token from a change of parent, blocker or related card instead returns 409 undo_link_changed or
-            undo_dependency_changed once that link has changed again, and any other change leaves
+            undo_linked_card_changed once that link has changed again, and any other change leaves
             it valid.
     ExpectedHistory:
       type: integer

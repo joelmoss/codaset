@@ -6,16 +6,14 @@
 class Card::AddRelated < Card::Command
   include Card::Linking
 
-  LINK_ACTIONS = %w[add_related remove_related].freeze
+  LINK_ACTIONS = CardEvent::RELATION_ACTIONS
 
   prop :related, ::Card
 
   def perform
     lock_both
     refuse!(:related_to_itself) if @related.id == @card.id
-    if @related.organisation_id != @card.organisation_id
-      refuse!(:linked_card_elsewhere, card: short(@related))
-    end
+    check_organisation
     refuse!(:already_related, card: short(@related)) if CardRelation.between(@card, @related)
 
     CardRelation.link!(@card, @related)

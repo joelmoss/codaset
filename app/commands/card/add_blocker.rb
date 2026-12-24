@@ -31,9 +31,7 @@ class Card::AddBlocker < Card::Command
 
     def check_blocker
       refuse!(:blocks_itself) if @blocker.id == @card.id
-      if @blocker.organisation_id != @card.organisation_id
-        refuse!(:linked_card_elsewhere, card: short(@blocker))
-      end
+      check_organisation
       if CardDependency.exists?(blocker: @blocker, blocked: @card)
         refuse!(:already_blocks, blocker: short(@blocker))
       end

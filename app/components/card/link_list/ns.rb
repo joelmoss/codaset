@@ -11,6 +11,8 @@ module Components
     # [link, the other card's id] pairs, oldest first.
     prop :links, _Array(_Tuple(ApplicationRecord, String)), default: -> { [] }
     prop :labelledby, _Nilable(String), default: nil
+    # What the links say of these cards. A card can be in two lists, so each button names its own.
+    prop :kind, _Nilable(_Union('blocked_by', 'blocks', 'related')), default: nil
     # Answers where to remove a link.
     prop :path, _Nilable(Proc), default: nil
 
@@ -40,7 +42,8 @@ module Components
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)
             button(type: 'submit', data: { variant: 'quiet' },
-                   aria: { label: I18n.t('cards.links.remove_label', card: card.title) }) do
+                   aria: { label: I18n.t(@kind, scope: 'cards.links.remove_label',
+                                                card: card.title) }) do
               I18n.t('cards.links.remove')
             end
           end

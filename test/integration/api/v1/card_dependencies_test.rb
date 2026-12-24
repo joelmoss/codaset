@@ -75,7 +75,7 @@ class ApiCardDependenciesTest < ActionDispatch::IntegrationTest
     assert_equal ['blocker_undone'], undone['effects'].pluck('code')
     assert_equal 0, undone.dig('data', 'blocker_count')
     stale = write(:post, "#{@card.id}/undo", expect: :conflict, undo_token: token)
-    assert_equal 'undo_dependency_changed', stale.dig('error', 'code')
+    assert_equal 'undo_linked_card_changed', stale.dig('error', 'code')
   end
 
   test 'a loop, a repeat and a stale removal each say which they are' do

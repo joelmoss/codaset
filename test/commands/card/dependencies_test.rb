@@ -128,7 +128,7 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     assert_predicate undo(@a, added), :ok?
     assert_not CardDependency.exists?
     assert_predicate @a.events.oldest_first.last, :undo?
-    assert_equal :undo_dependency_changed, undo(@a, added).reason
+    assert_equal :undo_linked_card_changed, undo(@a, added).reason
 
     block(@a, by: @b)
     removed = unblock(@a, by: @b)

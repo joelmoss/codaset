@@ -69,8 +69,8 @@ module Api::V1::Mutations
                when :not_comment_author then :forbidden
                when :conflict, :stale_history, :card_moved, :undo_stale,
                     :undo_link_changed, :parent_changed, :family_changed,
-                    :child_gone, :anchor_moved, :not_blocked_by, :not_related,
-                    :undo_dependency_changed, :undo_linked_card_gone then :conflict
+                    :child_gone, :next_child_changed, :anchor_moved, :not_blocked_by, :not_related,
+                    :undo_linked_card_changed, :undo_linked_card_gone then :conflict
                else :unprocessable_content
                end
       render_error(status, e.reason,

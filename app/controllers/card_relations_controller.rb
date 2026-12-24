@@ -20,12 +20,12 @@ class CardRelationsController < ApplicationController
   end
 
   def destroy
-    link = CardRelation.of(@card.id).find_by(id: params[:id])
-    if link.nil?
+    related = CardRelation.of(@card.id).find_by(id: params[:id])&.other(@card)
+    if related.nil?
       return redirect_to card_path(@card), status: :see_other, alert: t('flash.cards.related_gone')
     end
 
-    answer(Card::RemoveRelated, link.other(@card), 'related_removed')
+    answer(Card::RemoveRelated, related, 'related_removed')
   end
 
   private

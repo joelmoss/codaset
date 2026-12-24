@@ -35,6 +35,10 @@ class Card::RelatedTest < ActiveSupport::TestCase
     assert_equal :related_to_itself, relate(@a, @a).reason
     foreign = card('Abroad', organisation: organisations(:globex), creator: users(:two))
     assert_equal :linked_card_missing, relate(@a, foreign).reason
+    OrganisationMembership.create!(user: users(:one), organisation: organisations(:globex))
+    member = User.find(users(:one).id)
+    assert_equal :linked_card_elsewhere,
+                 act(Card::AddRelated, @a, actor: member, related: foreign).reason
   end
 
   test 'stands beside a parent link and a dependency, and leaves both when removed' do
@@ -57,7 +61,7 @@ class Card::RelatedTest < ActiveSupport::TestCase
   test 'both activities say so, and either change is undone once' do
     added = relate(@a, @b)
     removed = unrelate(@b, @a)
-    assert_equal :undo_dependency_changed, undo(@a, added).reason
+    assert_equal :undo_linked_card_changed, undo(@a, added).reason
     assert_predicate undo(@b, removed), :ok?
     assert_equal [@b], related(@a)
 

@@ -4,9 +4,7 @@
 module Api::V1::CardRelations
   def related
     card = Card.visible_to(Current.user).find(params[:id])
-    links = CardRelation.of(card.id)
-    cards = Card.where(id: links.select(:first_id)).or(Card.where(id: links.select(:second_id)))
-    render_cards(cards.where.not(id: card.id).with_current_status, by: nil, direction: :asc)
+    render_cards(CardRelation.cards(card.id).with_current_status, by: nil, direction: :asc)
   end
 
   def add_related

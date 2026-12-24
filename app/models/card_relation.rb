@@ -11,6 +11,13 @@ class CardRelation < ApplicationRecord
 
   scope :of, ->(card_id) { where(first_id: card_id).or(where(second_id: card_id)) }
 
+  # The cards at the other end of a card's links, read in one query.
+  def self.cards(card_id)
+    links = of(card_id)
+    ends = Card.where(id: links.select(:first_id)).or(Card.where(id: links.select(:second_id)))
+    ends.where.not(id: card_id)
+  end
+
   def self.between(one, other)
     first, second = [one, other].sort_by(&:id)
     find_by(first:, second:)
@@ -22,6 +29,7 @@ class CardRelation < ApplicationRecord
   end
 
   def other(card) = first_id == card.id ? second : first
+  def other_id(card) = first_id == card.id ? second_id : first_id
 
   # Both cards' pages list it.
   def sync_streams(snapshot)

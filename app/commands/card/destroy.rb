@@ -84,7 +84,7 @@ class Card::Destroy < Card::Command
     end
 
     def linked_cards
-      related = CardRelation.of(@card.id).includes(:first, :second).map { it.other(@card) }
-      @card.blockers.reload.to_a | @card.blocked_cards.reload.to_a | related
+      @card.blockers.reload.to_a | @card.blocked_cards.reload.to_a |
+        CardRelation.cards(@card.id).to_a
     end
 end

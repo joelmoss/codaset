@@ -229,6 +229,22 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_text I18n.t('cards.dependencies.empty')
   end
 
+  test 'both cards show a related link as it is added and removed' do
+    one = create_card('Booking form', 'Backlog')
+    other = create_card('Date picker', 'Backlog')
+    sign_in(page, alice)
+    visit card_path(one)
+    sign_in(second_session, bob)
+    second_session.visit card_path(other)
+    [page, second_session].each { it.assert_selector 'sync-stream[data-sync-status="live"]' }
+
+    as_bob { Card::AddRelated.call(card: one, actor: bob, related: other) }
+    assert_selector '#related li', text: 'Date picker'
+    second_session.assert_selector '#related li', text: 'Booking form'
+    as_bob { Card::RemoveRelated.call(card: other.reload, actor: bob, related: one.reload) }
+    [page, second_session].each { it.assert_no_selector '#related li' }
+  end
+
   test 'cards enter and leave a board that hides children as they gain and lose a parent' do
     parent = create_card('Improve booking', 'Backlog')
     child = create_card('Booking form', 'Backlog')

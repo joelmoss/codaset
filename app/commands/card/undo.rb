@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-# Undoes a move, a relocation, a close, a reopen, or a change of parent or blocker by running the
-# opposite command (ADR 0004): Card::Move back to where the card came from, Card::Relocate back to
-# the project, workflow and status it left, Card::Reopen, Card::Close with the outcome it had,
-# Card::SetParent with the parent it had, or Card::AddBlocker or Card::RemoveBlocker. The opposite
-# passes the same rules as any other action, so an Undo that has become illegal is refused with the
-# rules' own reason, and history keeps both the action and its undo.
+# Undoes a move, a relocation, a close, a reopen, or a change of parent, blocker or related card by
+# running the opposite command (ADR 0004): Card::Move back to where the card came from,
+# Card::Relocate back to the project, workflow and status it left, Card::Reopen, Card::Close with
+# the outcome it had, Card::SetParent with the parent it had, or the other command of a link's pair
+# (Card::Linking). It passes the same rules as any other action, so an Undo that has become illegal
+# is refused with the rules' own reason, and history keeps both the action and its undo.
 #
 # One rule says whether an Undo of the card's position is stale (ADR 0005): `seq` is the card's
 # history number as the action left it, and the Undo runs only while the card's is unchanged —
@@ -79,7 +79,7 @@ class Card::Undo < Card::Command
 
     # The opposite command checks the count itself, under its own locks.
     def undo_link(opposite, role)
-      refuse!(:undo_dependency_changed) if @link.nil?
+      refuse!(:undo_linked_card_changed) if @link.nil?
       other = ::Card.find_by(id: @other_id) || refuse!(:undo_linked_card_gone)
       adopt(opposite.call(card: @card, actor: @actor, undoing: @link, role => other))
     end

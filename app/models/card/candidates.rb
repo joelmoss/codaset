@@ -27,12 +27,8 @@ class Card::Candidates
             .where.not(id: Card.where.not(parent_id: nil).select(:parent_id))
   end
 
-  def related
-    links = CardRelation.of(@card.id)
-    matching.where.not(id: links.select(:first_id)).where.not(id: links.select(:second_id))
-  end
-
   def blockers = matching.where.not(id: @card.blocker_links.select(:blocker_id))
+  def related = matching.where.not(id: CardRelation.cards(@card.id).select(:id))
   def blocked = matching.where.not(id: @card.blocked_links.select(:blocked_id))
 
   private

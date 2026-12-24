@@ -280,7 +280,10 @@ en:
       no_candidates: "There is no other card in this organisation to link."
     links:
       remove: "Remove"
-      remove_label: "Remove the link to %{card}"
+      remove_label:
+        blocked_by: "Remove %{card} as a blocker"
+        blocks: "Stop blocking %{card}"
+        related: "Remove %{card} from related cards"
     related:
       title: "Related cards"
       empty: "No related cards."
@@ -476,7 +479,7 @@ en:
       undo_link_changed: "The child's parent has changed since, so there's nothing to undo."
       undo_parent_gone: "The parent it had has been deleted, so it can't go back."
       undo_card_gone: "That card is no longer there, so there's nothing to undo."
-      undo_dependency_changed: "That link has changed since, so there's nothing to undo."
+      undo_linked_card_changed: "That link has changed since, so there's nothing to undo."
       undo_linked_card_gone: "The other card has been deleted, so there's nothing to undo."
       linked_card_missing: "That card is no longer there. Pick another."
       related_to_itself: "A card can't be related to itself."
