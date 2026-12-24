@@ -21,7 +21,7 @@ rng = Random.new(20_240_527)
 # Who to sign in as. Auth is passwordless, so any of these gets you in: enter the address at
 # /session/new and read the magic link or the 6-digit code at /letter_thief.
 #
-#   margaret.hamilton@codaset.app  Start here. Two orgs, six projects, a heavy assigned queue and
+#   margaret.hamilton@codaset.app  Start here. Two orgs, nine projects, a heavy assigned queue and
 #                                  a healthy spread of closed and triage cards — and she is an
 #                                  ordinary member of both, so nothing is coloured by ownership.
 #   grace.hopper@codaset.app       The most assigned work of anyone. Reach for her when the thing
@@ -397,3 +397,8 @@ seed!(Organisations::SetAdmin.call(organisation: acme, actor: acme.creator, user
                                    admin: true))
 seed!(Organisations::SetMembersManageWorkflows.call(organisation: globex, actor: globex.creator,
                                                     enabled: true))
+
+# --- Work written out in full ---------------------------------------------------------------------
+
+# After the bulk cards, so that on a first run these don't stand in for some of them.
+load Rails.root.join('db/seeds/stories.rb')

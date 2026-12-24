@@ -3,7 +3,9 @@
 # Two sets of seed data, both loaded by `bin/dev db:seed` unless SEEDS names one:
 #
 #   synthetic  db/seeds/synthetic.rb. Made up, and shaped for QA: edge cases, a crowded column,
-#              roles and shared workflows. Always there, so CI and a fresh clone seed this.
+#              roles and shared workflows. It ends with db/seeds/stories.rb, a few pieces of work
+#              written out in full, with comments, children and blockers. Always there, so CI and a
+#              fresh clone seed this.
 #   real       db/seeds/real/*.json. Tickets exported from real projects, one file per source,
 #              through Seeds::Source. The files are gitignored; a source without one is skipped.
 #              `bin/dev seeds:export` fetches them from the sources in db/seeds/sources.yml.
