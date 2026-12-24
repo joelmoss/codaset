@@ -747,26 +747,6 @@ func TestCreateChild(t *testing.T) {
 	}
 }
 
-func TestPreviewedCreateShowsNoNumber(t *testing.T) {
-	numbered := strings.Replace(saved, summary, summary+`,"number":"CODA-9"`, 1)
-	routes := directory()
-	routes["POST /api/v1/cards"] = func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		preview := strings.Contains(string(body), `"dry_run":true`)
-		w.WriteHeader(201)
-		fmt.Fprint(w, strings.Replace(numbered, `"dry_run":false`, fmt.Sprintf(`"dry_run":%t`, preview), 1))
-	}
-	s := setup(t, routes)
-	s.run(0, "status")
-	args := []string{"card", "create", "--title", "Print", "--type", "bug", "--project", "Codaset"}
-	if got := s.run(0, append(args, "--dry-run")...); strings.Contains(got, "CODA-9") {
-		t.Error(got)
-	}
-	if got := s.run(0, args...); !strings.Contains(got, "CODA-9") {
-		t.Error(got)
-	}
-}
-
 func TestSetAndRemoveParent(t *testing.T) {
 	var parent atomic.Value
 	parent.Store("null")

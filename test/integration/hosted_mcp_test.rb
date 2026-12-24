@@ -156,10 +156,7 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
 
     edit = { dataset_id: @dataset.id, card_id: card.id, changes: { title: 'Booking' },
              originals: { title: 'Form' } }
-    preview, saved = [true, false].map do |dry_run|
-      tool('edit_card', **edit, dry_run:).dig('content', 0, 'text')
-    end
-    assert_not_includes preview, 'Number:'
+    saved = tool('edit_card', **edit).dig('content', 0, 'text')
     assert_includes saved, "\nID: #{card.id} · Number: HUE-1 · Dataset: "
 
     globex = organisations(:globex)

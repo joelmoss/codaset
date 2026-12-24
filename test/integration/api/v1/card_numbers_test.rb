@@ -49,6 +49,25 @@ class ApiCardNumbersTest < ActionDispatch::IntegrationTest
     assert_equal [@card.id, theirs.id].sort, resolve('CODA-1').map(&:first).sort
   end
 
+  test 'a preview shows the number a card has, and none for one it would give' do
+    write = lambda do |path, **body|
+      post("/api/v1/cards#{path}", params: { dataset_id: @dataset.id, **body }, as: :json,
+                                   headers: headers.merge('Idempotency-Key' => SecureRandom.uuid))
+      response.parsed_body['data']['number']
+    end
+    hue = project('Hue')
+    relocate = { project_id: hue.id, expected_history_seq: @card.reload.history_seq }
+    create = { title: 'Two', type: 'bug', organisation_id: @project.organisation_id,
+               project_id: @project.id }
+
+    assert_equal 'CODA-1', write.call("/#{@card.id}/assign", original_assignee_id: nil,
+                                                             assignee_id: nil, dry_run: true)
+    assert_nil write.call("/#{@card.id}/relocate", **relocate, dry_run: true)
+    assert_nil write.call('', **create, dry_run: true)
+    assert_equal 'CODA-2', write.call('', **create)
+    assert_equal 'HUE-1', write.call("/#{@card.id}/relocate", **relocate)
+  end
+
   test 'a card in no project has none, a project shows its code, and more cost no more queries' do
     Card.create!(title: 'Loose', type: :bug, creator: @operator,
                  organisation: @project.organisation)

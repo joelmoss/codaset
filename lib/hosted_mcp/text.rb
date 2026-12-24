@@ -68,10 +68,10 @@ module HostedMcp
       "#{ref}  #{str(row, 'title')}  ·  #{str(row, 'organisation')} / #{project}  ·  #{state}"
     end
 
-    def named(row) = "#{str(row, 'name')}#{code(row)}  #{str(row, 'id')}"
+    def named(row) = "#{str(row, 'name')}#{code_suffix(row)}  #{str(row, 'id')}"
 
     # Only a project has one.
-    def code(row)
+    def code_suffix(row)
       code = str(row, 'code')
       code.empty? ? '' : " (#{code})"
     end

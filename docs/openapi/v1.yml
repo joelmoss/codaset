@@ -172,7 +172,7 @@ paths:
             default: open
         - name: search
           in: query
-          description: Match title, description or reference across open and closed cards, ignoring view.
+          description: Match title, description, card number or reference across open and closed cards, ignoring view.
           schema: { type: string, minLength: 1 }
         - $ref: '#/components/parameters/Organisation'
         - name: project_id
@@ -1389,8 +1389,8 @@ components:
           type: [string, 'null']
           description: |
             What people call the card: its project's code and its place there. Null for a card in no
-            project. It changes with the project or its code, and the old ones still resolve. Write
-            by id.
+            project. It changes with the project or its code, and the old ones still resolve. A
+            dry_run that would give a new one has null, since it isn't kept for you. Write by id.
           examples: [CODA-12]
         title: { type: string }
         type: { $ref: '#/components/schemas/CardType' }

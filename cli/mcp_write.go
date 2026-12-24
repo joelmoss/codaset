@@ -286,8 +286,7 @@ func mutationOutput(result api.Record) toolOutput {
 func writeText(result, row api.Record) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\nID: %s", result.String("confirmation"), row.String("id"))
-	// A preview does not reserve the number it shows.
-	if number := row.String("number"); number != "" && result["dry_run"] != true {
+	if number := row.String("number"); number != "" {
 		b.WriteString(" · Number: " + number)
 	}
 	fmt.Fprintf(&b, " · Dataset: %s · Key: %s", result.String("dataset_id"), result.String("idempotency_key"))

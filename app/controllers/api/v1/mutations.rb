@@ -38,7 +38,11 @@ module Api::V1::Mutations
       target = mutation_target(body)
       result = ApiMutation.run(actor: Current.user, dataset:, operation:, key:, body:,
                                target: request.path.downcase) do
-        yield(target, body).merge(dataset_id: dataset.id, dry_run: body.fetch('dry_run', false))
+        started = Time.current
+        written = yield(target, body)
+        dry_run = body.fetch('dry_run', false)
+        written[:data] = without_new_number(written[:data], since: started) if dry_run
+        written.merge(dataset_id: dataset.id, dry_run:)
       end
       render json: result, status:
     rescue ApiMutation::StaleDataset
@@ -103,6 +107,15 @@ module Api::V1::Mutations
       render json: { error: { code: refusal.reason, message:, retryable: false, cards:,
                               review_url: card_confirmation_url(card, confirmation.query) } },
              status: :unprocessable_content
+    end
+
+    # A preview is taken back, and the number it gave with it: the next card to need one takes it.
+    # One the card already had is its own.
+    def without_new_number(data, since:)
+      return data if !data.key?(:number)
+
+      given = CardNumber.find_by(card_id: data[:id], current: true)
+      given && given.created_at >= since ? data.merge(number: nil) : data
     end
 
     # Commands return refusals; propagate them out of the enclosing receipt transaction so
