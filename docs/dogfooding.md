@@ -2,7 +2,8 @@
 
 Production retains the dataset from the [completed rehearsal](https://github.com/joelmoss/codaset/issues/169).
 Treat every card, comment and workflow as permanent. Never replace the database to refresh imports
-or recover a release. Keep GitHub and Shortcut authoritative until each project migrates.
+or recover a release. The one exception is the [final import](#replace-production-once). Keep GitHub
+and Shortcut authoritative until each project migrates.
 
 ## 1. Prepare the existing Hatchbox app
 
@@ -21,7 +22,7 @@ not development databases, Redis, files or `.env.local`. No staging copy or sche
 | Identity | `DOGFOOD_OPERATOR_EMAIL` must be on that list even when off. For import set `DOGFOOD_GITHUB_LOGIN` and `DOGFOOD_SHORTCUT_MEMBER_ID` to the same person's login and stable member ID, not mention name. Check both against the providers. |
 | Clients | Authorise the CLI and hosted MCP separately after sign-in. Existing CLI installations can use `DOGFOOD_API_TOKEN` until OAuth is verified. Never put a shared token in hosted MCP settings. |
 | Import only | `DOGFOOD_GITHUB_TOKEN`: fine-grained Issues read and required metadata for exactly the seven `joelmoss` repositories below. `SHORTCUT_API_TOKEN`: least privilege for `harleytherapy`, both workflows including archives. Use a protected task environment on the server, not shared app variables. |
-| Replacement | Leave `DOGFOOD_RESET_ENABLED` unset. Production rejects `dogfood:reset` regardless of this setting. |
+| Replacement | Leave `DOGFOOD_RESET_ENABLED` and `DOGFOOD_REPLACE_DATASET` unset. Production rejects `dogfood:reset` without both, and always once its data has been replaced. |
 
 Use protected Hatchbox variables and the existing encrypted credentials editor. Keep secrets out
 of arguments, shell history, debug output, source control and client config files. If process
@@ -110,6 +111,87 @@ as a test. Run destructive scenarios only in isolated local databases.
 
 To suspend access, set `PRIVATE_ACCESS=0` and restart web. Verify the closed site as in §2.
 Restore the agreed mode, restart and verify access again.
+
+## Replace production once
+
+This replaces every card, comment, project, workflow and session with a fresh import. It works once:
+the new dataset is marked permanent, and no setting replaces it. Only the operator runs these
+commands, in the persistent terminal of §2, in the current release. Stop at the first one that
+fails. Nothing changes before step 5, and a failure there keeps the current data.
+
+Do not deploy, and leave GitHub and Shortcut alone, until step 6 passes. Allow half an hour.
+
+1. Check the release and what would be lost. Copy anything worth keeping to GitHub first.
+
+   ```sh
+   bin/rails db:migrate:status | grep -w down    # prints nothing
+   bin/rails dogfood:status                      # note the dataset ID
+   bin/rails dogfood:changes
+   ```
+
+2. Give this terminal the provider tokens, without saving them to its history.
+
+   ```sh
+   read -rs DOGFOOD_GITHUB_TOKEN && export DOGFOOD_GITHUB_TOKEN
+   read -rs SHORTCUT_API_TOKEN && export SHORTCUT_API_TOKEN
+   bin/rails dogfood:validate                    # ends with "Verified 9 sources"
+   ```
+
+   Reconcile its counts as in §3.
+
+3. Save a copy of the database, outside the releases, and prove that all of it can be read. The tools
+   must be at least as new as the server.
+
+   ```sh
+   umask 077
+   export COPY="$HOME/codaset-before-final-import.dump"
+   pg_dump --version && psql "$DATABASE_URL" -Atc 'show server_version'
+   pg_dump --format=custom --no-owner --file="$COPY" "$DATABASE_URL"
+   pg_restore --file=/dev/null "$COPY" && ls -lh "$COPY"
+   pg_restore --data-only --table=cards --file=- "$COPY" | grep -c '^[0-9a-f-]\{36\}'
+   psql "$DATABASE_URL" -Atc 'select count(*) from cards'    # the same number
+   ```
+
+4. Allow the replacement, in this terminal only.
+
+   ```sh
+   export DOGFOOD_RESET_ENABLED=true
+   export DOGFOOD_REPLACE_DATASET=<the dataset ID from step 1>
+   ```
+
+5. Replace it. It fetches again, checks everything in temporary tables, then swaps the data in one
+   transaction. The site answers 503 for the last part.
+
+   ```sh
+   bin/rails dogfood:reset                       # ends with "Committed dataset … Sign in again."
+   ```
+
+   If it says the replacement was committed but a later step failed, don't rerun it. Follow what it
+   says about Redis.
+
+6. Check the result, then turn the setting off. The second reset must be refused.
+
+   ```sh
+   bin/rails dogfood:status                      # a new dataset ID
+   bin/rails dogfood:changes                     # 0 cards changed
+   bin/rails dogfood:reset                       # "Production data is permanent"
+   unset DOGFOOD_RESET_ENABLED DOGFOOD_REPLACE_DATASET DOGFOOD_GITHUB_TOKEN SHORTCUT_API_TOKEN
+   ```
+
+   Sign in, open a parent card and compare its children and blockers with GitHub. Connected apps
+   keep working, but must read the new data before they write. Old card IDs, retry keys and Undo
+   tokens are refused. Revoke the provider tokens.
+
+To go back to the copy, set `PRIVATE_ACCESS=0`, stop the web and worker processes in Hatchbox, then:
+
+```sh
+pg_restore --clean --if-exists --no-owner --single-transaction --dbname="$DATABASE_URL" "$COPY"
+bin/rails runner 'Sync::Store.clear!'
+bin/rails dogfood:status                         # the dataset ID from step 1
+```
+
+Start both processes and restore `PRIVATE_ACCESS`. The restored data can be replaced again. Keep the
+copy until the new data is in daily use, then delete it.
 
 ## Recovery and retirement
 

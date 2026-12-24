@@ -21,7 +21,15 @@ namespace :dogfood do
     end
   end
 
-  desc 'Replace the entire dataset in development or test only'
+  desc 'List what has changed in Codaset since the import, which replacing it would lose'
+  task changes: :environment do
+    dataset = Dataset.current
+    abort 'No committed dataset.' if !dataset
+
+    Dogfood::LocalChanges.new(dataset).report($stdout)
+  end
+
+  desc 'Replace the entire dataset in development or test, or production\'s once'
   task reset: :environment do
     Dogfood::Reset.new.run
   rescue Dogfood::Reset::Failed => e

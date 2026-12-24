@@ -23,10 +23,7 @@ module Dogfood
     end
 
     def run
-      if !Dataset.disposable?
-        raise Failed, 'Reset is limited to development and test; current dataset retained.'
-      end
-
+      check_replaceable!
       if ENV['DOGFOOD_RESET_ENABLED'] != 'true'
         raise Failed, 'Reset disabled; current dataset retained. ' \
                       'Set DOGFOOD_RESET_ENABLED=true and rerun.'
@@ -63,6 +60,21 @@ module Dogfood
     end
 
     private
+
+      # Production's dataset can be replaced once, by naming it: the setting then says nothing about
+      # the one that follows, which is marked permanent besides.
+      def check_replaceable!
+        return if Dataset.disposable?
+
+        dataset = Dataset.current
+        if dataset.nil? || dataset.permanent?
+          raise Failed, 'Production data is permanent; current dataset retained.'
+        end
+        return if ENV['DOGFOOD_REPLACE_DATASET'] == dataset.id
+
+        raise Failed, 'Reset is limited to development and test; current dataset retained. ' \
+                      'For the one replacement of production, follow docs/dogfooding.md.'
+      end
 
       # A committed replacement can't be undone by another reset: it would discard local work on
       # the new dataset and retire its IDs again.
@@ -146,6 +158,9 @@ module Dogfood
           # Reconnecting during a long fetch would have lost the session lock.
           raise 'Lost reset lock' if connection.select_value('SELECT pg_backend_pid()') != @owner
 
+          # Another reset may have finished during the fetch.
+          check_replaceable!
+
           # The drain admits no sign-in, so these are every session TRUNCATE removes.
           sessions = Session.preload(:user).to_a
           # Solid Cache is truncated transactionally. Redis is not: retire the old heads and
@@ -165,6 +180,7 @@ module Dogfood
           connection.execute("TRUNCATE TABLE #{tables.join(', ')}")
           @stage = nil
           @dataset = @snapshot.load!
+          @dataset.update!(permanent: true) if !Dataset.disposable?
           progress 'Restoring board positions'
           restore_positions(connection)
           progress 'Committing replacement'

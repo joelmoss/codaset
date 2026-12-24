@@ -46,6 +46,70 @@ class DogfoodResetTest < ActiveSupport::TestCase
     Rails.env = environment
   end
 
+  test 'production is replaced once, by naming its dataset, and then never again' do
+    environment = Rails.env
+    github(workroom: [issue(1)])
+    shortcut
+    old = Dataset.create!(imported_at: 1.day.ago)
+    ENV['DOGFOOD_REPLACE_DATASET'] = SecureRandom.uuid
+    @connection.pool.internal_metadata[:environment] = 'production'
+    Rails.env = 'production'
+    assert_includes reset(failure: true), 'one replacement'
+
+    ENV['DOGFOOD_REPLACE_DATASET'] = old.id
+    assert_includes reset, 'Committed dataset'
+    kept = Dataset.sole
+    assert_not_equal old, kept
+    assert_predicate kept, :permanent?
+
+    [old.id, kept.id].each do |id|
+      ENV['DOGFOOD_REPLACE_DATASET'] = id
+      assert_includes reset(failure: true), 'permanent'
+    end
+    assert_equal kept, Dataset.sole
+    assert_requested :post, 'https://api.github.com/graphql', times: 7
+  ensure
+    Rails.env = environment
+    ENV.delete('DOGFOOD_REPLACE_DATASET')
+  end
+
+  test 'a production replacement that fails can be tried again' do
+    environment = Rails.env
+    github
+    shortcut
+    old = Dataset.create!(imported_at: 1.day.ago)
+    ENV['DOGFOOD_REPLACE_DATASET'] = old.id
+    @connection.pool.internal_metadata[:environment] = 'production'
+    Rails.env = 'production'
+    assert_raises(Interrupt) { during_replacement { raise Interrupt } }
+    assert_equal [old, false], [Dataset.sole, Dataset.sole.permanent?]
+    assert_includes reset, 'Committed dataset'
+  ensure
+    Rails.env = environment
+    ENV.delete('DOGFOOD_REPLACE_DATASET')
+  end
+
+  test 'lists what replacing the dataset would lose, without anybody’s text' do
+    github(workroom: [issue(1), issue(2)])
+    shortcut
+    reset
+    changes = -> { capture_io { Rake::Task['dogfood:changes'].execute }.first }
+    assert_match(/\A0 cards changed/, changes.call)
+
+    operator = User.find_by!(email_address: ENV.fetch('DOGFOOD_OPERATOR_EMAIL'))
+    card = CardSource.find_by!(external_id: '1').card
+    Card::AddComment.call(card:, actor: operator, body: 'private words')
+    Card::AddRelated.call(card: card.reload, actor: operator,
+                          related: CardSource.find_by!(external_id: '2').card)
+    Card.create!(title: 'private title', type: :bug, creator: operator,
+                 organisation: card.organisation, project: card.project)
+    output = changes.call
+    assert_match(%r{^WORK-1 joelmoss/workroom#1: commented on, edited, .*add_related}, output)
+    assert_match(/^WORK-3: created here/, output)
+    assert_match(/^3 cards changed/, output)
+    assert_not_includes output, 'private'
+  end
+
   test 'a local reset refuses a production database or missing environment' do
     old = Dataset.create!(imported_at: 1.day.ago)
     metadata = @connection.pool.internal_metadata

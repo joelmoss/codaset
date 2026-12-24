@@ -68,7 +68,8 @@ Use `bin/rails dogfood:status` to check the committed dataset and operator with 
 Only in development or test, run `DOGFOOD_RESET_ENABLED=true bin/dev dogfood:reset` against
 a disposable database marked for that same environment. There is no prompt. Replacement deletes
 local work, customisations, sessions and sign-in codes. On success, sign in again and refresh
-saved card IDs. Never point a local checkout at the production database.
+saved card IDs. Never point a local checkout at the production database. Production can be replaced
+once, by its own [runbook](docs/dogfooding.md#replace-production-once).
 
 ## Checks
 
