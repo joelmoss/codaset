@@ -74,8 +74,9 @@ class ApiCardChildrenTest < ActionDispatch::IntegrationTest
   test 'a child starts in the parent project unless another, or none, is named' do
     project = Project.create!(name: 'Website', organisation: organisations(:acme))
     @parent.update!(project:)
-    assert_equal project.id, write(@parent, 'children', expect: :created, title: 'In it',
-                                                        type: 'bug').dig('data', 'project_id')
+    assert_equal project.id,
+                 write(@parent, 'children', expect: :created, title: 'In it').dig('data',
+                                                                                  'project_id')
     assert_nil write(@parent, 'children', expect: :created, title: 'Out of it', type: 'bug',
                                           project_id: nil).dig('data', 'project_id')
     foreign = Project.create!(name: 'Theirs', organisation: organisations(:globex))
@@ -91,7 +92,8 @@ class ApiCardChildrenTest < ActionDispatch::IntegrationTest
 
     changed = write(child, 'parent', original_parent_id: @parent.id, parent_id: other.id)
     assert_equal other.id, changed.dig('data', 'parent_id')
-    write(child, 'undo', undo_token: changed['undo_token'])
+    undone = write(child, 'undo', undo_token: changed['undo_token'])
+    assert_equal ['link_undone'], undone['effects'].pluck('code')
     assert_equal %w[One Two Three], order
     again = write(child, 'undo', expect: :conflict, undo_token: changed['undo_token'])
     assert_equal 'undo_link_changed', again.dig('error', 'code')

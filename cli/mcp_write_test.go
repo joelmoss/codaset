@@ -156,7 +156,7 @@ func TestMCPWriteRequests(t *testing.T) {
 		status                         int
 	}{
 		{"create_card", "POST /api/v1/cards", base + `"organisation_id":"` + org + `","project_id":"` + project + `","title":"Print","type":"bug"}`, saved, 201},
-		{"create_child", "POST " + cardPath + "/children", base + `"project_id":null,"workflow_id":"` + user + `","title":"Print","type":"bug"}`, saved, 201},
+		{"create_child", "POST " + cardPath + "/children", base + `"project_id":null,"workflow_id":"` + user + `","title":"Print"}`, saved, 201},
 		{"set_parent", "POST " + cardPath + "/parent", base + `"original_parent_id":null,"parent_id":"` + project + `"}`, saved, 200},
 		{"reorder_child", "POST " + cardPath + "/children/reorder", base + `"child_id":"` + org + `","after_id":"` + project + `"}`, saved, 200},
 		{"edit_card", "PATCH " + cardPath, base + `"originals":{"description":null},"changes":{"description":"new"}}`, saved, 200},

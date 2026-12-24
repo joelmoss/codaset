@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/joelmoss/codaset/cli/internal/api"
@@ -12,12 +13,13 @@ import (
 )
 
 type write struct {
-	cmd                                      *cobra.Command
-	org, project, workflow, assignee         string
-	title, kind, body, file                  string
-	to, outcome, comment, token, parent, key string
-	other, before, after                     string // The new parent or the child to place, and where.
-	dryRun, claim, noProject                 bool
+	cmd                              *cobra.Command
+	org, project, workflow, assignee string
+	title, kind, body, file          string
+	to, outcome, comment, token, key string
+	commentCard                      string
+	newParent, child, before, after  string
+	dryRun, claim, noProject         bool
 }
 
 func (a *app) writes(root, card *cobra.Command) {
@@ -38,8 +40,8 @@ func (a *app) writes(root, card *cobra.Command) {
 	f.BoolVar(&child.noProject, "no-project", false, "Create it without a project")
 	f.StringVar(&child.workflow, "workflow", "", "Workflow name or UUID (default: the parent's)")
 	child.cmd.MarkFlagsMutuallyExclusive("project", "no-project")
+	child.cmd.Flag("type").Usage += " (default: the parent's)"
 	child.cmd.MarkFlagRequired("title")
-	child.cmd.MarkFlagRequired("type")
 
 	edit := a.change(card, "edit <ref>", "Edit a card", api.EditCard, cobra.ExactArgs(1))
 	edit.editFlags()
@@ -91,7 +93,7 @@ func (a *app) writes(root, card *cobra.Command) {
 	change.cmd.MarkFlagsOneRequired("body", "body-file")
 	remove := a.change(comments, "delete <comment-id>", "Delete your comment", api.DeleteComment, cobra.ExactArgs(1))
 	for _, w := range []*write{change, remove} {
-		w.cmd.Flags().StringVar(&w.parent, "card", "", "Parent card reference (default: from card comments)")
+		w.cmd.Flags().StringVar(&w.commentCard, "card", "", "The comment's card (default: from card comments)")
 	}
 }
 
@@ -185,17 +187,22 @@ func (w *write) run(a *app, operation string) action {
 			prepare = func(m *api.Mutation) error { return w.create(ctx, c, m.Fields) }
 		case api.EditComment, api.DeleteComment:
 			m.CommentID = strings.ToLower(args[0])
-			if w.parent != "" {
-				m.CardID, err = c.Resolve(ctx, w.parent, api.Repo(ctx, ""))
+			if w.commentCard != "" {
+				m.CardID, err = c.Resolve(ctx, w.commentCard, api.Repo(ctx, ""))
 			} else if m.CardID, _, err = c.CommentParent(m.CommentID); err == nil && m.CardID == "" {
 				// A deleted comment cannot be read again, but --card still finds its pending request.
 				return api.Invalid("Pass --card with the comment's card, or read codaset card comments <ref> first.")
 			}
 			prepare = func(m *api.Mutation) error { return w.changeComment(ctx, c, m) }
 		case api.SetParent, api.ReorderChild:
+			if operation == api.ReorderChild {
+				w.child = args[1]
+			} else if len(args) > 1 {
+				w.newParent = args[1]
+			}
 			repo := api.Repo(ctx, "")
 			if m.CardID, err = c.Resolve(ctx, args[0], repo); err == nil {
-				err = w.resolveOthers(ctx, c, repo, args[1:], intent)
+				err = w.resolveOthers(ctx, c, repo, intent)
 			}
 			prepare = func(m *api.Mutation) error { return w.prepareCard(ctx, c, m) }
 		default:
@@ -227,14 +234,11 @@ func (w *write) run(a *app, operation string) action {
 
 // resolveOthers resolves the cards named besides the target. Like the target's, their UUIDs
 // identify a pending request, as #42 names a different card in another repository.
-func (w *write) resolveOthers(ctx context.Context, c *api.Client, repo api.Repository, args []string, intent api.Record) error {
-	if len(args) > 0 {
-		w.other = args[0]
-	}
+func (w *write) resolveOthers(ctx context.Context, c *api.Client, repo api.Repository, intent api.Record) error {
 	for _, card := range []struct {
 		name string
 		ref  *string
-	}{{"other", &w.other}, {"before", &w.before}, {"after", &w.after}} {
+	}{{"parent", &w.newParent}, {"child", &w.child}, {"before", &w.before}, {"after", &w.after}} {
 		if *card.ref == "" {
 			continue
 		}
@@ -284,21 +288,16 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 	if a.json {
 		fields = append(fields, "description", "type", "assignee_id", "parent_id")
 	}
-	// The server does not check history when it changes a parent or takes that change back. A
-	// token does not say what it takes back, so keep the one that a change of parent returned.
-	parentUndo := api.Record{"id": data["id"], "parent_undo": result["undo_token"]}
 	switch operation {
 	case api.AssignCard:
 		fields = append(fields, "assignee_id")
 	case api.SetParent:
 		fields = append(fields, "parent_id")
-		if err := a.client.RememberCard(parentUndo, "parent_undo"); err != nil {
-			return err
-		}
 	case api.ReorderChild:
 	case api.UndoCardAction:
-		parentUndo["parent_undo"] = w.token
-		if a.client.CheckOriginal(parentUndo, "parent_undo") != nil {
+		if linkUndone(result) {
+			fields = append(fields, "parent_id")
+		} else {
 			fields = append(fields, "history_seq")
 		}
 	case api.CreateCard, api.CreateChild:
@@ -315,6 +314,14 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 		fields = append(fields, "history_seq")
 	}
 	return a.client.RememberCard(data, fields...)
+}
+
+// linkUndone reports an Undo of a link between cards, which the server does not check against
+// expected history.
+func linkUndone(result api.Record) bool {
+	return slices.ContainsFunc(result.Rows("effects"), func(effect api.Record) bool {
+		return effect.String("code") == "link_undone"
+	})
 }
 
 func (w *write) text(operation string, result api.Record) string {
@@ -344,7 +351,7 @@ func (w *write) text(operation string, result api.Record) string {
 	if w.comment != "" {
 		text += "\nComment: " + w.comment
 	}
-	if operation == api.SetParent || operation == api.CreateChild {
+	if operation == api.SetParent || operation == api.CreateChild || linkUndone(result) {
 		parent := parentName(data)
 		if parent == "" {
 			parent = "none"
@@ -379,7 +386,7 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 		m.Fields["undo_token"] = w.token
 		return nil
 	case api.ReorderChild:
-		m.Fields["child_id"] = w.other
+		m.Fields["child_id"] = w.child
 		if w.before != "" {
 			m.Fields["before_id"] = w.before
 		} else {
@@ -405,8 +412,8 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 			return err
 		}
 		m.Fields["original_parent_id"], m.Fields["parent_id"] = original, nil
-		if w.other != "" {
-			m.Fields["parent_id"] = w.other
+		if w.newParent != "" {
+			m.Fields["parent_id"] = w.newParent
 		}
 		return nil
 	case api.AssignCard:

@@ -150,10 +150,15 @@ class Api::V1::CardsController < Api::V1::BaseController
         created_at: card.created_at, updated_at: card.updated_at,
         source: source&.slice(:provider, :scope, :external_id, :source_created_at,
                               :source_updated_at, :source_closed_at),
-        comment_count: card.comments.count, child_count: card.children.count,
-        closed_child_count: card.children.where.not(closed_at: nil).count,
+        comment_count: card.comments.count, **child_progress(card),
         actions: available_actions(card)
       )
+    end
+
+    # In one query, so that the two always describe the same children.
+    def child_progress(card)
+      counts = card.children.pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(closed_at)'))
+      %i[child_count closed_child_count].zip(counts).to_h
     end
 
     def available_actions(card)

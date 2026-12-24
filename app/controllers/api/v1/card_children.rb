@@ -15,7 +15,7 @@ module Api::V1::CardChildren
       project = parent.project
       project = organisation_project(parent, body['project_id']) if body.key?('project_id')
       workflow_id = body['workflow_id'] || parent.workflow.id
-      fields = body.slice('title', 'description', 'type')
+      fields = { 'type' => parent.type, **body.slice('title', 'description', 'type') }
       child = Card.new(fields.merge(project:, starting_workflow_id: workflow_id))
       result = Card::CreateChild.call(card: parent, actor: Current.user, child:)
       check_command!(result)

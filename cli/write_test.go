@@ -734,13 +734,13 @@ func TestTextCreateRemembersSuppliedFields(t *testing.T) {
 func TestCreateChild(t *testing.T) {
 	routes := directory()
 	routes[cardPath] = reply(detail)
-	routes["POST "+cardPath+"/children"] = mutation(t, `{"dataset_id":"`+dataset+`","title":"Print","type":"bug",
+	routes["POST "+cardPath+"/children"] = mutation(t, `{"dataset_id":"`+dataset+`","title":"Print",
 		"description":"Ink","project_id":"`+project+`","workflow_id":"`+user+`"}`, 201,
 		strings.Replace(saved, summary, strings.Replace(summary, card, org, 1)+`,"parent_id":"`+card+`","parent":"Test the printer"`, 1))
 	s := setup(t, routes)
 	s.run(0, "status")
-	s.run(2, "card", "create-child", card, "--title", "Print", "--type", "bug", "--project", "Codaset", "--no-project")
-	got := s.run(0, "card", "create-child", card, "--title", "Print", "--type", "bug", "--body", "Ink",
+	s.run(2, "card", "create-child", card, "--title", "Print", "--project", "Codaset", "--no-project")
+	got := s.run(0, "card", "create-child", card, "--title", "Print", "--body", "Ink",
 		"--project", "Codaset", "--workflow", user)
 	if !strings.Contains(got, "Parent: Test the printer ("+card+")") {
 		t.Error(got)
@@ -786,20 +786,33 @@ func TestParentChangesNeverObserveHistory(t *testing.T) {
 	body := func(end string) string {
 		return `{"dataset_id":"` + dataset + `","data":{` + summary + `,"parent_id":null,"actions":[],"history_seq":` + fmt.Sprint(seq.Load()) + `}` + end
 	}
-	result := func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, body(`,"dry_run":false,"warnings":[],"effects":[],"undo_token":"specific"}`))
+	result := func(effects, token string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, body(`,"dry_run":false,"warnings":[],"effects":[`+effects+`],"undo_token":`+token+`}`))
+		}
 	}
 	s := setup(t, map[string]http.HandlerFunc{
 		cardPath:                       func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body("}")) },
-		"POST " + cardPath + "/parent": result,
-		"POST " + cardPath + "/undo":   result,
+		"POST " + cardPath + "/parent": result("", `null`),
+		"POST " + cardPath + "/undo":   result(`{"code":"link_undone","message":"Took back the link."}`, `null`),
 	})
-	s.run(0, "card", "view", card)
+	for _, session := range []string{"first", "second"} {
+		s.invoke(session, "", nil, 0, "card", "view", card)
+	}
 	seq.Store(6) // Another user closes the card.
-	s.run(0, "card", "set-parent", card, project)
-	s.run(7, "card", "reopen", card)
-	s.run(0, "card", "undo", card, "--token", "specific")
-	s.run(7, "card", "reopen", card)
+	// Repeating a change of parent saves nothing new, so it returns no Undo token.
+	for range 2 {
+		s.run(0, "card", "set-parent", card, project)
+		s.run(7, "card", "reopen", card)
+	}
+	// The second session never saw the change that this token takes back.
+	for _, session := range []string{"first", "second"} {
+		got := s.invoke(session, "", nil, 0, "card", "undo", card, "--token", "specific")
+		if !strings.Contains(got, "Parent: none") {
+			t.Error(got)
+		}
+		s.invoke(session, "", nil, 7, "card", "reopen", card)
+	}
 }
 
 func TestReorderChild(t *testing.T) {

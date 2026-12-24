@@ -115,7 +115,7 @@ Each MCP server has its own session. Read through the interface you plan to writ
 Run `codaset card view <ref>` before editing, assigning or moving a card, or changing its
 parent. For moves and closure you can also read `card actions`. For a child, `card children`
 on its parent counts as reading its parent. Read `card comments` before editing or deleting
-a comment. `--card` checks the parent and does not replace that read. A conditional claim
+a comment. `--card` checks the comment's card and does not replace that read. A conditional claim
 with `--if-unassigned` supplies its own original value. After a conflict, inspect the
 current values before trying again. A list or saved edit also counts as a read for
 the fields it shows. For example, a text list shows titles but not descriptions.

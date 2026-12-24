@@ -192,9 +192,10 @@ module HostedMcp
         project = "Omit for the parent's project or use null for no project."
         child = { **editable_fields, project_id: nullable_id(project),
                                      workflow_id: id_schema("Omit for the parent's workflow.") }
+        child[:type] = child[:type].merge(description: "Omit for the parent's type.")
         write_tool('create_child', 'createChild',
                    'Create an unassigned child of card_id in its organisation.', 'cards:write',
-                   object_schema(child, 'title', 'type'))
+                   object_schema(child, 'title'))
         edit = object_schema(editable_fields).merge(minProperties: 1)
         write_tool('edit_card', 'editCard', 'Edit fields with their exact originals.',
                    'cards:write', object_schema({ changes: edit, originals: edit },

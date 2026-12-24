@@ -7,7 +7,8 @@
 # Each entry keeps the other card's title by value, so the history still reads once that card is
 # deleted.
 module Card::Family
-  # Titles have no limit, and a message naming one goes through the session cookie.
+  # Titles have no limit, and a message naming one goes through the session cookie. An imported one
+  # can hold line breaks, which must not start a line of their own in what an agent reads.
   TITLE_IN_MESSAGE = 120
 
   private
@@ -21,6 +22,7 @@ module Card::Family
     # other wants (ADR 0005). One moved to another column meanwhile refuses the command.
     def lock_family(*cards)
       cards = cards.compact
+      cards = cards.uniq(&:id)
       moves = ::Transition.most_recent.where(stateable_type: 'Card', stateable_id: cards)
       statuses = ::Status.where(id: moves.pluck(:to_state)).to_a
       lock_in_order!(statuses:, cards:)
@@ -83,5 +85,5 @@ module Card::Family
       card.events.create!(action:, actor: @actor, details:)
     end
 
-    def short(card) = card.title.truncate(TITLE_IN_MESSAGE)
+    def short(card) = card.title.squish.truncate(TITLE_IN_MESSAGE)
 end

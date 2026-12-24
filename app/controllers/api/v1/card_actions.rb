@@ -68,6 +68,10 @@ module Api::V1::CardActions
       yield if block_given?
       effects = []
       effects << { code: 'reopened', message: 'Reopened the card.' } if undoing&.reopen
+      # Judged by the link alone, so the caller has not been shown any other change to the card.
+      if undoing&.link
+        effects << { code: 'link_undone', message: I18n.t('commands.effects.link_undone') }
+      end
       if token&.reopen
         effects << { code: 'closed_on_arrival', message: "Closed as #{card.outcome.name}." }
       end

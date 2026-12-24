@@ -66,8 +66,9 @@ func (s *mcpServer) registerWrites(scopes []string) {
 	child["project_id"] = nullableID("Omit for the parent's project or use null for no project.")
 	child["workflow_id"] = idSchema()
 	child["workflow_id"].Description = "Omit for the parent's workflow."
+	child["type"].Description = "Omit for the parent's type."
 	s.writeTool("create_child", api.CreateChild, "Create an unassigned child of card_id in its organisation.", "cards:write",
-		objectSchema(child, "title", "type"), nil)
+		objectSchema(child, "title"), nil)
 
 	edit := func() *jsonschema.Schema {
 		fields := objectSchema(editableFields())

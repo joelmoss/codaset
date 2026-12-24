@@ -339,6 +339,8 @@ en:
     workflows_read_only: "Only an admin of this organisation can change which workflows this project uses."
 
   commands:
+    effects:
+      link_undone: "Put back the link between the cards."
     removed_status: "a removed status"
     refused:
       conflict: "That field has changed. Read the card again before retrying."
@@ -397,6 +399,14 @@ en:
       undo_link_changed: "The child's parent has changed since, so there's nothing to undo."
       undo_parent_gone: "The parent it had has been deleted, so it can't go back."
       undo_card_gone: "That card is no longer there, so there's nothing to undo."
+      undo_dependency_changed: "That dependency has changed since, so there's nothing to undo."
+      undo_blocker_gone: "The other card has been deleted, so there's nothing to undo."
+      blocker_missing: "That card is no longer there. Pick another."
+      blocks_itself: "A card can't block itself."
+      blocker_elsewhere: "%{blocker} is in another organisation."
+      already_blocks: "%{blocker} already blocks it."
+      not_blocked_by: "%{blocker} doesn't block it any more."
+      dependency_loop: "Those cards would each wait for the other: %{cards}."
       undo_unknown: "That isn't something Codaset can undo."
       project_missing: "That project isn't one this card can move to."
       workflow_needed: "That project doesn't use this card's workflow. Pick one of its workflows and a status."

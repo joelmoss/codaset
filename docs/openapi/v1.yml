@@ -742,7 +742,7 @@ components:
     CreateChild:
       type: object
       additionalProperties: false
-      required: [dataset_id, title, type]
+      required: [dataset_id, title]
       properties:
         dataset_id: { $ref: '#/components/schemas/Id' }
         dry_run: { $ref: '#/components/schemas/DryRun' }
@@ -757,7 +757,9 @@ components:
             project's default.
         title: { type: string }
         description: { type: [string, 'null'] }
-        type: { enum: [bug, feature, chore] }
+        type:
+          enum: [bug, feature, chore]
+          description: Omit for the parent's type.
     SetParent:
       type: object
       additionalProperties: false
@@ -953,7 +955,10 @@ components:
           items: { $ref: '#/components/schemas/Notice' }
         effects:
           type: array
-          description: Automatic consequences such as closed_on_arrival or reopened.
+          description: >-
+            Automatic consequences such as closed_on_arrival or reopened. An Undo of a link between
+            cards has link_undone: it checks that link and not history_seq, so read the card again
+            before an action that needs it.
           items: { $ref: '#/components/schemas/Notice' }
         undo_token: { type: [string, 'null'] }
     Id:
@@ -982,7 +987,8 @@ components:
         action:
           enum: [import, create, edit, assign, move, close, reopen, relocate,
                  add_comment, edit_comment, delete_comment,
-                 set_parent, remove_parent, add_child, remove_child]
+                 set_parent, remove_parent, add_child, remove_child,
+                 add_blocker, remove_blocker, add_blocked, remove_blocked]
         comment_id: { $ref: '#/components/schemas/Id' }
         client: { enum: [cli, mcp, null] }
         undo: { type: boolean }
