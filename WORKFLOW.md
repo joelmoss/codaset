@@ -44,6 +44,9 @@ A card is blocked while any blocker is open, even one in a Done status. Closing 
 blocker unblocks the card regardless of outcome, including cancellation or duplication.
 Reopening a blocker blocks the card again. Neither action moves the dependent card.
 
+Show whether a card is blocked separately from its workflow status. Adding or removing a
+dependency never moves a card. Let people filter for blocked or unblocked cards in any status.
+
 Before someone starts blocked work, show the open blockers and ask for confirmation.
 Autonomous agents must skip blocked cards when selecting work and must not start them.
 
