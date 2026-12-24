@@ -11,11 +11,12 @@ or [local setup](README.md). [Decisions](docs/adr/) explain the tradeoffs.
 
 ### Issue tracker
 
-Use GitHub Issues by default. See `docs/agents/issue-tracker.md`.
+Codaset is the only tracker: cards such as `CODA-12`, through the `codaset` CLI. Before you read, create,
+claim or close one, or name one in a commit or pull request, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Use the five canonical triage labels. See `docs/agents/triage-labels.md`.
+Statuses and types stand in for labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

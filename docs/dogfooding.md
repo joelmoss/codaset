@@ -2,8 +2,9 @@
 
 Production retains the dataset from the [completed rehearsal](https://github.com/joelmoss/codaset/issues/169).
 Treat every card, comment and workflow as permanent. Never replace the database to refresh imports
-or recover a release. The one exception is the [final import](#replace-production-once). Keep GitHub
-and Shortcut authoritative until each project migrates.
+or recover a release. The one exception is the [final import](#replace-production-once). The
+seven GitHub repositories are tracked [only here](agents/issue-tracker.md). Shortcut stays
+authoritative for Harley Therapy, whose cards are a snapshot.
 
 ## 1. Prepare the existing Hatchbox app
 
