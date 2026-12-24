@@ -4,6 +4,10 @@
 class Card::RemoveBlocker < Card::Command
   include Card::Linking
 
+  LINK_ACTIONS = Card::AddBlocker::LINK_ACTIONS
+
+  prop :blocker, ::Card
+
   def perform
     lock_both
     link = CardDependency.find_by(blocker: @blocker, blocked: @card)
@@ -12,4 +16,8 @@ class Card::RemoveBlocker < Card::Command
     link.destroy!
     record_change('remove_blocker', 'remove_blocked')
   end
+
+  private
+
+    def other = @blocker
 end

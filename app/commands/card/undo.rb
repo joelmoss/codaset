@@ -22,7 +22,8 @@
 class Card::Undo < Card::Command
   include Card::Confirmable
 
-  ACTIONS = %w[move relocate close reopen parent add_blocker remove_blocker].freeze
+  ACTIONS = %w[move relocate close reopen parent add_blocker remove_blocker add_related
+               remove_related].freeze
 
   prop :action, String
   prop :seq, _Nilable(Integer), default: nil
@@ -53,8 +54,10 @@ class Card::Undo < Card::Command
       adopt(Card::UndoParent.call(card: @card, actor: @actor, link: @link, parent_id: @parent_id,
                                   after_id: @after_id, before_id: @before_id,
                                   position: @position))
-    when 'add_blocker' then undo_blocker(Card::RemoveBlocker)
-    when 'remove_blocker' then undo_blocker(Card::AddBlocker)
+    when 'add_blocker' then undo_link(Card::RemoveBlocker, :blocker)
+    when 'remove_blocker' then undo_link(Card::AddBlocker, :blocker)
+    when 'add_related' then undo_link(Card::RemoveRelated, :related)
+    when 'remove_related' then undo_link(Card::AddRelated, :related)
     else refuse!(:undo_unknown)
     end
   end
@@ -75,10 +78,10 @@ class Card::Undo < Card::Command
     end
 
     # The opposite command checks the count itself, under its own locks.
-    def undo_blocker(opposite)
+    def undo_link(opposite, role)
       refuse!(:undo_dependency_changed) if @link.nil?
-      blocker = ::Card.find_by(id: @other_id) || refuse!(:undo_blocker_gone)
-      adopt(opposite.call(card: @card, actor: @actor, blocker:, undoing: @link))
+      other = ::Card.find_by(id: @other_id) || refuse!(:undo_linked_card_gone)
+      adopt(opposite.call(card: @card, actor: @actor, undoing: @link, role => other))
     end
 
     # Everything the command it runs will lock, taken first, in the one order (LockOrder, ADR 0005):

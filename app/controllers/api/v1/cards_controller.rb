@@ -6,6 +6,7 @@ class Api::V1::CardsController < Api::V1::BaseController
   include Api::V1::CardChildren
   include Api::V1::CardComments
   include Api::V1::CardDependencies
+  include Api::V1::CardRelations
 
   def index
     render_cards(Api::V1::CardFilters.new(request.query_parameters, Current.user).cards)
@@ -156,6 +157,7 @@ class Api::V1::CardsController < Api::V1::BaseController
                               :source_updated_at, :source_closed_at),
         comment_count: card.comments.count, **child_progress(card), **blocker_counts(card),
         blocked_card_count: card.blocked_cards.count,
+        related_count: CardRelation.of(card.id).count,
         actions: available_actions(card)
       )
     end

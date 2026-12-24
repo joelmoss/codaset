@@ -68,6 +68,9 @@ Rails.application.routes.draw do
         post :blockers, on: :member, action: :add_blocker
         delete 'blockers/:blocker_id', on: :member, action: :remove_blocker
         get 'blocked-cards', on: :member, action: :blocked_cards
+        get :related, on: :member
+        post :related, on: :member, action: :add_related
+        delete 'related/:related_id', on: :member, action: :remove_related
       end
     end
   end
@@ -112,7 +115,8 @@ Rails.application.routes.draw do
     end
     # What a person has to see before an action goes ahead, and the button that finishes it.
     resource :confirmation, only: :show, controller: 'card_confirmations'
-    # What this card waits for, and what waits for it.
+    # The cards linked for context; what this card waits for, and what waits for it.
+    resources :relations, only: %i[new create destroy], controller: 'card_relations'
     resources :dependencies, only: %i[new create destroy], controller: 'card_dependencies'
     # The card this one is a child of (Card::SetParent), with a search to pick it from.
     resource :parent, only: %i[edit update destroy], controller: 'card_parents'

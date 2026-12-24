@@ -55,9 +55,9 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     assert_equal :already_blocks, block(@a, by: @b).reason
 
     foreign = card('Abroad', organisation: organisations(:globex), creator: users(:two))
-    assert_equal :blocker_missing, block(@a, by: foreign).reason
+    assert_equal :linked_card_missing, block(@a, by: foreign).reason
     OrganisationMembership.create!(user: users(:one), organisation: organisations(:globex))
-    assert_equal :blocker_elsewhere,
+    assert_equal :linked_card_elsewhere,
                  block(@a, by: foreign, actor: User.find(users(:one).id)).reason
   end
 
@@ -65,7 +65,7 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     foreign = card('Secret', organisation: organisations(:globex), creator: users(:two))
     token = Card::UndoToken.new(action: 'add_blocker', link: 0, other_id: foreign.id)
 
-    assert_equal :blocker_missing,
+    assert_equal :linked_card_missing,
                  Card::Undo.call(card: fresh(@a), actor: users(:one), **token.to_h).reason
   end
 
@@ -159,7 +159,7 @@ class Card::DependenciesTest < ActiveSupport::TestCase
     assert_equal [[@c.id, @d.id]], CardDependency.pluck(:blocker_id, :blocked_id)
     assert_equal %w[remove_blocked B], entries(@a).last
     assert_equal %w[remove_blocker B], entries(@c).last
-    assert_equal :undo_blocker_gone, undo(@c, removed).reason
+    assert_equal :undo_linked_card_gone, undo(@c, removed).reason
   end
 
   test 'a change to a blocker, or to the link, reaches the pages of both cards' do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_151247) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_155458) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -66,6 +66,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_151247) do
     t.datetime "created_at", null: false
     t.index ["actor_id"], name: "index_card_events_on_actor_id"
     t.index ["card_id"], name: "index_card_events_on_card_id"
+  end
+
+  create_table "card_relations", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "first_id", null: false
+    t.uuid "second_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["first_id", "second_id"], name: "index_card_relations_on_first_id_and_second_id", unique: true
+    t.index ["second_id"], name: "index_card_relations_on_second_id"
+    t.check_constraint "first_id < second_id", name: "card_relations_one_way_round"
   end
 
   create_table "card_sources", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
@@ -427,6 +437,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_151247) do
   add_foreign_key "card_dependencies", "cards", column: "blocker_id", on_delete: :cascade
   add_foreign_key "card_events", "cards", on_delete: :cascade
   add_foreign_key "card_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "card_relations", "cards", column: "first_id", on_delete: :cascade
+  add_foreign_key "card_relations", "cards", column: "second_id", on_delete: :cascade
   add_foreign_key "card_sources", "cards", on_delete: :cascade
   add_foreign_key "card_sources", "datasets"
   add_foreign_key "card_sources", "users", column: "source_closed_by_id"

@@ -58,7 +58,7 @@ module Api::V1::Mutations
     rescue ApiMutation::KeyConflict
       render_error(:conflict, 'key_conflict', 'Use a new key for a different request.')
     rescue ApplicationCommand::Refused => e
-      if %i[not_visible blocker_missing not_a_member comment_gone
+      if %i[not_visible linked_card_missing not_a_member comment_gone
             comment_not_on_card].include?(e.reason)
         return render_error(:not_found, 'not_found', 'Resource not found.')
       end
@@ -69,8 +69,8 @@ module Api::V1::Mutations
                when :not_comment_author then :forbidden
                when :conflict, :stale_history, :card_moved, :undo_stale,
                     :undo_link_changed, :parent_changed, :family_changed,
-                    :child_gone, :anchor_moved, :not_blocked_by,
-                    :undo_dependency_changed, :undo_blocker_gone then :conflict
+                    :child_gone, :anchor_moved, :not_blocked_by, :not_related,
+                    :undo_dependency_changed, :undo_linked_card_gone then :conflict
                else :unprocessable_content
                end
       render_error(status, e.reason,

@@ -10,8 +10,12 @@
 class Card::AddBlocker < Card::Command
   include Card::Linking
 
+  LINK_ACTIONS = %w[add_blocker remove_blocker].freeze
+
   # Titles in a message go through the session cookie, so a long loop is cut in the middle.
   NAMED = 6
+
+  prop :blocker, ::Card
 
   def perform
     lock_in_order!(dependencies: @card.organisation_id)
@@ -23,10 +27,12 @@ class Card::AddBlocker < Card::Command
 
   private
 
+    def other = @blocker
+
     def check_blocker
       refuse!(:blocks_itself) if @blocker.id == @card.id
       if @blocker.organisation_id != @card.organisation_id
-        refuse!(:blocker_elsewhere, blocker: short(@blocker))
+        refuse!(:linked_card_elsewhere, card: short(@blocker))
       end
       if CardDependency.exists?(blocker: @blocker, blocked: @card)
         refuse!(:already_blocks, blocker: short(@blocker))

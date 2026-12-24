@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Deletes a card. A parent's children stay, on their own, and a child's parent keeps the others. The
-# cards it blocked, or was blocked by, lose only that link.
+# cards it blocked, was blocked by or was related to lose only that link.
 # Each card left behind records the link it lost, since the deleted card's history goes with it.
 #
 # The whole family is locked together, as Card::SetParent locks it. The database would clear the
@@ -49,20 +49,24 @@ class Card::Destroy < Card::Command
       record_link(child, 'remove_parent', @card)
     end
     record_link(parent, 'remove_child', @card) if parent
-    remove_dependencies
+    remove_links
     @card.destroy!
   end
 
   private
 
     # Before the card goes, so that the other cards' pages hear of it.
-    def remove_dependencies
+    def remove_links
       @card.blocked_links.includes(:blocked).find_each do |link|
         record_link(link.blocked, 'remove_blocker', @card)
         link.destroy!
       end
       @card.blocker_links.includes(:blocker).find_each do |link|
         record_link(link.blocker, 'remove_blocked', @card)
+        link.destroy!
+      end
+      CardRelation.of(@card.id).includes(:first, :second).find_each do |link|
+        record_link(link.other(@card), 'remove_related', @card)
         link.destroy!
       end
     end
@@ -79,5 +83,8 @@ class Card::Destroy < Card::Command
       [parent, children]
     end
 
-    def linked_cards = @card.blockers.reload.to_a | @card.blocked_cards.reload.to_a
+    def linked_cards
+      related = CardRelation.of(@card.id).includes(:first, :second).map { it.other(@card) }
+      @card.blockers.reload.to_a | @card.blocked_cards.reload.to_a | related
+    end
 end

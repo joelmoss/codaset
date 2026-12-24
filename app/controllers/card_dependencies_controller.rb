@@ -18,7 +18,7 @@ class CardDependenciesController < ApplicationController
     again = new_card_dependency_path(@card, as: @as, q: params[:q].presence)
     other = Card.visible_to(Current.user).find_by(id: params[:other_id])
     if other.nil?
-      return redirect_to again, status: :see_other, alert: t('commands.refused.blocker_missing')
+      return redirect_to again, status: :see_other, alert: t('commands.refused.linked_card_missing')
     end
 
     blocked, blocker = @as == 'blocks' ? [other, @card] : [@card, other]

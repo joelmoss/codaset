@@ -35,8 +35,11 @@ module Views
               div(class: :@body) do
                 render_description
                 render Components::Card::LinkedCard.new
+                # And this one, for a first link.
+                render Components::Card::LinkList.new
                 render Components::Card::Children.new(card: @card)
                 render Components::Card::Dependencies.new(card: @card)
+                render Components::Card::Related.new(card: @card)
                 render Components::Card::Comments.new(card: @card, comments:, viewer: Current.user)
                 render_history
               end

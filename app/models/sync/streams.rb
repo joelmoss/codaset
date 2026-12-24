@@ -91,8 +91,9 @@ module Sync
       # (its own stream); either refetch brings new head keys, and `<sync-stream>` re-subscribes so
       # the channel derives the new set. The subscription params stay `{ card_id }` throughout.
       #
-      # Each card it blocks, or is blocked by, is listed with its title, status, project and whether
-      # it is closed, so each one's own stream counts. A link added or removed signals this card's.
+      # Each card it blocks, is blocked by or is related to is listed with its title, status and
+      # project, and whether it is closed, so each one's own stream counts. A link added or removed
+      # signals this card's.
       #
       # The parent's own stream covers its title. A child's project is named beside it, so those
       # projects count too; a child that joins or changes project signals `for_children`.
@@ -139,6 +140,7 @@ module Sync
       links = ::CardDependency.where(blocker_id: card_id)
                               .or(::CardDependency.where(blocked_id: card_id))
       ids = links.order(:id).pluck(:blocker_id, :blocked_id).flatten.uniq - [card_id]
+      ids |= ::CardRelation.of(card_id).order(:id).pluck(:first_id, :second_id).flatten - [card_id]
       return [] if ids.empty?
 
       projects = ::Card.where(id: ids).where.not(project_id: nil).distinct.order(:project_id)

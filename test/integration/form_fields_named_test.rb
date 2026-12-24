@@ -62,6 +62,7 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/cards/:card_id/confirmation' => [
         card_confirmation_path(@card, perform: 'close', outcome_id: outcomes(:acme_shipped).id)
       ],
+      '/cards/:card_id/relations/new' => [new_card_relation_path(@card)],
       '/cards/:card_id/dependencies/new' => [new_card_dependency_path(@card, as: 'blocks')],
       '/cards/:card_id/parent/edit' => [edit_card_parent_path(@card)],
       '/cards/:card_id/children/new' => [new_card_child_path(@card)],

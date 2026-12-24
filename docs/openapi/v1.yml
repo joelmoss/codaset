@@ -698,6 +698,75 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/related:
+    post:
+      operationId: addRelated
+      summary: Link another card for context (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddRelated' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      operationId: listRelated
+      summary: List the cards linked to this one for context
+      description: By ID. The total is related_count on the card.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Card summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/cards/{id}/related/{related_id}:
+    delete:
+      operationId: removeRelated
+      summary: Remove a related card (read and cards:write)
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - name: related_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/Client'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RemoveRelated' }
+      responses:
+        '200': { $ref: '#/components/responses/CardMutation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/cards/{id}/activity:
     get:
       operationId: listActivity
@@ -907,6 +976,25 @@ components:
       properties:
         dataset_id: { $ref: '#/components/schemas/Id' }
         dry_run: { $ref: '#/components/schemas/DryRun' }
+    AddRelated:
+      type: object
+      additionalProperties: false
+      required: [dataset_id, related_id]
+      description: |
+        Both cards are in one organisation. The link is the same from either card and changes
+        nothing else about them. A repeat, or its reverse, is refused with already_related.
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
+        related_id: { $ref: '#/components/schemas/Id' }
+    RemoveRelated:
+      type: object
+      additionalProperties: false
+      required: [dataset_id]
+      description: A link somebody else removed first is a 409 not_related.
+      properties:
+        dataset_id: { $ref: '#/components/schemas/Id' }
+        dry_run: { $ref: '#/components/schemas/DryRun' }
     AddComment:
       type: object
       additionalProperties: false
@@ -968,7 +1056,7 @@ components:
             Opaque token from the original response for this actor, dataset and card.
             Carries the exact history sequence. Later history returns 409 undo_stale.
             Edits, assignments and reorders leave the token valid.
-            A token from a change of parent or blocker instead returns 409 undo_link_changed or
+            A token from a change of parent, blocker or related card instead returns 409 undo_link_changed or
             undo_dependency_changed once that link has changed again, and any other change leaves
             it valid.
     ExpectedHistory:
@@ -1208,7 +1296,8 @@ components:
         - type: object
           required: [description, history_seq, creator, workflow, outcome_id, outcome, closed_by,
                      closed_at, created_at, updated_at, source, comment_count, child_count,
-                     closed_child_count, blocker_count, blocked_card_count, actions]
+                     closed_child_count, blocker_count, blocked_card_count,
+                     related_count, actions]
           properties:
             description: { type: [string, 'null'] }
             history_seq:
@@ -1240,6 +1329,7 @@ components:
               minimum: 0
               description: Every closure counts, whatever its outcome.
             blocker_count: { type: integer, minimum: 0, description: Open and closed. }
+            related_count: { type: integer, minimum: 0 }
             blocked_card_count: { type: integer, minimum: 0, description: Cards that wait for this one. }
             actions:
               type: array
@@ -1357,8 +1447,8 @@ components:
       enum: [read, 'cards:write', 'comments:write']
       description: |
         read lists visible resources. cards:write covers creation, edits, assignments,
-        moves, relocation, closure, reopening, parents, children, dependencies and
-        Undo. comments:write covers adding
+        moves, relocation, closure, reopening, parents, children, dependencies,
+        related cards and Undo. comments:write covers adding
         comments and permitted edits and deletions. No scope grants administration.
     Context:
       type: object

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # The cards one card could be linked to, newest activity first, for the pages that search for a
-# parent, a child, a blocker or a card to block. Only cards the viewer can see, in the card's
-# organisation, that aren't linked that way already.
+# parent, a child, a blocker, a card to block or a related card. Only cards the viewer can see, in
+# the card's organisation, that aren't linked that way already.
 class Card::Candidates
   LIMIT = 20
   CARD_ID = /\h{8}-\h{4}-\h{4}-\h{4}-\h{12}/
@@ -25,6 +25,11 @@ class Card::Candidates
   def children
     matching.where('cards.parent_id IS DISTINCT FROM ?', @card.id)
             .where.not(id: Card.where.not(parent_id: nil).select(:parent_id))
+  end
+
+  def related
+    links = CardRelation.of(@card.id)
+    matching.where.not(id: links.select(:first_id)).where.not(id: links.select(:second_id))
   end
 
   def blockers = matching.where.not(id: @card.blocker_links.select(:blocker_id))

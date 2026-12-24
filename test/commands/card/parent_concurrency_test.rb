@@ -60,6 +60,17 @@ class Card::ParentConcurrencyTest < ActiveSupport::TestCase
     end
   end
 
+  test 'a related link added from both ends at once is one link' do
+    relate = ->(card, related) { Card::AddRelated.call(card:, actor: users(:one), related:) }
+    10.times do
+      results = race(->(a, b, _) { relate.call(a, b) }, ->(a, b, _) { relate.call(b, a) })
+
+      assert_equal [:already_related], results.filter_map(&:reason)
+      assert_equal 1, CardRelation.of(@cards.first.id).count
+      CardRelation.of(@cards.first.id).delete_all
+    end
+  end
+
   test 'two parents set at once leave one, and one refusal, when both saw none' do
     set = lambda do |child, parent|
       Card::SetParent.call(card: child, actor: users(:one), parent:, original_parent_id: nil)
