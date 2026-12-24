@@ -44,7 +44,7 @@ class NarrowScreensTest < ApplicationSystemTestCase
       visit cards_path(project_id: @project.id)
       assert_selector "#count-#{@doing.id}[data-over-limit]", text: '2 / 1'
       assert_selector 'article', text: 'Repair the printer'
-      assert_fits 320, "board, #{scheme}"
+      assert_board_fits 320, "board, #{scheme}"
     end
   end
 
@@ -88,6 +88,33 @@ class NarrowScreensTest < ApplicationSystemTestCase
     def assert_fits(width, message)
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, width,
                       "#{message}: the page scrolls sideways"
+    end
+
+    # The board page hides its own overflow, so its scrollWidth is always the screen's and can't
+    # show a fault. Its columns scroll sideways inside `kanban-board` by design; anything else
+    # that reaches past the screen's edge is cut off. An element with no area shows nothing, such as
+    # the toast list, empty until a toast arrives.
+    def assert_board_fits(width, message)
+      strip = page.evaluate_script(<<~JS)
+        (() => {
+          const board = document.querySelector('kanban-board')
+          return { overflow: getComputedStyle(board).overflowX,
+                   scrolls: board.scrollWidth > board.clientWidth }
+        })()
+      JS
+      assert_includes %w[auto scroll], strip['overflow'], "#{message}: the columns can't scroll"
+      assert strip['scrolls'], "#{message}: the columns should overflow their strip at this width"
+
+      clipped = page.evaluate_script(<<~JS)
+        [...document.body.querySelectorAll('*')]
+          .filter(el => !el.closest('kanban-board'))
+          .filter(el => {
+            const box = el.getBoundingClientRect()
+            return box.width > 0 && box.height > 0 && box.right > #{width} + 0.5
+          })
+          .map(el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : ''))
+      JS
+      assert_empty clipped, "#{message}: cut off at the screen's edge"
     end
 
     def resize(width, height)
