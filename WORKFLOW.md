@@ -20,6 +20,12 @@ Move to shows all live statuses, with the current one marked separately from ref
 card must be reopened before moving. The [server decides](docs/adr/0003-rules-run-only-on-the-server.md)
 for this viewer, including when Undo asks to make the reverse move.
 
+## Closing a parent
+
+If a parent has open children, show them and ask for confirmation before closing the parent.
+Closing the parent leaves its children unchanged. Closing the last open child leaves the parent
+open if it was open.
+
 ## What counts
 
 Cards share a column order across projects. A limit instead counts open cards in one project
