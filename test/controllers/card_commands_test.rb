@@ -252,7 +252,7 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
       [closed, users(:one).email_address],
       [I18n.t('cards.timeline.reopen_undo'), users(:two).email_address],
       [closed, users(:two).email_address],
-      ['Created in Drafting', users(:two).email_address]
+      ["#{I18n.t('cards.timeline.created')} Drafting", users(:two).email_address]
     ], rows
   end
 
@@ -263,7 +263,8 @@ class CardCommandsTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     closed = "#{I18n.t('cards.timeline.close')} Spiked #{I18n.t('cards.timeline.on_arrival')}"
-    assert_equal([closed, 'Moved to Editing', 'Created in Drafting'],
+    assert_equal([closed, "#{I18n.t('cards.timeline.moved')} Editing",
+                  "#{I18n.t('cards.timeline.created')} Drafting"],
                  css_select('[data-timeline-verb]').map { it.text.squish })
   end
 

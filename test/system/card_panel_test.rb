@@ -56,11 +56,11 @@ class CardPanelTest < ApplicationSystemTestCase
     open_card(card)
 
     assert_selector "aside time[datetime='#{card.created_at.iso8601}']"
-    assert_text 'Closure date unknown'
+    assert_text I18n.t('cards.timeline.closure_undated', outcome: card.outcome.name)
     assert_no_text 'Moved here'
     assert_selector '[data-timeline-entry]', count: 1
     within('[data-timeline-entry="import"]') do
-      assert_text 'Imported from Shortcut'
+      assert_text I18n.t('cards.timeline.imported', provider: 'Shortcut')
       assert_text 'open'
       assert_selector "time[datetime='#{dataset.imported_at.iso8601}']"
       assert_no_selector 'button'
@@ -68,7 +68,7 @@ class CardPanelTest < ApplicationSystemTestCase
     panel.click_on 'Reopen'
     assert_selector '[data-timeline-entry="reopen"]'
     assert_selector '[data-timeline-entry="import"]:last-child'
-    assert_no_text 'Created in'
+    assert_no_text I18n.t('cards.timeline.created')
   end
 
   test 'support desk: pause on the customer, resume to Open, advance past Waiting to Resolved' do
@@ -110,7 +110,7 @@ class CardPanelTest < ApplicationSystemTestCase
     within('card-undo') { click_on 'Undo' }
 
     assert_selector 'header', text: 'open'
-    assert_text 'Undone, back to'
+    assert_text I18n.t('cards.timeline.undo_move')
     assert_equal(%w[Open Resolved Open], card.reload.transitions.map { it.status.name })
   end
 

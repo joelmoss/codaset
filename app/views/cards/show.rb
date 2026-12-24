@@ -153,7 +153,7 @@ module Views
       # it, so a close in between never turns "Resumed in" into "Moved to".
       def render_history
         section(class: :@section) do
-          h2(class: :@section_title) { 'Activity' }
+          h2(class: :@section_title) { I18n.t('cards.timeline.title') }
           ol(class: :@timeline) do
             timeline_entries.each do |entry, previous|
               next render_event_item(entry) if entry.is_a?(CardEvent)
@@ -186,7 +186,9 @@ module Views
         imported = source.dataset.imported_at
         li(class: :@timeline_item, data: { timeline_entry: 'import' }) do
           div(class: :@timeline_state) do
-            span(class: :@timeline_verb) { "Imported from #{source.provider_label}" }
+            span(class: :@timeline_verb) do
+              I18n.t('cards.timeline.imported', provider: source.provider_label)
+            end
             initial = transitions_newest_first.last
             render_state_badge(initial.status&.colour,
                                label: source.initial_status || timeline_label(initial))
@@ -209,7 +211,8 @@ module Views
       # Platform", and their undos. The outcome and the project are named as they were then: the
       # entry keeps their names by value.
       def render_event_item(event)
-        timeline_row(event, actor: event.actor&.email_address || 'system', kind: event.action) do
+        actor = event.actor&.email_address || I18n.t('cards.timeline.system')
+        timeline_row(event, actor:, kind: event.action) do
           key = event.undo? ? "#{event.action}_undo" : event.action
           next render_relocation(event, key) if event.action == 'relocate'
 
@@ -240,7 +243,7 @@ module Views
       end
 
       def timeline_row(entry, actor:, kind: 'move', &)
-        actor = "#{actor} via #{entry.client.upcase}" if entry.client
+        actor = I18n.t('cards.timeline.via', actor:, client: entry.client.upcase) if entry.client
         li(class: :@timeline_item, data: { timeline_entry: kind }) do
           div(class: :@timeline_state, data: { timeline_verb: true }, &)
           div(class: :@timeline_meta) do
@@ -250,7 +253,7 @@ module Views
               class: :@timeline_time,
               datetime: entry.created_at.iso8601,
               title: entry.created_at.to_fs(:long)
-            ) { "#{view_context.time_ago_in_words(entry.created_at)} ago" }
+            ) { timestamp(entry.created_at) }
           end
         end
       end
@@ -262,16 +265,23 @@ module Views
 
       # Why and by whom, in the page itself: a tooltip on the badge reached neither touch nor
       # keyboard. A card closed with no session (a job, the console) has no closer to name.
+      #
+      # Each sentence is one key, so a translation can put the time anywhere in it. NUL marks the
+      # place, since no stored name can contain one.
       def render_closure_note
+        closed = @card.known_closed_at
+        key = ['closure', ('by' if @card.closed_by), ('undated' if !closed)].compact.join('_')
+        outcome = @card.outcome&.name || I18n.t('cards.timeline.no_outcome')
+        person = person_label(@card.closed_by) if @card.closed_by
+        before, marker, after = I18n.t(key, scope: 'cards.timeline', outcome:, person:, time: "\0")
+                                    .partition("\0")
+
         p(class: :@closure_note) do
-          plain "Closed as #{@card.outcome&.name || 'closed'}"
-          plain " by #{person_label(@card.closed_by)}" if @card.closed_by
-          if (closed = @card.known_closed_at)
-            plain ', '
+          plain before
+          if marker.present?
             time(datetime: closed.iso8601, title: closed.to_fs(:long)) { timestamp(closed) }
-          else
-            plain '. Closure date unknown.'
           end
+          plain after
         end
       end
 
@@ -279,31 +289,35 @@ module Views
       # and resuming are moves into and out of a Waiting status, but nobody thinks of them that
       # way. The oldest row is where the card started.
       def timeline_verb(transition, previous)
-        return 'Created in' if previous.nil?
-        return 'Undone, back to' if transition.metadata['undo_of']
-        return 'Paused in' if transition.status&.waiting?
-        return 'Resumed in' if previous.status&.waiting?
-
-        'Moved to'
+        key = if previous.nil? then 'created'
+              elsif transition.metadata['undo_of'] then 'undo_move'
+              elsif transition.status&.waiting? then 'paused'
+              elsif previous.status&.waiting? then 'resumed'
+              else 'moved'
+              end
+        I18n.t(key, scope: 'cards.timeline')
       end
 
       # Statuses are archived rather than destroyed, so a row can always name the one it moved to,
       # however long ago it stopped being used.
-      def timeline_label(transition) = transition.status&.label || 'a removed status'
+      def timeline_label(transition)
+        transition.status&.label || I18n.t('cards.timeline.removed_status')
+      end
 
       def user_label(user) = user&.email_address || 'Unassigned'
 
-      def person_label(user) = user == Current.user ? 'you' : user.email_address
+      def person_label(user)
+        user == Current.user ? I18n.t('cards.timeline.you') : user.email_address
+      end
 
       def timestamp(time)
         return nil if time.nil?
 
-        "#{view_context.time_ago_in_words(time)} ago"
+        I18n.t('cards.timeline.ago', time: view_context.time_ago_in_words(time))
       end
 
       def time_in_state_label
-        entered = @card.current_transition&.created_at || @card.created_at
-        "#{view_context.time_ago_in_words(entered)} ago"
+        timestamp(@card.current_transition&.created_at || @card.created_at)
       end
 
       def transitions_newest_first

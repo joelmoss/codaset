@@ -159,7 +159,7 @@ class DashboardTest < ApplicationSystemTestCase
     click_button 'Update Card'
     click_button 'Advance to Done'
     within('card-undo') { click_on 'Undo' }
-    assert_text 'Undone, back to'
+    assert_text I18n.t('cards.timeline.undo_move')
     visit root_path(layout: 'board')
     within('section', text: 'Not started') { assert_link 'Order envelopes' }
   end

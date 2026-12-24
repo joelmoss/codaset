@@ -676,8 +676,12 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_response :success
-    assert_match(/Closed as Won(&#39;|')t do by (you|#{Regexp.escape(users(:one).email_address)})/,
-                 response.body)
+    ago = I18n.t('cards.timeline.ago', time: 'less than a minute')
+    note = I18n.t('cards.timeline.closure_by', outcome: "Won't do", time: ago,
+                                               person: I18n.t('cards.timeline.you'))
+    assert_select 'p', text: note do
+      assert_select 'time[datetime]', text: ago
+    end
     assert_match(/Plan · Doing/, response.body)
   end
 
@@ -695,10 +699,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get card_path(@card)
 
     assert_select 'ol li', count: 4
-    assert_match(/Created in/, response.body)
-    assert_match(/Paused in/, response.body)
-    assert_match(/Resumed in/, response.body)
-    assert_match(/Moved to/, response.body)
+    verbs = css_select('[data-timeline-verb]').map { it.text.squish }
+    expected = %w[resumed paused moved created].map { I18n.t(it, scope: 'cards.timeline') }
+    expected.zip(verbs) { |verb, row| assert_operator row, :start_with?, verb }
   end
 
   test 'history still names a status after it is archived' do
