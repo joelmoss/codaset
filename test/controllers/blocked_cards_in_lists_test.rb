@@ -40,6 +40,16 @@ class BlockedCardsInListsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'a closed card is not marked, having nothing left to start' do
+    Card::Close.call(card: @blocked, actor: users(:one),
+                     outcome: @blocked.workflow.outcomes.first)
+    [root_path(tab: 'closed'), card_path(@blocked)].each do |path|
+      get path
+      assert_select link_to(@blocked), { minimum: 1 }, path if path != card_path(@blocked)
+      assert_select "[data-blocked], a[href='#dependencies']", { count: 0 }, path
+    end
+  end
+
   test 'filters to blocked cards or the others, and keeps the choice beside the child filter' do
     [board(blocked: 'yes'), overview(blocked: 'yes'), root_path(tab: 'open', blocked: 'yes'),
      root_path(q: 'i', blocked: 'yes')].each do |path|

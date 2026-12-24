@@ -111,10 +111,10 @@ module Views
             label do
               plain I18n.t('cards.blocked_filter.label')
               select(name: 'blocked') do
-                [nil, *::ControllerConcerns::CardFilters::BLOCKED].each do |value|
+                Components::Card::Filters::BLOCKED.each do |value, key|
                   selected = value && value == @dashboard_params[:blocked]
                   option(value: value.to_s, selected:) do
-                    I18n.t(value ? "only_#{value}" : 'all', scope: 'cards.blocked_filter')
+                    I18n.t(key, scope: 'cards.blocked_filter')
                   end
                 end
               end

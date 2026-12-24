@@ -2,13 +2,16 @@
 
 module Components
   # How many open cards a card waits for, beside its status and never in place of it. Renders
-  # nothing for one that waits for none. Lists count them all at once first
-  # (Card.count_open_blockers). `href` makes it a link, on the card's own page.
+  # nothing for one that waits for none, or for a closed one, which has nothing left to start.
+  # Lists count them all at once first (Card.count_open_blockers). `href` makes it a link, on the
+  # card's own page.
   class Card::BlockedBadge < Application
     prop :card, ::Card, :positional
     prop :href, _Nilable(String), default: nil
 
     def view_template
+      return if @card.closed?
+
       count = @card.open_blocker_count
       return if count.zero?
 

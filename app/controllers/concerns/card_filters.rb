@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# The filters every list of cards offers beside its own: "Hide child cards" as `?children=hidden`,
-# and `?blocked=yes` or `no` for the cards waiting for another or not. They are in the URL with the
-# page's other filters, so a link or a reload keeps them.
+# The filters the boards, the Overview and the dashboard offer beside their own: "Hide child cards"
+# as `?children=hidden`, and `?blocked=yes` or `no` for the cards waiting for another or not. They
+# are in the URL with the page's other filters, so a link or a reload keeps them.
 module ControllerConcerns::CardFilters
   BLOCKED = %w[yes no].freeze
 

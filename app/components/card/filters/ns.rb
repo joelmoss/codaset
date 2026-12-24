@@ -5,6 +5,9 @@ module Components
   # cards, only the blocked ones or only the others. Links, so the choice stays in the URL. `path`
   # answers the board's path with the filters it is given.
   class Card::Filters < Application
+    # Each choice of the blocked filter and its words, under `cards.blocked_filter`.
+    BLOCKED = { nil => 'all', 'yes' => 'only_yes', 'no' => 'only_no' }.freeze
+
     prop :filters, Hash, :positional
     prop :path, Proc
 
@@ -12,9 +15,8 @@ module Components
       hidden = @filters[:children]
       link(hidden ? 'show' : 'hide', 'cards.child_filter', children: hidden ? nil : 'hidden')
       nav(class: :@group, aria: { label: I18n.t('cards.blocked_filter.label') }) do
-        [nil, *::ControllerConcerns::CardFilters::BLOCKED].each do |blocked|
-          current = blocked == @filters[:blocked]
-          link(blocked ? "only_#{blocked}" : 'all', 'cards.blocked_filter', current:, blocked:)
+        BLOCKED.each do |blocked, key|
+          link(key, 'cards.blocked_filter', current: blocked == @filters[:blocked], blocked:)
         end
       end
     end
