@@ -30,9 +30,9 @@ class Card::Candidates
   private
 
     def matching
-      cards = Card::DashboardQuery.new(user: @viewer, organisation_id: @card.organisation_id)
+      visible = Card::DashboardQuery.new(user: @viewer, organisation_id: @card.organisation_id)
       id = @query[CARD_ID]
-      cards = cards.cards(view: 'recent', search: (@query if !id))
+      cards = visible.cards(view: 'recent', search: (@query if !id))
       cards = cards.where(id:) if id
       cards.where.not(id: @card.id).with_current_status.preload(:project, :source, :parent)
     end

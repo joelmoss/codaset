@@ -13,8 +13,8 @@ class CardParentsController < ApplicationController
   def update
     parent = Card.visible_to(Current.user).find_by(id: params[:parent_id])
     if parent.nil?
-      return redirect_to edit_card_parent_path(@card), status: :see_other,
-                                                       alert: t('commands.refused.parent_missing')
+      return redirect_to search_again, status: :see_other,
+                                       alert: t('commands.refused.parent_missing')
     end
 
     title = parent.title.truncate(Card::Family::TITLE_IN_MESSAGE)
@@ -27,9 +27,10 @@ class CardParentsController < ApplicationController
 
   private
 
+    def search_again = edit_card_parent_path(@card, q: params[:q].presence)
+
     def answer(result, &)
-      redirect_after_command(result, to: card_path(@card),
-                                     refused_to: edit_card_parent_path(@card), &)
+      redirect_after_command(result, to: card_path(@card), refused_to: search_again, &)
     end
 
     def change_parent(parent)

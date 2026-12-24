@@ -28,7 +28,7 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
     assert_select 'select[name="card[type]"] option[selected][value=chore]'
     assert_select 'select[name="card[starting_workflow_id]"] option[selected]' \
                   "[value='#{workflows(:acme_editorial).id}']"
-    assert_select 'select[name="card[assignee_id]"] option[selected]', count: 0
+    assert_select 'select[name="card[assignee_id]"]', count: 0
     assert_select 'select[name="card[organisation_id]"][disabled]'
   end
 
@@ -51,6 +51,25 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
     assert_select 'textarea', text: 'Half written'
     assert_select 'main ul li'
     assert_empty @parent.children
+  end
+
+  test 'a parent that became a child meanwhile shows the form again, with the reason' do
+    link(@parent, card('Top'))
+    post card_children_path(@parent), params: { card: { title: 'Booking form', type: 'bug' } }
+
+    assert_response :unprocessable_content
+    assert_select 'input[name="card[title]"][value="Booking form"]'
+    assert_select 'main ul li', text: I18n.t('commands.refused.parent_is_a_child',
+                                             parent: 'Improve booking')
+  end
+
+  test 'a refused card is named, and the search is kept' do
+    link(card('Its child'), child = card('Booking form'))
+    patch card_child_path(@parent, child), params: { original_parent_id: '', q: 'booking' }
+
+    assert_redirected_to search_card_children_path(@parent, q: 'booking')
+    assert_equal I18n.t('cards.child.refused.parent_has_children', child: 'Booking form'),
+                 flash[:alert]
   end
 
   test 'offers cards that can be a child, naming the parent each would leave' do

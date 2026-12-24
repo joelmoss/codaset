@@ -188,15 +188,19 @@ en:
       replaces: "Choosing another replaces it."
       remove: "Remove from parent"
       has_children: "This card has children, so it can't be a child itself."
-      no_match: "No card that can be a parent matches \"%{q}\"."
+      no_match: "No card that can be a parent matches \"%{q}\". Try another search."
       no_candidates: "There is no other card in this organisation that can be a parent."
       choose: "Choose"
       no_project: "No project"
     child:
       new_title: "Create a child"
       add_title: "Add an existing card"
-      no_match: "No card that can be a child matches \"%{q}\"."
-      no_candidates: "There is no other card in this organisation that can be a child."
+      no_match: "No card that can be a child matches \"%{q}\". Try another search, or create one."
+      no_candidates: "There is no other card in this organisation that can be a child. Create one instead."
+      # In place of the refusals that say "this card", on a page about the parent.
+      refused:
+        parent_changed: "Somebody changed the parent of %{child} after you searched. Check it, then try again."
+        parent_has_children: "%{child} has children, so it can't be a child itself."
       choose: "Add"
       move_here: "Move here"
     picker:

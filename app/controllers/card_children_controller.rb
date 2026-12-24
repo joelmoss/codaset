@@ -11,7 +11,7 @@ class CardChildrenController < ApplicationController
   end
 
   def create
-    @child = Card.new(child_params.merge(organisation: @card.organisation))
+    @child = Card.new(child_params)
     result = Card::CreateChild.call(card: @card, actor: Current.user, child: @child)
     return render_plex_view(action: 'new', status: :unprocessable_content) if result.refused?
 
@@ -28,13 +28,21 @@ class CardChildrenController < ApplicationController
     child = Card.visible_to(Current.user).find(params[:id])
     result = Card::SetParent.call(card: child, actor: Current.user, parent: @card,
                                   original_parent_id: params[:original_parent_id].presence)
-    redirect_after_command(result, to: card_path(@card),
-                                   refused_to: search_card_children_path(@card)) do
-      t('flash.cards.child_added', child: title(child))
+    if result.refused?
+      return redirect_to search_card_children_path(@card, q: params[:q].presence),
+                         status: :see_other, alert: refusal(result, child)
     end
+
+    redirect_to card_path(@card), status: :see_other,
+                                  notice: t('flash.cards.child_added', child: title(child))
   end
 
   private
+
+    # Some reasons say "this card", which on this page would read as the parent.
+    def refusal(result, child)
+      t(result.reason, scope: 'cards.child.refused', child: title(child), default: result.message)
+    end
 
     def title(card) = card.title.truncate(Card::Family::TITLE_IN_MESSAGE)
 
@@ -45,8 +53,8 @@ class CardChildrenController < ApplicationController
       @project = @card.project
     end
 
-    # Not the organisation, which is the parent's.
+    # Not the organisation, which is the parent's, or an assignee, which a new child does not have.
     def child_params
-      params.expect(card: %i[title type description project_id assignee_id starting_workflow_id])
+      params.expect(card: %i[title type description project_id starting_workflow_id])
     end
 end

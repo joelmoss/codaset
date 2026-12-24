@@ -33,6 +33,7 @@ module Views
             input(type: 'hidden', name: 'authenticity_token',
                   value: view_context.form_authenticity_token)
             input(type: 'hidden', name: 'original_parent_id', value: candidate.parent_id.to_s)
+            input(type: 'hidden', name: 'q', value: @candidates.query)
             button(**attributes) do
               I18n.t(candidate.parent_id ? 'move_here' : 'choose', scope: 'cards.child')
             end

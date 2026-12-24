@@ -60,6 +60,31 @@ class Card::CreateChildTest < ActiveSupport::TestCase
     assert_equal [result.message], @child.errors.full_messages
   end
 
+  test 'a project deleted meanwhile is refused, and what was typed is kept' do
+    project_id = @project.id
+    Projects::Destroy.call(project: @project, actor: nil)
+
+    assert_equal :project_missing, create(project_id:).reason
+    assert_equal 'Booking form', @child.title
+    assert_predicate @child, :new_record?
+  end
+
+  test 'a parent title that looks like an interpolation is shown as it is' do
+    title = ['Fix %', '{name} in emails'].join
+    @parent.update!(title:)
+    Card::SetParent.call(card: @parent, actor: users(:one), parent: Card.create!(
+      title: 'Top', type: :bug, creator: users(:one), organisation: organisations(:acme)
+    ))
+    create
+
+    assert_includes @child.errors.full_messages.sole, title
+  end
+
+  test 'an assignee given is not kept' do
+    create(assignee: users(:one))
+    assert_nil @child.reload.assignee
+  end
+
   test 'an invalid card is refused with its reasons, and links nothing' do
     assert_equal :invalid, create(title: '').reason
     assert_predicate @child.errors[:title], :any?

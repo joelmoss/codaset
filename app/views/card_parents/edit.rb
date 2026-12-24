@@ -55,6 +55,7 @@ module Views
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'original_parent_id', value: @card.parent_id.to_s)
+          input(type: 'hidden', name: 'q', value: @candidates.query)
           yield
         end
       end

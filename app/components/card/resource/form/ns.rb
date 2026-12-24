@@ -60,8 +60,11 @@ module Components
             render_project_link
           end
 
-          form.label :assignee_id, 'Assignee'
-          render_assignee_select(form)
+          # A new child starts unassigned.
+          if @parent.nil?
+            form.label :assignee_id, 'Assignee'
+            render_assignee_select(form)
+          end
 
           if @card.new_record?
             form.label :starting_workflow_id, 'Workflow'
