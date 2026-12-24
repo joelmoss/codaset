@@ -15,9 +15,12 @@ module Components
 
     def view_template
       if @cards.any?
-        table(class: :@base) do
-          render_head
-          tbody { @cards.each { render_row(it) } }
+        # The wrapper is the container the table's narrow layout queries: see ns.module.css.
+        div(class: :@container) do
+          table(class: :@base) do
+            render_head
+            tbody { @cards.each { render_row(it) } }
+          end
         end
       else
         p(class: :@empty) { @empty_label }
@@ -50,11 +53,13 @@ module Components
             render Components::Card::BlockedBadge.new(card)
           end
           td(class: %i[@cell @cell_center]) { render_type_icon(card) }
-          td(class: :@cell) { render_state_badge(card) } if @show_state
+          # A stacked row has no header above it, so `data-label` names the cell instead. Type and
+          # Assignee need none: each starts with an icon that already carries its label.
+          td(class: :@cell, data: { label: 'State' }) { render_state_badge(card) } if @show_state
           td(class: :@cell) { assignee_cell(card) } if @show_assignee
-          td(class: :@cell) { org_cell(card) } if org_column?
-          td(class: :@cell) { project_cell(card) } if project_column?
-          td(class: :@cell) { created_label(card) }
+          td(class: :@cell, data: { label: 'Org' }) { org_cell(card) } if org_column?
+          td(class: :@cell, data: { label: 'Project' }) { project_cell(card) } if project_column?
+          td(class: :@cell, data: { label: 'Created' }) { created_label(card) }
         end
       end
 

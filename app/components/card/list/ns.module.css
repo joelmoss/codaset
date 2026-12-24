@@ -1,3 +1,7 @@
+.container {
+  container-type: inline-size;
+}
+
 .base {
   width: 100%;
   border-collapse: separate;
@@ -158,4 +162,60 @@
   font-size: 0.65rem;
   font-weight: 600;
   color: var(--muted);
+}
+
+/* Too narrow for the columns, which would push the page sideways on a phone: each row becomes a
+   block, the title on top and the other cells wrapping beneath it. The header row goes, so a
+   cell whose value doesn't say what it is shows its `data-label` in its place. */
+@container (width < 40rem) {
+  .base,
+  .base tbody,
+  .row {
+    display: block;
+  }
+
+  .base thead {
+    display: none;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--space) / 3) calc(var(--space) * 0.75);
+    padding: calc(var(--space) / 1.5) var(--space);
+    border-bottom: 1px solid var(--line-2);
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  .cell,
+  .title_cell {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+    min-width: 0;
+  }
+
+  .title_cell {
+    flex-basis: 100%;
+  }
+
+  /* A card with no project has nothing to label. */
+  .cell:empty {
+    display: none;
+  }
+
+  .cell[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--text-2);
+  }
+}
+
+/* Long email addresses and project names wrap rather than widen the table. */
+.cell,
+.title_cell {
+  overflow-wrap: anywhere;
 }
