@@ -22,6 +22,11 @@ for this viewer, including when Undo asks to make the reverse move.
 
 ## Parent cards
 
+Show children alongside other cards on boards, with a compact reference to the parent.
+Include assigned children on the dashboard. Search returns each matching card independently,
+whether or not its parent or children also match. Offer a "Hide child cards" filter on boards,
+the dashboard and search results. Link each child back to its parent.
+
 Each parent has its own ordered list of children. People can drag children to reorder them
 without changing their board positions. The order expresses preference, not a dependency.
 When asked to work through a parent, an agent picks the first eligible child in that order.
