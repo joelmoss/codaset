@@ -161,6 +161,8 @@ func TestMCPWriteRequests(t *testing.T) {
 		{"reorder_child", "POST " + cardPath + "/children/reorder", base + `"child_id":"` + org + `","after_id":"` + project + `"}`, saved, 200},
 		{"add_blocker", "POST " + cardPath + "/blockers", base + `"blocker_id":"` + project + `"}`, saved, 200},
 		{"remove_blocker", "DELETE " + cardPath + "/blockers/" + project, base + `"dry_run":true}`, strings.Replace(saved, `"dry_run":false`, `"dry_run":true`, 1), 200},
+		{"add_related", "POST " + cardPath + "/related", base + `"related_id":"` + project + `"}`, saved, 200},
+		{"remove_related", "DELETE " + cardPath + "/related/" + project, base + `"dry_run":true}`, strings.Replace(saved, `"dry_run":false`, `"dry_run":true`, 1), 200},
 		{"edit_card", "PATCH " + cardPath, base + `"originals":{"description":null},"changes":{"description":"new"}}`, saved, 200},
 		{"assign_card", "POST " + cardPath + "/assign", base + `"original_assignee_id":null,"assignee_id":"` + user + `"}`, saved, 200},
 		{"assign_card", "POST " + cardPath + "/assign", base + `"original_assignee_id":"` + user + `","assignee_id":null}`, saved, 200},
@@ -192,6 +194,9 @@ func TestMCPWriteRequests(t *testing.T) {
 			}
 			if tc.name == "remove_blocker" {
 				args["blocker_id"] = project
+			}
+			if tc.name == "remove_related" {
+				args["related_id"] = project
 			}
 			if tc.name == "edit_comment" {
 				args["comment_id"] = org
@@ -319,7 +324,7 @@ func writeTools(t *testing.T, p *peer) map[string]object {
 func TestMCPSchemasAreFlatObjects(t *testing.T) {
 	p := mcpFixture(t, map[string]http.HandlerFunc{"/api/v1/context": reply(fullAccess)}).connect()
 	tools := writeTools(t, p)
-	if len(tools) != 29 {
+	if len(tools) != 32 {
 		t.Fatalf("expected every tool, got %d", len(tools))
 	}
 	for name, tool := range tools {

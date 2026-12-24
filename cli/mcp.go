@@ -126,9 +126,10 @@ func (s *mcpServer) registerReads() {
 		{"list_children", "children", "List a card's children in their order."},
 		{"list_blockers", "blockers", "List the cards that must be finished before a card."},
 		{"list_blocked_cards", "blocked-cards", "List the cards that wait for a card."},
+		{"list_related", "related", "List the cards linked to a card for context."},
 	} {
 		readTool(s, list.tool, list.description, func(ctx context.Context, c *api.Client, in refInput) (toolOutput, error) {
-			return s.listRelated(ctx, c, list.tool, list.section, in)
+			return s.listLinked(ctx, c, list.tool, list.section, in)
 		})
 	}
 }

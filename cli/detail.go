@@ -66,8 +66,11 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if open := blockers(card); open != "" {
 			fmt.Fprintln(&b, "Blocked by:", open)
 		}
-		if waiting := blocks(card); waiting != "" {
+		if waiting := cardCount(blockedCount(card)); waiting != "" {
 			fmt.Fprintln(&b, "Blocks:", waiting)
+		}
+		if related := cardCount(relatedCount(card)); related != "" {
+			fmt.Fprintln(&b, "Related:", related)
 		}
 		fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), actions)
 		if activity && comments && p.Cursor != "" {

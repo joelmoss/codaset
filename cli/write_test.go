@@ -817,7 +817,7 @@ func TestParentChangesNeverObserveHistory(t *testing.T) {
 
 // The response to an Undo of another link can carry a parent that someone else set since.
 func TestUndoingAnotherLinkNeverObservesTheParent(t *testing.T) {
-	for effect, blocked := range map[string]bool{"blocker_undone": true, "related_undone": false} {
+	for effect, line := range map[string]string{"blocker_undone": "Blocked by: none", "related_undone": "Related: none"} {
 		var parent atomic.Value
 		parent.Store("null")
 		withParent := func(body string) string {
@@ -834,7 +834,7 @@ func TestUndoingAnotherLinkNeverObservesTheParent(t *testing.T) {
 		s.run(0, "card", "view", card)
 		parent.Store(`"` + org + `"`) // Another user sets a parent.
 		got := s.run(0, "card", "undo", card, "--token", "specific")
-		if strings.Contains(got, "Parent:") || strings.Contains(got, "Blocked by: none") != blocked {
+		if strings.Contains(got, "Parent:") || !strings.Contains(got, line) || strings.Count(got, ": none") != 1 {
 			t.Errorf("%s: %s", effect, got)
 		}
 		s.run(7, "card", "set-parent", card, project)
@@ -868,6 +868,25 @@ func TestAddAndRemoveBlocker(t *testing.T) {
 	}
 	if first, retry := <-keys, <-keys; first == "" || first != retry {
 		t.Errorf("unsafe retry: %q then %q", first, retry)
+	}
+}
+
+func TestAddAndRemoveRelated(t *testing.T) {
+	linked := strings.Replace(saved, summary, summary+`,"related_count":2,"parent_id":null,"history_seq":9007199254740993`, 1)
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                        reply(strings.Replace(detail, summary, summary+`,"parent_id":null`, 1)),
+		"POST " + cardPath + "/related": mutation(t, `{"dataset_id":"`+dataset+`","related_id":"`+project+`"}`, 200, linked),
+		"DELETE " + cardPath + "/related/" + project: mutation(t, `{"dataset_id":"`+dataset+`"}`, 200, saved),
+	})
+	s.run(0, "status")
+	if got := s.run(0, "card", "add-related", card, project); !strings.Contains(got, "\nRelated: 2 cards\n") {
+		t.Error(got)
+	}
+	// The response carried a history number and a parent that this output does not show.
+	s.run(7, "card", "reopen", card)
+	s.run(7, "card", "remove-parent", card)
+	if got := s.run(0, "card", "remove-related", card, project); !strings.Contains(got, "Related: none") {
+		t.Error(got)
 	}
 }
 

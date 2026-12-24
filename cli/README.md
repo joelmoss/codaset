@@ -81,8 +81,8 @@ needed. For example, in a client that uses `mcpServers`:
 }
 ```
 
-Authorise each client in the browser. **Read only** exposes the 14 read tools.
-**Read and write** adds 15 write tools. Disconnect individual grants in **Account menu → Connected
+Authorise each client in the browser. **Read only** exposes the 15 read tools.
+**Read and write** adds 17 write tools. Disconnect individual grants in **Account menu → Connected
 apps**. The CLI and MCP clients have separate grants.
 
 The hosted server can't read your checkout. Pass `repo` as `owner/repo` on tools that accept
@@ -131,6 +131,10 @@ A card can also wait for other cards. `card blockers <ref>` lists the cards to f
 `card add-blocker <ref> <blocker-ref>` and `card remove-blocker <ref> <blocker-ref>` to change
 them. `--blocked` on `card list` and `search` shows only cards that wait for an open card, and
 `--blocked=false` shows the others.
+
+Related cards are linked for context only. `card related <ref>` lists them. Use
+`card add-related <ref> <related-ref>` and `card remove-related <ref> <related-ref>` to change
+them. The link reads the same from both cards.
 
 A person must confirm closing a parent with open children or starting a blocked card.
 `card actions` marks these actions, and the error gives the page where a person can confirm.

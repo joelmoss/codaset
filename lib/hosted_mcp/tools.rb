@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module HostedMcp
-  # The hosted Codaset MCP server: the stdio server's 29 tools (cli/mcp*.go) over the in-process
+  # The hosted Codaset MCP server: the stdio server's 32 tools (cli/mcp*.go) over the in-process
   # v1 API. Tools.build registers the tools the credential's scopes allow. Each call reads /context
   # and checks its scopes again, so a revoked scope takes effect before the next listing.
   #
@@ -170,11 +170,12 @@ module HostedMcp
         end
         { 'children' => "List a card's children in their order.",
           'blockers' => 'List the cards that must be finished before a card.',
-          'blocked_cards' => 'List the cards that wait for a card.' }.each do |kind, description|
+          'blocked_cards' => 'List the cards that wait for a card.',
+          'related' => 'List the cards linked to a card for context.' }.each do |kind, description|
           fields = card_fields.except(:text_offset, :text_offsets)
           read_tool("list_#{kind}", description, read_schema(fields, 'ref')) do |c, input|
             id = resolve(c, input)
-            page = c.related(id, kind, **pagination(input, 10))
+            page = c.linked(id, kind, **pagination(input, 10))
             summaries_output(c, "list_#{kind}", page, same: "ref #{id}")
           end
         end
@@ -232,6 +233,12 @@ module HostedMcp
           blocker = { blocker_id: id_schema('The card that must be finished first.') }
           write_tool("#{verb}_blocker", "#{verb}Blocker", says, 'cards:write',
                      object_schema(blocker, 'blocker_id'))
+        end
+        { 'add' => 'Link two cards for context. It changes nothing else about them.',
+          'remove' => 'Remove a "Related to" link between two cards.' }.each do |verb, says|
+          related = { related_id: id_schema('The other card.') }
+          write_tool("#{verb}_related", "#{verb}Related", says, 'cards:write',
+                     object_schema(related, 'related_id'))
         end
         # Some hosts reject top-level oneOf, anyOf and allOf.
         move = { verb: string(enum: %w[move advance pause resume]), status_id: id_schema }

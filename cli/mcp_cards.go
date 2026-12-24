@@ -246,12 +246,12 @@ func (s *mcpServer) cardsPage(ctx context.Context, c *api.Client, in cardsInput,
 	return cardsOutput(pageData(c, tool, page), page), nil
 }
 
-func (s *mcpServer) listRelated(ctx context.Context, c *api.Client, tool, section string, in refInput) (toolOutput, error) {
+func (s *mcpServer) listLinked(ctx context.Context, c *api.Client, tool, section string, in refInput) (toolOutput, error) {
 	id, err := s.resolve(ctx, c, in)
 	if err != nil {
 		return toolOutput{}, err
 	}
-	page, err := c.Related(ctx, id, section, in.pagination(10))
+	page, err := c.Linked(ctx, id, section, in.pagination(10))
 	if err != nil {
 		return toolOutput{}, err
 	}
@@ -295,8 +295,11 @@ func cardText(c *api.Client, card api.Record) string {
 	if open := blockers(card); open != "" {
 		fmt.Fprintf(&b, "\nBlocked by: %s. Call list_blockers with ref %s to read them.", open, id)
 	}
-	if waiting := blocks(card); waiting != "" {
+	if waiting := cardCount(blockedCount(card)); waiting != "" {
 		fmt.Fprintf(&b, "\nBlocks: %s. Call list_blocked_cards with ref %s to read them.", waiting, id)
+	}
+	if related := cardCount(relatedCount(card)); related != "" {
+		fmt.Fprintf(&b, "\nRelated: %s. Call list_related with ref %s to read them.", related, id)
 	}
 	textField(&b, card, "title", "Title", "get_card with ref "+id)
 	b.WriteString("\nActions:")

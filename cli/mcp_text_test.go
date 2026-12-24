@@ -148,26 +148,28 @@ func TestMCPParentAndChildren(t *testing.T) {
 	}
 }
 
-func TestMCPDependencies(t *testing.T) {
+func TestMCPDependenciesAndRelatedCards(t *testing.T) {
 	rows := reply(page(`{"id":"`+org+`","title":"Picker"}`, `"more"`))
 	p := mcpFixture(t, map[string]http.HandlerFunc{
 		cardPath: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `,
-			"blocker_count":3,"open_blocker_count":1,"blocked_card_count":1,
+			"blocker_count":3,"open_blocker_count":1,"blocked_card_count":1,"related_count":2,
 			"actions":[{"verb":"advance","allowed":true,"needs_confirmation":true}]}}`),
 		cardPath + "/blockers":      rows,
 		cardPath + "/blocked-cards": rows,
+		cardPath + "/related":       rows,
 	}).connect("--read-only")
 	_, text := p.text("get_card", object{"ref": card})
 	for _, want := range []string{
 		"\nBlocked by: 1 open of 3. Call list_blockers with ref " + card + " to read them.",
-		"\nBlocks: 1 card. Call list_blocked_cards with ref " + card + " to read them.",
+		"\nBlocks: 1 card. Call list_blocked_cards with ref " + card + " to read them." +
+			"\nRelated: 2 cards. Call list_related with ref " + card + " to read them.",
 		"\n  advance · allowed · needs a person to confirm",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("get_card text lacks %q: %s", want, text)
 		}
 	}
-	for _, tool := range []string{"list_blockers", "list_blocked_cards"} {
+	for _, tool := range []string{"list_blockers", "list_blocked_cards", "list_related"} {
 		_, text := p.text(tool, object{"ref": card})
 		if !strings.Contains(text, "Picker") || !strings.Contains(text, "Call "+tool+" again with ref "+card+" and cursor set to next_cursor. Cursor: more") {
 			t.Errorf("%s: %s", tool, text)

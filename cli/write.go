@@ -19,7 +19,7 @@ type write struct {
 	to, outcome, comment, token, key string
 	commentCard                      string
 	newParent, child, before, after  string
-	blocker                          string
+	blocker, related                 string
 	dryRun, claim, noProject         bool
 }
 
@@ -61,6 +61,8 @@ func (a *app) writes(root, card *cobra.Command) {
 	reorder.cmd.MarkFlagsOneRequired("before", "after")
 	a.change(card, "add-blocker <ref> <blocker-ref>", "Say that another card must be finished before a card", api.AddBlocker, cobra.ExactArgs(2))
 	a.change(card, "remove-blocker <ref> <blocker-ref>", "Say that a card no longer waits for another", api.RemoveBlocker, cobra.ExactArgs(2))
+	a.change(card, "add-related <ref> <related-ref>", "Link two cards for context", api.AddRelated, cobra.ExactArgs(2))
+	a.change(card, "remove-related <ref> <related-ref>", "Remove a \"Related to\" link between two cards", api.RemoveRelated, cobra.ExactArgs(2))
 
 	a.change(card, "advance <ref>", "Advance to the next step", api.MoveCard, cobra.ExactArgs(1))
 	a.change(card, "resume <ref>", "Resume paused work", api.MoveCard, cobra.ExactArgs(1))
@@ -197,14 +199,18 @@ func (w *write) run(a *app, operation string) action {
 				return api.Invalid("Pass --card with the comment's card, or read codaset card comments <ref> first.")
 			}
 			prepare = func(m *api.Mutation) error { return w.changeComment(ctx, c, m) }
-		case api.SetParent, api.ReorderChild, api.AddBlocker, api.RemoveBlocker:
-			switch {
-			case operation == api.ReorderChild:
+		case api.SetParent, api.ReorderChild, api.AddBlocker, api.RemoveBlocker, api.AddRelated, api.RemoveRelated:
+			switch operation {
+			case api.ReorderChild:
 				w.child = args[1]
-			case operation != api.SetParent:
+			case api.AddBlocker, api.RemoveBlocker:
 				w.blocker = args[1]
-			case len(args) > 1:
-				w.newParent = args[1]
+			case api.AddRelated, api.RemoveRelated:
+				w.related = args[1]
+			default:
+				if len(args) > 1 {
+					w.newParent = args[1]
+				}
 			}
 			repo := api.Repo(ctx, "")
 			if m.CardID, err = c.Resolve(ctx, args[0], repo); err == nil {
@@ -244,7 +250,7 @@ func (w *write) resolveOthers(ctx context.Context, c *api.Client, repo api.Repos
 	for _, card := range []struct {
 		name string
 		ref  *string
-	}{{"parent", &w.newParent}, {"child", &w.child}, {"blocker", &w.blocker}, {"before", &w.before}, {"after", &w.after}} {
+	}{{"parent", &w.newParent}, {"child", &w.child}, {"blocker", &w.blocker}, {"related", &w.related}, {"before", &w.before}, {"after", &w.after}} {
 		if *card.ref == "" {
 			continue
 		}
@@ -299,7 +305,7 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 		fields = append(fields, "assignee_id")
 	case api.SetParent:
 		fields = append(fields, "parent_id")
-	case api.ReorderChild, api.AddBlocker, api.RemoveBlocker:
+	case api.ReorderChild, api.AddBlocker, api.RemoveBlocker, api.AddRelated, api.RemoveRelated:
 	case api.UndoCardAction:
 		switch undoneLink(result) {
 		case "":
@@ -379,6 +385,13 @@ func (w *write) text(operation string, result api.Record) string {
 	case operation == api.UndoCardAction && undone == "" && open != "":
 		text += "\nBlocked by: " + open
 	}
+	if operation == api.AddRelated || operation == api.RemoveRelated || undone == "related_undone" {
+		related := cardCount(relatedCount(data))
+		if related == "" {
+			related = "none"
+		}
+		text += "\nRelated: " + related
+	}
 	if operation == api.AssignCard || operation == api.CreateCard || operation == api.CreateChild {
 		name := data.Object("assignee").String("name")
 		if name == "" {
@@ -418,7 +431,13 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 		m.Fields["blocker_id"] = w.blocker
 		return nil
 	case api.RemoveBlocker:
-		m.BlockerID = w.blocker
+		m.LinkedID = w.blocker
+		return nil
+	case api.AddRelated:
+		m.Fields["related_id"] = w.related
+		return nil
+	case api.RemoveRelated:
+		m.LinkedID = w.related
 		return nil
 	}
 	card, err := c.Detail(ctx, "cards", m.CardID)

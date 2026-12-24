@@ -207,10 +207,13 @@ module HostedMcp
         out << "\nBlocked by: #{card['open_blocker_count']} open of #{card['blocker_count']}. " \
                "Call list_blockers with ref #{id} to read them."
       end
-      blocked = card['blocked_card_count'].to_i
-      if blocked.positive?
-        out << "\nBlocks: #{blocked} #{'card'.pluralize(blocked)}. " \
-               "Call list_blocked_cards with ref #{id} to read them."
+      [%w[Blocks blocked_card_count list_blocked_cards],
+       %w[Related related_count list_related]].each do |label, key, tool|
+        count = card[key].to_i
+        next if !count.positive?
+
+        out << "\n#{label}: #{count} #{'card'.pluralize(count)}. " \
+               "Call #{tool} with ref #{id} to read them."
       end
       out
     end

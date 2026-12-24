@@ -215,25 +215,26 @@ func TestParentAndChildren(t *testing.T) {
 	s.run(0, "search", "fish", "--hide-children")
 }
 
-func TestDependencies(t *testing.T) {
+func TestDependenciesAndRelatedCards(t *testing.T) {
 	rows := reply(page(`{"id":"`+org+`","title":"Picker"}`, `null`))
 	queries := make(chan string, 2)
 	s := setup(t, map[string]http.HandlerFunc{
 		cardPath: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `,
-			"blocker_count":3,"open_blocker_count":1,"blocked_card_count":2,
+			"blocker_count":3,"open_blocker_count":1,"blocked_card_count":2,"related_count":1,
 			"actions":[{"verb":"advance","status":"Doing","allowed":true,"needs_confirmation":true}]}}`),
 		cardPath + "/blockers":      rows,
 		cardPath + "/blocked-cards": rows,
+		cardPath + "/related":       rows,
 		"/api/v1/cards": func(w http.ResponseWriter, r *http.Request) {
 			queries <- r.URL.Query().Get("blocked")
 			fmt.Fprint(w, page("", `null`))
 		},
 	})
 	got := s.run(0, "card", "view", card)
-	if !strings.Contains(got, "\nBlocked by: 1 open of 3\nBlocks: 2 cards\n") || !strings.Contains(got, "advance Doing · needs a person to confirm") {
+	if !strings.Contains(got, "\nBlocked by: 1 open of 3\nBlocks: 2 cards\nRelated: 1 card\n") || !strings.Contains(got, "advance Doing · needs a person to confirm") {
 		t.Error(got)
 	}
-	for section, heading := range map[string]string{"blockers": "Blockers · 1 open of 3", "blocked-cards": "Blocked cards · 2"} {
+	for section, heading := range map[string]string{"blockers": "Blockers · 1 open of 3", "blocked-cards": "Blocked cards · 2", "related": "Related cards · 1"} {
 		if got := s.run(0, "card", section, card); !strings.HasPrefix(got, "Codaset · "+heading+"\n") || !strings.Contains(got, "Picker") {
 			t.Error(got)
 		}

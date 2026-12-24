@@ -132,7 +132,7 @@ module HostedMcp
       list("/cards/#{id}/#{section}", {}, limit:, cursor:)
     end
 
-    def related(id, kind, limit:, cursor:)
+    def linked(id, kind, limit:, cursor:)
       raise Error.invalid('Specify a card UUID.') if !self.class.uuid?(id)
 
       list("/cards/#{id}/#{kind.dasherize}", {}, limit:, cursor:)
@@ -145,22 +145,27 @@ module HostedMcp
       'reopenCard' => [:post, '/reopen'], 'undoCardAction' => [:post, '/undo'],
       'addComment' => [:post, '/comments'], 'createChild' => [:post, '/children'],
       'reorderChild' => [:post, '/children/reorder'], 'setParent' => [:post, '/parent'],
-      'addBlocker' => [:post, '/blockers']
+      'addBlocker' => [:post, '/blockers'], 'addRelated' => [:post, '/related']
     }.freeze
+
+    # The field that names the other card, and the path it goes in.
+    REMOVALS = { 'removeBlocker' => %w[blocker_id blockers],
+                 'removeRelated' => %w[related_id related] }.freeze
 
     # Writes always carry an idempotency key. A generated one is returned with every failure that
     # may have committed, so the caller can verify and retry the identical request.
     def mutate(operation, fields, dataset_id:, card_id:, comment_id:, key:, dry_run:)
       check(dataset_id)
-      method, path = endpoint(operation, card_id, comment_id, fields['blocker_id'])
+      in_path = REMOVALS[operation]&.first
+      method, path = endpoint(operation, card_id, comment_id, fields[in_path])
       key = SecureRandom.alphanumeric(26) if key.to_s.empty?
       if !KEY.match?(key)
         raise Error.invalid('Use 1–128 visible ASCII characters for the idempotency key.')
       end
 
       body = fields.merge('dataset_id' => dataset_id)
-      # Its path names the blocker, and the API refuses a field it does not expect.
-      body.delete('blocker_id') if operation == 'removeBlocker'
+      # The API refuses a field it does not expect, and the path already names this one.
+      body.delete(in_path)
       body['dry_run'] = true if dry_run
       headers = { 'Content-Type' => 'application/json', 'Idempotency-Key' => key }
       begin
@@ -180,7 +185,7 @@ module HostedMcp
 
       def filled?(value) = value.is_a?(String) && !value.empty?
 
-      def endpoint(operation, card_id, comment_id, blocker_id)
+      def endpoint(operation, card_id, comment_id, other_id)
         return [:post, '/cards'] if operation == 'createCard'
         raise Error.invalid('Specify a resolved Codaset card UUID.') if !self.class.uuid?(card_id)
 
@@ -192,10 +197,11 @@ module HostedMcp
 
           return [:patch, "#{path}/comments/#{comment_id}"]
         end
-        if operation == 'removeBlocker'
-          raise Error.invalid('Specify a resolved blocker UUID.') if !self.class.uuid?(blocker_id)
+        if REMOVALS.key?(operation)
+          field, links = REMOVALS[operation]
+          raise Error.invalid("Specify a resolved #{field}.") if !self.class.uuid?(other_id)
 
-          return [:delete, "#{path}/blockers/#{blocker_id}"]
+          return [:delete, "#{path}/#{links}/#{other_id}"]
         end
         method, suffix = ENDPOINTS.fetch(operation) { raise Error.invalid('Unknown mutation.') }
         [method, path + suffix]

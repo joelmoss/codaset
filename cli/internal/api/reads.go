@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -255,10 +256,10 @@ func (c *Client) Detail(ctx context.Context, resource, id string) (Record, error
 	return detail.Data, nil
 }
 
-// Related lists the cards linked to a card: its children, blockers or blocked-cards.
-func (c *Client) Related(ctx context.Context, id, section string, p Pagination) (Page, error) {
-	if !uuid.MatchString(id) || (section != "children" && section != "blockers" && section != "blocked-cards") {
-		return Page{}, Invalid("Specify a card UUID and children, blockers or blocked-cards.")
+// Linked lists the cards linked to a card: its children, blockers, blocked-cards or related.
+func (c *Client) Linked(ctx context.Context, id, section string, p Pagination) (Page, error) {
+	if !uuid.MatchString(id) || !slices.Contains([]string{"children", "blockers", "blocked-cards", "related"}, section) {
+		return Page{}, Invalid("Specify a card UUID and children, blockers, blocked-cards or related.")
 	}
 	return c.list(ctx, "cards/"+id+"/"+section, url.Values{}, p)
 }

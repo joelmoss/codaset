@@ -106,8 +106,10 @@ func blockers(card api.Record) string {
 
 func blockedCount(card api.Record) string { return count(card, "blocked_card_count") }
 
-func blocks(card api.Record) string {
-	switch total := blockedCount(card); total {
+func relatedCount(card api.Record) string { return count(card, "related_count") }
+
+func cardCount(total string) string {
+	switch total {
 	case "":
 		return ""
 	case "1":
@@ -138,9 +140,9 @@ func (a *app) cardPage(title string, page api.Page, shown ...string) error {
 	return nil
 }
 
-// related lists the cards linked to a card, below a heading with their total. A text reader has
+// linked lists the cards linked to a card, below a heading with their total. A text reader has
 // seen the shown fields of each one from the heading and the command.
-func (a *app) related(section, short, title string, total func(api.Record) string, shown ...string) *cobra.Command {
+func (a *app) linked(section, short, title string, total func(api.Record) string, shown ...string) *cobra.Command {
 	var p api.Pagination
 	cmd := a.command(section+" <ref>", short, cobra.ExactArgs(1), func(ctx context.Context, args []string) error {
 		id, err := a.client.Resolve(ctx, args[0], api.Repo(ctx, ""))
@@ -158,7 +160,7 @@ func (a *app) related(section, short, title string, total func(api.Record) strin
 				heading += " · " + all
 			}
 		}
-		page, err := a.client.Related(ctx, id, section, p)
+		page, err := a.client.Linked(ctx, id, section, p)
 		if err != nil {
 			return err
 		}

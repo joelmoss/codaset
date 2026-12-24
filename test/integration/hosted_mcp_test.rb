@@ -8,10 +8,10 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
 
   READS = %w[get_card get_context get_workflow list_activity list_blocked_cards list_blockers
              list_cards list_children list_comments list_members list_organisations list_projects
-             list_workflows search_cards].freeze
+             list_related list_workflows search_cards].freeze
   WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child add_blocker
-              remove_blocker move_card relocate_card close_card reopen_card undo_card_action
-              add_comment edit_comment].freeze
+              remove_blocker add_related remove_related move_card relocate_card close_card
+              reopen_card undo_card_action add_comment edit_comment].freeze
 
   setup do
     @client = Doorkeeper::Application.create!(name: 'Editor', confidential: false,
@@ -98,6 +98,23 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     assert_empty blockers.call
     call_tool('undo_card_action', **link.except(:blocker_id), undo_token: token)
     assert_equal [blocker.id], blockers.call
+  end
+
+  test 'a related card is linked, listed from both sides, removed and put back' do
+    card = new_card
+    other = new_card
+    link = { dataset_id: @dataset.id, card_id: card.id, related_id: other.id }
+    related = ->(ref) { call_tool('list_related', ref:).fetch('data').pluck('id') }
+
+    call_tool('add_related', **link)
+    assert_equal [[other.id], [card.id]], [related.call(card.id), related.call(other.id)]
+
+    call_tool('remove_related', **link, dry_run: true)
+    assert_equal [other.id], related.call(card.id)
+    token = call_tool('remove_related', **link).fetch('undo_token')
+    assert_empty related.call(card.id)
+    call_tool('undo_card_action', **link.except(:related_id), undo_token: token)
+    assert_equal [other.id], related.call(card.id)
   end
 
   test 'closing a parent with an open child names the page a person finishes it on' do
