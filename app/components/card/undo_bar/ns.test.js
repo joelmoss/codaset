@@ -1,5 +1,4 @@
 import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
-import { confirming } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const render = ({ remote = false } = {}) => {
@@ -59,12 +58,13 @@ describe('card-undo', () => {
     test('an Undo that needs confirming opens the page that asks', async () => {
       const headers = new Headers({ 'x-confirm-page': '/cards/1/confirmation?perform=undo' })
       globalThis.fetch = mock(async () => ({ ok: false, status: 422, headers, text: async () => '' }))
-      const open = spyOn(confirming, 'open').mockImplementation(() => {})
+      const open = spyOn(location, 'assign').mockImplementation(() => {})
 
       submit(render({ remote: true }))
       await flushPromises()
 
-      expect(open).toHaveBeenCalledWith('/cards/1/confirmation?perform=undo')
+      expect(String(open.mock.calls[0]?.[0]))
+        .toBe('http://localhost/cards/1/confirmation?perform=undo&return_to=%2F')
       open.mockRestore()
     })
 

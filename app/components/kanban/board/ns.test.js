@@ -1,6 +1,5 @@
 import { describe, test, expect, beforeEach, mock, spyOn } from 'bun:test'
 import '/app/components/kanban/board/ns.js'
-import { confirming } from '/app/components/sync/runtime/reason.js'
 
 // Column states are status ids on the server; any opaque string stands in for one here.
 const renderBoard = () => {
@@ -231,13 +230,14 @@ describe('kanban-board', () => {
       text: async () => 'One child is open.'
     }))
     const { todoCol, doingCol, cardA } = renderBoard()
-    const open = spyOn(confirming, 'open').mockImplementation(() => {})
+    const open = spyOn(location, 'assign').mockImplementation(() => {})
 
     performDrag(cardA, doingCol)
     await flushPromises()
 
     expect(todoCol.querySelector('[data-card-id="A"]')).toBeTruthy()
-    expect(open).toHaveBeenCalledWith('/cards/A/confirmation?perform=move')
+    expect(String(open.mock.calls[0]?.[0]))
+      .toBe('http://localhost/cards/A/confirmation?perform=move&return_to=%2F')
     open.mockRestore()
     expect(document.querySelector('pui-flash')?.dataset.flashAlert).toBeUndefined()
   })

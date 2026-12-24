@@ -50,10 +50,7 @@ describe('socket', () => {
     subscribe({ channel: 'Sync::BoardChannel' }, {})
 
     const socket = FakeWebSocket.instances.at(-1)
-    // Only the path is asserted. `createWebSocketURL` absolutises against `location` and swaps
-    // http(s) for ws(s), but happy-dom's document sits at about:blank, so there is nothing to
-    // resolve against here and it passes the path through unchanged.
-    expect(socket.url.endsWith('/cable')).toBe(true)
+    expect(socket.url).toBe('ws://localhost/cable')
   })
 
   test('subscribe returns a subscription that receives messages', () => {

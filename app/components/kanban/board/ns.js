@@ -1,6 +1,6 @@
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 import { beginWrite, syncFetch } from '/app/components/sync/runtime/writes.js'
-import { confirming, confirmPage, refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
+import { confirmPage, openConfirmPage, refusalReason, showReason } from '/app/components/sync/runtime/reason.js'
 import '/app/components/card/undo_bar/ns.js'
 
 const SAVE_TIMEOUT_MS = 15_000
@@ -179,7 +179,7 @@ WebComponent.register(
         }
       }
       // The card is back where it was. The page asks, and moves it from there if the answer is yes.
-      if (toConfirm) confirming.open(toConfirm)
+      if (toConfirm) openConfirmPage(toConfirm)
     }
 
     // Both nodes are re-resolved rather than trusted. The barrier makes a morph during the await

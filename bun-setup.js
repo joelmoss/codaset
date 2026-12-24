@@ -2,9 +2,15 @@
 // happy-dom so individual test files don't double-register, and so that node_modules is cached
 // before Proscenium's plugin (the next preload in bunfig.toml) claims every uncached module.
 
+import { afterEach } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
-GlobalRegistrator.register()
+// With a page address, so that a relative URL resolves as it does in a browser.
+GlobalRegistrator.register({ url: 'http://localhost/' })
+
+// Every file shares this one page. An element left in it would be upgraded, and act, when a later
+// file defines its tag, so the result would depend on the order the files run in.
+afterEach(() => document.body.replaceChildren())
 
 // Kanban board's ns.js reads the csrf-token meta on PATCH; harmless for other tests, so we add
 // it for everyone here.

@@ -18,11 +18,9 @@ export async function refusalReason(response) {
 // The page to open when a write needs a person to confirm it first, or null.
 export const confirmPage = (response) => response.headers?.get('x-confirm-page') ?? null
 
-// Opens it, with the way back to this page. An object so that a test can stand in for `open`.
-export const confirming = {
-  open(page) {
-    const url = new URL(page, location.href)
-    url.searchParams.set('return_to', location.pathname + location.search)
-    location.assign(url)
-  }
+// Opens it, with the way back to this page.
+export function openConfirmPage(page) {
+  const url = new URL(page, location.href)
+  url.searchParams.set('return_to', location.pathname + location.search)
+  location.assign(url)
 }
