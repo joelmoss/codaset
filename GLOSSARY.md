@@ -4,6 +4,7 @@
   groups work inside it. A card can have no project, but always has an organisation.
 - **Card**: a unit of work of any size. **Parent** and **child** describe how two cards relate,
   not different types of card. A card can have at most one parent. A child cannot have children.
+  A parent and child can belong to different projects but must share an **organisation**.
 - **Workflow**: a team's process. **Status** is a card's position in it. A **stage** groups
   statuses. A **category** gives a status meaning across workflows, regardless of its name.
 - **Board position**: order among cards at one status. A **transition** changes status.
