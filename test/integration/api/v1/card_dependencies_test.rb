@@ -72,7 +72,7 @@ class ApiCardDependenciesTest < ActionDispatch::IntegrationTest
     token = response.parsed_body['undo_token']
 
     undone = write(:post, "#{@card.id}/undo", expect: :ok, undo_token: token)
-    assert_equal ['link_undone'], undone['effects'].pluck('code')
+    assert_equal ['blocker_undone'], undone['effects'].pluck('code')
     assert_equal 0, undone.dig('data', 'blocker_count')
     stale = write(:post, "#{@card.id}/undo", expect: :conflict, undo_token: token)
     assert_equal 'undo_dependency_changed', stale.dig('error', 'code')

@@ -69,7 +69,7 @@ class Card::Actions
     return open_children? if action.verb == :close
 
     status = action.status || @card.status
-    starts = status.in_progress? && (@card.closed? || !@card.status.in_progress?)
+    starts = Card::Confirmation.starts?(@card, status, reopened: @card.closed?)
     closes = action.verb != :reopen && !status.arrival_outcome.nil?
     (starts && @card.open_blocker_count.positive?) || (closes && open_children?)
   end

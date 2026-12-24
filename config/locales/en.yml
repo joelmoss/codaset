@@ -398,7 +398,9 @@ en:
         one: "This card is blocked by 1 open card."
         other: "This card is blocked by %{count} open cards."
     effects:
-      link_undone: "Put back the link between the cards."
+      parent_undone: "Undid the change of parent."
+      blocker_undone: "Undid the change to a blocker."
+      related_undone: "Undid the change to a related card."
     removed_status: "a removed status"
     refused:
       conflict: "That field has changed. Read the card again before retrying."

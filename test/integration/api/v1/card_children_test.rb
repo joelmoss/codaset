@@ -93,7 +93,7 @@ class ApiCardChildrenTest < ActionDispatch::IntegrationTest
     changed = write(child, 'parent', original_parent_id: @parent.id, parent_id: other.id)
     assert_equal other.id, changed.dig('data', 'parent_id')
     undone = write(child, 'undo', undo_token: changed['undo_token'])
-    assert_equal ['link_undone'], undone['effects'].pluck('code')
+    assert_equal ['parent_undone'], undone['effects'].pluck('code')
     assert_equal %w[One Two Three], order
     again = write(child, 'undo', expect: :conflict, undo_token: changed['undo_token'])
     assert_equal 'undo_link_changed', again.dig('error', 'code')

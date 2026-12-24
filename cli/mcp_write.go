@@ -172,7 +172,7 @@ func (s *mcpServer) writeTool(name, operation, description, scope string, schema
 		schema.Required = append(schema.Required, "card_id")
 		ids = append(ids, "card_id")
 	}
-	// Writes are keyed or carry the observed state they change, so a repeat has no further effect.
+	// Writes carry a key or the observed state they change, or the server refuses a repeat.
 	tool := &mcp.Tool{Name: name, Description: description + " Changes Codaset only.", Annotations: &mcp.ToolAnnotations{
 		DestructiveHint: hint(!additive), IdempotentHint: true, OpenWorldHint: hint(false),
 	}}

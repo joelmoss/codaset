@@ -64,6 +64,9 @@ func summary(row api.Record) string {
 	if row["closed"] == true {
 		state += " (closed)"
 	}
+	if open := count(row, "open_blocker_count"); open != "" {
+		state += "  ·  blocked by " + open
+	}
 	return fmt.Sprintf("%s  %s  ·  %s / %s  ·  %s", ref, row.String("title"), row.String("organisation"), project, state)
 }
 

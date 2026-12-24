@@ -794,7 +794,7 @@ func TestParentChangesNeverObserveHistory(t *testing.T) {
 	s := setup(t, map[string]http.HandlerFunc{
 		cardPath:                       func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body("}")) },
 		"POST " + cardPath + "/parent": result("", `null`),
-		"POST " + cardPath + "/undo":   result(`{"code":"link_undone","message":"Took back the link."}`, `null`),
+		"POST " + cardPath + "/undo":   result(`{"code":"parent_undone","message":"Took back the parent."}`, `null`),
 	})
 	for _, session := range []string{"first", "second"} {
 		s.invoke(session, "", nil, 0, "card", "view", card)
@@ -805,13 +805,39 @@ func TestParentChangesNeverObserveHistory(t *testing.T) {
 		s.run(0, "card", "set-parent", card, project)
 		s.run(7, "card", "reopen", card)
 	}
-	// The second session never saw the change that this token takes back. It could be a blocker's.
+	// The second session never saw the change that this token takes back.
 	for _, session := range []string{"first", "second"} {
 		got := s.invoke(session, "", nil, 0, "card", "undo", card, "--token", "specific")
-		if strings.Contains(got, "Parent:") || !strings.Contains(got, "Blocked by: none") {
+		if !strings.Contains(got, "Parent: none") || strings.Contains(got, "Blocked by:") {
 			t.Error(got)
 		}
 		s.invoke(session, "", nil, 7, "card", "reopen", card)
+	}
+}
+
+// The response to an Undo of another link can carry a parent that someone else set since.
+func TestUndoingAnotherLinkNeverObservesTheParent(t *testing.T) {
+	for effect, blocked := range map[string]bool{"blocker_undone": true, "related_undone": false} {
+		var parent atomic.Value
+		parent.Store("null")
+		withParent := func(body string) string {
+			return strings.Replace(body, summary, summary+`,"parent":"Unseen","parent_id":`+parent.Load().(string)+`,"history_seq":6`, 1)
+		}
+		s := setup(t, map[string]http.HandlerFunc{
+			cardPath: func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, withParent(`{"dataset_id":"`+dataset+`","data":{`+summary+`,"actions":[]}}`))
+			},
+			"POST " + cardPath + "/undo": func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, strings.Replace(withParent(saved), `"effects":[]`, `"effects":[{"code":"`+effect+`","message":"Undone."}]`, 1))
+			},
+		})
+		s.run(0, "card", "view", card)
+		parent.Store(`"` + org + `"`) // Another user sets a parent.
+		got := s.run(0, "card", "undo", card, "--token", "specific")
+		if strings.Contains(got, "Parent:") || strings.Contains(got, "Blocked by: none") != blocked {
+			t.Errorf("%s: %s", effect, got)
+		}
+		s.run(7, "card", "set-parent", card, project)
 	}
 }
 

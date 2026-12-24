@@ -1073,8 +1073,8 @@ components:
           type: array
           description: >-
             Automatic consequences such as closed_on_arrival or reopened. An Undo of a link between
-            cards has link_undone: it checks that link and not history_seq, so read the card again
-            before an action that needs it.
+            cards has parent_undone, blocker_undone or related_undone. It checks that link and not
+            history_seq, so read the card again before an action that needs it.
           items: { $ref: '#/components/schemas/Notice' }
         undo_token: { type: [string, 'null'] }
     Id:
@@ -1104,7 +1104,8 @@ components:
           enum: [import, create, edit, assign, move, close, reopen, relocate,
                  add_comment, edit_comment, delete_comment,
                  set_parent, remove_parent, add_child, remove_child,
-                 add_blocker, remove_blocker, add_blocked, remove_blocked]
+                 add_blocker, remove_blocker, add_blocked, remove_blocked,
+                 add_related, remove_related]
         comment_id: { $ref: '#/components/schemas/Id' }
         client: { enum: [cli, mcp, null] }
         undo: { type: boolean }

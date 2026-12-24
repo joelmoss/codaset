@@ -154,8 +154,8 @@ class Api::V1::CardsController < Api::V1::BaseController
         created_at: card.created_at, updated_at: card.updated_at,
         source: source&.slice(:provider, :scope, :external_id, :source_created_at,
                               :source_updated_at, :source_closed_at),
-        comment_count: card.comments.count, **child_progress(card),
-        blocker_count: card.blockers.count, blocked_card_count: card.blocked_cards.count,
+        comment_count: card.comments.count, **child_progress(card), **blocker_counts(card),
+        blocked_card_count: card.blocked_cards.count,
         actions: available_actions(card)
       )
     end
@@ -164,6 +164,12 @@ class Api::V1::CardsController < Api::V1::BaseController
     def child_progress(card)
       counts = card.children.pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(closed_at)'))
       %i[child_count closed_child_count].zip(counts).to_h
+    end
+
+    def blocker_counts(card)
+      open = 'COUNT(*) FILTER (WHERE cards.closed_at IS NULL)'
+      counts = card.blockers.pick(Arel.sql('COUNT(*)'), Arel.sql(open))
+      %i[blocker_count open_blocker_count].zip(counts).to_h
     end
 
     def available_actions(card)

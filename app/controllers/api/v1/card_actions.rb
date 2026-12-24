@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 module Api::V1::CardActions
+  # What to call the Undo of each change to a link, so a client knows which of them it was.
+  LINK_UNDONE = { 'parent' => 'parent_undone', 'add_blocker' => 'blocker_undone',
+                  'remove_blocker' => 'blocker_undone', 'add_related' => 'related_undone',
+                  'remove_related' => 'related_undone' }.freeze
+
   def move
     mutate('MoveCard') do |card, body|
       verb = body.fetch('verb')
@@ -70,7 +75,8 @@ module Api::V1::CardActions
       effects << { code: 'reopened', message: 'Reopened the card.' } if undoing&.reopen
       # Judged by the link alone, so the caller has not been shown any other change to the card.
       if undoing&.link
-        effects << { code: 'link_undone', message: I18n.t('commands.effects.link_undone') }
+        code = LINK_UNDONE.fetch(undoing.action)
+        effects << { code:, message: I18n.t(code, scope: 'commands.effects') }
       end
       if token&.reopen
         effects << { code: 'closed_on_arrival', message: "Closed as #{card.outcome.name}." }

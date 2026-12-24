@@ -5,8 +5,8 @@
 # open blockers started, only once somebody has seen which they are. An action that does both asks
 # once.
 #
-# Starting is entering In progress from another category, or by being reopened there. A move within
-# In progress is not a start, and a blocker added later does not pause what is under way.
+# A move within In progress is not a start (Card::Confirmation.starts?), and a blocker added later
+# does not pause what is under way.
 #
 # Asked last, after every rule has allowed the action, so a confirmation never stands in for a
 # permission or a place in a full column. A move the system makes is no person's choice and asks
@@ -36,7 +36,5 @@ module Card::Confirmable
     def listed(cards) = cards.unclosed.with_current_status.preload(:project, :assignee).to_a
 
     # `reopened` says that the card was closed until this same action reopened it.
-    def starts?(destination, reopened: false)
-      destination.in_progress? && (reopened || !@card.status&.in_progress?)
-    end
+    def starts?(...) = Card::Confirmation.starts?(@card, ...)
 end

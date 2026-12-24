@@ -301,10 +301,11 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 		fields = append(fields, "parent_id")
 	case api.ReorderChild, api.AddBlocker, api.RemoveBlocker:
 	case api.UndoCardAction:
-		if linkUndone(result) {
-			fields = append(fields, "parent_id")
-		} else {
+		switch undoneLink(result) {
+		case "":
 			fields = append(fields, "history_seq")
+		case "parent_undone":
+			fields = append(fields, "parent_id")
 		}
 	case api.CreateCard, api.CreateChild:
 		fields = append(fields, "assignee_id", "parent_id", "history_seq")
@@ -322,12 +323,15 @@ func (a *app) rememberSaved(w *write, operation string, result api.Record) error
 	return a.client.RememberCard(data, fields...)
 }
 
-// linkUndone reports an Undo of a link between cards, which the server does not check against
-// expected history.
-func linkUndone(result api.Record) bool {
-	return slices.ContainsFunc(result.Rows("effects"), func(effect api.Record) bool {
-		return effect.String("code") == "link_undone"
-	})
+// undoneLink is the effect of an Undo of a link between cards, which the server does not check
+// against expected history. It is empty for any other change.
+func undoneLink(result api.Record) string {
+	for _, effect := range result.Rows("effects") {
+		if code := effect.String("code"); slices.Contains([]string{"parent_undone", "blocker_undone", "related_undone"}, code) {
+			return code
+		}
+	}
+	return ""
 }
 
 func (w *write) text(operation string, result api.Record) string {
@@ -357,21 +361,23 @@ func (w *write) text(operation string, result api.Record) string {
 	if w.comment != "" {
 		text += "\nComment: " + w.comment
 	}
-	// The link that an Undo took back can be of either kind, so an absent parent is not reported.
-	undone := linkUndone(result)
-	if operation == api.SetParent || operation == api.CreateChild || undone {
-		if parent := parentName(data); parent != "" {
-			text += "\nParent: " + parent
-		} else if !undone {
-			text += "\nParent: none"
+	undone := undoneLink(result)
+	if operation == api.SetParent || operation == api.CreateChild || undone == "parent_undone" {
+		parent := parentName(data)
+		if parent == "" {
+			parent = "none"
 		}
+		text += "\nParent: " + parent
 	}
-	if operation == api.AddBlocker || operation == api.RemoveBlocker || operation == api.UndoCardAction {
-		if open := blockers(data); open != "" {
-			text += "\nBlocked by: " + open
-		} else if operation != api.UndoCardAction || undone {
-			text += "\nBlocked by: none"
+	open := blockers(data)
+	switch {
+	case operation == api.AddBlocker || operation == api.RemoveBlocker || undone == "blocker_undone":
+		if open == "" {
+			open = "none"
 		}
+		text += "\nBlocked by: " + open
+	case operation == api.UndoCardAction && undone == "" && open != "":
+		text += "\nBlocked by: " + open
 	}
 	if operation == api.AssignCard || operation == api.CreateCard || operation == api.CreateChild {
 		name := data.Object("assignee").String("name")

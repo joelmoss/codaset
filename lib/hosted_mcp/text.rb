@@ -55,6 +55,8 @@ module HostedMcp
       project = 'No project' if project.empty?
       state = str(row, 'status')
       state += ' (closed)' if row['closed'] == true
+      open = row['open_blocker_count'].to_i
+      state += "  ·  blocked by #{open}" if open.positive?
       "#{ref}  #{str(row, 'title')}  ·  #{str(row, 'organisation')} / #{project}  ·  #{state}"
     end
 

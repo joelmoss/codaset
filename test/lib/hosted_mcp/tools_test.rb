@@ -88,6 +88,13 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_includes result.dig('content', 0, 'text'), '"Still open" (open child)'
   end
 
+  test 'a summary marks a blocked card' do
+    card = { 'id' => CARD, 'title' => 'Form', 'status' => 'To do', 'open_blocker_count' => 2 }
+
+    assert HostedMcp::Text.summary(card).end_with?('To do  ·  blocked by 2')
+    assert_not_includes HostedMcp::Text.summary(card.merge('open_blocker_count' => 0)), 'blocked'
+  end
+
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
     assert_equal 14, tool_names(server(scopes: %w[read])).size

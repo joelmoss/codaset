@@ -13,6 +13,12 @@ Card::Confirmation = Data.define(:perform, :params, :open_children, :open_blocke
     Digest::SHA256.hexdigest(lists.map { |ids| ids.sort.join(',') }.join('|'))
   end
 
+  # Starting is entering In progress from another category, or by being reopened there. Asked by the
+  # commands, and by Card::Actions to say so beforehand.
+  def self.starts?(card, destination, reopened: false)
+    destination.in_progress? && (reopened || !card.status&.in_progress?)
+  end
+
   def needed? = open_children.any? || open_blockers.any?
   def digest = self.class.digest(open_children.map(&:id), open_blockers.map(&:id))
   def query = { perform:, **params }.compact
