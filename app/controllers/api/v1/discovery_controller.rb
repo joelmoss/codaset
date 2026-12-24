@@ -24,7 +24,7 @@ class Api::V1::DiscoveryController < Api::V1::BaseController
   def projects
     projects = Project.where(organisation: visible_organisations).preload(:project_workflows)
     render_page(projects) do |project|
-      project.slice(:id, :name, :organisation_id, :default_workflow_id)
+      project.slice(:id, :name, :code, :organisation_id, :default_workflow_id)
              .merge(workflow_ids: project.project_workflows.map(&:workflow_id).sort)
     end
   end

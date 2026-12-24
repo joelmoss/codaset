@@ -248,8 +248,11 @@ paths:
         - name: ref
           in: query
           required: true
-          description: UUID, provider reference, number or original URL. URL-encode the hash.
-          schema: { type: string, minLength: 1, examples: ['owner/repo#42', 'repo#42', sc-123] }
+          description: |
+            UUID, card number in either case, provider reference or its number, or original URL.
+            URL-encode the hash. A card's old numbers find it too, and its number is the current one.
+            Two of your organisations can have the same code, so a number can have several matches.
+          schema: { type: string, minLength: 1, examples: [CODA-12, 'owner/repo#42', 'repo#42', sc-123] }
       responses:
         '200':
           description: All visible candidates, paged by descending activity and ID
@@ -1378,10 +1381,17 @@ components:
       type: object
       required: [id, title, type, organisation_id, organisation, project_id, project, workflow_id,
                  status_id, status, category, creator_id, assignee_id, assignee, activity_at,
-                 closed, reference, source_url, url, parent_id, parent,
-                 open_blocker_count]
+                 closed, reference, source_url, url, parent_id, parent, parent_number,
+                 open_blocker_count, number]
       properties:
         id: { $ref: '#/components/schemas/Id' }
+        number:
+          type: [string, 'null']
+          description: |
+            What people call the card: its project's code and its place there. Null for a card in no
+            project. It changes with the project or its code, and the old ones still resolve. Write
+            by id.
+          examples: [CODA-12]
         title: { type: string }
         type: { $ref: '#/components/schemas/CardType' }
         organisation_id: { $ref: '#/components/schemas/Id' }
@@ -1394,6 +1404,7 @@ components:
           description: Above 0, the card is blocked and a person must confirm starting it.
         parent_id: { type: [string, 'null'], format: uuid }
         parent: { type: [string, 'null'], description: The parent's title. A long one is shortened. }
+        parent_number: { type: [string, 'null'] }
         workflow_id: { $ref: '#/components/schemas/Id' }
         status_id: { $ref: '#/components/schemas/Id' }
         status: { type: string }
@@ -1528,9 +1539,10 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [id, title, url, relation]
+                required: [id, number, title, url, relation]
                 properties:
                   id: { $ref: '#/components/schemas/Id' }
+                  number: { type: [string, 'null'] }
                   title: { type: string }
                   url: { type: string, format: uri }
                   relation: { enum: [open_child, open_blocker] }
@@ -1634,10 +1646,11 @@ components:
     Project:
       type: object
       additionalProperties: false
-      required: [id, name, organisation_id, default_workflow_id, workflow_ids]
+      required: [id, name, code, organisation_id, default_workflow_id, workflow_ids]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
+        code: { type: string, description: What its cards' numbers start with., examples: [CODA] }
         organisation_id: { $ref: '#/components/schemas/Id' }
         default_workflow_id: { $ref: '#/components/schemas/Id' }
         workflow_ids:

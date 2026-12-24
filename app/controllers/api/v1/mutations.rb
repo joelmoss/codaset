@@ -97,7 +97,8 @@ module Api::V1::Mutations
       cards = { open_blocker: confirmation.open_blockers, open_child: confirmation.open_children }
               .flat_map { |relation, list| list.map { [relation, it] } }
       cards = cards.first(CONFIRMATION_CARDS).map do |relation, listed|
-        { id: listed.id, title: listed.title.truncate(200), url: card_url(listed), relation: }
+        { id: listed.id, number: listed.number, title: listed.title.truncate(200),
+          url: card_url(listed), relation: }
       end
       render json: { error: { code: refusal.reason, message:, retryable: false, cards:,
                               review_url: card_confirmation_url(card, confirmation.query) } },

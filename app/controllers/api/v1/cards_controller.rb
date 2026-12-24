@@ -58,12 +58,14 @@ class Api::V1::CardsController < Api::V1::BaseController
       return render_error(:unprocessable_content, 'invalid_reference', 'Supply a card reference.')
     end
 
-    id = if Api::V1::CardFilters::UUID.match?(ref)
-           ref
-         else
-           CardSource.matching_reference(ref, exact: true).select(:card_id)
-         end
-    candidates = Card.visible_to(Current.user).where(id:)
+    cards = Card.visible_to(Current.user)
+    candidates = if Api::V1::CardFilters::UUID.match?(ref)
+                   cards.where(id: ref)
+                 else
+                   cards.where(id: CardNumber.matching(ref).select(:card_id))
+                        .or(cards.where(id: CardSource.matching_reference(ref, exact: true)
+                                                      .select(:card_id)))
+                 end
     raise ActiveRecord::RecordNotFound if !candidates.exists?
 
     render_cards(candidates.with_current_status)
@@ -126,7 +128,8 @@ class Api::V1::CardsController < Api::V1::BaseController
 
     def render_cards(cards, by: :activity_at, direction: :desc)
       records = cards.select('statuses.workflow_id AS workflow_id')
-                     .preload(:source, :project, :organisation, :assignee, :parent)
+                     .with_number.preload(:source, :organisation, :assignee,
+                                          parent: %i[project current_number])
       render_rows(records, by:, direction:) do |rows|
         Card.count_open_blockers(rows).map { summary(it) }
       end
@@ -136,9 +139,9 @@ class Api::V1::CardsController < Api::V1::BaseController
       data = card.slice(:id, :title, :type, :organisation_id, :project_id, :creator_id,
                         :assignee_id, :activity_at, :parent_id)
       data.merge(
-        organisation: card.organisation.name, project: card.project&.name,
+        number: card.number, organisation: card.organisation.name, project: card.project&.name,
         # Enough to recognise it by. Its own detail has the whole title.
-        parent: card.parent&.title&.truncate(200),
+        parent: card.parent&.title&.truncate(200), parent_number: card.parent&.number,
         open_blocker_count: card.open_blocker_count,
         workflow_id: card[:workflow_id] || card.workflow.id,
         status_id: card.current_state, status: card.status_label, category: card.status_category,
