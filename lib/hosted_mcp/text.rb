@@ -181,6 +181,7 @@ module HostedMcp
       %w[organisation_id project_id workflow_id status_id assignee_id].each do |key|
         out << "\n#{key}: #{str(card, key)}" if !str(card, key).empty?
       end
+      out << relationships(card)
       out << field(card, 'title', 'Title', "get_card with ref #{id}")
       out << "\nActions:"
       actions = rows(card, 'actions')
@@ -189,6 +190,17 @@ module HostedMcp
       return out << "\nDescription: none" if !card['description'].is_a?(String)
 
       out << field(card, 'description', 'Description', "get_card with ref #{id}")
+    end
+
+    def relationships(card)
+      out = +''
+      parent = str(card, 'parent_id')
+      out << "\nParent: #{clip(str(card, 'parent'), 240)}  #{parent}" if !parent.empty?
+      if card['child_count'].to_i.positive?
+        out << "\nChildren: #{card['closed_child_count']} of #{card['child_count']} closed. " \
+               "Call list_children with ref #{str(card, 'id')} to read them."
+      end
+      out
     end
 
     def action(action)

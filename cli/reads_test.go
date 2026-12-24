@@ -188,6 +188,33 @@ func TestResetKeepsObservationForTheSameAccount(t *testing.T) {
 	}
 }
 
+func TestParentAndChildren(t *testing.T) {
+	first := `{"id":"` + org + `","title":"First","parent_id":"` + card + `"}`
+	second := `{"id":"` + user + `","title":"Second","parent_id":"` + card + `"}`
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `,"parent_id":"` + project + `","parent":"Improve booking",
+			"child_count":3,"closed_child_count":1}}`),
+		cardPath + "/children": reply(page(first+","+second, `"more"`)),
+		"/api/v1/cards": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("children") != "hidden" {
+				t.Errorf("children should be hidden: %s", r.URL)
+			}
+			fmt.Fprint(w, page("", `null`))
+		},
+	})
+	got := s.run(0, "card", "view", card)
+	if !strings.Contains(got, "Parent: Improve booking ("+project+")\nChildren: 1 of 3 closed\n") {
+		t.Error(got)
+	}
+	got = s.run(0, "card", "children", card)
+	if !strings.HasPrefix(got, "Codaset · Children · 1 of 3 closed\n") || !strings.Contains(got, "Next cursor: more") ||
+		strings.Index(got, "First") > strings.Index(got, "Second") {
+		t.Error(got)
+	}
+	s.run(0, "card", "list", "--all-projects", "--hide-children")
+	s.run(0, "search", "fish", "--hide-children")
+}
+
 func TestActiveSinceFlag(t *testing.T) {
 	queries := make(chan string, 2)
 	s := setup(t, map[string]http.HandlerFunc{

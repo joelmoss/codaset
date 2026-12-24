@@ -154,10 +154,13 @@ func pageData(c *api.Client, tool string, p api.Page) api.Record {
 	return data
 }
 
-// Each row's text is quoted and bounded; clip marks any row it shortens.
 func pageOutput(c *api.Client, tool string, p api.Page, format func(api.Record) string, size int) toolOutput {
-	data := pageData(c, tool, p)
-	text := fmt.Sprintf("Codaset: %d results · Dataset: %s", len(p.Data), c.Context.DatasetID)
+	return pageResult(pageData(c, tool, p), p, format, size)
+}
+
+// Each row's text is quoted and bounded; clip marks any row it shortens.
+func pageResult(data api.Record, p api.Page, format func(api.Record) string, size int) toolOutput {
+	text := fmt.Sprintf("Codaset: %d results · Dataset: %s", len(p.Data), p.DatasetID)
 	for _, item := range p.Data {
 		if size == 0 { // The formatter quotes and bounds its own output.
 			text += "\n" + format(item)

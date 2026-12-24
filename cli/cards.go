@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -66,13 +67,73 @@ func summary(row api.Record) string {
 	return fmt.Sprintf("%s  %s  ·  %s / %s  ·  %s", ref, row.String("title"), row.String("organisation"), project, state)
 }
 
+// parentName is empty for a card without a parent.
+func parentName(card api.Record) string {
+	id := card.String("parent_id")
+	if id == "" {
+		return ""
+	}
+	return card.String("parent") + " (" + id + ")"
+}
+
+// progress is empty for a card without children, and for a summary, which does not count them.
+func progress(card api.Record) string {
+	count, _ := card["child_count"].(json.Number)
+	if count == "" || count == "0" {
+		return ""
+	}
+	return fmt.Sprintf("%v of %v closed", card["closed_child_count"], count)
+}
+
 // Only the title is visible in every summary. A JSON reader gets every returned
 // field, but a human-readable list must not refresh unseen edit preconditions.
 func (a *app) rememberSummary(card api.Record, shown ...string) error {
 	if a.json {
-		return a.client.RememberCard(card, "title", "description", "type", "assignee_id", "history_seq")
+		return a.client.RememberCard(card, "title", "description", "type", "assignee_id", "parent_id", "history_seq")
 	}
 	return a.client.RememberCard(card, append(shown, "title")...)
+}
+
+func (a *app) cardPage(title string, page api.Page, shown ...string) error {
+	if err := a.page(title, page, summary); err != nil || !a.observing() {
+		return err
+	}
+	for _, card := range page.Data {
+		if err := a.remember(a.rememberSummary(card, shown...)); err != nil || a.cacheLost {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *app) children() *cobra.Command {
+	var p api.Pagination
+	cmd := a.command("children <ref>", "List children in the parent's order, with progress", cobra.ExactArgs(1), func(ctx context.Context, args []string) error {
+		id, err := a.client.Resolve(ctx, args[0], api.Repo(ctx, ""))
+		if err != nil {
+			return err
+		}
+		title := "Children"
+		if !a.json {
+			// A page cannot give the progress over every child. Only the parent has it.
+			card, err := a.client.Detail(ctx, "cards", id)
+			if err != nil {
+				return err
+			}
+			if closed := progress(card); closed != "" {
+				title += " · " + closed
+			}
+		}
+		page, err := a.client.Children(ctx, id, p)
+		if err != nil {
+			return err
+		}
+		// The heading and the command name the parent, so its children's parent_id was seen.
+		return a.cardPage(title, page, "parent_id")
+	})
+	cmd.Example = "  codaset card children owner/repo#42\n  codaset card children sc-1042"
+	pagination(cmd, &p)
+	return cmd
 }
 
 func (a *app) cards(use, short string) *cobra.Command {
@@ -98,15 +159,7 @@ func (a *app) cards(use, short string) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := a.page("Cards", page, summary); err != nil || !a.observing() {
-			return err
-		}
-		for _, card := range page.Data {
-			if err := a.remember(a.rememberSummary(card)); err != nil || a.cacheLost {
-				return err
-			}
-		}
-		return nil
+		return a.cardPage("Cards", page)
 	})
 	pagination(cmd, &p)
 	if use != "codaset" {
@@ -134,6 +187,7 @@ func (a *app) cards(use, short string) *cobra.Command {
 		f.String("category", "", "Status category")
 		f.String("type", "", "Card type")
 		f.Bool("closed", false, "Only closed cards (use --closed=false for open)")
+		f.Bool("hide-children", false, "Leave out cards that have a parent")
 		f.String("active-since", "", "Only cards with activity since this RFC 3339 time")
 	}
 	return cmd
@@ -149,6 +203,7 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 		Org: value("org"), Project: value("project"), NoProject: on("no-project"), AllProjects: on("all-projects"),
 		Workflow: value("workflow"), Status: value("status"), Category: value("category"), Type: value("type"),
 		Assignee: value("assignee"), Unassigned: on("unassigned"), Creator: value("creator"),
+		HideChildren: on("hide-children"),
 	}
 	if f.Changed("closed") {
 		closed := on("closed")
@@ -171,19 +226,20 @@ func (a *app) filters(ctx context.Context, cmd *cobra.Command, q url.Values) err
 }
 
 type cardFilters struct {
-	Org         string `json:"org,omitempty" jsonschema:"Organisation name or UUID"`
-	Project     string `json:"project,omitempty" jsonschema:"Project name or UUID"`
-	NoProject   bool   `json:"no_project,omitempty" jsonschema:"Only cards without a project"`
-	AllProjects bool   `json:"all_projects,omitempty" jsonschema:"Ignore repository context"`
-	Workflow    string `json:"workflow,omitempty" jsonschema:"Workflow name or UUID"`
-	Status      string `json:"status,omitempty" jsonschema:"Status UUID"`
-	Category    string `json:"category,omitempty"`
-	Type        string `json:"type,omitempty"`
-	Assignee    string `json:"assignee,omitempty" jsonschema:"User UUID or me"`
-	Unassigned  bool   `json:"unassigned,omitempty"`
-	Creator     string `json:"creator,omitempty" jsonschema:"User UUID or me"`
-	Closed      *bool  `json:"closed,omitempty" jsonschema:"True for closed only or false for open only"`
-	ActiveSince string `json:"active_since,omitempty" jsonschema:"RFC 3339 timestamp"`
+	Org          string `json:"org,omitempty" jsonschema:"Organisation name or UUID"`
+	Project      string `json:"project,omitempty" jsonschema:"Project name or UUID"`
+	NoProject    bool   `json:"no_project,omitempty" jsonschema:"Only cards without a project"`
+	AllProjects  bool   `json:"all_projects,omitempty" jsonschema:"Ignore repository context"`
+	Workflow     string `json:"workflow,omitempty" jsonschema:"Workflow name or UUID"`
+	Status       string `json:"status,omitempty" jsonschema:"Status UUID"`
+	Category     string `json:"category,omitempty"`
+	Type         string `json:"type,omitempty"`
+	Assignee     string `json:"assignee,omitempty" jsonschema:"User UUID or me"`
+	Unassigned   bool   `json:"unassigned,omitempty"`
+	Creator      string `json:"creator,omitempty" jsonschema:"User UUID or me"`
+	Closed       *bool  `json:"closed,omitempty" jsonschema:"True for closed only or false for open only"`
+	HideChildren bool   `json:"hide_children,omitempty" jsonschema:"Leave out cards that have a parent"`
+	ActiveSince  string `json:"active_since,omitempty" jsonschema:"RFC 3339 timestamp"`
 }
 
 func (f cardFilters) apply(ctx context.Context, c *api.Client, q url.Values, repo api.Repository) error {
@@ -206,6 +262,9 @@ func (f cardFilters) apply(ctx context.Context, c *api.Client, q url.Values, rep
 	}
 	if f.Closed != nil {
 		q.Set("closed", strconv.FormatBool(*f.Closed))
+	}
+	if f.HideChildren {
+		q.Set("children", "hidden")
 	}
 	org, err := c.ID(ctx, "organisations", f.Org, "")
 	if err != nil {

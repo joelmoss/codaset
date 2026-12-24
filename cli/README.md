@@ -81,8 +81,8 @@ needed. For example, in a client that uses `mcpServers`:
 }
 ```
 
-Authorise each client in the browser. **Read only** exposes the 11 read tools.
-**Read and write** adds 10 write tools. Disconnect individual grants in **Account menu → Connected
+Authorise each client in the browser. **Read only** exposes the 12 read tools.
+**Read and write** adds 13 write tools. Disconnect individual grants in **Account menu → Connected
 apps**. The CLI and MCP clients have separate grants.
 
 The hosted server can't read your checkout. Pass `repo` as `owner/repo` on tools that accept
@@ -112,13 +112,20 @@ Without `CODASET_SESSION` you can still read, but writes and previews exit with 
 (`missing_session`).
 Each MCP server has its own session. Read through the interface you plan to write with.
 
-Run `codaset card view <ref>` before editing, assigning or moving a card. For moves and
-closure you can also read `card actions`. Read `card comments` before editing or deleting
+Run `codaset card view <ref>` before editing, assigning or moving a card, or changing its
+parent. For moves and closure you can also read `card actions`. For a child, `card children`
+on its parent counts as reading its parent. Read `card comments` before editing or deleting
 a comment. `--card` checks the parent and does not replace that read. A conditional claim
 with `--if-unassigned` supplies its own original value. After a conflict, inspect the
 current values before trying again. A list or saved edit also counts as a read for
 the fields it shows. For example, a text list shows titles but not descriptions.
 Failed output and `--quiet` without `--json` don't count as reads.
+
+A card can have one parent, and a child can't have children of its own. `card children <ref>`
+shows how many are closed and lists them in order. Use `card create-child`, `card set-parent`,
+`card remove-parent` and `card reorder-child` to change them. `--hide-children` leaves cards
+with a parent out of `card list` and `search`. If closing a parent needs a person to confirm
+it, the error gives the page where they can do that.
 
 For `--to`, use the status name, the full label shown by `card actions` or the UUID.
 If more than one stage has the same status name, use the label or UUID.

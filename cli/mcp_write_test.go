@@ -156,6 +156,9 @@ func TestMCPWriteRequests(t *testing.T) {
 		status                         int
 	}{
 		{"create_card", "POST /api/v1/cards", base + `"organisation_id":"` + org + `","project_id":"` + project + `","title":"Print","type":"bug"}`, saved, 201},
+		{"create_child", "POST " + cardPath + "/children", base + `"project_id":null,"workflow_id":"` + user + `","title":"Print","type":"bug"}`, saved, 201},
+		{"set_parent", "POST " + cardPath + "/parent", base + `"original_parent_id":null,"parent_id":"` + project + `"}`, saved, 200},
+		{"reorder_child", "POST " + cardPath + "/children/reorder", base + `"child_id":"` + org + `","after_id":"` + project + `"}`, saved, 200},
 		{"edit_card", "PATCH " + cardPath, base + `"originals":{"description":null},"changes":{"description":"new"}}`, saved, 200},
 		{"assign_card", "POST " + cardPath + "/assign", base + `"original_assignee_id":null,"assignee_id":"` + user + `"}`, saved, 200},
 		{"assign_card", "POST " + cardPath + "/assign", base + `"original_assignee_id":"` + user + `","assignee_id":null}`, saved, 200},
@@ -182,7 +185,7 @@ func TestMCPWriteRequests(t *testing.T) {
 			if tc.name != "create_card" {
 				args["card_id"] = card
 			}
-			if tc.name == "create_card" || tc.name == "add_comment" {
+			if tc.name == "create_card" || tc.name == "create_child" || tc.name == "add_comment" {
 				args["idempotency_key"] = "new-" + tc.name
 			}
 			if tc.name == "edit_comment" {
@@ -311,7 +314,7 @@ func writeTools(t *testing.T, p *peer) map[string]object {
 func TestMCPSchemasAreFlatObjects(t *testing.T) {
 	p := mcpFixture(t, map[string]http.HandlerFunc{"/api/v1/context": reply(fullAccess)}).connect()
 	tools := writeTools(t, p)
-	if len(tools) != 21 {
+	if len(tools) != 25 {
 		t.Fatalf("expected every tool, got %d", len(tools))
 	}
 	for name, tool := range tools {
@@ -329,6 +332,8 @@ func TestMCPSchemasAreFlatObjects(t *testing.T) {
 		{"move_card", "status_id", object{"verb": "move", "expected_history_seq": 0}},
 		{"move_card", "status_id", object{"verb": "advance", "status_id": org, "expected_history_seq": 0}},
 		{"relocate_card", "project_id or status_id", object{"expected_history_seq": 0}},
+		{"reorder_child", "before_id or after_id", object{"child_id": org}},
+		{"reorder_child", "before_id or after_id", object{"child_id": org, "before_id": user, "after_id": project}},
 	} {
 		tc.args["dataset_id"], tc.args["card_id"] = dataset, card
 		failure, _ := p.request("tools/call", object{"name": tc.name, "arguments": tc.args})["error"].(object)
@@ -348,7 +353,7 @@ func TestMCPWriteAnnotationsAndKeys(t *testing.T) {
 			}
 			continue
 		}
-		additive := name == "create_card" || name == "add_comment"
+		additive := name == "create_card" || name == "create_child" || name == "add_comment"
 		required := tool["inputSchema"].(object)["required"].([]any)
 		if annotations["openWorldHint"] != false || annotations["destructiveHint"] != !additive || annotations["idempotentHint"] != true ||
 			slices.Contains(required, any("idempotency_key")) != additive {
@@ -358,6 +363,26 @@ func TestMCPWriteAnnotationsAndKeys(t *testing.T) {
 	args := object{"dataset_id": dataset, "card_id": card, "body": "Hello"}
 	if failure, _ := p.request("tools/call", object{"name": "add_comment", "arguments": args})["error"].(object); fmt.Sprint(failure["code"]) != "-32602" {
 		t.Error("accepted a comment without a caller-chosen key")
+	}
+}
+
+func TestMCPConfirmationNamesThePageAndCards(t *testing.T) {
+	const review = "https://codaset.test/cards/1/confirmation?perform=close"
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		"POST " + cardPath + "/close": func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(422)
+			fmt.Fprint(w, `{"error":{"code":"confirmation_needed","message":"1 child is open.","retryable":false,
+				"review_url":"`+review+`","cards":[{"id":"`+project+`","title":"Still open"}]}}`)
+		},
+	}).connect()
+	p.call("get_context", object{})
+	args := object{"dataset_id": dataset, "card_id": card, "outcome_id": org, "expected_history_seq": 0}
+	err := p.failure("close_card", args, "confirmation_needed")
+	if err["review_url"] != review || !strings.Contains(fmt.Sprint(err["next"]), review) || err["cards"].([]any)[0].(object)["id"] != project {
+		t.Error(err)
+	}
+	if _, text := p.text("close_card", args); !strings.Contains(text, review) || !strings.Contains(text, project+`  "Still open"`) {
+		t.Error(text)
 	}
 }
 

@@ -255,6 +255,14 @@ func (c *Client) Detail(ctx context.Context, resource, id string) (Record, error
 	return detail.Data, nil
 }
 
+// Children lists a card's children in the parent's own order.
+func (c *Client) Children(ctx context.Context, id string, p Pagination) (Page, error) {
+	if !uuid.MatchString(id) {
+		return Page{}, Invalid("Specify a card UUID.")
+	}
+	return c.list(ctx, "cards/"+id+"/children", url.Values{}, p)
+}
+
 func (c *Client) Discussion(ctx context.Context, id, section string, p Pagination) (Page, error) {
 	if !uuid.MatchString(id) || (section != "comments" && section != "activity") {
 		return Page{}, Invalid("Specify a card UUID and comments or activity.")

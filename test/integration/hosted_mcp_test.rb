@@ -6,10 +6,10 @@ require 'test_helpers/api_test_helper'
 class HostedMcpTest < ActionDispatch::IntegrationTest
   include ApiTestHelper
 
-  READS = %w[get_card get_context get_workflow list_activity list_cards list_comments list_members
-             list_organisations list_projects list_workflows search_cards].freeze
-  WRITES = %w[create_card edit_card assign_card move_card relocate_card close_card reopen_card
-              undo_card_action add_comment edit_comment].freeze
+  READS = %w[get_card get_context get_workflow list_activity list_cards list_children list_comments
+             list_members list_organisations list_projects list_workflows search_cards].freeze
+  WRITES = %w[create_card create_child edit_card assign_card set_parent reorder_child move_card
+              relocate_card close_card reopen_card undo_card_action add_comment edit_comment].freeze
 
   setup do
     @client = Doorkeeper::Application.create!(name: 'Editor', confidential: false,
@@ -55,6 +55,44 @@ class HostedMcpTest < ActionDispatch::IntegrationTest
     text = tool('list_activity', ref: child.id).fetch('content').pluck('text').join
 
     assert_includes text, 'set_parent Improve booking → Rework booking'
+  end
+
+  test 'children are created, reordered, listed, removed and put back' do
+    parent = new_card
+    target = { dataset_id: @dataset.id, card_id: parent.id }
+    first, second = %w[One Two].map do |title|
+      call_tool('create_child', **target, title:, type: 'bug', project_id: nil,
+                                          idempotency_key: title).dig('data', 'id')
+    end
+    call_tool('reorder_child', **target, child_id: second, before_id: first)
+    listed = -> { call_tool('list_children', ref: parent.id).fetch('data').pluck('id') }
+    assert_equal [second, first], listed.call
+    assert_equal [parent.id], call_tool('list_cards', hide_children: true)['data'].pluck('id')
+
+    child = { dataset_id: @dataset.id, card_id: second }
+    removed = tool('set_parent', **child, original_parent_id: parent.id, parent_id: nil)
+    token = removed.dig('structuredContent', 'undo_token')
+    assert_includes removed.dig('content', 0, 'text'), "Undo token: #{token}"
+    assert_equal [first], listed.call
+    call_tool('undo_card_action', **child, undo_token: token)
+    assert_equal [second, first], listed.call
+  end
+
+  test 'closing a parent with an open child names the page a person finishes it on' do
+    parent = new_card
+    child = Card.create!(title: 'Still open', type: :bug, creator: @operator,
+                         organisation: parent.organisation)
+    Card::SetParent.call(card: child, actor: @operator, parent:)
+
+    result = tool('close_card', dataset_id: @dataset.id, card_id: parent.id,
+                                outcome_id: outcomes(:acme_shipped).id,
+                                expected_history_seq: parent.reload.history_seq)
+    error = result.dig('structuredContent', 'error')
+
+    assert_equal ['confirmation_needed', [child.id]], [error['code'], error['cards'].pluck('id')]
+    text = result.dig('content', 0, 'text')
+    assert_includes text, error.fetch('review_url')
+    assert_includes text, %(#{child.id}  "Still open")
   end
 
   test 'repository filters and explicit project selection find the same newly assigned card' do

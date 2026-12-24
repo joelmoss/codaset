@@ -296,7 +296,7 @@ func TestMCPFilters(t *testing.T) {
 		case "limit=10&project_id=" + project + "&view=waiting":
 			fmt.Fprint(w, page("{"+summary+"}", `"A+/="`))
 		case "assignee_id=none&category=waiting&closed=false&creator_id=me&cursor=A%2B%2F%3D&limit=100&project_id=none&status_id=" + org + "&type=bug&workflow_id=" + user,
-			"limit=10&search=sc-42":
+			"limit=10&search=sc-42", "children=hidden&limit=10&search=sc-42":
 			fmt.Fprint(w, page("", `null`))
 		default:
 			t.Errorf("filters: %s", r.URL)
@@ -310,6 +310,7 @@ func TestMCPFilters(t *testing.T) {
 	}
 	p.call("list_cards", object{"cursor": data["next_cursor"], "limit": 100, "no_project": true, "closed": false, "creator": "me", "unassigned": true, "type": "bug", "category": "waiting", "workflow": user, "status": org})
 	p.call("search_cards", object{"query": "sc-42"})
+	p.call("search_cards", object{"query": "sc-42", "hide_children": true})
 	for _, args := range []object{{"limit": 101}, {"limit": 0}, {"view": "invalid"}, {"closed": "false"}, {"url": "https://example.test"}} {
 		response := p.request("tools/call", object{"name": "list_cards", "arguments": args})
 		if fmt.Sprint(response["error"].(object)["code"]) != "-32602" {
@@ -510,8 +511,8 @@ func TestMCPRejectsOversizedPage(t *testing.T) {
 }
 
 func TestMCPRegistration(t *testing.T) {
-	reads := strings.Fields("get_context list_organisations list_projects list_members list_workflows get_workflow list_cards search_cards get_card list_comments list_activity")
-	cards := strings.Fields("create_card edit_card assign_card move_card relocate_card close_card reopen_card undo_card_action")
+	reads := strings.Fields("get_context list_organisations list_projects list_members list_workflows get_workflow list_cards search_cards get_card list_comments list_activity list_children")
+	cards := strings.Fields("create_card create_child edit_card assign_card set_parent reorder_child move_card relocate_card close_card reopen_card undo_card_action")
 	comments := strings.Fields("add_comment edit_comment")
 	for _, tc := range []struct {
 		scopes string

@@ -62,6 +62,13 @@ func (s *mcpServer) registerWrites(scopes []string) {
 	s.writeTool("create_card", api.CreateCard, "Create a card in the specified organisation. Choose a new idempotency_key for each new card.", "cards:write",
 		objectSchema(create, "organisation_id", "title", "type"), nil)
 
+	child := editableFields()
+	child["project_id"] = nullableID("Omit for the parent's project or use null for no project.")
+	child["workflow_id"] = idSchema()
+	child["workflow_id"].Description = "Omit for the parent's workflow."
+	s.writeTool("create_child", api.CreateChild, "Create an unassigned child of card_id in its organisation.", "cards:write",
+		objectSchema(child, "title", "type"), nil)
+
 	edit := func() *jsonschema.Schema {
 		fields := objectSchema(editableFields())
 		one := 1
@@ -75,6 +82,24 @@ func (s *mcpServer) registerWrites(scopes []string) {
 			"assignee_id":          nullableID("Member UUID or null to unassign."),
 			"original_assignee_id": nullableID("Observed member UUID or null to claim only if unassigned."),
 		}, "assignee_id", "original_assignee_id"), nil)
+	s.writeTool("set_parent", api.SetParent, "Set, change or remove a parent if the current one still matches.", "cards:write",
+		objectSchema(properties{
+			"parent_id":          nullableID("New parent UUID or null to remove the parent."),
+			"original_parent_id": nullableID("Observed parent_id or null."),
+		}, "parent_id", "original_parent_id"), nil)
+	reorder := properties{"child_id": idSchema(), "before_id": idSchema(), "after_id": idSchema()}
+	reorder["child_id"].Description = "The child to move."
+	reorder["before_id"].Description = "The child to place it before."
+	reorder["after_id"].Description = "The child to place it after."
+	s.writeTool("reorder_child", api.ReorderChild, "Place a child of card_id just before or after another. Supply before_id or after_id, not both.", "cards:write",
+		objectSchema(reorder, "child_id"), func(in api.Record) string {
+			_, before := in["before_id"]
+			_, after := in["after_id"]
+			if before == after {
+				return "supply exactly one of before_id or after_id."
+			}
+			return ""
+		})
 
 	// Keep each schema a flat object: some hosts reject top-level oneOf, anyOf or allOf.
 	move := historySchema(properties{
@@ -119,7 +144,7 @@ func (s *mcpServer) writeTool(name, operation, description, scope string, schema
 	schema.Properties["dry_run"] = &jsonschema.Schema{Type: "boolean", Description: "Preview without saving."}
 	// A generated key lives only in the reply, so a host timeout after commit could
 	// duplicate a new card or comment. Those require a key the caller already holds.
-	additive := operation == api.CreateCard || operation == api.AddComment
+	additive := operation == api.CreateCard || operation == api.CreateChild || operation == api.AddComment
 	key := &jsonschema.Schema{Type: "string", Pattern: `^[!-~]{1,128}$`, Description: "Optional. Reuse the returned key only for an identical retry."}
 	if additive {
 		key.Description = "Required. Choose a new unique key (for example a UUID) for each new request. Reuse it only to retry that identical request."

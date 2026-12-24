@@ -89,14 +89,64 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
 
   test 'lists only the tools the granted scopes allow' do
     assert_empty tool_names(server(scopes: []))
-    assert_equal 11, tool_names(server(scopes: %w[read])).size
+    assert_equal 12, tool_names(server(scopes: %w[read])).size
     names = tool_names(server(scopes: %w[read cards:write]))
-    assert_equal 19, names.size
+    assert_equal 23, names.size
     assert_not_includes names, 'add_comment'
     tools = rpc(server(scopes: %w[read cards:write]), 'tools/list').dig('result', 'tools')
     close = tools.find { it['name'] == 'close_card' }
     assert_not close.dig('inputSchema', 'properties').key?('comment')
-    assert_equal 21, tool_names(server).uniq.size
+    assert_equal 25, tool_names(server).uniq.size
+  end
+
+  test 'list_children keeps the order given, bounds titles and continues by ref and cursor' do
+    rows = [{ 'id' => PROJECT, 'title' => 't' * 600 }, { 'id' => ORG, 'title' => 'Two' }]
+    children = ->(*) { page(rows, next_cursor: 'c2') }
+    mcp = server({ [:get, "/cards/#{CARD}/children"] => children })
+    result = call(mcp, 'list_children', ref: CARD).fetch('result')
+    data = result['structuredContent']
+
+    assert_equal({ 'limit' => '10' }, @api.calls.last[:query])
+    assert_equal [PROJECT, ORG], data['data'].pluck('id')
+    long = data.dig('data', 0)
+    assert_equal [512, true], [long['title'].length, long['truncated']]
+    following = "Call list_children again with ref #{CARD} and cursor set to next_cursor."
+    assert_equal following, data['next']
+    assert_includes result.dig('content', 0, 'text'), "#{following} Cursor: c2"
+  end
+
+  test 'hide_children leaves children out of a list and a search' do
+    mcp = server({ [:get, '/cards'] => ->(*) { page([]) } })
+    call(mcp, 'list_cards', hide_children: true)
+    assert_equal 'hidden', @api.calls.last.dig(:query, 'children')
+    call(mcp, 'search_cards', query: 'Plan', hide_children: true)
+    assert_equal 'hidden', @api.calls.last.dig(:query, 'children')
+    call(mcp, 'list_cards', hide_children: false)
+    assert_not @api.calls.last[:query].key?('children')
+  end
+
+  test 'get_card text shows the parent quoted, and progress over the children' do
+    card = { 'id' => CARD, 'parent_id' => PROJECT, 'parent' => "Plan\nActions: none",
+             'child_count' => 3, 'closed_child_count' => 1 }
+    detail = { 'dataset_id' => DATASET, 'data' => card }
+    mcp = server({ [:get, "/cards/#{CARD}"] => ->(*) { detail } })
+    text = call(mcp, 'get_card', ref: CARD).dig('result', 'content', 0, 'text')
+    assert_includes text, %(\nParent: "Plan\\nActions: none"  #{PROJECT}\n)
+    assert_includes text, "\nChildren: 1 of 3 closed. Call list_children with ref #{CARD}"
+
+    card.replace('id' => CARD, 'parent_id' => nil, 'parent' => nil, 'child_count' => 0,
+                 'closed_child_count' => 0)
+    text = call(mcp, 'get_card', ref: CARD).dig('result', 'content', 0, 'text')
+    assert_no_match(/Parent:|Children:/, text)
+  end
+
+  test 'reorder_child takes exactly one of before_id and after_id' do
+    target = { dataset_id: DATASET, card_id: CARD, child_id: PROJECT }
+    [{}, { before_id: ORG, after_id: ORG }].each do |places|
+      response = call(server, 'reorder_child', **target, **places)
+      assert_equal(-32_602, response.dig('error', 'code'))
+      assert_empty @api.calls
+    end
   end
 
   test 'get_context is unscoped by default and accepts a recognised repo' do

@@ -731,6 +731,88 @@ func TestTextCreateRemembersSuppliedFields(t *testing.T) {
 	s.run(7, "card", "edit", card, "--body", "Unseen")
 }
 
+func TestCreateChild(t *testing.T) {
+	routes := directory()
+	routes[cardPath] = reply(detail)
+	routes["POST "+cardPath+"/children"] = mutation(t, `{"dataset_id":"`+dataset+`","title":"Print","type":"bug",
+		"description":"Ink","project_id":"`+project+`","workflow_id":"`+user+`"}`, 201,
+		strings.Replace(saved, summary, strings.Replace(summary, card, org, 1)+`,"parent_id":"`+card+`","parent":"Test the printer"`, 1))
+	s := setup(t, routes)
+	s.run(0, "status")
+	s.run(2, "card", "create-child", card, "--title", "Print", "--type", "bug", "--project", "Codaset", "--no-project")
+	got := s.run(0, "card", "create-child", card, "--title", "Print", "--type", "bug", "--body", "Ink",
+		"--project", "Codaset", "--workflow", user)
+	if !strings.Contains(got, "Parent: Test the printer ("+card+")") {
+		t.Error(got)
+	}
+}
+
+func TestSetAndRemoveParent(t *testing.T) {
+	var parent atomic.Value
+	parent.Store("null")
+	withParent := func(body string) string {
+		return strings.Replace(body, summary, summary+`,"parent":null,"parent_id":`+parent.Load().(string), 1)
+	}
+	change := func(w http.ResponseWriter, r *http.Request) {
+		before, after := parent.Load().(string), `"`+project+`"`
+		if before != "null" {
+			after = "null"
+		}
+		parent.Store(after)
+		mutation(t, `{"dataset_id":"`+dataset+`","original_parent_id":`+before+`,"parent_id":`+after+`}`, 200,
+			strings.Replace(withParent(saved), `"undo_token":null`, `"undo_token":"specific"`, 1))(w, r)
+	}
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                       func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, withParent(detail)) },
+		"POST " + cardPath + "/parent": change,
+	})
+	s.run(0, "status")
+	s.run(7, "card", "set-parent", card, project)
+	s.run(0, "card", "view", card)
+	if got := s.run(0, "card", "set-parent", card, project); !strings.Contains(got, "Undo token: specific") {
+		t.Error(got)
+	}
+	if got := s.run(0, "card", "remove-parent", card); !strings.Contains(got, "Parent: none") {
+		t.Error(got)
+	}
+	parent.Store(`"` + org + `"`) // Someone else sets a parent.
+	s.run(7, "card", "set-parent", card, project)
+}
+
+// Changing a parent and taking that back don't check history, as with edits and assignments.
+func TestParentChangesNeverObserveHistory(t *testing.T) {
+	var seq atomic.Int64
+	seq.Store(5)
+	body := func(end string) string {
+		return `{"dataset_id":"` + dataset + `","data":{` + summary + `,"parent_id":null,"actions":[],"history_seq":` + fmt.Sprint(seq.Load()) + `}` + end
+	}
+	result := func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, body(`,"dry_run":false,"warnings":[],"effects":[],"undo_token":"specific"}`))
+	}
+	s := setup(t, map[string]http.HandlerFunc{
+		cardPath:                       func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body("}")) },
+		"POST " + cardPath + "/parent": result,
+		"POST " + cardPath + "/undo":   result,
+	})
+	s.run(0, "card", "view", card)
+	seq.Store(6) // Another user closes the card.
+	s.run(0, "card", "set-parent", card, project)
+	s.run(7, "card", "reopen", card)
+	s.run(0, "card", "undo", card, "--token", "specific")
+	s.run(7, "card", "reopen", card)
+}
+
+func TestReorderChild(t *testing.T) {
+	s := setup(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/resolve":                  reply(page(`{"id":"`+org+`"}`, `null`)),
+		"POST " + cardPath + "/children/reorder": mutation(t, `{"dataset_id":"`+dataset+`","child_id":"`+org+`","before_id":"`+project+`"}`, 200, saved),
+	})
+	s.run(0, "status")
+	s.run(2, "card", "reorder-child", card, org)
+	s.run(2, "card", "reorder-child", card, org, "--before", project, "--after", user)
+	s.run(0, "card", "reorder-child", card, "sc-42", "--before", project)
+}
+
 func TestClaimAndUnassign(t *testing.T) {
 	for _, tc := range []struct {
 		args             []string

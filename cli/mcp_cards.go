@@ -12,13 +12,17 @@ import (
 	"github.com/joelmoss/codaset/cli/internal/api"
 )
 
-type cardInput struct {
+type refInput struct {
 	repoInput
 	pageInput
-	Ref             string         `json:"ref" jsonschema:"Card UUID, owner/repo#42, repo#42, sc-1042, original URL or a number in a recognised GitHub Issues repository"`
-	CandidateCursor string         `json:"candidate_cursor,omitempty" jsonschema:"Continue ambiguous reference candidates without selecting a card"`
-	TextOffset      int            `json:"text_offset,omitempty" jsonschema:"Continue every long field at this character offset on the same page. Prefer text_offsets."`
-	TextOffsets     map[string]int `json:"text_offsets,omitempty" jsonschema:"Continue single fields on the same page: pass next_text_offsets, keyed by title, description or comment id. Overrides text_offset for those keys."`
+	Ref             string `json:"ref" jsonschema:"Card UUID, owner/repo#42, repo#42, sc-1042, original URL or a number in a recognised GitHub Issues repository"`
+	CandidateCursor string `json:"candidate_cursor,omitempty" jsonschema:"Continue ambiguous reference candidates without selecting a card"`
+}
+
+type cardInput struct {
+	refInput
+	TextOffset  int            `json:"text_offset,omitempty" jsonschema:"Continue every long field at this character offset on the same page. Prefer text_offsets."`
+	TextOffsets map[string]int `json:"text_offsets,omitempty" jsonschema:"Continue single fields on the same page: pass next_text_offsets, keyed by title, description or comment id. Overrides text_offset for those keys."`
 }
 
 // offset reports whether the offset was chosen for this field alone. The shared
@@ -122,7 +126,7 @@ type detailInput struct {
 	Include []string `json:"include,omitempty" jsonschema:"Optional sections. Pass cursor with only the section to continue."`
 }
 
-func (s *mcpServer) resolve(ctx context.Context, c *api.Client, in cardInput) (string, error) {
+func (s *mcpServer) resolve(ctx context.Context, c *api.Client, in refInput) (string, error) {
 	repo, err := s.repository(ctx, in.Repo)
 	if err != nil {
 		return "", err
@@ -134,7 +138,7 @@ func (s *mcpServer) getCard(ctx context.Context, c *api.Client, in detailInput) 
 	if in.Cursor != "" && len(in.Include) != 1 {
 		return toolOutput{}, api.Invalid("Continue one included section at a time.")
 	}
-	id, err := s.resolve(ctx, c, in.cardInput)
+	id, err := s.resolve(ctx, c, in.refInput)
 	if err != nil {
 		return toolOutput{}, err
 	}
@@ -239,10 +243,30 @@ func (s *mcpServer) cardsPage(ctx context.Context, c *api.Client, in cardsInput,
 	if err != nil {
 		return toolOutput{}, err
 	}
+	return cardsOutput(pageData(c, tool, page), page), nil
+}
+
+func (s *mcpServer) listChildren(ctx context.Context, c *api.Client, in refInput) (toolOutput, error) {
+	id, err := s.resolve(ctx, c, in)
+	if err != nil {
+		return toolOutput{}, err
+	}
+	page, err := c.Children(ctx, id, in.pagination(10))
+	if err != nil {
+		return toolOutput{}, err
+	}
+	data := pageData(c, "list_children", page)
+	if page.NextCursor != nil {
+		data["next"] = "Call list_children again with ref " + id + " and cursor set to next_cursor."
+	}
+	return cardsOutput(data, page), nil
+}
+
+func cardsOutput(data api.Record, page api.Page) toolOutput {
 	for _, row := range page.Data {
 		boundSummaryTitle(row)
 	}
-	return pageOutput(c, tool, page, func(row api.Record) string { return row.String("id") + "  " + summary(row) }, 180), nil
+	return pageResult(data, page, func(row api.Record) string { return row.String("id") + "  " + summary(row) }, 180)
 }
 
 // The text fallback carries every server field a write needs, and marks what it shortens.
@@ -261,6 +285,12 @@ func cardText(c *api.Client, card api.Record) string {
 		if value := card.String(key); value != "" {
 			fmt.Fprintf(&b, "\n%s: %s", key, value)
 		}
+	}
+	if parent := card.String("parent_id"); parent != "" {
+		fmt.Fprintf(&b, "\nParent: %s  %s", clip(card.String("parent"), 240), parent)
+	}
+	if closed := progress(card); closed != "" {
+		fmt.Fprintf(&b, "\nChildren: %s. Call list_children with ref %s to read them.", closed, id)
 	}
 	textField(&b, card, "title", "Title", "get_card with ref "+id)
 	b.WriteString("\nActions:")

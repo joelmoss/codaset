@@ -57,6 +57,12 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if outcome := card.String("outcome"); outcome != "" {
 			fmt.Fprintln(&b, "Outcome:", outcome)
 		}
+		if parent := parentName(card); parent != "" {
+			fmt.Fprintln(&b, "Parent:", parent)
+		}
+		if closed := progress(card); closed != "" {
+			fmt.Fprintln(&b, "Children:", closed)
+		}
 		fmt.Fprintf(&b, "%s\n\n%s\n\n%s", card.String("url"), card.String("description"), actions)
 		if activity && comments && p.Cursor != "" {
 			return api.Invalid("Continue one section at a time with card comments or card activity.")
@@ -75,7 +81,7 @@ func (a *app) inspect(verb, short string) *cobra.Command {
 		if err := a.print(a.result(card), b.String()); err != nil || !a.observing() {
 			return err
 		}
-		if err := a.remember(a.client.RememberCard(card, "title", "description", "type", "assignee_id", "history_seq")); err != nil || a.cacheLost {
+		if err := a.remember(a.client.RememberCard(card, "title", "description", "type", "assignee_id", "parent_id", "history_seq")); err != nil || a.cacheLost {
 			return err
 		}
 		if page, ok := card["comments"].(api.Page); ok {

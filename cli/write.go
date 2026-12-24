@@ -16,6 +16,7 @@ type write struct {
 	org, project, workflow, assignee         string
 	title, kind, body, file                  string
 	to, outcome, comment, token, parent, key string
+	other, before, after                     string // The new parent or the child to place, and where.
 	dryRun, claim, noProject                 bool
 }
 
@@ -30,6 +31,16 @@ func (a *app) writes(root, card *cobra.Command) {
 	create.cmd.MarkFlagRequired("title")
 	create.cmd.MarkFlagRequired("type")
 
+	child := a.change(card, "create-child <parent-ref>", "Create an unassigned child of a card", api.CreateChild, cobra.ExactArgs(1))
+	child.editFlags()
+	f = child.cmd.Flags()
+	f.StringVar(&child.project, "project", "", "Project name or UUID (default: the parent's)")
+	f.BoolVar(&child.noProject, "no-project", false, "Create it without a project")
+	f.StringVar(&child.workflow, "workflow", "", "Workflow name or UUID (default: the parent's)")
+	child.cmd.MarkFlagsMutuallyExclusive("project", "no-project")
+	child.cmd.MarkFlagRequired("title")
+	child.cmd.MarkFlagRequired("type")
+
 	edit := a.change(card, "edit <ref>", "Edit a card", api.EditCard, cobra.ExactArgs(1))
 	edit.editFlags()
 	edit.cmd.MarkFlagsOneRequired("title", "type", "body", "body-file")
@@ -37,6 +48,14 @@ func (a *app) writes(root, card *cobra.Command) {
 	assign := a.change(card, "assign <ref> <member>", "Assign by member email, login, UUID or me", api.AssignCard, cobra.ExactArgs(2))
 	assign.cmd.Flags().BoolVar(&assign.claim, "if-unassigned", false, "Claim only if still unassigned")
 	a.change(card, "unassign <ref>", "Remove the assignee", api.AssignCard, cobra.ExactArgs(1))
+
+	a.change(card, "set-parent <ref> <parent-ref>", "Set or change the parent", api.SetParent, cobra.ExactArgs(2))
+	a.change(card, "remove-parent <ref>", "Remove the parent", api.SetParent, cobra.ExactArgs(1))
+	reorder := a.change(card, "reorder-child <parent-ref> <child-ref>", "Place a child before or after another", api.ReorderChild, cobra.ExactArgs(2))
+	reorder.cmd.Flags().StringVar(&reorder.before, "before", "", "Place it just before this child")
+	reorder.cmd.Flags().StringVar(&reorder.after, "after", "", "Place it just after this child")
+	reorder.cmd.MarkFlagsMutuallyExclusive("before", "after")
+	reorder.cmd.MarkFlagsOneRequired("before", "after")
 
 	a.change(card, "advance <ref>", "Advance to the next step", api.MoveCard, cobra.ExactArgs(1))
 	a.change(card, "resume <ref>", "Resume paused work", api.MoveCard, cobra.ExactArgs(1))
@@ -150,8 +169,8 @@ func (w *write) run(a *app, operation string) action {
 				intent[f.Name] = f.Value.String()
 			}
 		})
-		// Resolve only the target here. MutateCLI calls the preparation step only when there is
-		// no pending request to replay.
+		// Resolve only the cards named here. MutateCLI calls the preparation step only when there
+		// is no pending request to replay.
 		var prepare func(*api.Mutation) error
 		switch operation {
 		case api.CreateCard:
@@ -173,6 +192,12 @@ func (w *write) run(a *app, operation string) action {
 				return api.Invalid("Pass --card with the comment's card, or read codaset card comments <ref> first.")
 			}
 			prepare = func(m *api.Mutation) error { return w.changeComment(ctx, c, m) }
+		case api.SetParent, api.ReorderChild:
+			repo := api.Repo(ctx, "")
+			if m.CardID, err = c.Resolve(ctx, args[0], repo); err == nil {
+				err = w.resolveOthers(ctx, c, repo, args[1:], intent)
+			}
+			prepare = func(m *api.Mutation) error { return w.prepareCard(ctx, c, m) }
 		default:
 			m.CardID, err = c.Resolve(ctx, args[0], api.Repo(ctx, ""))
 			if len(args) > 1 {
@@ -191,13 +216,36 @@ func (w *write) run(a *app, operation string) action {
 				return err
 			}
 			if !w.dryRun && a.observing() {
-				if err := a.rememberSaved(w, operation, result.Object("data")); err != nil && !a.json {
+				if err := a.rememberSaved(w, operation, result); err != nil && !a.json {
 					os.Stderr.WriteString("Saved, but could not remember the result. Read the card again.\n")
 				}
 			}
 			return nil
 		})
 	}
+}
+
+// resolveOthers resolves the cards named besides the target. Like the target's, their UUIDs
+// identify a pending request, as #42 names a different card in another repository.
+func (w *write) resolveOthers(ctx context.Context, c *api.Client, repo api.Repository, args []string, intent api.Record) error {
+	if len(args) > 0 {
+		w.other = args[0]
+	}
+	for _, card := range []struct {
+		name string
+		ref  *string
+	}{{"other", &w.other}, {"before", &w.before}, {"after", &w.after}} {
+		if *card.ref == "" {
+			continue
+		}
+		id, err := c.Resolve(ctx, *card.ref, repo)
+		if err != nil {
+			return err
+		}
+		*card.ref = strings.ToLower(id)
+		intent[card.name] = *card.ref
+	}
+	return nil
 }
 
 // readStdin stops waiting when Ctrl-C cancels the command. The reader is left behind, which is
@@ -224,7 +272,8 @@ func readStdin(ctx context.Context) ([]byte, error) {
 // Only operations the server checks against expected history (or that start a history) may
 // record the new history_seq: an edit or assignment response can include someone else's later
 // move or close, which the user never saw.
-func (a *app) rememberSaved(w *write, operation string, data api.Record) error {
+func (a *app) rememberSaved(w *write, operation string, result api.Record) error {
+	data := result.Object("data")
 	switch operation {
 	case api.AddComment, api.EditComment:
 		return a.client.RememberComments([]api.Record{data})
@@ -233,13 +282,27 @@ func (a *app) rememberSaved(w *write, operation string, data api.Record) error {
 	}
 	fields := []string{"title"}
 	if a.json {
-		fields = append(fields, "description", "type", "assignee_id")
+		fields = append(fields, "description", "type", "assignee_id", "parent_id")
 	}
+	// The server does not check history when it changes a parent or takes that change back. A
+	// token does not say what it takes back, so keep the one that a change of parent returned.
+	parentUndo := api.Record{"id": data["id"], "parent_undo": result["undo_token"]}
 	switch operation {
 	case api.AssignCard:
 		fields = append(fields, "assignee_id")
-	case api.CreateCard:
-		fields = append(fields, "assignee_id", "history_seq")
+	case api.SetParent:
+		fields = append(fields, "parent_id")
+		if err := a.client.RememberCard(parentUndo, "parent_undo"); err != nil {
+			return err
+		}
+	case api.ReorderChild:
+	case api.UndoCardAction:
+		parentUndo["parent_undo"] = w.token
+		if a.client.CheckOriginal(parentUndo, "parent_undo") != nil {
+			fields = append(fields, "history_seq")
+		}
+	case api.CreateCard, api.CreateChild:
+		fields = append(fields, "assignee_id", "parent_id", "history_seq")
 		fallthrough
 	case api.EditCard:
 		// Record the server's values for the editable fields the caller supplied.
@@ -269,7 +332,7 @@ func (w *write) text(operation string, result api.Record) string {
 		return text + "\n" + event(data)
 	}
 	text += "\n" + summary(data)
-	if w.dryRun && (operation == api.EditCard || operation == api.CreateCard) {
+	if w.dryRun && (operation == api.EditCard || operation == api.CreateCard || operation == api.CreateChild) {
 		text += "\n" + data.String("type") + "\n" + data.String("description")
 	}
 	if workflow := data.String("workflow"); workflow != "" {
@@ -281,7 +344,14 @@ func (w *write) text(operation string, result api.Record) string {
 	if w.comment != "" {
 		text += "\nComment: " + w.comment
 	}
-	if operation == api.AssignCard || operation == api.CreateCard {
+	if operation == api.SetParent || operation == api.CreateChild {
+		parent := parentName(data)
+		if parent == "" {
+			parent = "none"
+		}
+		text += "\nParent: " + parent
+	}
+	if operation == api.AssignCard || operation == api.CreateCard || operation == api.CreateChild {
 		name := data.Object("assignee").String("name")
 		if name == "" {
 			name = "Unassigned"
@@ -308,6 +378,14 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 	case api.UndoCardAction:
 		m.Fields["undo_token"] = w.token
 		return nil
+	case api.ReorderChild:
+		m.Fields["child_id"] = w.other
+		if w.before != "" {
+			m.Fields["before_id"] = w.before
+		} else {
+			m.Fields["after_id"] = w.after
+		}
+		return nil
 	}
 	card, err := c.Detail(ctx, "cards", m.CardID)
 	if err != nil {
@@ -316,6 +394,21 @@ func (w *write) prepareCard(ctx context.Context, c *api.Client, m *api.Mutation)
 	switch m.Operation {
 	case api.EditCard:
 		return w.edit(c, card, m.Fields)
+	case api.CreateChild:
+		return w.createChild(ctx, c, card.String("organisation_id"), m.Fields)
+	case api.SetParent:
+		original, ok := card["parent_id"]
+		if !ok {
+			return api.Failure(1, "invalid_response", "Missing original parent.")
+		}
+		if err := c.CheckOriginal(card, "parent_id"); err != nil {
+			return err
+		}
+		m.Fields["original_parent_id"], m.Fields["parent_id"] = original, nil
+		if w.other != "" {
+			m.Fields["parent_id"] = w.other
+		}
+		return nil
 	case api.AssignCard:
 		original, ok := card["assignee_id"]
 		if !ok {
@@ -390,7 +483,8 @@ func (w *write) edit(c *api.Client, card, fields api.Record) error {
 	return nil
 }
 
-func (w *write) relocate(ctx context.Context, c *api.Client, org string, fields api.Record) error {
+// projectField leaves the project out when no flag names one, so the server chooses it.
+func (w *write) projectField(ctx context.Context, c *api.Client, org string, fields api.Record) error {
 	if w.noProject {
 		fields["project_id"] = nil
 	} else if w.project != "" {
@@ -399,6 +493,28 @@ func (w *write) relocate(ctx context.Context, c *api.Client, org string, fields 
 			return err
 		}
 		fields["project_id"] = id
+	}
+	return nil
+}
+
+func (w *write) createChild(ctx context.Context, c *api.Client, org string, fields api.Record) error {
+	w.editFields(fields)
+	if err := w.projectField(ctx, c, org, fields); err != nil {
+		return err
+	}
+	if w.workflow != "" {
+		id, err := c.ID(ctx, "workflows", w.workflow, org)
+		if err != nil {
+			return err
+		}
+		fields["workflow_id"] = id
+	}
+	return nil
+}
+
+func (w *write) relocate(ctx context.Context, c *api.Client, org string, fields api.Record) error {
+	if err := w.projectField(ctx, c, org, fields); err != nil {
+		return err
 	}
 	if w.workflow == "" {
 		if w.to != "" || (!w.noProject && w.project == "") {

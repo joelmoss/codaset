@@ -132,12 +132,19 @@ module HostedMcp
       list("/cards/#{id}/#{section}", {}, limit:, cursor:)
     end
 
+    def children(id, limit:, cursor:)
+      raise Error.invalid('Specify a card UUID.') if !self.class.uuid?(id)
+
+      list("/cards/#{id}/children", {}, limit:, cursor:)
+    end
+
     ENDPOINTS = {
       'editCard' => [:patch, ''], 'assignCard' => [:post, '/assign'],
       'moveCard' => [:post, '/move'],
       'relocateCard' => [:post, '/relocate'], 'closeCard' => [:post, '/close'],
       'reopenCard' => [:post, '/reopen'], 'undoCardAction' => [:post, '/undo'],
-      'addComment' => [:post, '/comments']
+      'addComment' => [:post, '/comments'], 'createChild' => [:post, '/children'],
+      'reorderChild' => [:post, '/children/reorder'], 'setParent' => [:post, '/parent']
     }.freeze
 
     # Writes always carry an idempotency key. A generated one is returned with every failure that

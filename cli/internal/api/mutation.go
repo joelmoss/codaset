@@ -20,8 +20,11 @@ import (
 
 const (
 	CreateCard     = "createCard"
+	CreateChild    = "createChild"
 	EditCard       = "editCard"
 	AssignCard     = "assignCard"
+	SetParent      = "setParent"
+	ReorderChild   = "reorderChild"
 	MoveCard       = "moveCard"
 	RelocateCard   = "relocateCard"
 	CloseCard      = "closeCard"
@@ -356,8 +359,14 @@ func (m Mutation) endpoint() (string, string, error) {
 	switch m.Operation {
 	case EditCard:
 		return http.MethodPatch, path, nil
+	case CreateChild:
+		return http.MethodPost, path + "/children", nil
 	case AssignCard:
 		return http.MethodPost, path + "/assign", nil
+	case SetParent:
+		return http.MethodPost, path + "/parent", nil
+	case ReorderChild:
+		return http.MethodPost, path + "/children/reorder", nil
 	case MoveCard:
 		return http.MethodPost, path + "/move", nil
 	case RelocateCard:

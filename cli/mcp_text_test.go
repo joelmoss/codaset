@@ -119,6 +119,35 @@ func TestMCPTextIncludesServerFields(t *testing.T) {
 	}
 }
 
+func TestMCPParentAndChildren(t *testing.T) {
+	long := strings.Repeat("x", 600)
+	p := mcpFixture(t, map[string]http.HandlerFunc{
+		"/api/v1/cards/resolve": reply(page("{"+summary+"}", `null`)),
+		cardPath: reply(`{"dataset_id":"` + dataset + `","data":{` + summary + `,"parent_id":"` + project + `","parent":"Improve booking",
+			"child_count":3,"closed_child_count":1}}`),
+		cardPath + "/children": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.RawQuery != "limit=10" {
+				t.Errorf("children query: %s", r.URL)
+			}
+			fmt.Fprint(w, page(`{"id":"`+org+`","title":"First"},{"id":"`+user+`","title":"`+long+`"}`, `"A+/="`))
+		},
+	}).connect("--read-only")
+	_, text := p.text("get_card", object{"ref": card})
+	for _, want := range []string{"\nParent: \"Improve booking\"  " + project, "\nChildren: 1 of 3 closed. Call list_children with ref " + card} {
+		if !strings.Contains(text, want) {
+			t.Errorf("get_card text lacks %q: %s", want, text)
+		}
+	}
+	result, text := p.text("list_children", object{"ref": "codaset#42"})
+	data := result["structuredContent"].(object)
+	rows := data["data"].([]any)
+	next := "Call list_children again with ref " + card + " and cursor set to next_cursor."
+	if rows[0].(object)["id"] != org || len(rows[1].(object)["title"].(string)) != 512 || data["next"] != next ||
+		!strings.Contains(text, next+" Cursor: A+/=") {
+		t.Errorf("children: %v %s", data, text)
+	}
+}
+
 func TestMCPPerFieldTextOffsets(t *testing.T) {
 	title := strings.Repeat("t", 9000) + "Title end"
 	description := strings.Repeat("d", 10000) + "Description end"

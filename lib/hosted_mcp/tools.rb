@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module HostedMcp
-  # The hosted Codaset MCP server: the stdio server's 21 tools (cli/mcp*.go) over the in-process
+  # The hosted Codaset MCP server: the stdio server's 25 tools (cli/mcp*.go) over the in-process
   # v1 API. Tools.build registers the tools the credential's scopes allow. Each call reads /context
   # and checks its scopes again, so a revoked scope takes effect before the next listing.
   #
@@ -98,7 +98,8 @@ module HostedMcp
           assignee: string('User UUID or me'), unassigned: { type: 'boolean' },
           creator: string('User UUID or me'),
           closed: { type: %w[null boolean], description: 'True for closed, false for open' },
-          active_since: string('RFC 3339 timestamp') }
+          active_since: string('RFC 3339 timestamp'),
+          hide_children: { type: 'boolean', description: 'Leave out cards that have a parent' } }
       end
 
       def card_fields
@@ -164,6 +165,12 @@ module HostedMcp
             page_output(c, "list_#{section}", page, Text.event_text(id), 0)
           end
         end
+        read_tool('list_children', "List a card's children in their order.",
+                  read_schema(card_fields.except(:text_offset, :text_offsets), 'ref')) do |c, input|
+          id = resolve(c, input)
+          page = c.children(id, **pagination(input, 10))
+          summaries_output(c, 'list_children', page, same: "ref #{id}")
+        end
       end
 
       def register_writes
@@ -182,6 +189,12 @@ module HostedMcp
                                       assignee_id: nullable_id('Member UUID or null.') }
         write_tool('create_card', 'createCard', 'Create a card in an organisation.', 'cards:write',
                    object_schema(create, 'organisation_id', 'title', 'type'))
+        project = "Omit for the parent's project or use null for no project."
+        child = { **editable_fields, project_id: nullable_id(project),
+                                     workflow_id: id_schema("Omit for the parent's workflow.") }
+        write_tool('create_child', 'createChild',
+                   'Create an unassigned child of card_id in its organisation.', 'cards:write',
+                   object_schema(child, 'title', 'type'))
         edit = object_schema(editable_fields).merge(minProperties: 1)
         write_tool('edit_card', 'editCard', 'Edit fields with their exact originals.',
                    'cards:write', object_schema({ changes: edit, originals: edit },
@@ -190,6 +203,22 @@ module HostedMcp
                    original_assignee_id: nullable_id('Observed member UUID or null.') }
         write_tool('assign_card', 'assignCard', 'Assign if the current assignee still matches.',
                    'cards:write', object_schema(assign, 'assignee_id', 'original_assignee_id'))
+        parent = { parent_id: nullable_id('New parent UUID or null to remove the parent.'),
+                   original_parent_id: nullable_id('Observed parent_id or null.') }
+        write_tool('set_parent', 'setParent',
+                   'Set, change or remove a parent if the current one still matches.',
+                   'cards:write', object_schema(parent, 'parent_id', 'original_parent_id'))
+        reorder = { child_id: id_schema('The child to move.'),
+                    before_id: id_schema('The child to place it before.'),
+                    after_id: id_schema('The child to place it after.') }
+        write_tool('reorder_child', 'reorderChild',
+                   'Place a child of card_id just before or after another. ' \
+                   'Supply before_id or after_id, not both.',
+                   'cards:write', object_schema(reorder, 'child_id')) do |input|
+          if input.key?('before_id') == input.key?('after_id')
+            'supply exactly one of before_id or after_id.'
+          end
+        end
         # Some hosts reject top-level oneOf, anyOf and allOf.
         move = { verb: string(enum: %w[move advance pause resume]), status_id: id_schema }
         write_tool('move_card', 'moveCard',
@@ -246,7 +275,7 @@ module HostedMcp
         fields[:dry_run] = { type: 'boolean', description: 'Preview without saving.' }
         # A generated key lives only in the reply, so a host timeout after commit could duplicate a
         # new card or comment. Those require a key the caller already holds.
-        additive = %w[createCard addComment].include?(operation)
+        additive = %w[createCard createChild addComment].include?(operation)
         fields[:idempotency_key] = string(
           if additive
             'Choose a unique key per request, such as a UUID. Reuse only for an identical retry.'
@@ -347,20 +376,20 @@ module HostedMcp
         { 'environment' => client.environment, 'dataset_id' => client.dataset_id, 'data' => data }
       end
 
-      def page_data(client, tool, page)
+      # same names what a continuation repeats besides the cursor.
+      def page_data(client, tool, page, same: 'the same filters')
         detail_data(client, page.data).tap do |data|
           data['next_cursor'] = page.next_cursor
           data['truncated'] = !page.next_cursor.nil?
           if page.next_cursor
-            data['next'] =
-              "Call #{tool} again with the same filters and cursor set to next_cursor."
+            data['next'] = "Call #{tool} again with #{same} and cursor set to next_cursor."
           end
         end
       end
 
       # Each row's text is quoted and bounded; size 0 means the formatter bounds its own output.
-      def page_output(client, tool, page, format, size)
-        data = page_data(client, tool, page)
+      def page_output(client, tool, page, format, size, **)
+        data = page_data(client, tool, page, **)
         text = "Codaset: #{page.data.size} results · Dataset: #{client.dataset_id}"
         page.data.each do |row|
           line = format.call(row)
@@ -472,11 +501,14 @@ module HostedMcp
       def cards_page(client, input, query, tool)
         repo = Repository.for(input['repo']) if tool == 'list_cards' || input['repo']
         apply_filters(client, input, query, repo || Repository.none)
-        page = client.cards(query, **pagination(input, 10))
+        summaries_output(client, tool, client.cards(query, **pagination(input, 10)))
+      end
+
+      def summaries_output(client, tool, page, **)
         page.data.each { Text.bound_summary_title(it) }
         page_output(client, tool, page, lambda { |row|
           "#{Text.str(row, 'id')}  #{Text.summary(row)}"
-        }, 180)
+        }, 180, **)
       end
 
       def apply_filters(client, input, query, repo)
@@ -498,6 +530,7 @@ module HostedMcp
         end
         query['assignee_id'] = 'none' if input['unassigned']
         query['closed'] = input['closed'].to_s if !input['closed'].nil?
+        query['children'] = 'hidden' if input['hide_children']
         org = client.id('organisations', input['org'], '')
         query['organisation_id'] = org if org.present?
         # Workflow names repeat across organisations. Look one up in the organisation that the

@@ -72,7 +72,7 @@ only for the identical request. After reset, discard IDs, Undo tokens and retry 
 	card := &cobra.Command{Use: "card", Short: "Inspect and change Codaset cards"}
 	a.writes(root, card)
 	card.AddCommand(a.cards("list", "List cards (default: open in the current repository)"))
-	card.AddCommand(a.inspect("view", "Show details, description and available actions"),
+	card.AddCommand(a.children(), a.inspect("view", "Show details, description and available actions"),
 		a.inspect("actions", "Show actions, destinations, warnings and refusals"),
 		a.inspect("comments", "Read discussion"), a.inspect("activity", "Read history"))
 	root.AddCommand(card, a.command("status", "Show environment and repository context", cobra.NoArgs, a.status))
@@ -157,7 +157,7 @@ func (a *app) command(use, short string, args cobra.PositionalArgs, fn action) *
 
 func checkFlags(cmd *cobra.Command) error {
 	for _, name := range []string{"org", "project", "view", "cursor", "assignee", "creator", "workflow", "status", "category", "type", "active-since",
-		"title", "to", "outcome", "token", "body-file", "comment", "card", "idempotency-key"} {
+		"title", "to", "outcome", "token", "body-file", "comment", "card", "before", "after", "idempotency-key"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Changed && strings.TrimSpace(f.Value.String()) == "" {
 			return api.Invalid("Specify a value for --" + name + ".")
 		}
