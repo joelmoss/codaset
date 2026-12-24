@@ -1,7 +1,7 @@
 # Codaset CLI and MCP server
 
-One `codaset` executable runs on macOS and Linux, on ARM64 and AMD64. It needs no Rails
-checkout, database or language runtime. Git is optional for inferring repository context.
+One `codaset` executable runs on Apple silicon Macs, and on Linux on ARM64 and AMD64. It needs no
+Rails checkout, database or language runtime. Git is optional for inferring repository context.
 
 ## Install a published release
 
@@ -31,7 +31,8 @@ updates need Codaset credentials. For development builds, use the installer inst
 
 Download `checksums.txt` and the matching archive from the **same**
 [GitHub Release](https://github.com/joelmoss/codaset/releases). Choose `darwin` for macOS
-or `linux` for Linux, and `arm64` for Apple silicon or aarch64, `amd64` for x86_64.
+or `linux` for Linux, and `arm64` for Apple silicon or aarch64, `amd64` for x86_64 Linux. Intel
+Macs aren't supported.
 For example, in a fresh directory on a Linux x86_64 workroom:
 
 ```sh
@@ -191,7 +192,7 @@ python3 cli/smoke.py
 ```
 
 `--clean` replaces `cli/dist/`. Keep `--snapshot` for local builds. No tags, release tokens
-or Codaset credentials are needed. The smoke test verifies all four archives and checksums.
+or Codaset credentials are needed. The smoke test verifies all three archives and checksums.
 It runs the installer in a temporary directory with local downloads and checks the version
 stamped at build time, help, shell completion and MCP initialization against a synthetic
 loopback API. Local `go build` binaries report `codaset version dev`.
@@ -204,7 +205,7 @@ rule that allows only `v*` tags. The workflow uses its own `GITHUB_TOKEN` to pub
 The [CLI workflow](../.github/workflows/cli.yml) tests snapshots on CLI changes. Only a pushed
 stable `vMAJOR.MINOR.PATCH` tag triggers publication, and only for a commit already on
 `master`. GoReleaser builds the tagged release once without publishing it. Each native runner
-uses `install.sh` to install the matching archive and runs the smoke test. After all four pass
+uses `install.sh` to install the matching archive and runs the smoke test. After all three pass
 and a reviewer approves the `release` environment, the release job checks the tag and refuses
 to replace a newer release. It uploads the tested archives, `checksums.txt` and `install.sh`
 to GitHub Releases.

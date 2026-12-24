@@ -16,10 +16,10 @@ from threading import Thread
 def verify(dist):
     checksums = (dist / "checksums.txt").read_text().splitlines()
     archives = {path.name for path in dist.glob("*.tar.gz")}
-    expected = {f"codaset_{os}_{arch}.tar.gz"
-                for os in ("darwin", "linux") for arch in ("amd64", "arm64")}
+    expected = {f"codaset_{target}.tar.gz"
+                for target in ("darwin_arm64", "linux_amd64", "linux_arm64")}
     if archives != expected:
-        raise SystemExit(f"Expected four release targets, found: {archives}")
+        raise SystemExit(f"Expected three release targets, found: {archives}")
     for name in sorted(archives):
         path = dist / name
         digest = hashlib.sha256(path.read_bytes()).hexdigest()

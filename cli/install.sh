@@ -24,6 +24,9 @@ install_codaset() {
     *) fail 'Only AMD64 and ARM64 are supported.' ;;
   esac
 
+  [ "$os-$arch" != darwin-amd64 ] ||
+    fail 'Intel Macs are not supported. On Apple silicon, install from a terminal without Rosetta.'
+
   bin=${CODASET_INSTALL_DIR:-"$HOME/.local/bin"}
   mkdir -p "$bin"
   bin=$(CDPATH='' cd "$bin" && pwd -P)

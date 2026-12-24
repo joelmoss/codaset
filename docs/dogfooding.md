@@ -40,8 +40,8 @@ migrations. It does not update production cards or replace a backup.
 
 Before checking the closed site follow [CLI release and installation](../cli/README.md).
 Publication needs a separately authorized stable tag on a `master` commit and approval in the
-protected `release` environment. Require native installer and MCP checks on macOS/Linux ×
-arm64/amd64, four published archives, checksums and `install.sh`. Local snapshots alone do not
+protected `release` environment. Require native installer and MCP checks on macOS arm64 and
+Linux arm64/amd64, three published archives, checksums and `install.sh`. Local snapshots alone do not
 establish this. Verify the installed binary with `codaset --version` (the tag without its `v`),
 `codaset --help` and `codaset completion zsh`. Record any outstanding release checks.
 
@@ -121,10 +121,12 @@ do what is said here. Nothing changes before step 6, and a failure there keeps t
 
 Allow half an hour, and don't deploy meanwhile. Leave GitHub and Shortcut alone until step 7 passes.
 
-Before you close Codaset, save what was done only there. `bin/rails dogfood:changes` lists the cards
-but not their text, so for each one save `codaset card view <ref> --json` and
-`codaset card comments <ref> --paginate --json` to a private folder on your Mac. Name each file by the
-card's GitHub or Shortcut reference, since its number and ID may change.
+Before you close Codaset, save what was done only there. First stop every agent and stay out of
+Codaset yourself: a change to a card you have already saved would go unnoticed.
+`bin/rails dogfood:changes` lists the cards but not their text, so for each one save
+`codaset card view <ref> --json` and `codaset card comments <ref> --paginate --json` to a private
+folder on your Mac. Name each file by the card's GitHub or Shortcut reference, since its number and
+ID may change.
 
 1. Close Codaset, so that nothing is written after the copy is saved. Set `PRIVATE_ACCESS=0`, restart
    web, wait for old processes to exit and check the closed site as in §2. In this terminal too:
@@ -134,8 +136,8 @@ card's GitHub or Shortcut reference, since its number and ID may change.
    ```
 
 2. Check that every migration is up, note the dataset ID, and see what would be lost. Every card
-   listed must be one you saved. If not, open Codaset again and save it. The list names what it can't
-   see.
+   listed must be one you saved. If not, open Codaset again, save every card afresh and start
+   again from step 1. The list names what it can't see.
 
    ```sh
    bin/rails db:migrate:status

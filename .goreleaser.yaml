@@ -10,6 +10,8 @@ builds:
     env: [CGO_ENABLED=0]
     goos: [darwin, linux]
     goarch: [amd64, arm64]
+    ignore:
+      - { goos: darwin, goarch: amd64 } # Intel Macs aren't supported.
     flags: [-trimpath, -mod=readonly]
     # Rebuilding the same commit, as re-running all jobs does, produces identical archives.
     mod_timestamp: '{{ .CommitTimestamp }}'
