@@ -42,9 +42,10 @@ Append new children at the end. When the last child leaves, hide the progress co
 
 For agent selection, specify eligible status IDs for each workflow. Skip workflows without a
 selection and report them. Skip closed, assigned or blocked children. Check a requested start
-as it would apply after assignment. Claim the selected child only if it is still the first
-eligible choice. Verify the claim and recheck the start separately. Never assume Advance
-means start, since it can lead straight to Done.
+as it would apply after assignment, and skip a child already in that status, since there is no
+move to make. Claim the selected child only if it is still the first eligible choice. Verify
+the claim and recheck the start separately. Never assume Advance means start, since it can lead
+straight to Done.
 
 Show progress as the number of closed children out of all children, for example "3 of 5 closed".
 Each child counts equally. Count every closure, including cancellation. Update the count as soon
