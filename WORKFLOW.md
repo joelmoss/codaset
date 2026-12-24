@@ -20,11 +20,15 @@ Move to shows all live statuses, with the current one marked separately from ref
 card must be reopened before moving. The [server decides](docs/adr/0003-rules-run-only-on-the-server.md)
 for this viewer, including when Undo asks to make the reverse move.
 
-## Closing a parent
+## Parent cards
+
+Show progress as the number of closed children out of all children, for example "3 of 5 closed".
+Each child counts equally. Count every closure, including cancellation. Update the count as soon
+as a child closes or reopens, without changing the parent's status or closing it.
 
 If a parent has open children, show them and ask for confirmation before closing the parent.
-Closing the parent leaves its children unchanged. Closing the last open child leaves the parent
-open if it was open.
+Ask before a move or relocation that would close it on arrival, too. Closing the parent leaves
+its children unchanged.
 
 ## What counts
 
