@@ -76,16 +76,22 @@ class ChildCardsInListsTest < ActionDispatch::IntegrationTest
     assert_predicate links, :many?
     assert_empty(links.reject { it.include?('children=hidden') })
     show = css_select('a').find { it.text == I18n.t('cards.child_filter.show') }['href']
-    assert_equal board(project_id: @platform.id), show
+    assert_equal board, show
+  end
+
+  test 'choosing a project from the picker keeps the filter' do
+    Project.create!(name: 'Another', organisation: organisations(:acme))
+    get cards_path(children: 'hidden')
+
+    assert_select 'main li a[href=?]', cards_path(project_id: @platform.id, children: 'hidden')
   end
 
   test 'the dashboard keeps the filter with the others, and can clear it' do
     get root_path(tab: 'open', project_id: @platform.id, children: 'hidden')
 
     assert_select 'input[type=checkbox][name=children][checked]'
-    assert_empty(css_select('[data-card-views] a').reject do
-      it['href'].include?('children=hidden')
-    end)
+    tabs = css_select('[data-card-views] a').pluck('href')
+    assert_empty(tabs.reject { it.include?('children=hidden') })
     assert_select 'a[href=?]', root_path(tab: 'open'), text: 'Clear filters'
     assert_select '[data-card-views] a[aria-current=page]', text: /1/
   end

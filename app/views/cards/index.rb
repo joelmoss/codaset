@@ -11,7 +11,7 @@ module Views
                         workflows: { allow_undefined: true },
                         board_projects: { allow_undefined: true },
                         organisation_wide: { allow_undefined: true }
-    controller_variable :hide_children
+    controller_variable :child_filter
 
     def view_template
       # A refetch asks for the live region alone: no chrome, no nav, no layout (the controller
@@ -36,7 +36,11 @@ module Views
         header(class: :@header) do
           h1 { title }
           a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
-          render Components::Card::ChildFilter.new(hidden: @hide_children)
+          # Names this board, which `/cards` alone does not: the session's last board may have
+          # changed in another tab.
+          here = @organisation_wide ? { across: 'organisation' } : { project_id: @project.id }
+          path = ->(filter) { view_context.cards_path(workflow_id: @workflow.id, **here, **filter) }
+          render Components::Card::ChildFilter.new(@child_filter, path:)
         end
       end
 
@@ -63,8 +67,7 @@ module Views
       end
 
       # Every link to another board keeps the filter.
-      def board_path(**) = view_context.cards_path(**, children: hidden_children)
-      def hidden_children = @hide_children ? 'hidden' : nil
+      def board_path(**) = view_context.cards_path(**, **@child_filter)
 
       # Inside the synced region, because it renders from the project's workflows and its default
       # (or, organisation-wide, from the projects using the workflow), which another person can
@@ -100,7 +103,7 @@ module Views
           if @workflows.size > 1
             li do
               href = view_context.overview_organisation_project_path(
-                @project.organisation_id, @project, children: hidden_children
+                @project.organisation_id, @project, **@child_filter
               )
               a(href:, class: :@tab) { 'Overview' }
             end

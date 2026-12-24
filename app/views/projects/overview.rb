@@ -7,7 +7,7 @@ module Views
   # status and, when the project uses more than one, its workflow.
   class Projects::Overview < Application
     controller_variable :organisation, :project, :overview, :workflows, :workflow_names
-    controller_variable :hide_children
+    controller_variable :child_filter
 
     def view_template
       return render_synced if controller.sync_fragment?
@@ -38,8 +38,13 @@ module Views
           a(href: view_context.edit_organisation_project_path(@organisation, @project)) do
             'Workflows'
           end
-          render Components::Card::ChildFilter.new(hidden: @hide_children)
+          render Components::Card::ChildFilter.new(@child_filter,
+                                                   path: ->(filter) { overview_path(**filter) })
         end
+      end
+
+      def overview_path(**)
+        view_context.overview_organisation_project_path(@organisation, @project, **)
       end
 
       # In the synced region for the same reason as the board's: the project's workflows can change
@@ -50,15 +55,14 @@ module Views
             @workflows.each do |workflow|
               li do
                 href = view_context.cards_path(project_id: @project.id, workflow_id: workflow.id,
-                                               children: @hide_children ? 'hidden' : nil)
+                                               **@child_filter)
                 a(href:, class: :@tab) { workflow.name }
               end
             end
             li do
-              href = view_context.overview_organisation_project_path(
-                @organisation, @project, children: @hide_children ? 'hidden' : nil
-              )
-              a(class: :@tab, aria: { current: 'page' }, href:) { 'Overview' }
+              a(class: :@tab, aria: { current: 'page' }, href: overview_path(**@child_filter)) do
+                'Overview'
+              end
             end
           end
         end

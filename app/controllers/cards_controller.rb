@@ -5,6 +5,7 @@ class CardsController < ApplicationController
   include ControllerConcerns::FieldLevelWrites
   include ControllerConcerns::SyncFragment
   include ControllerConcerns::CardCommandParams
+  include ControllerConcerns::ChildFilter
 
   syncs :index, :show, :edit
 
@@ -26,7 +27,7 @@ class CardsController < ApplicationController
   # cannot know — see `resolve_board_project`. A workflow the project no longer uses (a refetch
   # after somebody removed it) falls back to the default rather than failing.
   def index
-    @hide_children = params[:children] == 'hidden'
+    @child_filter = child_filter
     return load_organisation_board if organisation_board?
     # A refetch of an organisation-wide board whose workflow was archived, or of a project board
     # whose project stopped using the workflow on screen, answers 404 like any other board that no
@@ -305,8 +306,8 @@ class CardsController < ApplicationController
     def kanban_columns_for(workflow)
       workflow.statuses.active.in_board_order.includes(:stage).map do |status|
         everything = board_scope.at_status(status)
-        scope = @hide_children ? everything.where(parent_id: nil) : everything
-        hidden = @hide_children ? everything.where.not(parent_id: nil).count : 0
+        scope = without_hidden_children(everything)
+        hidden = hide_children? ? everything.where.not(parent_id: nil).count : 0
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.

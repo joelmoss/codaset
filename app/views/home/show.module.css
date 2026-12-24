@@ -60,12 +60,8 @@
 }
 
 .filters .check {
-  display: flex;
   flex: 0 0 auto;
-  align-items: center;
-  gap: 0.5rem;
   min-height: 44px;
-  font-weight: 400;
 
   input {
     min-height: 0;

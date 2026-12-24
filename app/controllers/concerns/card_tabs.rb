@@ -4,6 +4,7 @@
 # API presets and counts cards inside the selected filters, independently of a search.
 module ControllerConcerns::CardTabs
   extend ActiveSupport::Concern
+  include ControllerConcerns::ChildFilter
 
   TABS = %w[triage assigned created].freeze
   DASHBOARD_PAGE_SIZE = 50
@@ -26,13 +27,13 @@ module ControllerConcerns::CardTabs
       views = Card::DashboardQuery::VIEWS.keys
       @active_tab = params[:tab].presence_in(views) || 'assigned'
       @dashboard_params = params.permit(:organisation_id, :project_id, :q).to_h.compact_blank
-      @dashboard_params[:children] = 'hidden' if params[:children] == 'hidden'
+      @dashboard_params.merge!(child_filter)
       @dashboard_params[:tab] = @active_tab
       @dashboard_params[:group] = 'project' if params[:group] == 'project'
       @dashboard_params[:layout] = 'board' if params[:layout] == 'board'
       filters = @dashboard_params.slice(:organisation_id, :project_id).symbolize_keys
       query = Card::DashboardQuery.new(user: Current.user, **filters,
-                                       hide_children: @dashboard_params.key?(:children))
+                                       hide_children: hide_children?)
       @cards = query.cards(view: @active_tab, search: @dashboard_params[:q])
       @tab_counts = views.index_with { query.cards(view: it).count }
       @filter_organisations = Current.user.organisations.order(:name).preload(:projects)

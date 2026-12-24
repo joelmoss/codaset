@@ -192,6 +192,8 @@ class Card < ApplicationRecord
 
   scope :in_board_order, -> { order(board_position: :asc, created_at: :desc, id: :desc) }
   scope :recently_active, -> { order(activity_at: :desc, id: :desc) }
+  # The cards left when children are hidden: parents and cards on their own.
+  scope :parentless, -> { where(parent_id: nil) }
   scope :in_child_order, -> { order(:child_position, :id) }
 
   def to_s = title

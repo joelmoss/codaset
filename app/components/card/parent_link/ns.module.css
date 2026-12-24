@@ -26,10 +26,14 @@
   color: var(--text-3);
 }
 
+/* One line, cut short. Clamped rather than `nowrap`, whose full width would still be the least a
+   table column or grid track around it could shrink to. */
 .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   min-width: 0;
   max-width: 32ch;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
