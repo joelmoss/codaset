@@ -121,6 +121,11 @@ do what is said here. Nothing changes before step 6, and a failure there keeps t
 
 Allow half an hour, and don't deploy meanwhile. Leave GitHub and Shortcut alone until step 7 passes.
 
+Before you close Codaset, save what was done only there. `bin/rails dogfood:changes` lists the cards
+but not their text, so for each one save `codaset card view <ref> --json` and
+`codaset card comments <ref> --paginate --json` to a private folder on your Mac. Name each file by the
+card's GitHub or Shortcut reference, since its number and ID may change.
+
 1. Close Codaset, so that nothing is written after the copy is saved. Set `PRIVATE_ACCESS=0`, restart
    web, wait for old processes to exit and check the closed site as in §2. In this terminal too:
 
@@ -128,8 +133,9 @@ Allow half an hour, and don't deploy meanwhile. Leave GitHub and Shortcut alone 
    export PRIVATE_ACCESS=0
    ```
 
-2. Check that every migration is up, note the dataset ID, and see what would be lost. Copy anything
-   worth keeping to GitHub. The list names what it can't see.
+2. Check that every migration is up, note the dataset ID, and see what would be lost. Every card
+   listed must be one you saved. If not, open Codaset again and save it. The list names what it can't
+   see.
 
    ```sh
    bin/rails db:migrate:status
@@ -189,7 +195,8 @@ Allow half an hour, and don't deploy meanwhile. Leave GitHub and Shortcut alone 
    ```
 
 8. Set `PRIVATE_ACCESS=1` and restart web. Sign in, open a parent card and compare its number,
-   children and blockers with GitHub. Connected apps keep working, but must read the new data before
+   children and blockers with GitHub. Then redo the saved work on the new cards, found by their
+   references, and delete the private folder. Connected apps keep working, but must read the new data before
    they write. Old card IDs, retry keys and Undo tokens are refused.
 
 To go back to the copy, set `PRIVATE_ACCESS=0` and stop the web and worker processes in Hatchbox. Set
