@@ -34,6 +34,18 @@ Before deleting a parent, show how many children will become standalone cards. R
 their link to the parent. Keep their projects, workflows, assignments and history intact.
 When someone deletes a child, update the parent's progress to count only the remaining children.
 
+## Blocking dependencies
+
+A card can block several cards and have several blockers. Dependencies can cross projects
+within one organisation. Reject any dependency that would create a cycle. A parent and child
+relationship does not imply a dependency.
+
+A card is blocked while any of its blockers are open. Closing the last open blocker unblocks
+the card. Reopening a blocker blocks it again. Neither action moves the dependent card.
+
+Before someone starts blocked work, show the open blockers and ask for confirmation.
+Autonomous agents must skip blocked cards when selecting work and must not start them.
+
 ## What counts
 
 Cards share a column order across projects. A limit instead counts open cards in one project
