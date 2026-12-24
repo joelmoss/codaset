@@ -30,6 +30,10 @@ If a parent has open children, show them and ask for confirmation before closing
 Ask before a move or relocation that would close it on arrival, too. Closing the parent leaves
 its children unchanged.
 
+Before deleting a parent, show how many children will become standalone cards. Remove only
+their link to the parent. Keep their projects, workflows, assignments and history intact.
+When someone deletes a child, update the parent's progress to count only the remaining children.
+
 ## What counts
 
 Cards share a column order across projects. A limit instead counts open cards in one project
