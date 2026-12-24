@@ -14,20 +14,25 @@ class NarrowScreensTest < ApplicationSystemTestCase
     @workflow = Workflow.create!(organisation: @organisation, name: 'Delivery')
     @triage = @workflow.statuses.create!(name: 'Needs triage', category: :triage, colour: 'grey',
                                          position: 1)
+    # A limit that only warns, so the board can be past it.
     @doing = @workflow.statuses.create!(name: 'In progress', category: :in_progress,
-                                        colour: 'amber', position: 2)
+                                        colour: 'amber', position: 2, card_limit: 1)
     @project = Project.create!(name: 'Customer onboarding portal', organisation: @organisation,
                                default_workflow: @workflow)
 
-    # One card per tab, each with every column the tab shows: a long title, a long email and a
-    # project name are what push a fixed-column table past 320px.
+    # A card for each tab, each with every column the tab shows: a long title, a long email and
+    # a project name are what push a fixed-column table past 320px. Two in progress put that
+    # column over its limit.
     card('Repair the printer that keeps jamming on the third floor every Monday', :bug,
          creator: @grace, assignee: @ada, status: @triage)
     card('Write the onboarding guide for new customers', :feature,
          creator: @ada, assignee: @grace, status: @doing)
+    card('Tidy the continuous integration configuration', :chore,
+         creator: @ada, assignee: @grace, status: @doing)
   end
 
-  test 'every tab of the organisation page fits a 320px screen' do
+  # Each page is measured only once what makes it wide is on it, so an empty page can't pass.
+  test 'the organisation page and a board fit a 320px screen' do
     sign_in(page, @ada)
     at_each_scheme(320, 568) do |scheme|
       TABS.each do |tab|
@@ -35,6 +40,11 @@ class NarrowScreensTest < ApplicationSystemTestCase
         assert_selector 'tbody tr'
         assert_fits 320, "organisation #{tab} tab, #{scheme}"
       end
+
+      visit cards_path(project_id: @project.id)
+      assert_selector "#count-#{@doing.id}[data-over-limit]", text: '2 / 1'
+      assert_selector 'article', text: 'Repair the printer'
+      assert_fits 320, "board, #{scheme}"
     end
   end
 
