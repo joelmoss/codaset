@@ -22,6 +22,14 @@ for this viewer, including when Undo asks to make the reverse move.
 
 ## Parent cards
 
+From a parent, create a child or search for an existing card to add. People can also set a
+parent from an eligible card. Changing an existing card's parent leaves its other fields alone.
+
+A new child belongs to the parent's organisation and starts unassigned. Default to the parent's
+project, workflow and type, but let the creator change all three. If the selected project
+doesn't offer the chosen workflow, use that project's default workflow. Start the child at the
+entry status of the selected workflow.
+
 Show children alongside other cards on boards, with a compact reference to the parent.
 Include assigned children on the dashboard. Search returns each matching card independently,
 whether or not its parent or children also match. Offer a "Hide child cards" filter on boards,
