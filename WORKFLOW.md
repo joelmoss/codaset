@@ -67,11 +67,17 @@ dependency never moves a card. Let people filter for blocked or unblocked cards 
 Before someone starts blocked work, show the open blockers and ask for confirmation.
 Autonomous agents must skip blocked cards when selecting work and must not start them.
 
+## Related cards
+
+Use "Related to" to link two cards for context. Show the link on both cards. It has no effect
+on progress, workflow, closure or which card an agent picks next.
+
 ## Relationship history
 
-Record who added or removed a parent link or dependency on both cards' timelines. When a child
-changes parents, show the change on the child, the former parent and the new parent. Offer Undo
-when the change can still be reversed. Omit child reordering and progress updates from the timeline.
+Record who added or removed a parent link, dependency or "Related to" link on both cards'
+timelines. When a child changes parents, show the change on the child, the former parent and
+the new parent. Offer Undo when the change can still be reversed. Omit child reordering and
+progress updates from the timeline.
 
 ## What counts
 

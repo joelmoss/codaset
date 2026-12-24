@@ -7,6 +7,8 @@
   A parent and child can belong to different projects but must share an **organisation**.
 - **Dependency**: a relationship between two cards that specifies which should come first.
   The first card is a **blocker** for the second while it remains open.
+- **Related to**: a two-way link between cards that gives context without implying a hierarchy
+  or dependency.
 - **Workflow**: a team's process. **Status** is a card's position in it. A **stage** groups
   statuses. A **category** gives a status meaning across workflows, regardless of its name.
 - **Board position**: order among cards at one status. A **transition** changes status.
