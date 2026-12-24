@@ -115,14 +115,16 @@ class CardsController < ApplicationController
 
   # Runs the opposite of what the undo bar names (Card::Undo). Not itself undoable: the bar it
   # leaves behind is a plain notice. The bar may be on another page, such as the parent's a child
-  # was just added to, and goes back there.
+  # was just added to, and goes back there unless that card has gone too.
   def undo
-    back = url_from(params[:return_to])
+    shown_on = collection.find_by(id: params[:shown_on]) if params[:shown_on].present?
+    back = shown_on ? card_path(shown_on) : url_from(params[:return_to])
     @resource = collection.find_by(id: params[:id])
     if @resource.nil?
-      raise ActiveRecord::RecordNotFound if back.nil?
+      return head :not_found if sync_write?
 
-      return redirect_to back, status: :see_other, alert: t('commands.refused.undo_card_gone')
+      return redirect_to back || root_path, status: :see_other,
+                                            alert: t('commands.refused.undo_card_gone')
     end
 
     to = back || card_path(@resource)

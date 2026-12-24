@@ -394,7 +394,7 @@ en:
       preset_invalid: "That isn't one of the quick sets."
       role_missing: "That role no longer exists."
       undo_stale: "It has changed since, so there's nothing to undo."
-      undo_link_changed: "Its parent has changed since, so there's nothing to undo."
+      undo_link_changed: "The child's parent has changed since, so there's nothing to undo."
       undo_parent_gone: "The parent it had has been deleted, so it can't go back."
       undo_card_gone: "That card is no longer there, so there's nothing to undo."
       undo_unknown: "That isn't something Codaset can undo."

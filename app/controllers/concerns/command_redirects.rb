@@ -7,14 +7,22 @@
 # `refused_to`, which is `to` unless the page that offered the change is somewhere else. `to` may
 # be a proc of the value, for a page that only exists once the command has run.
 #
-# CardsController answers its commands its own way, because a card's command also answers the
-# board's sync write and offers an Undo.
+# A command that answers a Card::UndoToken gets the undo bar in place of the notice. `undo_card` is
+# the card it undoes, when `to` is another card's page.
+#
+# CardsController answers its commands its own way, because they also answer the board's sync write
+# and may need confirming.
 module ControllerConcerns::CommandRedirects
   private
 
-    def redirect_after_command(result, to:, refused_to: to, status: :see_other)
+    def redirect_after_command(result, to:, refused_to: to, undo_card: nil, status: :see_other)
       if result.ok?
-        flash[:notice] = yield(result.value)
+        message = yield(result.value)
+        if result.value.is_a?(Card::UndoToken)
+          flash[:undo] = result.value.to_flash(message, card_id: undo_card&.id)
+        else
+          flash[:notice] = message
+        end
         redirect_to (to.respond_to?(:call) ? to.call(result.value) : to), status:
       else
         flash[:alert] = result.message

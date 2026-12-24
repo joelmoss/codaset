@@ -76,7 +76,7 @@ module Views
         end
       end
 
-      # What just happened, with an Undo — only on the page a move, close or reopen redirected to.
+      # What just happened, with an Undo — only on the page the command redirected to.
       # Outside the <sync-stream>: see Components::Card::UndoBar.
       def render_undo
         undo = view_context.flash[:undo]
@@ -89,7 +89,7 @@ module Views
 
         render Components::Card::UndoBar.new(card: other || @card, message: undo['message'],
                                              token: ::Card::UndoToken.from_params(undo),
-                                             return_to: (view_context.card_path(@card) if other))
+                                             shown_on: (@card if other))
       end
 
       def render_header

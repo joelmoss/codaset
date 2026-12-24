@@ -28,14 +28,14 @@ module Card::Family
       refuse!(:family_changed) if cards.any? { ids.exclude?(it.current_state) }
     end
 
-    # Locks the card with its children, and `parent` when it has one, and answers the children.
-    # Giving a card a child locks that card, so once it is held the children can no longer change,
-    # and any that did meanwhile refuse the command.
-    def lock_children(parent: nil)
-      children = @card.children.to_a
-      lock_family(@card, parent, *children)
-      refuse!(:family_changed) if @card.children.ids.sort != children.map(&:id).sort
-      children
+    # Locks a parent with its children, and `others` beside them, and answers the children. Giving a
+    # card a child locks that card, so once it is held the children can no longer change, and any
+    # that did meanwhile refuse the command.
+    def lock_children(parent = @card, others: [])
+      children = parent ? parent.children.to_a : []
+      lock_family(parent, *others, *children)
+      changed = parent && parent.children.ids.sort != children.map(&:id).sort
+      changed ? refuse!(:family_changed) : children
     rescue ActiveRecord::RecordNotFound
       raise if !::Card.exists?(@card.id)
 
@@ -64,7 +64,9 @@ module Card::Family
       end
     end
 
-    # Answers the child's own entry.
+    # Counted under the card's lock, and never fewer: its activity is only ever added to.
+    def link_changes(child) = child.events.where(action: %w[set_parent remove_parent]).count
+
     def record_parent_change(child, from:, to:, undo: false)
       record_link(from, 'remove_child', child, undo:) if from
       record_link(to, 'add_child', child, undo:) if to

@@ -25,8 +25,8 @@ module Components
     prop :token, _Nilable(::Card::UndoToken), default: nil
     prop :message, _Nilable(String), default: nil
     prop :remote, _Boolean, default: false
-    # Where to go once undone, when the bar is not on the card's own page.
-    prop :return_to, _Nilable(String), default: nil
+    # The card whose page the bar is on, when that is another one: it comes back there.
+    prop :shown_on, _Nilable(::Card), default: nil
 
     def view_template
       return if @card.nil?
@@ -41,7 +41,7 @@ module Components
           @token&.to_params&.each do |field, value|
             input(type: 'hidden', name: "undo[#{field}]", value: value.to_s)
           end
-          input(type: 'hidden', name: 'return_to', value: @return_to) if @return_to
+          input(type: 'hidden', name: 'shown_on', value: @shown_on.id) if @shown_on
           button(type: 'submit', class: :@button,
                  aria: { label: I18n.t('cards.panel.undo_label', message: @message) }) do
             I18n.t('cards.panel.undo')

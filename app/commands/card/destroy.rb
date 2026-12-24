@@ -38,7 +38,7 @@ class Card::Destroy < Card::Command
 
     def lock_relatives
       parent = current_parent
-      children = lock_children(parent:)
+      children = lock_children(others: [parent])
       refuse!(:family_changed) if @card.parent_id != parent&.id
 
       [parent, children]

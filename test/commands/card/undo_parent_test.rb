@@ -58,6 +58,16 @@ class Card::UndoParentTest < ActiveSupport::TestCase
     assert_equal %w[One Three], order
   end
 
+  test 'goes back between the children left when both beside it have gone' do
+    four, five = %w[Four Five].map { |title| card(title).tap { link(it, @parent) } }
+    removed = link(@three, nil)
+    [@two, four].each { link(it, nil) }
+
+    undo(@three, removed)
+    assert_equal %w[One Three Five], order
+    assert_equal five.id, @parent.children.in_child_order.last.id
+  end
+
   test 'is refused once the parent has changed again, even back to the same one' do
     token = link(@two, @other)
     link(@two, nil)

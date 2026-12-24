@@ -15,7 +15,7 @@ assignments do not. Undo adds history rather than erasing it.
 
 The number says nothing about links between cards, which are no part of a card's position, and
 advancing it for one would throw away the Undo of a move. An Undo of a link compares the link
-instead: its token names the activity entry the change left, and it runs only while that is still
-the card's last entry about that link. Comparing the parent alone would miss a card moved away and
-back. The child's place is kept as the siblings it stood between, because numbers change as others
+instead: its token counts the entries about that link in the card's activity, which only grows, and
+it runs only while the count is unchanged. Comparing the parent alone would miss a card moved away
+and back, and comparing entries by time would trust every server's clock. The child's place is kept as the siblings it stood between, because numbers change as others
 join, leave and are reordered.

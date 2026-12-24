@@ -13,6 +13,13 @@ class Card::UndoTokenTest < ActiveSupport::TestCase
     assert_equal token, Card::UndoToken.from_params(token.to_params.transform_values(&:to_s))
   end
 
+  test 'keeps where a child stood under its former parent' do
+    token = Card::UndoToken.new(action: 'parent', link: 2, parent_id: 'c1', after_id: 'c2',
+                                position: 4)
+
+    assert_equal token, Card::UndoToken.from_params(token.to_params.transform_values(&:to_s))
+  end
+
   # Card::Undo refuses a token with no history number as stale, so a garbled one is never read as
   # some number a card might be at.
   test 'reads a history number that is not a whole number as none' do

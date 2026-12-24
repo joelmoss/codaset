@@ -1,9 +1,10 @@
 import { confirming, confirmPage, refusalReason } from '/app/components/sync/runtime/reason.js'
 import { syncFetch } from '/app/components/sync/runtime/writes.js'
 
-// The Undo offered for a few seconds after a move, relocation, close or reopen. The countdown is
-// the timer's CSS animation, which pauses while the pointer or focus is on the bar, so reading it
-// or tabbing to its button never loses it; when the animation ends, the bar leaves.
+// The Undo offered for a few seconds after a move, relocation, close, reopen or change of
+// parent. The countdown is the timer's CSS animation, which pauses while the pointer or focus is on
+// the bar, so reading it or tabbing to its button never loses it; when the animation ends, the bar
+// leaves.
 //
 // On the card page its form posts and the page it redirects to replaces the bar, so once its Undo
 // is sent it stays until then. On a board (`data-remote`) there is no page to go to: the Undo is a

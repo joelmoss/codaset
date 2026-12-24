@@ -9,8 +9,8 @@
 # is Card.visible_to's rule. The card's own save and transition signal its board and its page
 # after the transaction through Sync::Buffer.
 #
-# Move, Relocate, Close and Reopen answer, as their result's value, the Card::UndoToken that takes
-# them back — a reorder, which there is nothing to undo, answers nil.
+# Move, Relocate, Close, Reopen and SetParent answer, as their result's value, the Card::UndoToken
+# that takes them back — a reorder, which there is nothing to undo, answers nil.
 class Card::Command < ApplicationCommand
   prop :card, ::Card
   prop :actor, ::User

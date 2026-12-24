@@ -34,13 +34,9 @@ class CardChildrenController < ApplicationController
                          status: :see_other, alert: refusal(result, child)
     end
 
-    message = t('flash.cards.child_added', child: title(child))
-    if result.value
-      flash[:undo] = result.value.to_flash(message, card_id: child.id)
-    else
-      flash[:notice] = message
+    redirect_after_command(result, to: card_path(@card), undo_card: child) do
+      t('flash.cards.child_added', child: title(child))
     end
-    redirect_to card_path(@card), status: :see_other
   end
 
   # The page's script sends the write itself and refetches, so it wants only a refusal's reason.

@@ -28,8 +28,9 @@ class Card::SetParent < Card::Command
     check_parent if @parent
     place = former_place(former)
     save_link(@card, @parent)
-    entry = record_parent_change(@card, from: former, to: @parent, undo: @undo)
-    ::Card::UndoToken.new(action: 'parent', link: entry.id, parent_id: former&.id, **place)
+    record_parent_change(@card, from: former, to: @parent, undo: @undo)
+    ::Card::UndoToken.new(action: 'parent', link: link_changes(@card), parent_id: former&.id,
+                          **place)
   end
 
   private
@@ -54,7 +55,8 @@ class Card::SetParent < Card::Command
 
       ids = former.children.in_child_order.ids
       index = ids.index(@card.id)
-      { after_id: (ids[index - 1] if index.positive?), before_id: ids[index + 1] }
+      { after_id: (ids[index - 1] if index.positive?), before_id: ids[index + 1],
+        position: @card.child_position }
     end
 
     def seen_by_caller?

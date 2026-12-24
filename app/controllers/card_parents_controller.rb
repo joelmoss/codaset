@@ -29,13 +29,7 @@ class CardParentsController < ApplicationController
 
     def search_again = edit_card_parent_path(@card, q: params[:q].presence)
 
-    # Said by the undo bar, when something changed, in place of the notice.
     def answer(result, &)
-      if result.ok? && result.value
-        flash[:undo] = result.value.to_flash(yield)
-        return redirect_to card_path(@card), status: :see_other
-      end
-
       redirect_after_command(result, to: card_path(@card), refused_to: search_again, &)
     end
 

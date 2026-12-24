@@ -9,14 +9,14 @@
 # `seq` is the card's history number as the action left it (ADR 0005): Card::Undo takes the action
 # back only while the card's is unchanged. The rest is where to go back to — `status_id`,
 # `project_id` (nil for none), `outcome_id` for a reopen's close — and `reopen` for a move that
-# closed the card on arrival. A change of parent has no `seq`: `link` is the entry it left in the
-# activity (ADR 0005), `parent_id` the parent before it (nil for none), and `after_id` and
-# `before_id` the children the card stood between there.
+# closed the card on arrival. A change of parent has no `seq`: `link` counts the changes of parent up
+# to and including it (ADR 0005), `parent_id` is the parent before it (nil for none), and `after_id`
+# and `before_id` are the children the card stood between there, at `position`.
 #
 # It holds no authority. Card::Undo checks every field against the card as it is now, through the
 # same rules, so a stale or edited token can do no more than the person could do by hand.
 Card::UndoToken = Data.define(:action, :seq, :status_id, :reopen, :outcome_id, :project_id,
-                              :link, :parent_id, :after_id, :before_id) do
+                              :link, :parent_id, :after_id, :before_id, :position) do
   # The fields as a form or the flash names them, and so all that
   # ControllerConcerns::CardCommandParams permits.
   def self.fields = members.map(&:to_s)
@@ -27,12 +27,15 @@ Card::UndoToken = Data.define(:action, :seq, :status_id, :reopen, :outcome_id, :
   def self.from_params(params)
     values = params.to_h.stringify_keys.slice(*fields).transform_values(&:presence)
     reopen = ActiveModel::Type::Boolean.new.cast(values['reopen']) || false
-    seq = values['seq'] && Integer(values['seq'].to_s, 10, exception: false)
-    new(**values.symbolize_keys, action: values['action'].to_s, reopen:, seq:)
+    numbers = values.slice('seq', 'link', 'position').transform_values do |number|
+      number && Integer(number.to_s, 10, exception: false)
+    end
+    new(**values.merge(numbers).symbolize_keys, action: values['action'].to_s, reopen:)
   end
 
   def initialize(action:, seq: nil, status_id: nil, reopen: false, outcome_id: nil,
-                 project_id: nil, link: nil, parent_id: nil, after_id: nil, before_id: nil)
+                 project_id: nil, link: nil, parent_id: nil, after_id: nil, before_id: nil,
+                 position: nil)
     super
   end
 

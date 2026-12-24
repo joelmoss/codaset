@@ -30,10 +30,11 @@ class Card::Undo < Card::Command
   prop :reopen, _Boolean, default: false
   prop :outcome_id, _Nilable(String), default: nil
   prop :project_id, _Nilable(String), default: nil
-  prop :link, _Nilable(String), default: nil
+  prop :link, _Nilable(Integer), default: nil
   prop :parent_id, _Nilable(String), default: nil
   prop :after_id, _Nilable(String), default: nil
   prop :before_id, _Nilable(String), default: nil
+  prop :position, _Nilable(Integer), default: nil
 
   def perform
     case @action
@@ -46,7 +47,8 @@ class Card::Undo < Card::Command
       end
     when 'parent'
       adopt(Card::UndoParent.call(card: @card, actor: @actor, link: @link, parent_id: @parent_id,
-                                  after_id: @after_id, before_id: @before_id))
+                                  after_id: @after_id, before_id: @before_id,
+                                  position: @position))
     else refuse!(:undo_unknown)
     end
   end

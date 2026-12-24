@@ -140,6 +140,28 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
     assert_select '[data-timeline-verb]', text: /#{I18n.t('cards.timeline.remove_parent_undo')}/
   end
 
+  test 'an Undo refused after the page it is on has gone explains itself on the child' do
+    patch card_child_path(@parent, @child), params: { original_parent_id: '' }
+    follow_redirect!
+    Card::Destroy.call(card: @parent, actor: users(:one),
+                       title_digest: Card::Destroy.title_digest(@parent),
+                       children_digest: Card::Destroy.children_digest(@parent))
+    press_undo
+
+    assert_redirected_to card_path(@child)
+    assert_equal I18n.t('commands.refused.undo_link_changed'), flash[:alert]
+  end
+
+  test 'undoing on a card deleted meanwhile says so' do
+    patch card_parent_path(@child), params: { parent_id: @parent.id, original_parent_id: '' }
+    follow_redirect!
+    @child.destroy!
+    press_undo
+
+    assert_redirected_to root_path
+    assert_equal I18n.t('commands.refused.undo_card_gone'), flash[:alert]
+  end
+
   test 'adding a child offers its Undo on the parent, and comes back there, even if it has gone' do
     patch card_child_path(@parent, @child), params: { original_parent_id: '' }
     follow_redirect!

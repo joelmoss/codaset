@@ -4,24 +4,26 @@
 # under none, through Card::SetParent and so through its rules, and back to its place among the
 # children there.
 #
-# `link` is the entry the change left in the card's activity. The Undo runs only while that is still
-# the last one about its parent (ADR 0005), so nothing else that happened to the card stops it, and
-# a card moved away and back since does.
+# `link` is how many times the card's parent had been changed once the action was done (ADR 0005).
+# The Undo runs only while that is still the count, so nothing else that happened to the card stops
+# it, and a card moved away and back since does.
 #
 # The place is given by the children it stood between, not by number: others may have joined, left
-# or been reordered since. When neither is there any more it goes last.
+# or been reordered since. The number, `position`, is only for when neither is there any more.
 class Card::UndoParent < Card::Command
   include Card::Family
 
-  prop :link, _Nilable(String)
+  prop :link, _Nilable(Integer)
   prop :parent_id, _Nilable(String)
   prop :after_id, _Nilable(String)
   prop :before_id, _Nilable(String)
+  prop :position, _Nilable(Integer)
 
   def perform
     parent = @parent_id && (::Card.find_by(id: @parent_id) || refuse!(:undo_parent_gone))
-    siblings = lock_with_siblings(parent)
-    refuse!(:undo_link_changed) if @link.nil? || last_link != @link
+    # Every child there may be renumbered, so all are locked at once.
+    siblings = in_child_order(lock_children(parent, others: [@card, current_parent]))
+    refuse!(:undo_link_changed) if link_changes(@card) != @link
 
     adopt(Card::SetParent.call(card: @card, actor: @actor, parent:, undo: true))
     number_children(siblings.insert(place(siblings), @card)) if parent
@@ -30,28 +32,13 @@ class Card::UndoParent < Card::Command
 
   private
 
-    # Every child of the parent it goes back to may be renumbered, so all are locked at once. Once
-    # the parent is held no more can join.
-    def lock_with_siblings(parent)
-      siblings = parent.nil? ? [] : parent.children.to_a
-      lock_family(@card, current_parent, parent, *siblings)
-      refuse!(:family_changed) if parent && parent.children.ids.sort != siblings.map(&:id).sort
-      in_child_order(siblings)
-    rescue ActiveRecord::RecordNotFound
-      raise if !::Card.exists?(@card.id)
-
-      refuse!(:family_changed)
-    end
-
-    def last_link
-      @card.events.where(action: %w[set_parent remove_parent]).oldest_first.last&.id
-    end
-
     def place(siblings)
       ids = siblings.map(&:id)
       return ids.index(@after_id) + 1 if ids.include?(@after_id)
       return ids.index(@before_id) if ids.include?(@before_id)
 
-      @after_id.nil? ? 0 : ids.size
+      return 0 if @after_id.nil?
+
+      siblings.index { it.child_position > @position.to_i } || ids.size
     end
 end
