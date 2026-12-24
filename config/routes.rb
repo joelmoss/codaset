@@ -104,6 +104,10 @@ Rails.application.routes.draw do
     end
     # The card this one is a child of (Card::SetParent), with a search to pick it from.
     resource :parent, only: %i[edit update destroy], controller: 'card_parents'
+    # Its children: a new one (Card::CreateChild), or an existing card found by a search.
+    resources :children, only: %i[new create update], controller: 'card_children' do
+      get :search, on: :collection
+    end
     # Commenting, each write a command (Card::AddComment and the rest).
     resources :comments, only: %i[create update destroy]
   end

@@ -1,0 +1,22 @@
+.page {
+  max-width: 44rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: calc(var(--space) / 2);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin: calc(var(--space) * 1.5) 0 0;
+  padding: var(--space);
+  color: var(--text-2);
+  background: var(--bg-2);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}

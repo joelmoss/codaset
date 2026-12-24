@@ -37,7 +37,7 @@ class CardParentsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the link of one card finds it alone, however many share its title' do
-    Array.new(CardParentsController::RESULTS + 1) { card('Improve booking') }
+    Array.new(Card::Candidates::LIMIT + 1) { card('Improve booking') }
     get edit_card_parent_path(@child, q: 'Improve booking')
     assert_not_includes offered, @parent.id
 

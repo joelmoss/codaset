@@ -1,0 +1,9 @@
+/* A saved card's project, which reads as a field but is changed on a page of its own. */
+.project {
+  margin: var(--space) 0;
+}
+
+.project_label {
+  display: block;
+  font-weight: 600;
+}

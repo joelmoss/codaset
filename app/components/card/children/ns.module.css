@@ -101,3 +101,15 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+.empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) / 2);
+}

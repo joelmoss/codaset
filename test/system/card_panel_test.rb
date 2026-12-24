@@ -149,11 +149,11 @@ class CardPanelTest < ApplicationSystemTestCase
 
     open_card(child)
     click_on I18n.t('cards.parent.set')
-    fill_in I18n.t('cards.parent.search'), with: "improve\n"
+    fill_in I18n.t('cards.picker.search'), with: "improve\n"
     assert_current_path edit_card_parent_path(child, q: 'improve')
     find("#choose-#{parent.id}").send_keys(:enter)
 
-    within('main header') { assert_link 'Improve booking' }
+    assert_selector 'main header p', text: "#{I18n.t('cards.parent.child_of')} Improve booking"
     second_session.assert_text I18n.t('cards.children.progress', closed: 0, total: 1)
     panel.click_on 'Solved'
     second_session.assert_text I18n.t('cards.children.progress', closed: 1, total: 1)
@@ -161,6 +161,24 @@ class CardPanelTest < ApplicationSystemTestCase
     second_session.click_link 'Edit card'
     second_session.fill_in 'Title', with: 'Rework booking'
     second_session.click_button 'Update Card'
-    within('main header') { assert_link 'Rework booking' }
+    assert_selector 'main header p', text: "#{I18n.t('cards.parent.child_of')} Rework booking"
+  end
+
+  test 'creating a child, then adding a card that exists, from the parent' do
+    project = project_on(:support)
+    parent = card_on(project, 'Improve booking', 'Open')
+    card_on(project, 'Date picker', 'Open')
+    open_card(parent)
+
+    click_on I18n.t('cards.children.create')
+    fill_in 'Title', with: 'Booking form'
+    select 'No project', from: 'Project'
+    click_button 'Create Card'
+    assert_text I18n.t('cards.children.progress', closed: 0, total: 1)
+
+    click_on I18n.t('cards.children.add')
+    find('li', text: 'Date picker').click_button
+    assert_text I18n.t('cards.children.progress', closed: 0, total: 2)
+    assert_equal ['Booking form', 'Date picker'], parent.children.in_child_order.pluck(:title)
   end
 end

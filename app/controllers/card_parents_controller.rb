@@ -4,16 +4,10 @@
 # puts it there and `destroy` takes it out, both through Card::SetParent. The form says which
 # parent the person was looking at, so a parent somebody else has set meanwhile is not replaced.
 class CardParentsController < ApplicationController
-  RESULTS = 20
-  CARD_ID = /\h{8}-\h{4}-\h{4}-\h{4}-\h{12}/
-
   before_action :set_card
 
   def edit
-    @query = params[:q].to_s.strip
-    @candidates = @card.children.exists? ? [] : candidates.limit(RESULTS + 1).to_a
-    @more = @candidates.size > RESULTS
-    @candidates = @candidates.first(RESULTS)
+    @candidates = Card::Candidates.new(@card, viewer: Current.user, query: params[:q])
   end
 
   def update
@@ -48,15 +42,5 @@ class CardParentsController < ApplicationController
       @card = Card.visible_to(Current.user).find(params[:card_id])
       @organisation = @card.organisation
       @project = @card.project
-    end
-
-    # A card's link, or its id, finds that card alone, however many share its title.
-    def candidates
-      query = Card::DashboardQuery.new(user: Current.user, organisation_id: @card.organisation_id)
-      id = @query[CARD_ID]
-      cards = query.cards(view: 'recent', search: (@query if !id))
-      cards = cards.where(id:) if id
-      cards.where(parent_id: nil).where.not(id: [@card.id, @card.parent_id].compact)
-           .with_current_status.preload(:project, :source, :assignee)
     end
 end

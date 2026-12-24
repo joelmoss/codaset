@@ -2,27 +2,51 @@
 
 module Components
   # A parent's children, in the parent's own order, with how many of them are closed. Every
-  # closure counts, whatever its outcome; a Done status alone does not. Nothing at all for a card
-  # with no children.
+  # closure counts, whatever its outcome; a Done status alone does not. A card with no children is
+  # offered some, unless it is a child itself, which says why not.
   class Card::Children < Application
     prop :card, ::Card
 
     def view_template
-      return if children.empty?
-
       section(class: :@base, aria: { labelledby: 'children-title' }) do
         header(class: :@header) do
           h2(id: 'children-title', class: :@title) { I18n.t('cards.children.title') }
-          p(class: :@progress, data: { children_progress: true }) do
-            I18n.t('cards.children.progress', closed: children.count(&:closed?),
-                                              total: children.size)
-          end
+          render_progress if children.any?
         end
-        ol(class: :@list) { children.each { render_child(it) } }
+        if @card.parent
+          p(class: :@empty) { I18n.t('cards.children.is_a_child') }
+        else
+          render_children
+          render_actions
+        end
       end
     end
 
     private
+
+      def render_progress
+        p(class: :@progress, data: { children_progress: true }) do
+          I18n.t('cards.children.progress', closed: children.count(&:closed?),
+                                            total: children.size)
+        end
+      end
+
+      def render_children
+        return p(class: :@empty) { I18n.t('cards.children.empty') } if children.empty?
+
+        ol(class: :@list) { children.each { render_child(it) } }
+      end
+
+      def render_actions
+        div(class: :@actions) do
+          { create: view_context.new_card_child_path(@card),
+            add: view_context.search_card_children_path(@card) }.each do |key, href|
+            a(href:, data: { variant_button: true, variant: 'quiet' }) do
+              I18n.t(key, scope: 'cards.children')
+            end
+          end
+        end
+      end
 
       def children
         @children ||= @card.children.in_child_order.with_current_status

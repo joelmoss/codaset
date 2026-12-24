@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# Creating a child and adding an existing one. The rules are Card::CreateChild's and
+# Card::SetParent's.
+class CardChildrenControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @foreign = Card.create!(title: 'Booking abroad', type: :bug, creator: users(:two),
+                            organisation: organisations(:globex))
+    sign_in_as(users(:one))
+    @project = Project.create!(name: 'Mag', organisation: organisations(:acme),
+                               default_workflow: workflows(:acme_editorial))
+    @parent = card('Improve booking', project: @project, type: :chore)
+  end
+
+  def card(title, type: :feature, **)
+    Card.create!(title:, type:, creator: users(:one), organisation: organisations(:acme), **)
+  end
+
+  def link(child, parent) = Card::SetParent.call(card: child, actor: users(:one), parent:)
+  def offered = css_select('a[id^="candidate-"]').map { it['id'].delete_prefix('candidate-') }
+
+  test "the form starts from the parent's project, workflow and type, unassigned" do
+    get new_card_child_path(@parent)
+
+    assert_select 'select[name="card[project_id]"] option[selected]', text: 'Mag'
+    assert_select 'select[name="card[type]"] option[selected][value=chore]'
+    assert_select 'select[name="card[starting_workflow_id]"] option[selected]' \
+                  "[value='#{workflows(:acme_editorial).id}']"
+    assert_select 'select[name="card[assignee_id]"] option[selected]', count: 0
+    assert_select 'select[name="card[organisation_id]"][disabled]'
+  end
+
+  test 'creates the child, whatever organisation the post names' do
+    post card_children_path(@parent), params: { card: {
+      title: 'Booking form', type: 'feature', organisation_id: organisations(:personal_one).id
+    } }
+
+    assert_redirected_to card_path(@parent)
+    child = @parent.children.sole
+    assert_equal organisations(:acme), child.organisation
+    assert_equal I18n.t('flash.cards.child_created', child: 'Booking form'), flash[:notice]
+  end
+
+  test 'an invalid child shows the form again with what was typed' do
+    post card_children_path(@parent), params: { card: { title: '', type: 'bug',
+                                                        description: 'Half written' } }
+
+    assert_response :unprocessable_content
+    assert_select 'textarea', text: 'Half written'
+    assert_select 'main ul li'
+    assert_empty @parent.children
+  end
+
+  test 'offers cards that can be a child, naming the parent each would leave' do
+    under_another = card('Booking emails')
+    link(under_another, other = card('Rework emails'))
+    link(card('Booking form'), @parent)
+    free = card('Booking reminders')
+
+    get search_card_children_path(@parent, q: 'booking')
+
+    assert_equal [under_another.id, free.id].sort, offered.sort
+    assert_not_includes offered, other.id
+    assert_select "#candidate-#{under_another.id}-detail", text: /Rework emails/
+    assert_select "#choose-#{under_another.id}", text: I18n.t('cards.child.move_here')
+  end
+
+  test 'adds an existing card, and moves one from another parent only if it is still there' do
+    child = card('Booking form')
+    link(child, elsewhere = card('Rework emails'))
+
+    patch card_child_path(@parent, child), params: { original_parent_id: '' }
+    assert_redirected_to search_card_children_path(@parent)
+    assert_equal elsewhere, child.reload.parent
+
+    patch card_child_path(@parent, child), params: { original_parent_id: elsewhere.id }
+    assert_redirected_to card_path(@parent)
+    assert_equal @parent, child.reload.parent
+  end
+
+  test 'a card the viewer cannot see is not found, as a parent or a child' do
+    get new_card_child_path(@foreign)
+    assert_response :not_found
+    patch card_child_path(@parent, @foreign), params: { original_parent_id: '' }
+    assert_response :not_found
+  end
+
+  test 'a child is offered neither, and told why' do
+    link(child = card('Booking form'), @parent)
+    why = I18n.t('cards.children.is_a_child')
+
+    [card_path(child), new_card_child_path(child), search_card_children_path(child)].each do |path|
+      get path
+      assert_select 'main p', text: why
+      assert_select "a[href='#{new_card_child_path(child)}']", count: 0
+      assert_select "form[action='#{card_children_path(child)}']", count: 0
+    end
+  end
+end

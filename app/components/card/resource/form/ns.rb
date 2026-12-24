@@ -7,6 +7,8 @@ module Components
     register_element :card_form_selectors
 
     prop :card, ::Card, :positional
+    # Given for a new child, which is created in its parent's organisation.
+    prop :parent, _Nilable(::Card), default: nil
 
     # Every field this form renders. The values are embedded as they were rendered, so the write
     # can tell an edit from an untouched field — see ControllerConcerns::FieldLevelWrites for why
@@ -17,7 +19,7 @@ module Components
     BASELINE_ATTRIBUTES = ::Card::EDITABLE_ATTRIBUTES
 
     def view_template
-      form_with model: @card do |form|
+      form_with model: @card, url: form_url do |form|
         render_baseline
         if @card.errors.any?
           ul do
@@ -41,23 +43,24 @@ module Components
         # The organisation select is disabled once the card exists, because Card fixes the
         # organisation at creation. A disabled select submits nothing, so an edit never carries
         # the value at all — the model validation is there for hand-crafted posts, not for this
-        # form. It is the only control here that is ever disabled.
+        # form. It is disabled for a new child too, whose organisation is its parent's. It is the
+        # only control here that is ever disabled.
         card_form_selectors do
-          form.label :organisation
+          form.label :organisation_id, 'Organisation'
           form.collection_select :organisation_id, organisations, :id, :name,
                                  {},
-                                 { disabled: @card.persisted?,
+                                 { disabled: @card.persisted? || @parent.present?,
                                    data: { target: 'organisation' },
                                    'on-change': 'applyOrgFilter' }
 
-          form.label :project
           if @card.new_record?
+            form.label :project_id, 'Project'
             render_project_select(form)
           else
             render_project_link
           end
 
-          form.label :assignee
+          form.label :assignee_id, 'Assignee'
           render_assignee_select(form)
 
           if @card.new_record?
@@ -73,6 +76,12 @@ module Components
     end
 
     private
+
+      def form_url
+        return view_context.card_children_path(@parent) if @parent
+
+        @card.persisted? ? view_context.card_path(@card) : view_context.cards_path
+      end
 
       # Rendered values, verbatim, under a key nothing permits — the controller reads it
       # out-of-band with `params.dig`, so it can never be assigned to the record by accident.
@@ -113,7 +122,8 @@ module Components
       def render_project_link
         input(type: 'hidden', id: 'card_current_project_id', value: @card.project_id.to_s,
               data: { target: 'project' })
-        p do
+        p(class: :@project) do
+          span(class: :@project_label) { 'Project' }
           plain @card.project&.name || 'No project'
           plain ' · '
           a(href: view_context.relocation_card_path(@card)) do
