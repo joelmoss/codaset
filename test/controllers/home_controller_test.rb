@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'test_helpers/query_count_helper'
 
 class HomeControllerTest < ActionDispatch::IntegrationTest
+  include QueryCountHelper
+
   setup do
     sign_in_as(users(:one))
   end
@@ -182,13 +185,4 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_select 'nav[data-card-views] a[href*="page="]', count: 0
     assert_select 'form input[name=page]', count: 0
   end
-
-  private
-
-    def count_queries(&)
-      count = 0
-      counter = ->(*, payload) { count += 1 if !payload[:name].in?(%w[SCHEMA TRANSACTION]) }
-      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
-      count
-    end
 end

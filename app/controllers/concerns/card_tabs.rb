@@ -18,18 +18,21 @@ module ControllerConcerns::CardTabs
       else
         load_dashboard_tabs
       end
-      @cards = @cards.with_current_status.includes(:assignee, :creator, :organisation, :project)
+      @cards = @cards.with_current_status.includes(:assignee, :creator, :organisation, :project,
+                                                   :parent)
     end
 
     def load_dashboard_tabs
       views = Card::DashboardQuery::VIEWS.keys
       @active_tab = params[:tab].presence_in(views) || 'assigned'
       @dashboard_params = params.permit(:organisation_id, :project_id, :q).to_h.compact_blank
+      @dashboard_params[:children] = 'hidden' if params[:children] == 'hidden'
       @dashboard_params[:tab] = @active_tab
       @dashboard_params[:group] = 'project' if params[:group] == 'project'
       @dashboard_params[:layout] = 'board' if params[:layout] == 'board'
       filters = @dashboard_params.slice(:organisation_id, :project_id).symbolize_keys
-      query = Card::DashboardQuery.new(user: Current.user, **filters)
+      query = Card::DashboardQuery.new(user: Current.user, **filters,
+                                       hide_children: @dashboard_params.key?(:children))
       @cards = query.cards(view: @active_tab, search: @dashboard_params[:q])
       @tab_counts = views.index_with { query.cards(view: it).count }
       @filter_organisations = Current.user.organisations.order(:name).preload(:projects)

@@ -11,6 +11,7 @@ module Views
                         workflows: { allow_undefined: true },
                         board_projects: { allow_undefined: true },
                         organisation_wide: { allow_undefined: true }
+    controller_variable :hide_children
 
     def view_template
       # A refetch asks for the live region alone: no chrome, no nav, no layout (the controller
@@ -35,6 +36,7 @@ module Views
         header(class: :@header) do
           h1 { title }
           a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
+          render Components::Card::ChildFilter.new(hidden: @hide_children)
         end
       end
 
@@ -53,12 +55,16 @@ module Views
         nav(class: :@projects, aria: { label: 'Project' }) do
           @projects.each do |project|
             current = project.id == @project.id ? 'page' : nil
-            a(href: view_context.cards_path(project_id: project.id), aria: { current: }) do
+            a(href: board_path(project_id: project.id), aria: { current: }) do
               project.name
             end
           end
         end
       end
+
+      # Every link to another board keeps the filter.
+      def board_path(**) = view_context.cards_path(**, children: hidden_children)
+      def hidden_children = @hide_children ? 'hidden' : nil
 
       # Inside the synced region, because it renders from the project's workflows and its default
       # (or, organisation-wide, from the projects using the workflow), which another person can
@@ -77,7 +83,7 @@ module Views
           @workflows.each do |workflow|
             li do
               current = workflow.id == @workflow.id ? 'page' : nil
-              a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
+              a(href: board_path(project_id: @project.id, workflow_id: workflow.id),
                 class: :@tab, aria: { current: }) do
                 plain workflow.name
                 if workflow.id == @project.default_workflow_id
@@ -93,13 +99,14 @@ module Views
           # only offered when there is more than one to gather.
           if @workflows.size > 1
             li do
-              href = view_context.overview_organisation_project_path(@project.organisation_id,
-                                                                     @project)
+              href = view_context.overview_organisation_project_path(
+                @project.organisation_id, @project, children: hidden_children
+              )
               a(href:, class: :@tab) { 'Overview' }
             end
           end
         end
-        a(href: view_context.cards_path(workflow_id: @workflow.id, across: 'organisation'),
+        a(href: board_path(workflow_id: @workflow.id, across: 'organisation'),
           class: :@across) { "#{@workflow.name} in every project →" }
       end
 
@@ -108,7 +115,7 @@ module Views
         ul(class: :@tabs) do
           @board_projects.each do |project|
             li do
-              a(href: view_context.cards_path(project_id: project.id, workflow_id: @workflow.id),
+              a(href: board_path(project_id: project.id, workflow_id: @workflow.id),
                 class: :@tab) { project.name }
             end
           end

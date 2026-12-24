@@ -161,6 +161,12 @@
   }
 }
 
+.hidden_note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
 .dropzone {
   display: flex;
   flex-direction: column;

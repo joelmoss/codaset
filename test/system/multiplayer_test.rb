@@ -177,6 +177,29 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_selector "#count-#{status('In progress').id}", text: '1'
   end
 
+  test 'cards enter and leave a board that hides children as they gain and lose a parent' do
+    parent = create_card('Improve booking', 'Backlog')
+    child = create_card('Booking form', 'Backlog')
+    sign_in(page, alice)
+    visit board_path
+    click_on I18n.t('cards.child_filter.hide')
+    assert_link I18n.t('cards.child_filter.show')
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    assert_link 'Booking form'
+
+    as_bob { Card::SetParent.call(card: child, actor: bob, parent:) }
+    assert_no_link 'Booking form'
+    assert_text I18n.t('cards.child_filter.hidden.one')
+    click_on I18n.t('cards.child_filter.show')
+    assert_selector '[data-parent-link]', text: 'Improve booking'
+    assert_selector 'sync-stream[data-sync-status="live"]'
+
+    as_bob { Card::Edit.call(card: parent, actor: bob, title: 'Improve checkout') }
+    assert_selector '[data-parent-link]', text: 'Improve checkout'
+    as_bob { Card::SetParent.call(card: child.reload, actor: bob, parent: nil) }
+    assert_no_selector '[data-parent-link]'
+  end
+
   test 'a second tab in the same browser follows the first instead of subscribing itself' do
     create_card('Shared work', 'Backlog')
 

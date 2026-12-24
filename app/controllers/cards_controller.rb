@@ -12,7 +12,11 @@ class CardsController < ApplicationController
 
   PER_COLUMN_LIMIT = 50
 
-  KanbanColumn = Data.define(:status, :cards, :total)
+  # `total` counts every open card in the status, because a card limit does. `hidden` of those are
+  # children the viewer chose not to see.
+  KanbanColumn = Data.define(:status, :cards, :total, :hidden) do
+    def initialize(hidden: 0, **) = super
+  end
 
   # A board shows one workflow's statuses (ADR 0004): for one project — `?project_id=` and
   # `?workflow_id=`, one of the workflows the project uses, its default when none is named — or
@@ -22,6 +26,7 @@ class CardsController < ApplicationController
   # cannot know — see `resolve_board_project`. A workflow the project no longer uses (a refetch
   # after somebody removed it) falls back to the default rather than failing.
   def index
+    @hide_children = params[:children] == 'hidden'
     return load_organisation_board if organisation_board?
     # A refetch of an organisation-wide board whose workflow was archived, or of a project board
     # whose project stopped using the workflow on screen, answers 404 like any other board that no
@@ -299,16 +304,18 @@ class CardsController < ApplicationController
     # not work in progress and a board is a list of work in progress.
     def kanban_columns_for(workflow)
       workflow.statuses.active.in_board_order.includes(:stage).map do |status|
-        scope = board_scope.at_status(status)
+        everything = board_scope.at_status(status)
+        scope = @hide_children ? everything.where(parent_id: nil) : everything
+        hidden = @hide_children ? everything.where.not(parent_id: nil).count : 0
 
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
-        cards = scope.selecting_current_state.in_board_order.includes(:project)
-                     .limit(PER_COLUMN_LIMIT).to_a
+        cards = scope.selecting_current_state.in_board_order
+                     .includes(:project, :parent).limit(PER_COLUMN_LIMIT).to_a
 
-        total = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
+        shown = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
-        KanbanColumn.new(status:, cards:, total:)
+        KanbanColumn.new(status:, cards:, total: shown + hidden, hidden:)
       end
     end
 

@@ -7,6 +7,7 @@ module Views
   # status and, when the project uses more than one, its workflow.
   class Projects::Overview < Application
     controller_variable :organisation, :project, :overview, :workflows, :workflow_names
+    controller_variable :hide_children
 
     def view_template
       return render_synced if controller.sync_fragment?
@@ -37,6 +38,7 @@ module Views
           a(href: view_context.edit_organisation_project_path(@organisation, @project)) do
             'Workflows'
           end
+          render Components::Card::ChildFilter.new(hidden: @hide_children)
         end
       end
 
@@ -47,14 +49,16 @@ module Views
           ul(class: :@tabs) do
             @workflows.each do |workflow|
               li do
-                a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
-                  class: :@tab) { workflow.name }
+                href = view_context.cards_path(project_id: @project.id, workflow_id: workflow.id,
+                                               children: @hide_children ? 'hidden' : nil)
+                a(href:, class: :@tab) { workflow.name }
               end
             end
             li do
-              a(class: :@tab, aria: { current: 'page' }, href: view_context.request.path) do
-                'Overview'
-              end
+              href = view_context.overview_organisation_project_path(
+                @organisation, @project, children: @hide_children ? 'hidden' : nil
+              )
+              a(class: :@tab, aria: { current: 'page' }, href:) { 'Overview' }
             end
           end
         end
@@ -79,6 +83,7 @@ module Views
       def render_card(card)
         article(id: "overview-card-#{card.id}", class: :@card) do
           a(href: view_context.card_path(card), class: :@card_title) { card.title }
+          render Components::Card::ParentLink.new(card)
           div(class: :@card_meta) do
             span(class: :@badge, data: { colour: card.status_colour }) { card.status_label }
             span(class: :@workflow) { @workflow_names[card.current_state] } if @workflows.many?

@@ -44,6 +44,7 @@ module Components
         tr(class: :@row) do
           td(class: :@title_cell) do
             a(href: view_context.card_path(card), class: :@title_link) { card.title }
+            render Components::Card::ParentLink.new(card)
           end
           td(class: %i[@cell @cell_center]) { render_type_icon(card) }
           td(class: :@cell) { render_state_badge(card) } if @show_state

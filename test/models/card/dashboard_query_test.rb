@@ -27,6 +27,19 @@ class Card::DashboardQueryTest < ActiveSupport::TestCase
     end
   end
 
+  test 'children are found on their own merits, and hidden when asked' do
+    parent = create_card(:acme_triage, title: 'Improve booking')
+    child = create_card(:acme_triage, title: 'Add a form')
+    Card::SetParent.call(card: child, actor: users(:one), parent:)
+
+    all = Card::DashboardQuery.new(user: users(:one))
+    assert_equal [parent], all.cards(search: 'booking')
+    assert_equal [child], all.cards(search: 'form')
+    top = Card::DashboardQuery.new(user: users(:one), hide_children: true)
+    assert_empty top.cards(search: 'form')
+    assert_equal [parent], top.cards(view: 'open')
+  end
+
   test 'search ignores the preset but keeps both filters and matches literal text' do
     user = users(:one)
     organisation = organisations(:acme)

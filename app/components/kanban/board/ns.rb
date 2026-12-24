@@ -105,6 +105,7 @@ module Components
               count_label_for(column)
             end
           end
+          render_hidden_note(column) if column.hidden.positive?
 
           # `data-sync-scroll` because the column scrolls its own cards: a morph that rebuilds it
           # would otherwise drop whoever is reading it back to the top. It is the `id` alongside it
@@ -113,6 +114,15 @@ module Components
               data: { target: 'dropzone', sync_scroll: true }) do
             column.cards.each { |card| render_card(card) }
           end
+        end
+      end
+
+      # A limit still counts the children a viewer hides, so a column can be full with few to see.
+      def render_hidden_note(column)
+        limited = column.status.card_limit && !@organisation_wide
+        p(id: "hidden-#{column.status.id}", class: :@hidden_note) do
+          I18n.t(limited ? 'hidden_in_limit' : 'hidden', scope: 'cards.child_filter',
+                                                         count: column.hidden)
         end
       end
 
@@ -136,6 +146,7 @@ module Components
               end
             end
           end
+          render Components::Card::ParentLink.new(card)
           p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide
         end
       end
@@ -172,11 +183,8 @@ module Components
           return "#{column.total} / #{column.status.card_limit}"
         end
 
-        if column.total > column.cards.size
-          "#{column.cards.size} of #{column.total}"
-        else
-          column.total.to_s
-        end
+        shown = column.total - column.hidden
+        shown > column.cards.size ? "#{column.cards.size} of #{shown}" : shown.to_s
       end
   end
 end

@@ -108,8 +108,13 @@ module Views
                 end
               end
             end
+            label(class: :@check) do
+              input(type: 'checkbox', name: 'children', value: 'hidden',
+                    checked: @dashboard_params.key?(:children))
+              plain I18n.t('cards.child_filter.hide')
+            end
             button(type: 'submit') { 'Apply' }
-            if @dashboard_params.slice(:q, :organisation_id, :project_id).any?
+            if @dashboard_params.slice(:q, :organisation_id, :project_id, :children).any?
               a(href: view_context.root_path(@dashboard_params.slice(:tab, :group, :layout))) do
                 'Clear filters'
               end
@@ -225,6 +230,7 @@ module Views
             li(class: :@row) do
               div do
                 a(href: view_context.card_path(card), class: :@title) { card.title }
+                render Components::Card::ParentLink.new(card)
                 render_source(card.source) if card.source
               end
               render_location(card) if !grouped_list? || !card.project

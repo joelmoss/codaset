@@ -177,6 +177,7 @@ en:
       submit: "Comment"
       you: "you"
     parent:
+      child_of_title: "Child of %{title}"
       label: "Parent"
       child_of: "Child of"
       none_set: "None"
@@ -236,6 +237,15 @@ en:
       children_left:
         one: "Its 1 child will become a standalone card."
         other: "Its %{count} children will become standalone cards."
+    child_filter:
+      hide: "Hide child cards"
+      show: "Show child cards"
+      hidden:
+        one: "1 child card hidden"
+        other: "%{count} child cards hidden"
+      hidden_in_limit:
+        one: "1 hidden child card counts towards the limit"
+        other: "%{count} hidden child cards count towards the limit"
     children:
       title: "Children"
       empty: "No children yet. Split this card into smaller ones."
