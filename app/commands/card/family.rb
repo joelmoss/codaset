@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # What the commands that change a card's parent or children share (Card::SetParent, Card::Destroy,
-# Card::ReorderChild and Card::UndoParent) and its dependencies (Card::Linking): finding and
+# Card::ReorderChild and Card::UndoParent) and its links to other cards (Card::Linking): finding and
 # locking the family as the database has it, saving the link, and recording the change on every
-# card it touches.
+# card it touches. Card::ClaimNextChild uses only the locks.
 #
 # Each entry keeps the other card's title by value, so the history still reads once that card is
 # deleted.

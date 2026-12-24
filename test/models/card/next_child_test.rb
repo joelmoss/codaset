@@ -78,6 +78,13 @@ class Card::NextChildTest < ActiveSupport::TestCase
     assert_equal @one, next_child.card
   end
 
+  test 'a card already in the status to start in is passed over, for there is no move to make' do
+    act(Card::Move, @one, to: doing)
+    found = next_child(statuses: [todo, doing], start: doing)
+
+    assert_equal [@two, { cannot_start: 1 }], [found.card, found.skipped]
+  end
+
   test 'finding changes nothing' do
     assert_no_difference(['CardEvent.count', 'Transition.count']) do
       found = next_child(start: doing).card

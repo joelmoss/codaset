@@ -926,7 +926,7 @@ func TestClaimNextChild(t *testing.T) {
 		t.Error(got)
 	}
 	s.run(8, args...)
-	if got := s.run(0, args...); !strings.Contains(got, "Assignee: Ada\nIt is assigned to you and not started.") {
+	if got := s.run(0, args...); !strings.Contains(got, "Assignee: Ada\nClaimed for you, not started. Check it is still yours") {
 		t.Error(got)
 	}
 	if first, retry := <-keys, <-keys; first == "" || first != retry {

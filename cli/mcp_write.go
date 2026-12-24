@@ -276,7 +276,7 @@ func mutationOutput(result api.Record) toolOutput {
 		case row["card_id"] != nil:
 			row["next"] = "Find this id in list_comments with ref set to card_id. Continue that page with text_offsets set to next_text_offsets."
 		default:
-			row["next"] = "Call get_card with ref set to id and text_offsets set to next_text_offsets."
+			row["next"] = continueCard
 		}
 	}
 	return toolOutput{result, writeText(result, row)}

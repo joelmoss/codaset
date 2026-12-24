@@ -43,6 +43,9 @@ const (
 	textExcerpt = 2000 // characters of one field in the text fallback
 )
 
+// continueCard is for a tool that returns a card but takes no text offsets.
+const continueCard = "Call get_card with ref set to id and text_offsets set to next_text_offsets."
+
 // Keep large imports readable without splitting UTF-8 or consuming an entire
 // discussion in the text fallback. The API cursor still identifies the page. Each
 // field continues on its own: a card keys offsets by field and a comment by its id.
@@ -277,25 +280,23 @@ func (s *mcpServer) findNextChild(ctx context.Context, c *api.Client, in nextInp
 		return toolOutput{}, err
 	}
 	lowerIDs(in.Eligible)
-	found, err := c.NextChild(ctx, id, in.Eligible)
+	found, err := nextChild(ctx, c, id, in.Eligible)
 	if err != nil {
 		return toolOutput{}, err
 	}
-	var name, text string
+	var title, text string
 	if card := found.Object("data"); card != nil {
-		if name = card.String("reference"); name == "" {
-			name = clip(card.String("title"), 240)
-		}
+		title = clip(card.String("title"), 240)
 		for _, field := range []string{"description", "title"} {
 			boundText(card, field, 0, false)
 		}
 		if card["truncated"] == true {
 			// This tool takes no offsets, and a later call can find another card.
-			card["next"] = "Call get_card with ref set to id and text_offsets set to next_text_offsets."
+			card["next"] = continueCard
 		}
 		text = cardText(c, card)
 	}
-	return toolOutput{found, nextChildText(found, name, text)}, nil
+	return toolOutput{found, nextChildText(found, title, text)}, nil
 }
 
 func cardsOutput(data api.Record, page api.Page) toolOutput {

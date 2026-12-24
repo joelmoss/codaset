@@ -68,10 +68,11 @@ class Card::NextChild
       return :blocked if child.open_blocker_count.positive?
 
       start = entry[:start_status_id]
-      :cannot_start if start && start != child.current_state && !can_start?(child, start)
+      :cannot_start if start && !can_start?(child, start)
     end
 
-    # As the move would be judged with the card already the actor's. Only in memory, and put back.
+    # As the move would be judged with the card already the actor's. Only in memory, and put back. A
+    # card already there is refused, since there is no such move.
     def can_start?(child, status_id)
       child.assignee = @actor
       workflow = child.workflow

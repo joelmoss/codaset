@@ -683,7 +683,7 @@ module HostedMcp
           %w[description title].each { Text.bound(card, it, 0, false) }
           card['next'] = CARD_CONTINUATION if card['truncated'] == true
         end
-        [body, Text.next_child(body)]
+        [body.merge(detail_data(client, card)), Text.next_child(body)]
       end
 
       def write(client, operation, scope, ids, input)

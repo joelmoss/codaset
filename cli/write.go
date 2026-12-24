@@ -403,7 +403,8 @@ func (w *write) text(operation string, result api.Record) string {
 		text += "\nAssignee: " + name
 	}
 	if operation == api.ClaimNextChild && !w.dryRun {
-		text += "\nIt is assigned to you and not started. Start it with codaset card move."
+		// A repeat after a lost reply answers what the claim did, which may no longer be so.
+		text += "\nClaimed for you, not started. Check it is still yours with codaset card view, then start it with codaset card move."
 	}
 	for _, effect := range result.Rows("effects") {
 		text += "\n" + effect.String("message")

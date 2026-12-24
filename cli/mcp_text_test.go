@@ -199,7 +199,7 @@ func TestMCPFindNextChild(t *testing.T) {
 	if want := "Next child: joelmoss/codaset#42\n" + detail + "\nSkipped: 1 is assigned."; text != want {
 		t.Errorf("want %s, got %s", want, text)
 	}
-	if data := result["structuredContent"].(object); data["data"].(object)["id"] != card || len(data["skipped"].([]any)) != 1 || data["environment"] != nil {
+	if data := result["structuredContent"].(object); data["data"].(object)["id"] != card || len(data["skipped"].([]any)) != 1 || data["environment"] != "test" {
 		t.Error(data)
 	}
 	none.Store(true)

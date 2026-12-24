@@ -142,6 +142,7 @@ To work through a parent, find its next child, claim it and then start it:
 codaset workflow view Engineering                                  # copy the status UUIDs
 codaset card next owner/repo#42 --status <ready-id> --start <doing-id>
 codaset card claim-next owner/repo#42 <child-ref> --status <ready-id> --start <doing-id>
+codaset card view <child-ref>                                      # check it is still yours
 codaset card move <child-ref> --to <doing-id>
 ```
 

@@ -196,13 +196,17 @@ module HostedMcp
 
     # The card if there is one, then why the children before it were passed over.
     def next_child(body)
-      out = +'No child can be taken now.'
+      skipped = rows(body, 'skipped')
       if (found = body['data'])
         name = str(found, 'reference')
         name = clip(str(found, 'title'), 240) if name.empty?
         out = "Next child: #{name}\n#{card(found, body['dataset_id'])}"
+      elsif skipped.empty? # Every child is either the next one or skipped.
+        out = +'This card has no children.'
+      else
+        out = +'No child can be taken now.'
       end
-      rows(body, 'skipped').each { out << "\nSkipped: #{str(it, 'message')}" }
+      skipped.each { out << "\nSkipped: #{str(it, 'message')}" }
       missing = rows(body, 'workflows_not_given').map { "#{str(it, 'name')} (#{str(it, 'id')})" }
       out << "\nNo statuses given for: #{missing.join(', ')}." if missing.any?
       out

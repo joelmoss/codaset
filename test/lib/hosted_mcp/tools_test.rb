@@ -190,7 +190,8 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     assert_equal({ 'dataset_id' => DATASET, 'eligible' => eligible.map(&:deep_stringify_keys) },
                  sent[:body])
     assert_not sent[:headers].key?('Idempotency-Key')
-    assert_equal found.keys.sort, result['structuredContent'].keys.sort
+    assert_equal [*found.keys, 'environment'].sort, result['structuredContent'].keys.sort
+    assert_equal 'test', result.dig('structuredContent', 'environment')
     assert_includes result.dig('structuredContent', 'data', 'next'), 'Call get_card'
     text = result.dig('content', 0, 'text')
     lines = text.lines(chomp: true)
@@ -204,6 +205,10 @@ class HostedMcp::ToolsTest < ActiveSupport::TestCase
     result = call(mcp, 'find_next_child', ref: CARD, eligible:).fetch('result')
     assert_equal "No child can be taken now.\nSkipped: 1 is assigned.",
                  result.dig('content', 0, 'text')
+
+    found['skipped'] = []
+    result = call(mcp, 'find_next_child', ref: CARD, eligible:).fetch('result')
+    assert_equal 'This card has no children.', result.dig('content', 0, 'text')
   end
 
   test 'get_card text shows the parent quoted, and progress over the children' do

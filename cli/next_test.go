@@ -70,10 +70,14 @@ func TestNextChild(t *testing.T) {
 
 func TestNoNextChild(t *testing.T) {
 	routes := nextRoutes()
-	var failing atomic.Bool
+	var failing, childless atomic.Bool
 	routes["POST "+cardPath+"/next-child"] = func(w http.ResponseWriter, r *http.Request) {
 		if failing.Load() {
 			w.WriteHeader(503)
+			return
+		}
+		if childless.Load() {
+			fmt.Fprint(w, `{"dataset_id":"`+dataset+`","data":null,"skipped":[],"workflows_not_given":[]}`)
 			return
 		}
 		fmt.Fprint(w, noNextChild)
@@ -84,9 +88,13 @@ func TestNoNextChild(t *testing.T) {
 		t.Error(got)
 	}
 	var got, want any
-	json.Unmarshal([]byte(noNextChild), &want)
+	json.Unmarshal([]byte(strings.Replace(noNextChild, "{", `{"environment":"test",`, 1)), &want)
 	if err := json.Unmarshal([]byte(s.run(0, append(args, "--json")...)), &got); err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("JSON should be the API body: %v", got)
+		t.Errorf("JSON should be the API body in its environment: %v", got)
+	}
+	childless.Store(true)
+	if got := s.run(0, args...); got != "Codaset · This card has no children.\n" {
+		t.Error(got)
 	}
 	failing.Store(true)
 	s.run(8, args...)
