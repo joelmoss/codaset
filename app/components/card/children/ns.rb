@@ -2,8 +2,14 @@
 
 module Components
   # A parent's children, in the parent's own order, with how many of them are closed. Every
-  # closure counts, whatever its outcome; a Done status alone does not. A card with no children is
-  # offered some, unless it is a child itself, which says why not.
+  # closure counts, whatever its outcome; a Done status alone does not.
+  #
+  # "Open only" hides the closed ones by CSS alone, so it works without the script and a live
+  # refresh cannot undo it. The order cannot be changed meanwhile: a card would pass ones that are
+  # not shown.
+  #
+  # With no children it renders nothing but still loads its assets, for the first child that a live
+  # refresh adds.
   class Card::Children < Application
     # The one form every move button submits, by its `form` attribute.
     FORM_ID = 'reorder-children'
@@ -11,37 +17,57 @@ module Components
     register_element :card_children
 
     prop :card, ::Card
+    # In child order, with their open blockers counted (Card.count_open_blockers), and loaded as
+    # Card::LinkedCard asks.
+    prop :children, _Array(::Card)
 
     def view_template
-      section(id: 'children', class: :@base, aria: { labelledby: 'children-title' }) do
-        header(class: :@header) do
-          h2(id: 'children-title', class: :@title) { I18n.t('cards.children.title') }
-          render_progress if children.any?
-        end
-        if @card.parent
-          p(class: :@empty) { I18n.t('cards.children.is_a_child') }
-        else
-          render_children
-          render_actions
-        end
+      return if @children.empty?
+
+      section(id: 'children', class: :@base, tabindex: -1, data: { card_section: true },
+              aria: { labelledby: 'children-title' }) do
+        render_header
+        progress(class: :@bar, value: closed_count, max: @children.size,
+                 aria: { labelledby: 'children-progress' })
+        reorderable? ? render_reorderable : render_list
+        render_filter_notes
+        render_actions
       end
     end
 
     private
 
-      def render_progress
-        p(class: :@progress, data: { children_progress: true }) do
-          I18n.t('cards.children.progress', closed: children.count(&:closed?),
-                                            total: children.size)
+      def closed_count = @closed_count ||= @children.count(&:closed?)
+      def reorderable? = @children.many?
+
+      def render_header
+        header(data: { section_heading: true }) do
+          h2(id: 'children-title') { I18n.t('cards.children.title') }
+          p(id: 'children-progress', class: :@progress, data: { children_progress: true }) do
+            I18n.t('cards.children.progress', closed: closed_count, total: @children.size)
+          end
+          label(class: :@filter) do
+            input(type: 'checkbox', id: 'children-open-only',
+                  aria: { describedby: ('children-reorder-paused' if reorderable?) })
+            plain I18n.t('cards.children.open_only')
+          end
         end
       end
 
-      def render_children
-        return p(class: :@empty) { I18n.t('cards.children.empty') } if children.empty?
+      # Shown only while the filter is on.
+      def render_filter_notes
+        if closed_count == @children.size
+          p(class: :@filter_note) { I18n.t('cards.children.all_closed') }
+        end
+        return if !reorderable?
 
-        return ol(class: :@list) { children.each { render_child(it) } } if children.one?
+        p(id: 'children-reorder-paused', class: :@filter_note) do
+          I18n.t('cards.children.reorder_paused')
+        end
+      end
 
-        render_reorderable
+      def render_list
+        ol(class: :@list) { @children.each { render_child(it) } }
       end
 
       # Dragged by its handle, or moved a place at a time by the buttons, which are what a keyboard
@@ -56,7 +82,7 @@ module Components
                   value: view_context.form_authenticity_token)
           end
           ol(class: :@list, data: { target: 'list' }) do
-            children.each_with_index { |child, index| render_child(child, index:) }
+            @children.each_with_index { |child, index| render_child(child, index:) }
           end
           # Kept out of the live refresh, which would empty it before it is read out.
           p(id: 'children-status', role: 'status', class: :@visually_hidden,
@@ -75,25 +101,20 @@ module Components
         end
       end
 
-      def children
-        @children ||= @card.children.in_child_order.with_current_status
-                           .with_number.preload(:assignee).to_a
-      end
-
       def render_child(child, index: nil)
         li(id: "child-#{child.id}", class: :@item,
            data: { child_id: child.id, title: child.title, closed: child.closed? }) do
           span(class: :@handle, aria: { hidden: 'true' }, data: { handle: true }) { '⠿' } if index
-          render Components::Card::LinkedCard.new(child)
+          render Components::Card::LinkedCard.new(child, blockers: true)
           render_steps(child, index) if index
         end
       end
 
       def render_steps(child, index)
         div(class: :@steps) do
-          previous = children[index - 1] if index.positive?
+          previous = @children[index - 1] if index.positive?
           render_step(child, 'up', '↑', name: 'before_card_id', neighbour: previous)
-          render_step(child, 'down', '↓', name: 'after_card_id', neighbour: children[index + 1])
+          render_step(child, 'down', '↓', name: 'after_card_id', neighbour: @children[index + 1])
         end
       end
 

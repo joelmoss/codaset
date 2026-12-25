@@ -226,7 +226,8 @@ class MultiplayerTest < ApplicationSystemTestCase
                          unblocked_digest: Card::Destroy.unblocked_digest(blocker))
     end
     assert_no_text badge
-    assert_text I18n.t('cards.dependencies.empty')
+    assert_no_selector '#dependencies'
+    assert_no_link 'Blocked by', href: '#blocked_by-list'
   end
 
   test 'both cards show a related link as it is added and removed' do
@@ -338,9 +339,9 @@ class MultiplayerTest < ApplicationSystemTestCase
 
     sign_in(second_session, bob)
     second_session.visit card_path(occupant)
-    second_session.find('summary', text: I18n.t('cards.panel.move_to')).click
+    second_session.find('#card-panel-actions summary').click
     second_session.click_on 'Ready'
-    second_session.assert_selector 'header', text: 'ready'
+    second_session.assert_selector '#card-panel-actions summary', text: 'Ready'
 
     assert_selector "#{full}:not([disabled])", visible: :all
     assert_equal 'Ready', occupant.reload.status.name

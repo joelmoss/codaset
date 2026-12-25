@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Components
-  # The card page's workflow actions (ADR 0004): Resume or Advance, Pause to each Waiting status,
-  # Move to any status, and Close as one of the workflow's outcomes — or, for a closed card, what
-  # it was closed as and Reopen. Last, a link to move it to another project or workflow.
+  # The card page's workflow actions (ADR 0004): where the card is, then the one action most likely
+  # to come next, Resume or Advance, or Reopen for a closed card. The status is a disclosure holding
+  # everything else: Pause to each Waiting status, Move to any status, Close as one of the
+  # workflow's outcomes, and a link to move it to another project or workflow.
   #
   # Everything it offers comes from Card::Actions, which asked Workflow::Rules for this viewer, so
   # a move the viewer may not make is shown disabled with the rules' own reason beside it (ADR
@@ -12,51 +13,72 @@ module Components
   #
   # Each control is a plain form posting to one of the card's command endpoints, so the panel
   # works before, and without, any script. It sits inside the card page's <sync-stream>, so a
-  # change anywhere that alters what the viewer may do — a move, an assignee, a workflow edit —
-  # refetches it.
+  # change anywhere that alters what the viewer may do (a move, an assignee, a workflow edit)
+  # refetches it. The disclosure stays as the viewer left it.
   class Card::Panel < Application
     prop :card, ::Card
     prop :actions, ::Card::Actions
 
     def view_template
       section(class: :@base, aria: { labelledby: 'card-panel-title' }) do
-        h2(class: :@title, id: 'card-panel-title') { t('title') }
-        @card.closed? ? render_closed : render_open
-        render_relocate
+        h2(class: :@visually_hidden, id: 'card-panel-title') { t('title') }
+        header do
+          details(id: 'card-panel-actions', class: :@disclosure) do
+            render_status
+            div(class: :@secondary) do
+              @card.closed? ? render_closed_note : render_secondary
+              render_relocate
+            end
+          end
+        end
+        @card.closed? ? render_reopen : render_primary
       end
     end
 
     private
 
-      def render_open
+      # The label is read out with what opening it is for, since the chevron only shows that.
+      def render_status
+        summary(class: :@status) do
+          span(class: :@state, data: { colour: @card.status_colour }) do
+            span(class: :@dot, aria: { hidden: 'true' })
+            span(class: :@state_label) { @card.status_label }
+          end
+          span(class: :@closed_label) { 'Closed' } if @card.closed?
+          whitespace
+          span(class: :@visually_hidden) { t('move_to') }
+        end
+      end
+
+      def render_primary
+        primary = @actions.primary
+        return if primary.nil?
+
+        div(class: :@primary) do
+          render_action(primary, primary_label(primary), variant: nil)
+          render_reason(primary) if !primary.allowed?
+        end
+      end
+
+      def render_secondary
+        render_pauses
         render_moves
         render_close
       end
 
-      # Advance or Resume, then a Pause per Waiting status, each refused one followed by its
-      # reason, so the reason sits under the button it explains.
-      def render_moves
-        primary = @actions.primary
+      # A Pause per Waiting status, then the reason for each refused one.
+      def render_pauses
         pauses = @actions.pauses
-        return render_move_to if primary.nil? && pauses.empty?
+        return if pauses.empty?
 
-        div(class: :@moves) do
-          if primary
-            div(class: :@buttons) { render_action(primary, primary_label(primary), variant: nil) }
-            render_reason(primary) if !primary.allowed?
-          end
-
-          if pauses.any?
-            div(class: :@buttons) do
-              pauses.each do |pause|
-                render_action(pause, t('pause', status: pause.status.label), variant: 'quiet')
-              end
+        div(class: :@group) do
+          div(class: :@buttons) do
+            pauses.each do |pause|
+              render_action(pause, t('pause', status: pause.status.label), variant: 'quiet')
             end
-            pauses.reject(&:allowed?).each { render_reason(it) }
           end
+          pauses.reject(&:allowed?).each { render_reason(it) }
         end
-
-        render_move_to
       end
 
       def primary_label(action)
@@ -82,16 +104,20 @@ module Components
         end
       end
 
-      def reason_id(action) = "card-panel-#{action.verb}-#{action.status.id}-reason"
+      def reason_id(action)
+        ['card-panel', action.verb, action.status&.id, 'reason'].compact.join('-')
+      end
 
       # Every live status, in board order. One form, a submit button per status naming it, so a
       # choice is one click and needs no script. The current status and refused ones are disabled;
-      # a refused one says why underneath. A disclosure keeps the list out of the way until wanted.
-      def render_move_to
-        details(class: :@move_to) do
-          summary(class: :@move_to_summary) { t('move_to') }
+      # a refused one says why underneath.
+      def render_moves
+        return if @actions.moves.empty?
+
+        div(class: :@group) do
+          p(class: :@label, id: 'card-panel-move-label') { t('move_to') }
           command_form(view_context.move_card_path(@card)) do
-            ul(class: :@move_list, role: 'list') do
+            ul(class: :@move_list, role: 'list', aria: { labelledby: 'card-panel-move-label' }) do
               @actions.moves.each { render_move_option(it) }
             end
           end
@@ -124,8 +150,8 @@ module Components
         outcomes = @card.workflow.outcomes.active.in_order.to_a
         return if outcomes.empty?
 
-        div(class: :@group) do
-          h3(class: :@label) { t('close_as') }
+        div(class: :@group, role: 'group', aria: { labelledby: 'card-panel-close-label' }) do
+          p(class: :@label, id: 'card-panel-close-label') { t('close_as') }
           command_form(view_context.close_card_path(@card)) do
             div(class: :@buttons) do
               outcomes.each do |outcome|
@@ -137,14 +163,19 @@ module Components
         end
       end
 
-      def render_closed
-        div(class: :@closed) do
-          p(class: :@closed_text) do
-            plain t('closed', status: @card.status_label)
-          end
+      def render_closed_note
+        p(class: :@closed_note) { t('closed', status: @card.status_label) }
+      end
+
+      # Refused when the card's status is at a limit that blocks, as the command would refuse it.
+      def render_reopen
+        action = @actions.closure
+        div(class: :@primary) do
           command_form(view_context.reopen_card_path(@card)) do
-            button(type: 'submit', data: { variant: 'quiet' }) { t('reopen') }
+            button(type: 'submit', data: { verb: action.verb }, disabled: !action.allowed?,
+                   aria: { describedby: (reason_id(action) if !action.allowed?) }) { t('reopen') }
           end
+          render_reason(action) if !action.allowed?
         end
       end
 

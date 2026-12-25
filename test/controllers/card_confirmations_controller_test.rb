@@ -33,7 +33,7 @@ class CardConfirmationsControllerTest < ActionDispatch::IntegrationTest
     assert_not @parent.reload.closed?
     follow_redirect!
     assert_response :ok
-    assert_select "li a[href='#{card_path(@child)}']", text: 'Booking form'
+    assert_select "li a[href='#{card_path(@child)}'] span", text: 'Booking form'
     assert_select 'p', text: I18n.t('cards.confirmation.actions.close', outcome: @shipped.name)
 
     submit_form

@@ -1,32 +1,8 @@
 .base {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space) / 2);
+  display: grid;
+  gap: var(--section-gap);
 }
 
-.title {
-  margin: 0;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-2);
-  font-weight: 600;
-}
-
-.list_title {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.empty {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--text-2);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--space) / 2);
+.base .add {
+  margin-block-start: var(--space);
 }

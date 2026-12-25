@@ -95,16 +95,14 @@ module Sync
       # project, and whether it is closed, so each one's own stream counts. A link added or removed
       # signals this card's.
       #
-      # The parent's own stream covers its title. A child's project is named beside it, so those
-      # projects count too; a child that joins or changes project signals `for_children`.
+      # A child's number includes its project code. Its blocker count also changes when a blocker
+      # closes or reopens, even outside this family. Link changes signal `for_children` directly.
       def for_card_page_ids(card_id, organisation_id, parent_id, project_id)
         names = [for_record(card_id), for_children(card_id)]
         names << for_record(parent_id) if parent_id.present?
         names << for_organisation(organisation_id) if organisation_id.present?
         names << for_project(project_id) if project_id.present?
-        child_projects = ::Card.where(parent_id: card_id).where.not(project_id: nil)
-                               .distinct.order(:project_id).pluck(:project_id)
-        names |= child_projects.map { for_project(it) }
+        names |= child_streams(card_id)
         names |= linked_card_streams(card_id)
         names + limited_status_ids(card_id).map { for_occupancy(it, project_id) }
       end
@@ -135,6 +133,17 @@ module Sync
       attributes[key] || attributes[key.to_s]
     end
     private_class_method :fetch
+
+    # Include children without a project and children without blockers. A closed blocker belongs
+    # here too: reopening it changes the count just as closing it did.
+    def self.child_streams(card_id)
+      pairs = ::Card.where(parent_id: card_id).left_joins(:blocker_links).distinct
+                    .order(:project_id, 'card_dependencies.blocker_id')
+                    .pluck('card_dependencies.blocker_id', :project_id)
+      pairs.filter_map(&:last).uniq.map { for_project(it) } +
+        pairs.filter_map(&:first).uniq.map { for_record(it) }
+    end
+    private_class_method :child_streams
 
     def self.linked_card_streams(card_id)
       links = ::CardDependency.where(blocker_id: card_id)

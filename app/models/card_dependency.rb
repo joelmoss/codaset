@@ -14,9 +14,12 @@ class CardDependency < ApplicationRecord
   # Still holding the blocked card up.
   scope :open, -> { joins(:blocker).where(cards: { closed_at: nil }) }
 
-  # Both cards' pages list it, and every list of the organisation's cards marks the blocked one.
+  # Both cards list the link. The board and the blocked card's parent show its blocker count.
   def sync_streams(snapshot)
-    [*[snapshot[:blocker_id], snapshot[:blocked_id]].map { Sync::Streams.for_record(it) },
-     Sync::Streams.for_organisation_board(blocked.organisation_id)]
+    streams = [Sync::Streams.for_record(snapshot[:blocker_id]),
+               Sync::Streams.for_record(snapshot[:blocked_id]),
+               Sync::Streams.for_organisation_board(blocked.organisation_id)]
+    streams << Sync::Streams.for_children(blocked.parent_id) if blocked.parent_id
+    streams
   end
 end

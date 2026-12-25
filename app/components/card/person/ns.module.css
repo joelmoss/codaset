@@ -1,0 +1,39 @@
+.base {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  min-inline-size: 0;
+  gap: .5rem;
+  color: var(--text-1);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.7rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: .78rem;
+  font-weight: 650;
+  background: color-mix(in oklab, var(--tone) 21%, var(--bg-2));
+  &[data-tone='0'] { --tone: var(--status-purple); }
+  &[data-tone='1'] { --tone: var(--status-blue); }
+  &[data-tone='2'] { --tone: var(--status-orange); }
+  &[data-tone='3'] { --tone: var(--status-pink); }
+  &[data-tone='4'] { --tone: var(--status-teal); }
+  &[data-tone='5'] { --tone: var(--status-slate); }
+  &:empty { border: 1px dashed var(--line-3); }
+}
+
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}

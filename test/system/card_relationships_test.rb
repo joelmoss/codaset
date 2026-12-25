@@ -117,6 +117,7 @@ class CardRelationshipsTest < ApplicationSystemTestCase
     [page, second_session].each { assert_never_reloaded(it) }
 
     2.times do |attempt|
+      find('#card-panel-actions summary').click
       click_on shipped.name
       assert_text I18n.t('cards.confirmation.open_children.other', count: 3)
       [@form, @api, @picker].each { assert_link it.title }
@@ -131,6 +132,26 @@ class CardRelationshipsTest < ApplicationSystemTestCase
     assert_never_reloaded(second_session)
     second_session.refresh
     second_session.assert_text blocked
+  end
+
+  test 'a child row follows a blocker outside the family without losing the filter or draft' do
+    blocker = create_card('Approve dates', 'Approvals')
+    watch(page, @operator, card_path(@parent))
+    check 'Open only'
+    fill_in 'Add a comment', with: 'Please check the dates'
+    badge = "#child-#{@picker.id} [data-blocked]"
+
+    act(Card::AddBlocker, @picker, blocker:)
+    assert_selector badge, text: 'Blocked by 1'
+    act(Card::Close, blocker, outcome: shipped)
+    assert_no_selector badge
+    act(Card::Reopen, blocker)
+    assert_selector badge
+    act(Card::RemoveBlocker, @picker, blocker:)
+    assert_no_selector badge
+    assert_checked_field 'Open only'
+    assert_field 'Add a comment', with: 'Please check the dates'
+    assert_never_reloaded(page)
   end
 
   test 'a filtered board that was disconnected catches up when it reconnects' do

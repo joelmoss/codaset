@@ -175,9 +175,9 @@ en:
       relocate: "Move to another project or workflow"
     comments:
       title: "Comments"
-      empty: "No comments yet. Start the conversation below."
+      empty: "No comments yet."
       ago: "%{time} ago"
-      edited: "edited"
+      edited: "Edited"
       edit: "Edit"
       edit_label: "Edit your comment"
       save: "Save"
@@ -193,7 +193,6 @@ en:
       child_of_title: "Child of %{title}"
       label: "Parent"
       child_of: "Child of"
-      none_set: "None"
       change: "Change parent"
       set: "Set a parent"
       title: "Choose a parent"
@@ -265,8 +264,6 @@ en:
         one: "Its 1 child will become a standalone card."
         other: "Its %{count} children will become standalone cards."
     dependencies:
-      title: "Dependencies"
-      empty: "Nothing blocks this card, and it blocks nothing."
       blocked:
         one: "Blocked by 1 open card"
         other: "Blocked by %{count} open cards"
@@ -289,7 +286,6 @@ en:
         related: "Remove %{card} from related cards"
     related:
       title: "Related cards"
-      empty: "No related cards."
       add: "Link a related card"
       pick: "Link a related card"
       choose: "Link"
@@ -312,7 +308,9 @@ en:
         other: "%{count} hidden cards count towards the limit"
     children:
       title: "Children"
-      empty: "No children yet. Split this card into smaller ones."
+      open_only: "Open only"
+      reorder_paused: "The order can't be changed while only open children are shown."
+      all_closed: "All children are closed."
       is_a_child: "This card is a child of another, so it can't have children of its own."
       create: "Create a child"
       add: "Add an existing card"
@@ -324,7 +322,6 @@ en:
       failed: "The new order could not be saved. Check your connection and try again."
       progress: "%{closed} of %{total} closed"
       closed: "closed"
-      unassigned: "Unassigned"
     timeline:
       title: "Activity"
       set_parent: "Made a child of"

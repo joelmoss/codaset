@@ -1,28 +1,153 @@
-/* The card's workflow actions: a panel like the Details one under it, in the page's right column. */
+/* The card's status and workflow actions, at the top of the page's sidebar. No surface of its own:
+   the sidebar's rules set it apart. */
 .base {
   --icon-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
 
   --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 
+  --icon-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h16m-7-7 7 7-7 7'/%3E%3C/svg%3E");
+
+  position: relative; /* holds the visually hidden text inside the sidebar's scroller */
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space) / 1.25);
+  gap: 0.75rem;
+  min-width: 0;
   margin: 0;
-  padding: var(--space);
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
 }
 
-.title,
+.visually_hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A plain disclosure, not elements.css's boxed one. */
+.disclosure {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+
+  &[open] .status::after {
+    transform: rotate(180deg);
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-1);
+  list-style: none;
+  border-radius: 6px;
+
+  &:focus-visible {
+    outline-offset: -2px; /* the sidebar scrolls, and would clip an outline outside the row */
+  }
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: auto;
+    background: var(--text-2);
+    -webkit-mask: var(--icon-chevron-down) center / contain no-repeat;
+    mask: var(--icon-chevron-down) center / contain no-repeat;
+    transition: transform 160ms ease;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &:hover::after {
+    background: var(--text-1);
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+
+  & .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+}
+
+.state_label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.closed_label {
+  flex: 0 0 auto;
+  font-weight: 400;
+  color: var(--text-2);
+
+  &::before {
+    content: '·';
+    margin-inline-end: 0.55rem;
+  }
+}
+
+/* The next step: as wide as the sidebar, with an arrow at its end. */
+.primary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  & button {
+    width: 100%;
+    justify-content: space-between;
+    padding: 0.55rem 0.85rem;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+    text-align: start;
+
+    &::after {
+      content: '';
+      flex: 0 0 auto;
+      width: 1rem;
+      height: 1rem;
+      background: currentColor;
+      -webkit-mask: var(--icon-arrow) center / contain no-repeat;
+      mask: var(--icon-arrow) center / contain no-repeat;
+    }
+  }
+}
+
+.secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-block: 0.5rem;
+}
+
 .label {
   margin: 0;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.9rem;
   color: var(--text-2);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .form {
@@ -33,12 +158,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding-top: calc(var(--space) / 1.25);
-  border-top: 1px solid var(--line-1);
 }
 
-/* Advance or Resume, then a Pause per Waiting status. Each is its own form, so the wrapper lays
-   out the forms rather than the buttons. */
+/* Each Pause is its own form, so the wrapper lays out the forms rather than the buttons. */
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -71,7 +193,7 @@
   gap: 0.4rem;
   align-items: baseline;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--text-2);
 }
@@ -86,64 +208,9 @@
   mask: var(--icon-lock) center / contain no-repeat;
 }
 
-.moves {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* A plain disclosure in the panel, not elements.css's boxed one. */
-.move_to {
-  margin: 0;
-  padding: calc(var(--space) / 1.5) 0 0;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--line-1);
-  border-radius: 0;
-
-  &[open] .move_to_summary::after {
-    transform: rotate(180deg);
-  }
-}
-
-.move_to_summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-1);
-  cursor: pointer;
-  list-style: none;
-  border-radius: 6px;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  &::after {
-    content: '';
-    width: 0.75rem;
-    height: 0.75rem;
-    background: var(--text-2);
-    -webkit-mask: var(--icon-chevron-down) center / contain no-repeat;
-    mask: var(--icon-chevron-down) center / contain no-repeat;
-    transition: transform 160ms ease;
-  }
-
-  &:hover {
-    color: var(--link);
-  }
-
-  @media (pointer: coarse) {
-    min-height: 44px;
-  }
-}
-
 .move_list {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -210,33 +277,29 @@
   color: color-mix(in oklab, var(--st-done) 70%, var(--text-1));
 }
 
-.closed {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
-.closed_text {
+.closed_note {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   line-height: 1.5;
   color: var(--text-2);
 }
 
-/* Another project or workflow: set apart under a rule like Close, as a quiet link rather than an
-   action, because it leads to a page that previews the move rather than making it. The arrow is
+/* Another project or workflow: set apart under a rule, as a quiet link rather than an action, because it leads to a page that previews the move rather than making it. The arrow is
    drawn, so the link's name is the sentence alone. */
 .relocate {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-top: calc(var(--space) / 1.25);
-  border-top: 1px solid var(--line-1);
-  font-size: 0.875rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line-2);
+  font-size: 0.9rem;
   color: var(--text-1);
   text-decoration: none;
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 
   &::after {
     content: '\2192';

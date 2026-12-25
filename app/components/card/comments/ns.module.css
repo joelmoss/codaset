@@ -1,139 +1,72 @@
-.base {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space) / 2);
-  scroll-margin-top: var(--space);
-}
-
-/* The card page's section heading, as its Description and Activity have. */
-.title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-2);
-  font-weight: 600;
-}
-
+/* The section's surface and heading are the card page's (views/cards/show). */
 .count {
-  min-width: 1.5em;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: var(--bg-4);
   color: var(--text-2);
-  font-size: 0.75rem;
-  letter-spacing: 0;
-  text-align: center;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .empty {
   margin: 0;
-  font-size: 0.9rem;
-  font-style: italic;
   color: var(--text-2);
 }
 
-/* A conversation: one rule down the monograms joins the comments into a thread, rather than a
-   stack of separate boxes. */
+/* One wide thread, ruled between comments rather than boxed, all on the section's own inset. */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .comment {
+  --pad: 1.45rem;
+
   position: relative;
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding-block: 0.75rem;
-  scroll-margin-top: var(--space);
+  margin: 0;
+  padding-block: var(--pad);
+  font-size: 1.1rem;
+  line-height: 1.6;
+  scroll-margin-block-start: 2rem;
 
-  /* The thread's line, from under one monogram to the next. */
-  &:not(:last-child)::before {
-    content: '';
-    position: absolute;
-    inset-block: 2.75rem 0;
-    inset-inline-start: calc(1rem - 0.5px);
-    border-inline-start: 1px solid var(--line-2);
+  & + & {
+    border-block-start: 1px solid var(--line-2);
   }
 
-  /* On a phone the text needs the width more than the thread needs its faces. */
-  @media (max-width: 500px) {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: 0.4rem;
-
-    &::before,
-    & .monogram {
-      display: none;
-    }
+  &:last-child {
+    padding-block-end: 0;
   }
 
-  /* The comment a link or a post landed on. */
-  &:target .main {
-    border-color: var(--accent-line);
-    box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-card);
+  /* Clear of the section navigation, which sticks to the top on a narrow screen. */
+  @media (width < 820px) {
+    scroll-margin-block-start: 6rem;
   }
-}
 
-.monogram {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: var(--tone);
-  background: color-mix(in oklab, var(--tone) 16%, var(--bg-2));
-  border: 1px solid color-mix(in oklab, var(--tone) 30%, transparent);
-  user-select: none;
-
-  &[data-tone='0'] { --tone: var(--status-blue); }
-  &[data-tone='1'] { --tone: var(--status-teal); }
-  &[data-tone='2'] { --tone: var(--status-purple); }
-  &[data-tone='3'] { --tone: var(--status-pink); }
-  &[data-tone='4'] { --tone: var(--status-amber); }
-  &[data-tone='5'] { --tone: var(--status-green); }
-}
-
-.main {
-  position: relative;
-  min-width: 0;
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  /* The comment a link or a post landed on. The shadows carry the tint past the text on both
+     sides without moving it off the inset. */
+  &:target {
+    background: var(--accent-soft);
+    box-shadow: -0.75rem 0 var(--accent-soft), 0.75rem 0 var(--accent-soft);
+    padding-block-end: var(--pad);
+  }
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.5rem;
-
-  /* Room on the right for Edit, which sits over the header's corner. */
-  padding: 0.55rem 4.5rem 0 var(--space);
-  font-size: 0.825rem;
-}
-
-.author {
-  font-weight: 600;
-  color: var(--text-1);
+  align-items: center;
+  gap: 0.3rem 0.7rem;
+  margin-block-end: 0.65rem;
+  font-size: 0.95rem;
+  color: var(--text-2);
   overflow-wrap: anywhere;
+
+  /* Room on the right for Edit, which sits in the row's corner. */
+  .comment:has(> .edit) & {
+    padding-inline-end: 3.5rem;
+  }
 }
 
 .time {
-  color: var(--text-2);
-  text-decoration: none;
+  color: inherit;
 
   &:hover {
     color: var(--link);
@@ -142,23 +75,15 @@
   }
 }
 
-.edited {
-  color: var(--text-2);
-  font-style: italic;
-}
-
 .body {
-  padding: 0.35rem var(--space) 0.75rem;
-  font-size: 0.95rem;
-  line-height: 1.6;
   color: var(--text-1);
   overflow-wrap: anywhere;
 }
 
-/* Edit is a quiet link in the header's corner. Open, the comment becomes its form: the body
+/* Edit is a quiet link in the author row's corner. Open, the comment becomes its form: the body
    gives way to it, so the text being changed is never on the page twice. The details itself
-   stays in the flow; only its summary is lifted into the corner. */
-/* Not the theme's boxed <details>: open, it is the comment itself. */
+   stays in the flow; only its summary is lifted into the corner.
+   Not the theme's boxed <details>: open, it is the comment itself. */
 .edit {
   border: 0;
   border-radius: 0;
@@ -167,18 +92,18 @@
   background: none;
 }
 
-.main:has(> .edit[open]) .body {
+.comment:has(> .edit[open]) .body {
   display: none;
 }
 
 .edit_toggle {
   position: absolute;
-  inset-block-start: 0.45rem;
-  inset-inline-end: 0.6rem;
+  inset-block-start: var(--pad);
+  inset-inline-end: -0.45rem;
   list-style: none;
   padding: 0.1rem 0.45rem;
   border-radius: calc(var(--radius) - 2px);
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 500;
   color: var(--text-2);
   cursor: pointer;
@@ -196,8 +121,7 @@
 
   /* Shown on the comment's hover or focus, and always where nothing hovers. */
   .comment:hover &,
-  .comment:focus-within &,
-  .edit[open] & {
+  .comment:focus-within & {
     opacity: 1;
   }
 
@@ -205,10 +129,10 @@
     opacity: 1;
   }
 
-  /* As easy to hit as the theme's buttons on a touch screen: 44px, from the very corner. */
+  /* As easy to hit as the theme's buttons on a touch screen: 44px, centred on the author row. */
   @media (pointer: coarse) {
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    inset-block-start: calc(var(--pad) + 0.85rem - 22px);
+    inset-inline-end: -0.75rem;
     display: grid;
     place-items: center;
     min-width: 44px;
@@ -224,29 +148,32 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  margin: 0;
 
   /* After a send, until the page comes back. */
   &[data-sending] button {
     opacity: 0.6;
     pointer-events: none;
   }
-
-  .main & {
-    padding: 0.5rem var(--space) var(--space);
-  }
 }
 
-/* Grows with what is typed, between three lines and about twenty, where it starts to scroll.
-   Browsers without field-sizing keep the theme's fixed height and resize handle. */
+/* Grows with what is typed, from about three lines to about twenty, where it starts to scroll.
+   Browsers without field-sizing keep the least height and the theme's resize handle. */
 .field {
   field-sizing: content;
   min-height: 0;
-  min-block-size: calc(3lh + 0.6rem);
-  max-block-size: calc(20lh + 0.6rem);
+  min-block-size: calc(3lh + 1rem);
+  max-block-size: calc(20lh + 1rem);
   margin: 0;
-  line-height: 1.5;
   padding: 0.5rem 0.65rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+
+  /* iOS zooms the page into a field whose text is under 16px. */
+  @media (pointer: coarse) {
+    font-size: max(1.1rem, 16px);
+  }
 }
 
 .actions {
@@ -256,7 +183,7 @@
   gap: 0.5rem;
 
   & button + button {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   /* Delete stands apart from Save and Cancel, at the far end. */
@@ -265,17 +192,63 @@
   }
 }
 
+/* The box is the form, and the field inside it has none of its own, so the ring goes round the
+   form too. */
 .composer {
-  margin-block-start: 0.25rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-1);
+  border: 1px solid var(--line-3);
+  border-radius: 0.7rem;
+
+  &:has(.field:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .field {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    min-block-size: 3lh;
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &::placeholder {
+      color: var(--text-2);
+    }
+  }
 
   /* Send at the end, the shortcut beside it. */
   .actions {
     justify-content: flex-end;
   }
+
+  /* One line until it is focused or holds a draft. It closes a moment late: closing on the press
+     that takes the focus would move whatever was pressed out from under the pointer, and lose
+     the click. */
+  &:not(:focus-within):has(.field:placeholder-shown) {
+    .field {
+      min-block-size: 1lh;
+      resize: none;
+      transition: min-block-size 0s 250ms;
+    }
+
+    .actions {
+      display: none;
+      transition: display 0s 250ms allow-discrete;
+    }
+  }
+
+  & + .empty {
+    margin-block-start: 1.1rem;
+  }
 }
 
 .hint {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   color: var(--text-2);
 
   @media (hover: none) {

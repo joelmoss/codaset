@@ -1,41 +1,41 @@
 # frozen_string_literal: true
 
 module Components
-  # A card's comments, oldest first, with a form to add one at the end, as a conversation reads.
-  # Each comment's author, and nobody else, gets an Edit that opens the comment as a form in its
-  # place, with Delete beside Save, so a delete is always the second of two deliberate clicks.
+  # A card's comments, newest first, under a one-line form to add one that opens up on focus and
+  # stays open while it holds a draft. Each comment's author, and nobody else, gets an Edit that
+  # opens the comment as a form in its place, with Delete beside Save, so a delete is always the
+  # second of two deliberate clicks.
   #
   # Rendered inside the card page's <sync-stream>, so a comment somebody else adds appears without
   # a reload. The morph keeps what this viewer is doing (Sync runtime `morph.js`): a field typed
   # into is left alone, and so is an open Edit. That needs every comment, its form and its field
   # to carry an id of its own, because the morph matches by id before name, and every field here
   # shares the name `comment[body]`.
-  #
-  # Nobody's picture is loaded: as with an image in markdown (Components::Markdown), loading one
-  # would tell whoever serves it who opened the card. A monogram stands in, its tone picked from
-  # the author's id so one person reads the same throughout.
   class Card::Comments < Application
     register_element :card_comments
-
-    TONES = 6
 
     # A sent form's mark is the script's (ns.js), so a refetch landing before the page leaves
     # must not take it off and let a second click post again.
     SENDING = { sync_client_attrs: 'data-sending' }.freeze
 
     prop :card, ::Card
+    # Oldest first, as Comment.oldest_first gives them.
     prop :comments, _Array(::Comment)
     prop :viewer, ::User
 
     def view_template
       card_comments do
-        section(id: 'comments', class: :@base, aria: { labelledby: 'comments_title' }) do
-          h2(id: 'comments_title', class: :@title) do
+        section(id: 'comments', tabindex: -1, data: { card_section: true },
+                aria: { labelledby: 'comments_title' }) do
+          h2(id: 'comments_title', data: { section_heading: true }) do
             plain I18n.t('cards.comments.title')
-            span(class: :@count) { @comments.size.to_s } if @comments.any?
+            if @comments.any?
+              whitespace
+              span(class: :@count) { "(#{@comments.size})" }
+            end
           end
-          render_list
           render_composer
+          render_list
         end
       end
     end
@@ -48,26 +48,21 @@ module Components
           return
         end
 
-        ol(class: :@list) { @comments.each { render_comment(it) } }
+        ol(class: :@list, reversed: true) { @comments.reverse_each { render_comment(it) } }
       end
 
       def render_comment(comment)
         id = view_context.dom_id(comment)
         li(id:, class: :@comment) do
-          render_monogram(comment.author)
-          div(class: :@main) do
-            header(class: :@meta) do
-              span(class: :@author) { person_label(comment.author) }
-              a(href: "##{id}", class: :@time) { render_time(comment.created_at) }
-              if comment.edited?
-                span(class: :@edited, title: comment.edited_at.to_fs(:long)) do
-                  I18n.t('cards.comments.edited')
-                end
-              end
+          header(class: :@meta) do
+            render Components::Card::Person.new(user: comment.author)
+            a(href: "##{id}", class: :@time) { render_time(comment.created_at) }
+            if comment.edited?
+              span(title: comment.edited_at.to_fs(:long)) { I18n.t('cards.comments.edited') }
             end
-            div(class: :@body) { render Components::Markdown.new(comment.body) }
-            render_edit(comment, id) if comment.author_id == @viewer.id
           end
+          div(class: :@body) { render Components::Markdown.new(comment.body) }
+          render_edit(comment, id) if comment.author_id == @viewer.id
         end
       end
 
@@ -107,7 +102,7 @@ module Components
           label(for: 'new_comment_body', class: :@visually_hidden) do
             I18n.t('cards.comments.new_label')
           end
-          textarea(id: 'new_comment_body', name: 'comment[body]', required: true, rows: 3,
+          textarea(id: 'new_comment_body', name: 'comment[body]', required: true, rows: 1,
                    class: :@field, placeholder: I18n.t('cards.comments.placeholder'),
                    data: { comment_field: true })
           div(class: :@actions) do
@@ -128,19 +123,6 @@ module Components
         end
       end
 
-      def render_monogram(author)
-        tone = author.id.delete('-').to_i(16) % TONES
-        # 'true' spelled out: a bare `aria-hidden` is an empty value, which hides nothing.
-        span(class: :@monogram, data: { tone: }, aria: { hidden: 'true' }) { initials(author) }
-      end
-
-      # "joel.moss@…" is JM; "joel@…" is J; "_@…", which has no word to take one from, is _.
-      def initials(user)
-        local = user.email_address.split('@').first.to_s
-        letters = local.split(/[._+-]+/).compact_blank.first(2).map { it[0].upcase }.join
-        letters.presence || local[0] || '?'
-      end
-
       def hidden_fields(method = nil)
         input(type: 'hidden', name: '_method', value: method) if method
         input(type: 'hidden', name: 'authenticity_token',
@@ -148,7 +130,5 @@ module Components
       end
 
       def path(comment) = view_context.card_comment_path(@card, comment)
-
-      def person_label(user) = user == @viewer ? I18n.t('cards.comments.you') : user.email_address
   end
 end

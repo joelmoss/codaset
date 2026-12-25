@@ -34,7 +34,9 @@ class CardPanelTest < ApplicationSystemTestCase
 
   def panel = find('section[aria-labelledby="card-panel-title"]')
 
-  def status_badge = find('header [data-colour]')
+  def assert_status(label)
+    assert_selector '#card-panel-actions summary [data-colour]', text: label
+  end
 
   test 'details link to the original issue separately from the editable description' do
     card = card_on(project_on(:support), 'Printer on fire', 'Open')
@@ -61,7 +63,7 @@ class CardPanelTest < ApplicationSystemTestCase
     assert_selector '[data-timeline-entry]', count: 1
     within('[data-timeline-entry="import"]') do
       assert_text I18n.t('cards.timeline.imported', provider: 'Shortcut')
-      assert_text 'open'
+      assert_text 'Open'
       assert_selector "time[datetime='#{dataset.imported_at.iso8601}']"
       assert_no_selector 'button'
     end
@@ -75,16 +77,17 @@ class CardPanelTest < ApplicationSystemTestCase
     card = card_on(project_on(:support), 'Printer on fire', 'Open')
     open_card(card)
 
+    panel.find('summary').click
     panel.click_on 'Pause in Waiting on customer'
-    assert_selector 'header', text: 'waiting on customer'
-    assert_no_selector 'button[data-verb="pause"]'
+    assert_status 'Waiting on customer'
+    assert_no_selector 'button[data-verb="pause"]', visible: :all
 
     panel.click_on 'Resume in Open'
-    assert_selector 'header', text: 'open'
+    assert_status 'Open'
 
     # Advance from Open skips both Waiting statuses.
     panel.click_on 'Advance to Resolved'
-    assert_selector 'header', text: 'resolved'
+    assert_status 'Resolved'
     assert_text I18n.t('cards.panel.finished')
     assert_equal 'Resolved', card.reload.status.name
   end
@@ -94,11 +97,11 @@ class CardPanelTest < ApplicationSystemTestCase
     open_card(work)
 
     panel.click_on 'Advance to Plan · Done'
-    assert_selector 'header', text: 'plan · done'
+    assert_status 'Plan · Done'
     assert_no_text I18n.t('cards.panel.finished')
 
     panel.click_on 'Advance to Build · To do'
-    assert_selector 'header', text: 'build · to do'
+    assert_status 'Build · To do'
     assert_equal 'Build · To do', work.reload.status_label
   end
 
@@ -109,7 +112,7 @@ class CardPanelTest < ApplicationSystemTestCase
     panel.click_on 'Advance to Resolved'
     within('card-undo') { click_on 'Undo' }
 
-    assert_selector 'header', text: 'open'
+    assert_status 'Open'
     assert_text I18n.t('cards.timeline.undo_move')
     assert_equal(%w[Open Resolved Open], card.reload.transitions.map { it.status.name })
   end
@@ -135,7 +138,7 @@ class CardPanelTest < ApplicationSystemTestCase
     assert_selector 'button[data-verb="advance"][disabled]', text: 'Advance to Resolved'
     assert panel.has_text?(reason)
 
-    panel.find('summary', text: 'Move to…').click
+    panel.find('summary').click
     assert_selector 'details button[disabled]', text: 'Resolved'
   end
 
@@ -155,6 +158,7 @@ class CardPanelTest < ApplicationSystemTestCase
 
     assert_selector 'main header p', text: "#{I18n.t('cards.parent.child_of')} Improve booking"
     second_session.assert_text I18n.t('cards.children.progress', closed: 0, total: 1)
+    panel.find('summary').click
     panel.click_on 'Solved'
     second_session.assert_text I18n.t('cards.children.progress', closed: 1, total: 1)
 
@@ -170,6 +174,7 @@ class CardPanelTest < ApplicationSystemTestCase
     card_on(project, 'Date picker', 'Open')
     open_card(parent)
 
+    find('summary', text: 'Link cards').click
     click_on I18n.t('cards.children.create')
     fill_in 'Title', with: 'Booking form'
     select 'No project', from: 'Project'
@@ -213,6 +218,7 @@ class CardPanelTest < ApplicationSystemTestCase
     parent = card_on(project, 'Improve booking', 'Open')
     child = card_on(project, 'Booking form that has a rather long title to fit on a phone', 'Open')
     open_card(parent)
+    find('summary', text: 'Link cards').click
     click_on I18n.t('cards.children.add')
     fill_in 'q', with: 'form'
     find('[role=search] button').click
@@ -221,7 +227,8 @@ class CardPanelTest < ApplicationSystemTestCase
     within('card-undo') { click_on I18n.t('cards.panel.undo') }
     assert_text I18n.t('flash.cards.undone')
     assert_current_path card_path(parent)
-    assert_text I18n.t('cards.children.empty')
+    assert_no_selector '#children'
+    assert_no_link 'Children', href: '#children'
     assert_nil child.reload.parent_id
   end
 

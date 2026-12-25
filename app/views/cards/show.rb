@@ -3,6 +3,19 @@
 module Views
   class Cards::Show < Application
     controller_variable resource: :card
+    register_element :card_detail
+
+    ICONS = {
+      back: 'M20 12H4m7-7-7 7 7 7',
+      copy: 'M8 8h12v13H8zM4 16V3h12',
+      down: 'm6 9 6 6 6-6',
+      activity: 'M3 12a9 9 0 1 1 9 9 9 9 0 0 1-9-9m9-5v5l3 2',
+      comments: 'M4 4h16v13H9l-5 4z',
+      blocked: 'M3 12a9 9 0 1 1 9 9 9 9 0 0 1-9-9m5 0h8',
+      description: 'M4 5h16M4 10h16M4 15h16M4 20h10',
+      children: 'M5 4v13q0 2 2 2h4M5 8h6M12 5h8v6h-8zM12 16h8v6h-8z',
+      related: 'M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M10 7l3-3a4 4 0 0 1 6 6l-3 3'
+    }.freeze
 
     def view_template
       # A refetch asks for the live region alone. Same method builds it either way, so what gets
@@ -27,35 +40,109 @@ module Views
           subscription: { channel: 'Sync::CardChannel', card_id: @card.id },
           heads: controller.sync_heads
         ) do
-          div(class: :@base) do
+          card_detail(class: :@base, id: 'card-detail') do
             render_toolbar
-            render_header
-            render_finish_prompt
             div(class: :@layout) do
+              render_header
+              render_meta_aside
               div(class: :@body) do
                 render_description
-                render Components::Card::LinkedCard.new
-                # And this one, for a first link.
-                render Components::Card::LinkList.new
-                render Components::Card::Children.new(card: @card)
-                render Components::Card::Dependencies.new(card: @card)
-                render Components::Card::Related.new(card: @card)
+                render_relationships
                 render Components::Card::Comments.new(card: @card, comments:, viewer: Current.user)
                 render_history
               end
-              render_meta_aside
             end
           end
         end
       end
 
+      def render_relationships
+        # Register the assets even for a card with no links yet: its first link can arrive live.
+        render Components::Card::LinkedCard.new
+        render Components::Card::LinkList.new
+        render Components::Card::Children.new(card: @card, children:)
+        render Components::Card::Dependencies.new(card: @card, blockers:, blocked:)
+        render Components::Card::Related.new(card: @card, links: related)
+      end
+
+      def children
+        @children ||= begin
+          cards = @card.children.in_child_order.with_current_status.with_number
+                       .preload(:assignee).to_a
+          ::Card.count_open_blockers(cards) if cards.any?
+          cards
+        end
+      end
+
+      def blockers
+        @blockers ||= @card.blocker_links.order(:created_at, :id).map { [it, it.blocker_id] }
+      end
+
+      def blocked
+        @blocked ||= @card.blocked_links.order(:created_at, :id).map { [it, it.blocked_id] }
+      end
+
+      def related
+        @related ||= CardRelation.of(@card.id).order(:created_at, :id).map do |link|
+          [link, link.other_id(@card)]
+        end
+      end
+
       def render_toolbar
-        nav(class: :@toolbar) do
-          a(href: view_context.root_path, class: :@back_link) { '← Your cards' }
-          a(href: view_context.edit_card_path(@card),
-            data: { variant_button: true, variant: 'quiet' }) do
-            'Edit card'
+        nav(class: :@toolbar, aria: { label: 'Card navigation' }) do
+          a(href: view_context.root_path, class: :@back_link) do
+            icon(:back)
+            plain 'Your cards'
           end
+          span(aria: { hidden: 'true' }) { '/' }
+          copy_button(@card.number || 'Copy link', view_context.card_url(@card), 'Copy card link')
+          div(class: :@tools) do
+            render_link_menu
+            a(href: view_context.edit_card_path(@card),
+              data: { variant_button: true, variant: 'quiet' }) { 'Edit card' }
+          end
+        end
+      end
+
+      def render_link_menu
+        details(id: 'link-cards', class: :@link_menu) do
+          summary do
+            plain 'Link cards'
+            icon(:down)
+          end
+          div do
+            if @card.parent
+              p { I18n.t('cards.children.is_a_child') }
+            else
+              a(href: view_context.new_card_child_path(@card)) { I18n.t('cards.children.create') }
+              a(href: view_context.search_card_children_path(@card)) do
+                I18n.t('cards.children.add')
+              end
+            end
+            %w[blocked_by blocks].each do |as|
+              a(href: view_context.new_card_dependency_path(@card, as:)) do
+                I18n.t("cards.dependencies.add_#{as}")
+              end
+            end
+            a(href: view_context.new_card_relation_path(@card)) { I18n.t('cards.related.add') }
+          end
+        end
+      end
+
+      def copy_button(text, value, label)
+        span(class: :@copy) do
+          button(type: 'button', data: { copy: value }, aria: { label: "#{label}: #{text}" }) do
+            span { text }
+            icon(:copy)
+          end
+          span(role: 'status')
+        end
+      end
+
+      def icon(key)
+        svg(viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
+            stroke_width: 1.8, aria: { hidden: 'true' }) do |s|
+          s.path(d: ICONS.fetch(key), stroke_linecap: 'round', stroke_linejoin: 'round')
         end
       end
 
@@ -99,21 +186,10 @@ module Views
 
       def render_header
         header(class: :@header) do
-          div(class: :@heading) do
-            render_parent_link if @card.parent
-            render Components::Card::Number.new(@card)
-            h1(class: :@title) { @card.title }
-            render_closure_note if @card.closed?
-          end
-          div(class: :@badge_group) do
-            if @card.type.present?
-              span(class: :@type_icon, data: { type: @card.type }, role: 'img',
-                   aria: { label: "Type: #{@card.type}" }, title: @card.type)
-            end
-            render_state_badge(@card.status_colour, label: @card.status_label)
-            span(class: :@closed_badge) { 'closed' } if @card.closed?
-            render Components::Card::BlockedBadge.new(@card, href: '#dependencies')
-          end
+          render_parent_link if @card.parent
+          h1(class: :@title) { @card.title }
+          render_closure_note if @card.closed?
+          render Components::Card::BlockedBadge.new(@card, href: '#dependencies')
         end
       end
 
@@ -125,8 +201,8 @@ module Views
       end
 
       def render_description
-        section(class: :@section) do
-          h2(class: :@section_title) { 'Description' }
+        section(class: :@story, id: 'description', tabindex: -1,
+                data: { card_section: true }, aria: { label: 'Description' }) do
           if @card.description.present?
             div(class: :@description) { render Components::Markdown.new(@card.description) }
           else
@@ -140,43 +216,88 @@ module Views
       end
 
       def render_meta_aside
-        aside(class: :@aside) do
+        aside(class: :@aside, id: 'card-sidebar', data: { sync_scroll: true },
+              aria: { label: 'Card details and navigation' }) do
           render Components::Card::Panel.new(card: @card,
                                              actions: Card::Actions.new(@card, actor: Current.user))
+          render_finish_prompt
           render_details
+          render_sections
         end
       end
 
       def render_details
-        div(class: :@meta_card) do
-          h2(class: :@section_title) { 'Details' }
+        details(id: 'card-summary', class: :@summary, open: true) do
+          summary do
+            plain 'Details'
+            render Components::Card::Person.new(user: @card.assignee)
+          end
           dl(class: :@meta_list) do
+            number = @card.number || @card.id
+            meta_item('ID') { copy_button(number, number, 'Copy card ID') }
+            if @card.type.present?
+              meta_item('Type') do
+                span(class: :@type_icon, data: { type: @card.type }, aria: { hidden: 'true' })
+                plain @card.type.capitalize
+              end
+            end
+            meta_item('Assignee') { render Components::Card::Person.new(user: @card.assignee) }
+            meta_item('Created by') { render Components::Card::Person.new(user: @card.creator) }
+            meta_item('Created') do
+              time(datetime: @card.created_at.iso8601, title: @card.created_at.to_fs(:long)) do
+                @card.created_at.to_date.to_fs(:long)
+              end
+            end
+            meta_item('Updated', timestamp(@card.activity_at))
+            meta_item('Project', @card.project&.name || I18n.t('cards.parent.no_project'))
+            meta_item('Organisation', @card.organisation.name)
+            meta_item('Workflow', @card.workflow.name)
+            if !(@card.source && transitions_newest_first.one?)
+              meta_item('Moved here', time_in_state_label)
+            end
             if (source = @card.source)
               meta_item('Source') { a(href: source.url, rel: 'noreferrer') { source.reference } }
             end
-            meta_item('Assignee', user_label(@card.assignee), muted: @card.assignee.nil?)
-            meta_item('Created by', person_label(@card.creator))
-            meta_item('Organisation', @card.organisation.name)
-            meta_item('Project', @card.project&.name, muted: @card.project.nil?)
             render_parent_item
-            meta_item('Created') do
-              time(datetime: @card.created_at.iso8601) { @card.created_at.to_fs(:long) }
-            end
-            meta_item('Updated', timestamp(@card.activity_at))
-            if !(source && transitions_newest_first.one?)
-              meta_item('Moved here',
-                        time_in_state_label)
-            end
           end
+        end
+      end
+
+      def render_sections
+        details(id: 'card-sections', class: :@sections, open: true) do
+          summary do
+            plain 'On this card'
+            span(data: { current_section: true, sync_preserve: true })
+            icon(:down)
+          end
+          nav(aria: { label: 'On this card' }) do
+            section_link('description', 'Description', :description)
+            section_link('children', I18n.t('cards.children.title'), :children, children.size)
+            section_link('blocked_by-list', I18n.t('cards.dependencies.blocked_by'),
+                         :blocked, blockers.size)
+            section_link('blocks-list', I18n.t('cards.dependencies.blocks'), :blocked, blocked.size)
+            section_link('related', I18n.t('cards.related.title'), :related, related.size)
+            section_link('comments', I18n.t('cards.comments.title'), :comments, comments.size)
+            section_link('activity', I18n.t('cards.timeline.title'), :activity)
+          end
+        end
+      end
+
+      def section_link(id, label, glyph, count = nil)
+        return if count&.zero? && id != 'comments'
+
+        a(href: "##{id}", data: { sync_client_attrs: 'aria-current' }) do
+          icon(glyph)
+          span { label }
+          small { count.to_s } if count
         end
       end
 
       # Left out for a card with children, which cannot have a parent.
       def render_parent_item
-        return if @card.children.exists?
+        return if children.any?
 
-        meta_item(I18n.t('cards.parent.label'), muted: @card.parent.nil?) do
-          plain "#{@card.parent&.title || I18n.t('cards.parent.none_set')} "
+        meta_item(I18n.t('cards.parent.label')) do
           a(href: view_context.edit_card_parent_path(@card), class: :@meta_action) do
             I18n.t(@card.parent ? 'change' : 'set', scope: 'cards.parent')
           end
@@ -187,8 +308,11 @@ module Views
       # in one list, newest first. A move reads against the move before it, not the entry before
       # it, so a close in between never turns "Resumed in" into "Moved to".
       def render_history
-        section(class: :@section) do
-          h2(class: :@section_title) { I18n.t('cards.timeline.title') }
+        section(id: 'activity', tabindex: -1, data: { card_section: true },
+                aria: { labelledby: 'activity-title' }) do
+          h2(id: 'activity-title', data: { section_heading: true }) do
+            I18n.t('cards.timeline.title')
+          end
           ol(class: :@timeline) do
             timeline_entries.each do |entry, previous|
               next render_event_item(entry) if entry.is_a?(CardEvent)
@@ -229,7 +353,7 @@ module Views
                                label: source.initial_status || timeline_label(initial))
           end
           div(class: :@timeline_meta) do
-            time(class: :@timeline_time, datetime: imported.iso8601) { imported.to_fs(:long) }
+            time(datetime: imported.iso8601) { imported.to_fs(:long) }
           end
         end
       end
@@ -300,9 +424,8 @@ module Views
           div(class: :@timeline_state, data: { timeline_verb: true }, &)
           div(class: :@timeline_meta) do
             span(class: :@timeline_actor, data: { timeline_actor: true }) { actor }
-            span(class: :@timeline_dot) { '·' }
+            span(aria: { hidden: 'true' }) { '·' }
             time(
-              class: :@timeline_time,
               datetime: entry.created_at.iso8601,
               title: entry.created_at.to_fs(:long)
             ) { timestamp(entry.created_at) }
@@ -356,8 +479,6 @@ module Views
         transition.status&.label || I18n.t('cards.timeline.removed_status')
       end
 
-      def user_label(user) = user&.email_address || 'Unassigned'
-
       def person_label(user)
         user == Current.user ? I18n.t('cards.comments.you') : user.email_address
       end
@@ -392,13 +513,9 @@ module Views
         actors_by_id[id]&.email_address || I18n.t('cards.timeline.system')
       end
 
-      def meta_item(label, value = nil, muted: false)
-        div(class: :@meta_item) do
-          dt(class: :@meta_label) { label }
-          dd(class: muted ? %i[@meta_value @meta_value_muted] : :@meta_value) do
-            block_given? ? yield : (value.presence || '—')
-          end
-        end
+      def meta_item(label, value = nil)
+        dt { label }
+        dd { block_given? ? yield : (value.presence || '—') }
       end
   end
 end
