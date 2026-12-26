@@ -132,8 +132,8 @@ class DashboardTest < ApplicationSystemTestCase
     find_link('Board', exact: true).send_keys(:enter)
     assert_current_path root_path(group: 'project', layout: 'board', q: 'Order')
     assert_no_link 'Ungroup projects'
-    assert_equal ['Triage', 'Not started', 'In progress', 'Waiting', 'Done'],
-                 all('main section h2 span', count: 5).map(&:text)
+    assert_equal ['Not started', 'Done'], all('main section h2 span', count: 2).map(&:text)
+    assert_selector 'nav[data-card-views] a', text: 'Assigned to me'
     within('section', text: 'Order tracking') do
       assert_selector 'h2', text: 'Done'
       assert_text 'Complete'
@@ -211,6 +211,7 @@ class DashboardTest < ApplicationSystemTestCase
     Card.create!(title: 'Ink samples', type: :chore, creator: user)
 
     sign_in(page, user)
+    find('summary', text: 'Filters').send_keys(:enter)
     select 'Studio', from: 'Organisation'
     select 'No project', from: 'Project'
     fill_in 'Search all cards', with: 'ink'
@@ -236,9 +237,11 @@ class DashboardTest < ApplicationSystemTestCase
     page.driver.with_playwright_page do |browser|
       original = browser.viewport_size
       browser.set_viewport_size(width: 320, height: 568)
+      find('summary', text: 'Views').click
+      find('nav[data-card-views] a', text: 'All open').click
+      find('summary', text: 'Filters').click
       select 'Printing', from: 'Project'
-      select 'All open', from: 'View'
-      click_button 'Apply'
+      click_button 'Apply filters'
       assert_link 'Ink cartridges'
       assert_no_link 'Ink samples'
       assert_current_path(/layout=board/)

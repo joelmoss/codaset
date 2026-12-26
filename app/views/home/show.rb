@@ -5,20 +5,32 @@ module Views
     controller_variable :cards, :active_tab, :tab_counts, :grouped, :imported_at
     controller_variable :dashboard_params, :filter_organisations, :card_total, :page, :page_count
 
+    register_element :card_dashboard
+
+    VIEWS = ::Card::DashboardQuery::VIEWS
+    ICONS = {
+      'assigned' => 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+      'created' => 'M5 14 16 3l5 5L10 19l-7 2 2-7Zm8-8 5 5',
+      'open' => 'M3 14h5l2 3h4l2-3h5M3 14l4-10h10l4 10v6H3Z',
+      'triage' => 'M4 5h16M7 12h10m-7 7h4',
+      'waiting' => 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-12-3v6m6-6v6',
+      'ready' => 'M4 12h16m-7-7 7 7-7 7',
+      'in-progress' => 'M12 3a9 9 0 1 0 9 9M12 3v9h9a9 9 0 0 0-9-9Z',
+      'recent' => 'M3 12a9 9 0 1 1 9 9 9 9 0 0 1-9-9Zm9-5v5l4 2',
+      'closed' => 'M3 12a9 9 0 1 1 9 9 9 9 0 0 1-9-9Zm5 0 3 3 5-6',
+      'filter' => 'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7Zm6 10h4v4h-4Z',
+      'search' => 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+      'remove' => 'm6 6 12 12M18 6 6 18',
+      'down' => 'm6 9 6 6 6-6',
+      'project' => 'M3 5h7l2 3h9v12H3Z',
+      'list' => 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+      'board' => 'M3 4h7v16H3ZM14 4h7v11h-7Z'
+    }.freeze
+
     def view_template
       return render_synced if controller.sync_fragment?
 
-      main(class: :@base) do
-        header(class: :@bar) do
-          h1 { 'Your cards' }
-          nav(class: :@layouts, aria: { label: 'Layout' }) do
-            layout_link('List', active: !board?)
-            layout_link('Board', active: board?, layout: 'board')
-          end
-          render_import if @imported_at
-        end
-        render_synced
-      end
+      main(class: :@page) { render_synced }
     end
 
     private
@@ -26,33 +38,89 @@ module Views
       def render_synced
         render Components::Sync::Stream.new(subscription: { channel: 'Sync::BoardChannel' },
                                             heads: controller.sync_heads) do
-          render_filters
-          render Components::Card::Tabs.new(@cards, active: @active_tab, counts: @tab_counts,
-                                                    dashboard: @dashboard_params) do
-            render_result_bar
-            render_results
-            render_pages
-          end
-        end
-      end
-
-      def render_result_bar
-        div(class: :@bar) do
-          span(role: 'status') do
-            plain 'Search · Open and closed · ' if @dashboard_params[:q]
-            plain range_label
-            plain ' · Latest activity first'
-          end
-          if !board?
-            group = 'project' if !@grouped
-            a(href: view_context.root_path(@dashboard_params.merge(group:))) do
-              @grouped ? 'Ungroup projects' : 'Group by project'
+          card_dashboard(class: :@workspace) do
+            render_sidebar
+            h1 { searching? ? 'Search results' : VIEWS.fetch(@active_tab) }
+            render_layouts
+            render_search
+            div(class: :@results) do
+              render_result_bar
+              render_results
+              render_pages if !board?
             end
           end
         end
       end
 
-      def board? = params[:layout] == 'board'
+      def board? = @dashboard_params[:layout] == 'board'
+      def searching? = @dashboard_params.key?(:q)
+      def assigned_to_me? = @active_tab == 'assigned' && !searching?
+      def path(**changes) = view_context.root_path(@dashboard_params.merge(changes).compact)
+
+      def icon(name)
+        svg(viewBox: '0 0 24 24', width: 17, height: 17, fill: 'none', stroke: 'currentColor',
+            stroke_width: 1.75, aria: { hidden: 'true' }) do |s|
+          s.path(d: ICONS.fetch(name), stroke_linecap: 'round', stroke_linejoin: 'round')
+        end
+      end
+
+      def render_sidebar
+        details(class: :@rail, id: 'card-views', open: true) do
+          summary do
+            plain 'Views'
+            icon('down')
+          end
+          nav(class: :@views, aria: { label: 'Card views' }, data: { card_views: true }) do
+            h2 { 'Your cards' }
+            VIEWS.each do |key, name|
+              selected = !searching? && key == @active_tab
+              a(href: path(tab: key, q: nil), aria: { current: ('page' if selected) },
+                data: { view: key }) do
+                icon(key)
+                plain name
+                small { view_context.number_with_delimiter(@tab_counts.fetch(key)) }
+              end
+            end
+          end
+        end
+      end
+
+      # Changing the layout keeps the page. Choosing a different view or filter starts at page one.
+      def render_layouts
+        nav(class: :@layouts, aria: { label: 'Layout' }) do
+          layout_link('List', active: !board?)
+          layout_link('Board', active: board?, layout: 'board')
+        end
+      end
+
+      def layout_link(label, active:, layout: nil)
+        query = @dashboard_params.merge(layout:, page: (@page if @page > 1)).compact
+        query.delete(:tab) if params[:tab].blank?
+        a(href: view_context.root_path(query), aria: { current: ('page' if active) }) do
+          icon(label.downcase)
+          plain label
+        end
+      end
+
+      def render_result_bar
+        div(class: :@meta) do
+          span(role: 'status') do
+            plain range_label
+            plain ' · Open and closed' if searching?
+            plain board? ? ' · Latest first in each column' : ' · Latest activity first'
+          end
+          render_active_filters
+          render_import if @imported_at
+          if board?
+            render_pages
+          elsif @grouped || @cards.load.any?
+            a(href: path(group: (@grouped ? nil : 'project'))) do
+              icon('project')
+              plain @grouped ? 'Ungroup projects' : 'Group by project'
+            end
+          end
+        end
+      end
 
       # "1–50 of 1,234 cards", or the plain count when everything fits on one page.
       def range_label
@@ -78,55 +146,46 @@ module Views
           rel:) { label }
       end
 
-      def grouped_list? = @grouped && !board?
-
-      def layout_link(label, active:, layout: nil)
-        query = view_context.request.query_parameters.except('page')
-                            .merge('layout' => layout).compact
-        a(href: view_context.root_path(params: query), aria: { current: ('page' if active) }) do
-          label
-        end
-      end
-
-      def render_filters
+      def render_search
         search do
-          form(action: view_context.root_path, method: 'get', class: :@filters) do
-            @dashboard_params.slice(:group, :layout).each do |name, value|
+          form(action: view_context.root_path, method: 'get', class: :@tools) do
+            @dashboard_params.slice(:tab, :group, :layout).each do |name, value|
               input(type: 'hidden', name:, value:)
             end
-            label do
-              plain 'Search all cards'
-              input(type: 'search', name: 'q', value: @dashboard_params[:q],
-                    placeholder: 'Title, description or number')
+            div(class: :@query) do
+              label(for: 'dashboard-search', class: :@hidden) { 'Search all cards' }
+              input(type: 'search', id: 'dashboard-search', name: 'q', value: @dashboard_params[:q],
+                    placeholder: 'Search all cards', title: 'Title, description or number')
+              button(type: 'submit', aria: { label: 'Search' }) { icon('search') }
             end
-            render_scope_filters
-            label(class: :@view) do
-              plain @dashboard_params[:q] ? 'View when search is empty' : 'View'
-              select(name: 'tab') do
-                ::Card::DashboardQuery::VIEWS.each do |id, name|
-                  option(value: id, selected: id == @active_tab) { "#{name} (#{@tab_counts[id]})" }
-                end
+            details(class: :@picker, id: 'card-filters') do
+              summary do
+                icon('filter')
+                plain filters.empty? ? 'Filters' : "Filters (#{filters.size})"
               end
-            end
-            label do
-              plain I18n.t('cards.blocked_filter.label')
-              select(name: 'blocked') do
-                Components::Card::Filters::BLOCKED.each do |value, key|
-                  selected = value && value == @dashboard_params[:blocked]
-                  option(value: value.to_s, selected:) do
-                    I18n.t(key, scope: 'cards.blocked_filter')
+              div(class: :@fields) do
+                render_scope_filters
+                label do
+                  plain I18n.t('cards.blocked_filter.label')
+                  select(name: 'blocked') do
+                    Components::Card::Filters::BLOCKED.each do |value, key|
+                      selected = value && value == filters[:blocked]
+                      option(value: value.to_s, selected:) do
+                        I18n.t(key, scope: 'cards.blocked_filter')
+                      end
+                    end
                   end
                 end
+                label do
+                  input(type: 'checkbox', name: 'children', value: 'hidden',
+                        checked: filters.key?(:children))
+                  plain I18n.t('cards.child_filter.hide')
+                end
+                button(type: 'submit') { 'Apply filters' }
               end
             end
-            label(class: :@check) do
-              input(type: 'checkbox', name: 'children', value: 'hidden',
-                    checked: @dashboard_params.key?(:children))
-              plain I18n.t('cards.child_filter.hide')
-            end
-            button(type: 'submit') { 'Apply' }
-            if @dashboard_params.slice(:q, :organisation_id, :project_id, :children, :blocked).any?
-              a(href: view_context.root_path(@dashboard_params.slice(:tab, :group, :layout))) do
+            if filters.any? || searching?
+              a(href: view_context.root_path(@dashboard_params.slice(:layout, :tab, :group))) do
                 'Clear filters'
               end
             end
@@ -134,20 +193,52 @@ module Views
         end
       end
 
+      def filters
+        @filters ||= @dashboard_params.slice(:organisation_id, :project_id, :blocked, :children)
+      end
+
+      def render_active_filters
+        filters.each_key do |key|
+          text = filter_label(key) || 'No longer available'
+          label = "Remove filter: #{text}"
+          a(href: path(key => nil), data: { remove: key }, aria: { label: }) do
+            plain text
+            icon('remove')
+          end
+        end
+      end
+
+      def filter_label(key)
+        case key.to_sym
+        when :organisation_id then selected_organisation&.name
+        when :project_id then filters[:project_id] == 'none' ? 'No project' : selected_project&.name
+        when :children then 'Children hidden'
+        when :blocked
+          I18n.t(Components::Card::Filters::BLOCKED.fetch(filters[:blocked]),
+                 scope: 'cards.blocked_filter')
+        end
+      end
+
+      def selected_organisation
+        @filter_organisations.find { it.id == filters[:organisation_id] }
+      end
+
+      def selected_project
+        @filter_organisations.each do |org|
+          project = org.projects.find { it.id == filters[:project_id] }
+          return project if project
+        end
+        nil
+      end
+
       # A filter can outlive what it names: access to the organisation is lost, or the project is
       # deleted, while the page is open. Results stay filtered by the old id, which visible_to
       # keeps empty, so the select names the lost target rather than falling back to "All…". Its
       # value is empty, not the old id: the id is no longer offered, and Apply drops the filter.
-      def lost_organisation?
-        id = @dashboard_params[:organisation_id]
-        id.present? && @filter_organisations.none? { it.id == id }
-      end
+      def lost_organisation? = filters.key?(:organisation_id) && !selected_organisation
 
       def lost_project?
-        id = @dashboard_params[:project_id]
-        return false if id.blank? || id == 'none'
-
-        @filter_organisations.none? { |org| org.projects.any? { it.id == id } }
+        filters.key?(:project_id) && filters[:project_id] != 'none' && !selected_project
       end
 
       def render_scope_filters
@@ -200,83 +291,142 @@ module Views
       end
 
       def render_results
-        if @cards.empty? && (lost_organisation? || lost_project?)
-          return p do
-            'No matching cards. The selected organisation or project is no longer available. ' \
-              'Clear filters.'
-          end
-        end
-        return p { 'No matching cards. Clear filters or try another view.' } if @cards.empty?
+        return render_empty if @cards.empty?
         return render_board if board?
-        return render_list(@cards) if !@grouped
+        return render_rows(@cards) if !@grouped
 
         @cards.group_by(&:project).each do |project, cards|
           label = project ? "#{project.name} · #{cards.first.organisation.name}" : 'No project'
-          details(open: true, class: :@group) do
+          details(class: :@group, id: "project-#{project&.id || 'none'}", open: true) do
             summary { "#{label} (#{cards.size})" }
-            render_list(cards)
+            render_rows(cards)
           end
         end
       end
 
+      def render_empty
+        div(class: :@empty) do
+          h2 { 'No matching cards' }
+          if lost_project? || lost_organisation?
+            p { 'The selected organisation or project is no longer available.' }
+          end
+          if filters.any? || searching?
+            a(href: view_context.root_path(@dashboard_params.slice(:tab, :group, :layout))) do
+              'Show this view without filters'
+            end
+          elsif @active_tab != 'open'
+            a(href: path(tab: 'open')) { 'View all open cards' }
+          else
+            a(href: view_context.new_card_path) { 'Create a card' }
+          end
+        end
+      end
+
+      def render_rows(cards)
+        ul(class: :@rows, role: 'list', data: { grouped: @grouped, mine: assigned_to_me? }) do
+          cards.each do |card|
+            li(class: :@row, id: view_context.dom_id(card)) do
+              render_identity(card)
+              div(class: :@subject) { render_subject(card) }
+              render_location(card) if !@grouped
+              render_state(card)
+              render_assignee(card)
+              render_updated(card)
+            end
+          end
+        end
+      end
+
+      # Group this page, not the whole account. A final status and a closed card are different:
+      # the category comes from the status, and the row still says whether the card is closed.
       def render_board
         groups = @cards.group_by(&:status_category)
-        div(class: :@board) do
-          Status.categories.each_key do |category|
-            cards = groups.fetch(category, [])
-            section(aria: { labelledby: "category-#{category}" }) do
-              h2(id: "category-#{category}") do
-                span { Status.human_category(category) }
-                small { cards.size.to_s }
+        categories = ::Status.categories.keys & groups.keys
+        if categories.many?
+          nav(class: :@jump, aria: { label: 'Jump to a column' }) do
+            categories.each do |category|
+              a(href: "#category-#{category}") { ::Status.human_category(category) }
+            end
+          end
+        end
+        div(class: :@board, id: 'dashboard-board', data: { sync_scroll: true }) do
+          categories.each { |category| render_column(category, groups.fetch(category)) }
+        end
+      end
+
+      def render_column(category, cards)
+        heading = "heading-#{category}"
+        section(id: "category-#{category}", tabindex: -1, aria: { labelledby: heading },
+                data: { sync_scroll: true }) do
+          h2(id: heading) do
+            span { ::Status.human_category(category) }
+            small { cards.size.to_s }
+          end
+          ul(role: 'list') do
+            cards.each do |card|
+              li(id: view_context.dom_id(card)) do
+                div(class: :@line) do
+                  render_identity(card)
+                  render_location(card)
+                  render_assignee(card)
+                end
+                div(class: :@subject) { render_subject(card) }
+                div(class: :@line) do
+                  render_state(card)
+                  render_updated(card)
+                end
               end
-              render_list(cards) if cards.any?
             end
           end
         end
       end
 
-      def render_list(cards)
-        ul(role: 'list', class: :@list) do
-          cards.each do |card|
-            li(class: :@row) do
-              div do
-                a(href: view_context.card_path(card), class: :@title) { card.title }
-                render Components::Card::Number.new(card)
-                render Components::Card::ParentLink.new(card)
-                render Components::Card::BlockedBadge.new(card)
-                render_source(card.source) if card.source
-              end
-              render_location(card) if !grouped_list? || !card.project
-              div do
-                plain card.status_label
-                plain ' · Closed' if card.closed?
-                small { card.workflow_name }
-              end
-              div(class: :@activity) do
-                time(datetime: card.activity_at.iso8601, title: card.activity_at.to_fs(:long)) do
-                  "#{view_context.time_ago_in_words(card.activity_at)} ago"
-                end
-                if @active_tab != 'assigned' || @dashboard_params[:q]
-                  small { card.assignee&.email_address || 'Unassigned' }
-                end
-              end
-            end
-          end
+      def render_identity(card)
+        span(class: :@identity) do
+          type = card.type.capitalize
+          span(data: { type: card.type }, role: 'img', aria: { label: type }, title: type)
+          number = card.number
+          plain number if number
         end
+      end
+
+      def render_subject(card)
+        a(class: :@title, href: view_context.card_path(card)) { card.title }
+        render Components::Card::BlockedBadge.new(card)
+        render Components::Card::ParentLink.new(card) if card.parent
+        render_source(card.source) if card.source
       end
 
       def render_location(card)
-        div(class: :@location) do
+        org = card.organisation
+        span(class: :@location) do
           if card.project
-            a(href: view_context.organisation_project_path(card.organisation, card.project)) do
-              card.project.name
-            end
-          elsif !grouped_list?
+            a(href: view_context.organisation_project_path(org, card.project)) { card.project.name }
+          else
             plain 'No project'
           end
-          small do
-            a(href: view_context.organisation_path(card.organisation)) { card.organisation.name }
-          end
+          small { a(href: view_context.organisation_path(org)) { org.name } }
+        end
+      end
+
+      def render_state(card)
+        span(class: :@state, data: { colour: card.status_colour }) do
+          plain card.status_label
+          plain ' · Closed' if card.closed?
+          small { card.workflow_name }
+        end
+      end
+
+      def render_assignee(card)
+        return if assigned_to_me?
+
+        render Components::Card::Person.new(user: card.assignee, compact: true)
+      end
+
+      def render_updated(card)
+        stamp = card.activity_at
+        time(datetime: stamp.iso8601, title: stamp.to_fs(:long)) do
+          stamp.strftime(stamp.year == Date.current.year ? '%-d %b' : '%b %Y')
         end
       end
 

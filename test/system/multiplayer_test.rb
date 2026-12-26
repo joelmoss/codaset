@@ -130,8 +130,9 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_text 'No matching cards'
     second_session.assert_selector 'section li', text: 'Print proofs'
     second_session.assert_no_selector :link, 'Print personal'
-    second_session.assert_selector :select, 'View when search is empty', selected: 'Closed (0)',
-                                                                         visible: :all
+    second_session.assert_selector 'nav[data-card-views] a', text: /Closed\s*0/
+    second_session.assert_selector :link, 'Clear filters',
+                                   href: root_path(layout: 'board', tab: 'closed')
     second_session.assert_selector :field, 'Search all cards', with: 'Print'
 
     @organisation.organisation_memberships.find_by!(user: bob).destroy!

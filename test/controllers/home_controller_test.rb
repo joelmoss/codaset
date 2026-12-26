@@ -62,7 +62,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_equal one, many, 'query count grew with the number of cards, so the N+1 is back'
   end
 
-  test 'tab strip shows a per-tab count' do
+  test 'the dashboard shows a count for each view' do
     Card.create!(title: 'A1', type: :feature, creator: users(:two), organisation: acme,
                  assignee: users(:one))
     Card.create!(title: 'A2', type: :feature, creator: users(:two), organisation: acme,
@@ -169,6 +169,15 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_match 'Card 0<', response.body
     assert_select 'nav[aria-label="Pages"] a[rel=prev]', text: /Previous/
     assert_select 'nav[aria-label="Pages"] a[rel=next]', count: 0
+
+    # Both layouts should show the same slice, even when the list is grouped.
+    filters = { tab: 'assigned', page: 2, q: 'Card', group: 'project', children: 'hidden' }
+    get root_path(**filters)
+    board = root_path(**filters, layout: 'board')
+    assert_select 'nav[aria-label=Layout] a[href=?]', board, text: 'Board'
+    get board
+    assert_select 'main section li', count: 1, text: /Card 0/
+    assert_select 'nav[aria-label=Layout] a[href=?]', root_path(**filters), text: 'List'
   end
 
   # A page left behind by deletions shows the last one there is; changing the filters starts over.
