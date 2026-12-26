@@ -75,6 +75,22 @@ class MultiplayerTest < ApplicationSystemTestCase
     viewers.each { it.assert_selector 'nav[data-card-views] a', text: /Assigned to me\s*1/ }
   end
 
+  test 'the first live result shows an avatar even for a login without words' do
+    bob.update!(email_address: '_@example.com')
+    sign_in(page, alice)
+    visit root_path(tab: 'open', organisation_id: @organisation.id)
+    assert_text 'No matching cards'
+    assert_selector 'sync-stream[data-sync-status="live"]'
+
+    Card.create!(title: 'First draft', type: :feature, creator: bob, assignee: bob,
+                 organisation: @organisation)
+    within('main li', text: 'First draft') do
+      avatar = find("[title='#{bob.email_address}'] [aria-hidden=true]", text: '_')
+      assert_operator avatar.evaluate_script('this.offsetWidth'), :>,
+                      avatar.evaluate_script('this.nextElementSibling.offsetWidth')
+    end
+  end
+
   test 'the grouped list follows assignments, comments, organisation names and closure' do
     card = create_card('First draft', 'Backlog')
     other = create_card('Review', 'Backlog')

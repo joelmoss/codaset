@@ -17,7 +17,7 @@
   nav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
   details { padding: 0; background: none; border: 0; }
   summary { cursor: pointer; }
-  a:focus-visible, summary:focus-visible { outline-offset: 2px; }
+  .views a:focus-visible { outline-offset: -3px; }
   .pages {
     margin-top: 1rem;
     justify-content: center;
@@ -279,7 +279,7 @@
   li {
     background: var(--bg-2);
     border: 1px solid var(--line-2);
-    margin-bottom: .85rem;
+    margin-block: 0 .85rem;
     padding: 1.15rem;
     border-radius: .9rem;
     &:hover { border-color: var(--line-3); }

@@ -175,7 +175,9 @@ class DashboardTest < ApplicationSystemTestCase
     url = 'https://github.com/example/printing/issues/42'
     card.create_source!(dataset:, provider: 'github', scope: 'example/printing',
                         external_id: '42', url:)
-    Card.create!(title: 'Order paper', type: :chore, creator: user, assignee: user)
+    personal = Card.create!(title: 'Order paper', type: :chore, creator: user, assignee: user)
+    Card.create!(title: 'Order ink', type: :chore, creator: user, assignee: user,
+                 organisation: team)
 
     sign_in(page, user)
     assert_link 'Repair printer', href: card_path(card)
@@ -187,7 +189,12 @@ class DashboardTest < ApplicationSystemTestCase
     assert_text 'A full reset discards your edits and any cards you create.'
     find_link('Group by project').send_keys(:enter)
     within('details', text: 'Printing · Studio') { assert_link 'Repair printer' }
-    within('details', text: 'No project') { assert_link 'Order paper' }
+    within('details', text: 'No project') do
+      within('li', text: 'Order paper') do
+        assert_link href: organisation_path(personal.organisation)
+      end
+      within('li', text: 'Order ink') { assert_link 'Studio', href: organisation_path(team) }
+    end
     check_layout
 
     find_link('Repair printer').send_keys(:enter)

@@ -23,6 +23,23 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#comment_#{comment.id}_edit", 1, 'its author may edit it'
   end
 
+  test 'authors with the same display name are identified in the thread without hovering' do
+    comments = %w[sam.lee@example.com sam.lee@example.org sam-lee@example.net].map do |email|
+      author = User.create!(email_address: email)
+      @card.organisation.organisation_memberships.create!(user: author)
+      @card.comments.create!(author:, body: 'A note')
+    end
+    other = @card.comments.create!(author: users(:one), body: 'Another note')
+    @card.comments.create!(author: users(:one), body: 'A follow-up')
+
+    get card_path(@card)
+
+    comments.each do |comment|
+      assert_select "#comment_#{comment.id} header span", text: comment.author.email_address
+    end
+    assert_select "#comment_#{other.id} header span", text: 'One'
+  end
+
   test 'an edit is saved' do
     comment = mine
     patch card_comment_path(@card, comment), params: { comment: { body: 'Changed' } }

@@ -48,14 +48,24 @@ module Components
           return
         end
 
-        ol(class: :@list, reversed: true) { @comments.reverse_each { render_comment(it) } }
+        names = {}
+        @comments.each do |comment|
+          names[comment.author] ||= Card::Person.display_name(comment.author)
+        end
+        counts = names.each_value.tally
+        ol(class: :@list, reversed: true) do
+          @comments.reverse_each do |comment|
+            name = names.fetch(comment.author)
+            render_comment(comment, counts[name] > 1 ? comment.author.email_address : name)
+          end
+        end
       end
 
-      def render_comment(comment)
+      def render_comment(comment, label)
         id = view_context.dom_id(comment)
         li(id:, class: :@comment) do
           header(class: :@meta) do
-            render Components::Card::Person.new(user: comment.author)
+            render Components::Card::Person.new(user: comment.author, label:)
             a(href: "##{id}", class: :@time) { render_time(comment.created_at) }
             if comment.edited?
               span(title: comment.edited_at.to_fs(:long)) { I18n.t('cards.comments.edited') }

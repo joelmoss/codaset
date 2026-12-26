@@ -299,12 +299,15 @@ module Views
           label = project ? "#{project.name} · #{cards.first.organisation.name}" : 'No project'
           details(class: :@group, id: "project-#{project&.id || 'none'}", open: true) do
             summary { "#{label} (#{cards.size})" }
-            render_rows(cards)
+            render_rows(cards, grouped: project.present?)
           end
         end
       end
 
       def render_empty
+        # A first result arriving live brings only markup, not the assignee stylesheet.
+        render Components::Card::Person.new if !(assigned_to_me? || controller.sync_fragment?)
+
         div(class: :@empty) do
           h2 { 'No matching cards' }
           if lost_project? || lost_organisation?
@@ -322,13 +325,13 @@ module Views
         end
       end
 
-      def render_rows(cards)
-        ul(class: :@rows, role: 'list', data: { grouped: @grouped, mine: assigned_to_me? }) do
+      def render_rows(cards, grouped: false)
+        ul(class: :@rows, role: 'list', data: { grouped:, mine: assigned_to_me? }) do
           cards.each do |card|
             li(class: :@row, id: view_context.dom_id(card)) do
               render_identity(card)
               div(class: :@subject) { render_subject(card) }
-              render_location(card) if !@grouped
+              render_location(card) if !grouped
               render_state(card)
               render_assignee(card)
               render_updated(card)
@@ -402,7 +405,7 @@ module Views
         span(class: :@location) do
           if card.project
             a(href: view_context.organisation_project_path(org, card.project)) { card.project.name }
-          else
+          elsif !@grouped || board?
             plain 'No project'
           end
           small { a(href: view_context.organisation_path(org)) { org.name } }
