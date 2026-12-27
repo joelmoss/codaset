@@ -2,6 +2,8 @@
 
 - **Organisation**: the access boundary. A personal organisation is a tenant too. A project
   groups work inside it. A card can have no project, but always has an organisation.
+- **Admin**: a member who runs an organisation, and so every project in it. A **project admin**
+  runs one project, and need not be an admin of the organisation.
 - **Card**: a unit of work of any size. **Parent** and **child** describe how two cards relate,
   not different types of card. A card can have at most one parent. A child cannot have children.
   A parent and child can belong to different projects but must share an **organisation**.

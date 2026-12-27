@@ -93,37 +93,14 @@ module Views
         end
       end
 
+      # Only an admin sees the buttons, so the only admin's row is always the viewer's own.
       def render_member(membership, admin:, last:)
-        user = membership.user
-        you = user == Current.user
-        li(data: { member: user.id }) do
-          render Components::Card::Person.new(user:, compact: true)
-          span(class: :@member_name) do
-            plain user.email_address
-            span(class: :@you) { ' (you)' } if you
-          end
-          span(data: { tag: true }) { 'Admin' } if membership.admin?
-          render_admin_button(membership, last:) if admin
-        end
-      end
-
-      def render_admin_button(membership, last:)
-        hint = "member-#{membership.user_id}-hint"
-        form(action: view_context.organisation_member_path(@organisation, membership.user_id),
-             method: 'post', class: :@member_form) do
-          input(type: 'hidden', name: '_method', value: 'patch')
-          input(type: 'hidden', name: 'authenticity_token',
-                value: view_context.form_authenticity_token)
-          input(type: 'hidden', name: 'admin', value: membership.admin? ? '0' : '1')
-          button(type: 'submit', data: { variant: 'quiet' }, disabled: last,
-                 aria: { describedby: last ? hint : nil }) do
-            membership.admin? ? 'Remove admin' : 'Make admin'
-          end
-        end
-        return if !last
-
-        # Only an admin sees the buttons, so the only admin's row is always the viewer's own.
-        p(id: hint, class: :@member_hint) { I18n.t('commands.refused.last_admin') }
+        path = view_context.organisation_member_path(@organisation, membership.user_id) if admin
+        render Components::MemberRow.new(
+          user: membership.user, tags: membership.admin? ? ['Admin'] : [], path:,
+          admin: membership.admin?,
+          disabled_reason: (I18n.t('commands.refused.last_admin') if last)
+        )
       end
 
       # Who manages the organisation's workflows: its admins, or every member. Only an admin may

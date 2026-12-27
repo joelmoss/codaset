@@ -13,9 +13,9 @@ module Dogfood
     DISPOSABLE = %w[
       allowed_moves api_mutations card_dependencies card_events card_numbers card_relations
       card_sources cards comments datasets letter_thief_email_messages one_time_passcodes
-      organisation_memberships organisations outcomes project_codes project_workflows projects
-      role_holders roles sessions solid_cache_entries stages status_roles statuses transitions
-      users workflow_events workflows
+      organisation_memberships organisations outcomes project_admins project_codes
+      project_workflows projects role_holders roles sessions solid_cache_entries stages
+      status_roles statuses transitions users workflow_events workflows
     ].freeze
 
     def initialize(output: $stdout)

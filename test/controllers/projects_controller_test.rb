@@ -138,7 +138,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
 
     patch organisation_project_path(acme, @project), params: { project: { name: 'X', code: 'X' } }
     assert_redirected_to organisation_project_path(acme, @project)
-    assert_equal I18n.t('commands.refused.not_admin'), flash[:alert]
+    assert_equal I18n.t('commands.refused.not_project_admin'), flash[:alert]
     assert_equal 'Roadrunner', @project.reload.name
 
     delete organisation_project_path(acme, @project)

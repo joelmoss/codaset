@@ -93,8 +93,12 @@ Rails.application.routes.draw do
       }
       # Its settings, a page for each section. `edit` is the first, its name and code.
       get 'edit/:section', on: :member, action: :edit, as: :settings,
-                           constraints: { section: /workflows|delete/ }
+                           constraints: { section: /workflows|admins|delete/ }
       get 'suggested-code', on: :collection, action: :suggested_code, as: :suggested_code
+
+      # Making a member an admin of the project alone, or not (Projects::SetAdmin). `:id` is the
+      # member's user id.
+      resources :admins, only: :update, controller: 'project_admins'
 
       # Which workflows the project uses, each change a command (Projects::*). Removing one
       # previews where its cards land first.

@@ -1,0 +1,24 @@
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.you {
+  color: var(--text-2);
+}
+
+/* Named with its row, to outweigh the settings page's rule for every form. */
+[data-member] > .form {
+  margin-left: auto;
+
+  & button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+}

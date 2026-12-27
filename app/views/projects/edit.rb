@@ -5,7 +5,8 @@ module Views
     controller_variable :organisation, :project
 
     SECTIONS = {
-      'name' => 'Name and code', 'workflows' => 'Workflows', 'delete' => 'Delete project'
+      'name' => 'Name and code', 'workflows' => 'Workflows', 'admins' => 'Admins',
+      'delete' => 'Delete project'
     }.freeze
 
     def view_template
@@ -18,6 +19,7 @@ module Views
       ) do
         case section_id
         when 'workflows' then render_workflows
+        when 'admins' then render_admins
         when 'delete' then render_delete
         else render Components::ProjectForm.new(project: @project, submit: 'Save changes')
         end
@@ -46,12 +48,37 @@ module Views
         render Components::ConfirmDelete.new([@organisation, @project], label: 'Delete project')
       end
 
+      # Everyone in the organisation. Its admins are this project's too, by being that, so there is
+      # nothing to make them; one who was also made an admin of the project can be unmade.
+      def render_admins
+        memberships = @organisation.organisation_memberships.includes(:user)
+                                   .order('users.email_address').references(:users)
+        named = @project.project_admins.pluck(:organisation_membership_id)
+
+        p do
+          <<~_.squish
+            Admins change this project's settings, choose its other admins, and can delete it. The
+            organisation's admins are always admins here.
+          _
+        end
+        ul(role: 'list') { memberships.each { render_member(it, named: named.include?(it.id)) } }
+      end
+
+      def render_member(membership, named:)
+        if named || !membership.admin?
+          path = view_context.organisation_project_admin_path(@organisation, @project,
+                                                              membership.user_id)
+        end
+        tags = [('Organisation admin' if membership.admin?), ('Admin' if named)].compact
+        render Components::MemberRow.new(user: membership.user, tags:, path:, admin: named)
+      end
+
       # The workflows the project uses (ADR 0004): one or more, a default among them. Each change is
       # a command (ProjectWorkflowsController). Stopping using one goes through a preview of where
       # its cards land, which is also how a project switches its only workflow for another.
       #
-      # Only someone who manages the organisation's workflows may change them, so nobody else has
-      # this section (ProjectsController#settings_sections). The commands refuse them regardless.
+      # Only someone who manages them (Project#manages_workflows?) may change them, so nobody else
+      # has this section (ProjectsController#settings_sections). The commands refuse them anyway.
       def render_workflows
         used = @project.workflows.active.order(:name).to_a
         others = Workflow.active.where(organisation_id: @project.organisation_id)

@@ -17,11 +17,12 @@ class ProjectsController < ApplicationController
     super
   end
 
-  # Its name and code, which only an admin of its organisation may change.
+  # Its name and code, which only its admins may change.
   def update
-    return super if organisation.admin?(Current.user)
+    return super if @project.admin?(Current.user)
 
-    redirect_to [organisation, @project], status: :see_other, alert: t('commands.refused.not_admin')
+    redirect_to [organisation, @project], status: :see_other,
+                                          alert: t('commands.refused.not_project_admin')
   end
 
   # The code a new project with this name would be given, for its form to offer.
@@ -30,7 +31,7 @@ class ProjectsController < ApplicationController
   end
 
   # Deleting a project detaches its cards, which is Projects::Destroy's to do (ADR 0005), as is
-  # refusing anyone but an admin of its organisation.
+  # refusing anyone but an admin of it.
   def destroy
     result = Projects::Destroy.call(project: @project, actor: Current.user)
     redirect_after_command(result, to: organisation, refused_to: [organisation, @project]) do
@@ -52,10 +53,13 @@ class ProjectsController < ApplicationController
                                 alert: t('commands.refused.create_project_needs_admin')
     end
 
-    # All for admins, but its workflows are for whoever manages them. Links to the settings are
+    # All for its admins, but its workflows are for whoever manages them. Links to the settings are
     # offered on the same terms: every admin manages the workflows, so anyone who may not has none.
+    # A personal organisation has nobody else to make an admin.
     def settings_sections
-      return %w[name workflows delete] if organisation.admin?(Current.user)
+      if @project.admin?(Current.user)
+        return %w[name workflows admins delete] - (organisation.personal? ? %w[admins] : [])
+      end
 
       organisation.manages_workflows?(Current.user) ? %w[workflows] : []
     end

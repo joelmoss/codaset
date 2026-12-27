@@ -54,6 +54,7 @@ class NarrowScreensTest < ApplicationSystemTestCase
         settings_organisation_path(@organisation, 'members') => @grace.email_address,
         settings_organisation_path(@organisation, 'delete') => 'Type',
         edit_organisation_project_path(@organisation, @project) => 'Code',
+        settings_organisation_project_path(@organisation, @project, 'admins') => 'Admins',
         settings_organisation_project_path(@organisation, @project, 'workflows') => 'Delivery' }
         .each do |path, text|
         visit path

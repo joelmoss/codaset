@@ -138,6 +138,10 @@ en:
         notice: "Organisation renamed."
       destroy:
         notice: "Organisation deleted."
+    project_admins:
+      update:
+        "on": "%{person} is now an admin of %{project}."
+        "off": "%{person} is no longer an admin of %{project}."
     organisation_members:
       update:
         "on": "%{person} is now an admin."
@@ -567,13 +571,14 @@ en:
       holder_not_a_member: "Only members of this organisation can hold its roles."
       not_admin: "Only an admin of this organisation can change that."
       create_project_needs_admin: "Only an admin of this organisation can create projects in it."
-      delete_project_needs_admin: "Only an admin of this organisation can delete its projects."
+      delete_project_needs_admin: "Only an admin of this project can delete it."
       delete_needs_admin: "Only an admin of this organisation can delete it."
       last_admin: "You're this organisation's only admin. Make someone else an admin first."
+      not_project_admin: "Only an admin of this project can change that."
       member_missing: "That person isn't a member of this organisation."
       personal_organisation: "A personal organisation has no other members, and you're always its admin."
       not_workflow_manager: "Only an admin of this organisation can change its workflows."
-      not_project_workflow_manager: "Only an admin of this organisation can change which workflows its projects use."
+      not_project_workflow_manager: "Only an admin of this project or its organisation can change which workflows it uses."
       linked_copy: "This is a linked copy of %{source}, so only its colours and role holders are yours to change. Detach it to edit the rest."
       workflow_not_shared: "That workflow isn't shared with you."
       same_organisation: "That workflow is already this organisation's own."

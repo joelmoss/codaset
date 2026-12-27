@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_181903) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_213857) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -286,6 +286,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_181903) do
     t.index ["workflow_id"], name: "index_outcomes_on_workflow_id"
   end
 
+  create_table "project_admins", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
+    t.uuid "project_id", null: false
+    t.uuid "organisation_membership_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_membership_id"], name: "index_project_admins_on_organisation_membership_id"
+    t.index ["project_id", "organisation_membership_id"], name: "idx_on_project_id_organisation_membership_id_1d335d59e8", unique: true
+  end
+
   create_table "project_codes", id: :uuid, default: -> { "uuidv7()" }, force: :cascade do |t|
     t.uuid "organisation_id", null: false
     t.uuid "project_id", null: false
@@ -486,6 +495,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_181903) do
   add_foreign_key "organisation_memberships", "users"
   add_foreign_key "organisations", "users", column: "creator_id"
   add_foreign_key "outcomes", "workflows"
+  add_foreign_key "project_admins", "organisation_memberships", on_delete: :cascade
+  add_foreign_key "project_admins", "projects", on_delete: :cascade
   add_foreign_key "project_codes", "organisations", on_delete: :cascade
   add_foreign_key "project_workflows", "projects", on_delete: :cascade
   add_foreign_key "project_workflows", "workflows"

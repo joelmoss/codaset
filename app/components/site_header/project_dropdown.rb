@@ -48,10 +48,13 @@ module Components
 
       # Someone who may not manage the workflows has no project settings to open
       # (ProjectsController#settings_sections).
-      def settings?
-        return @settings if defined?(@settings)
+      def settings?(project)
+        @all_settings = @organisation.manages_workflows?(Current.user) if @all_settings.nil?
+        return true if @all_settings
 
-        @settings = @organisation.manages_workflows?(Current.user)
+        @administered ||= ProjectAdmin.held_by(Current.user).where(project: @projects)
+                                      .pluck(:project_id)
+        @administered.include?(project.id)
       end
 
       def render_option(project)
@@ -61,7 +64,7 @@ module Components
             role: 'menuitem',
             aria_current: ('page' if current),
             data_link: true) { project.name }
-          next if !settings?
+          next if !settings?(project)
 
           a(href: view_context.edit_organisation_project_path(@organisation, project),
             role: 'menuitem',

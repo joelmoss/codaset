@@ -5,7 +5,7 @@ module Projects
   # at the status it is in — and that is a step in the card's history like any relocation (ADR
   # 0005), so this is a command like every other write that moves a card, not a model callback.
   #
-  # Only an admin of the project's organisation may delete it; a nil actor is Codaset itself.
+  # Only an admin of the project may delete it (Project#admin?); a nil actor is Codaset itself.
   # Unlike Projects::Command it does not ask for a workflow manager: the workflows themselves
   # belong to the organisation and are left exactly as they were.
   #
@@ -35,7 +35,7 @@ module Projects
 
     def perform
       refuse!(:not_visible) if @actor&.organisation_ids&.exclude?(@project.organisation_id)
-      refuse!(:delete_project_needs_admin) if @actor && !@project.organisation.admin?(@actor)
+      refuse!(:delete_project_needs_admin) if @actor && !@project.admin?(@actor)
 
       statuses = lock_project
       LockOrder.each_card(::Card.where(project_id: @project.id), at: statuses) { detach(it) }

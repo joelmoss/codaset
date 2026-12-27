@@ -14,6 +14,7 @@ class OrganisationMembership < ApplicationRecord
   belongs_to :organisation
 
   has_many :role_holders, dependent: :destroy
+  has_many :project_admins, dependent: :destroy
 
   validates :user_id, uniqueness: { scope: :organisation_id }
 

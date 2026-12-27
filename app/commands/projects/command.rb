@@ -2,9 +2,9 @@
 
 # Every change to which workflows a project uses (ADR 0004). Each one, in its transaction:
 #
-# - refuses an actor outside the project's organisation, and one inside it who does not manage its
-#   workflows (Organisation#manages_workflows?): an admin, or every member once the organisation
-#   opens it to them. A nil actor is Codaset itself, as in Workflows::Command;
+# - refuses an actor outside the project's organisation, and one inside it who may not change
+#   its workflows (Project#manages_workflows?): an admin of either, or every member once the
+#   organisation opens it to them. A nil actor is Codaset itself, as in Workflows::Command;
 # - locks the workflows it names (`shared_workflows`), shared, then the project, so two people
 #   changing its workflows take turns and none of the workflows can be archived meanwhile — the
 #   one lock order (LockOrder, ADR 0005). FOR NO KEY UPDATE on the project, which does not block
@@ -21,7 +21,7 @@ module Projects
 
       def run
         refuse!(:not_visible) if @actor&.organisation_ids&.exclude?(@project.organisation_id)
-        refuse!(:not_project_workflow_manager) if !manages_workflows?(@project.organisation)
+        refuse!(:not_project_workflow_manager) if @actor && !@project.manages_workflows?(@actor)
 
         lock_in_order!(shared: shared_workflows, projects: [@project])
         value = perform

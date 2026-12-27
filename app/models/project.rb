@@ -18,6 +18,9 @@ class Project < ApplicationRecord
   has_many :project_workflows, dependent: :delete_all
   has_many :workflows, through: :project_workflows
 
+  # Members made admins of this project alone (`admin?`).
+  has_many :project_admins, dependent: :delete_all
+
   # The workflow new cards in this project start on, unless the person picks another it uses.
   belongs_to :default_workflow, class_name: 'Workflow', inverse_of: false
 
@@ -40,6 +43,14 @@ class Project < ApplicationRecord
 
   # Whether this project uses the workflow. Reads the loaded association when there is one.
   def uses?(workflow) = workflow && project_workflows.any? { it.workflow_id == workflow.id }
+
+  # Is this user an admin of the project: made one of it (Projects::SetAdmin), or an admin of its
+  # organisation, who is one of every project? An admin changes its settings and may delete it.
+  def admin?(user) = organisation.admin?(user) || project_admins.held_by(user).exists?
+
+  # May this user change which of the organisation's workflows the project uses? The workflows
+  # themselves are the organisation's (Organisation#manages_workflows?).
+  def manages_workflows?(user) = organisation.manages_workflows?(user) || admin?(user)
 
   def to_s = name
 
