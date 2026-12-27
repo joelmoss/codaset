@@ -20,6 +20,14 @@ class OrganisationsController < ApplicationController
     super
   end
 
+  # A rename, which only its admins may make.
+  def update
+    return super if @organisation.admin?(Current.user)
+
+    redirect_to edit_organisation_path(@organisation), status: :see_other,
+                                                       alert: t('commands.refused.not_admin')
+  end
+
   # Only its admins may (Organisations::Destroy). Anyone else goes back to its settings, told why.
   def destroy
     result = Organisations::Destroy.call(organisation: @organisation, actor: Current.user)
@@ -33,9 +41,9 @@ class OrganisationsController < ApplicationController
 
     def sync_stream_names = Sync::Streams.for_user(Current.user)
 
-    # Only an admin may change who manages the workflows, or delete the organisation.
+    # All but the list of members is for admins.
     def settings_sections
-      return %w[name members] if !@organisation.admin?(Current.user)
+      return %w[members] if !@organisation.admin?(Current.user)
 
       %w[name members workflows delete]
     end

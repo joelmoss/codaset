@@ -18,11 +18,11 @@ class ProjectsController < ApplicationController
     render plain: ProjectCode.suggest(params[:name].to_s, organisation:)
   end
 
-  # Deleting a project detaches its cards, which is Projects::Destroy's to do (ADR 0005). Anyone
-  # who can reach it here — any member of its organisation — may.
+  # Deleting a project detaches its cards, which is Projects::Destroy's to do (ADR 0005), as is
+  # refusing anyone but an admin of its organisation.
   def destroy
     result = Projects::Destroy.call(project: @project, actor: Current.user)
-    refused_to = settings_organisation_project_path(organisation, @project, 'delete')
+    refused_to = edit_organisation_project_path(organisation, @project)
     redirect_after_command(result, to: organisation, refused_to:) do
       t('flash.projects.destroy.notice')
     end
@@ -32,11 +32,11 @@ class ProjectsController < ApplicationController
 
     def set_resource = @project = super
 
-    # Any member may rename or delete a project. Its workflows are for those who manage them.
+    # Any member may rename a project. Its workflows are for those who manage them, and deleting
+    # it for admins.
     def settings_sections
-      return %w[name delete] if !organisation.manages_workflows?(Current.user)
-
-      %w[name workflows delete]
+      ['name', ('workflows' if organisation.manages_workflows?(Current.user)),
+       ('delete' if organisation.admin?(Current.user))].compact
     end
 
     # The page renders the project's cards and its name: the organisation's board stream

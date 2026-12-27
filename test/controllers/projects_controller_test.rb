@@ -97,8 +97,20 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_match @project.name, response.body
   end
 
-  # Any member of the organisation may delete one of its projects; its cards are detached by
-  # Projects::Destroy, which this only calls.
+  test 'a member who is not an admin may rename a project, and neither see nor use its delete' do
+    acme = organisations(:acme)
+    sign_in_as(users(:two))
+    get settings_organisation_project_path(acme, @project, 'delete')
+    assert_response :not_found
+
+    delete organisation_project_path(acme, @project)
+    assert_redirected_to edit_organisation_project_path(acme, @project)
+    assert_equal I18n.t('commands.refused.delete_project_needs_admin'), flash[:alert]
+
+    patch organisation_project_path(acme, @project), params: { project: { name: 'Coyote' } }
+    assert_equal 'Coyote', @project.reload.name
+  end
+
   test 'destroy deletes the project through its command, detaching its cards' do
     card = Card.create!(title: 'Kept', type: :feature, creator: users(:one),
                         organisation: organisations(:acme), project: @project)

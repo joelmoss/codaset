@@ -418,7 +418,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:two))
 
     get first
-    assert_select 'main nav a', count: 2
+    assert_select 'main nav a', count: 1
     assert_select 'main nav a[href=?]', settings, count: 0
     get settings
     assert_response :not_found

@@ -37,6 +37,19 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_select '#name [role=alert] li'
   end
 
+  test 'only admins may rename an organisation' do
+    acme = organisations(:acme)
+    sign_in_as(users(:two))
+    patch organisation_path(acme), params: { organisation: { name: 'Renamed' } }
+
+    assert_redirected_to edit_organisation_path(acme)
+    assert_equal 'Acme', acme.reload.name
+    # On to the first section they have, still saying why.
+    follow_redirect!
+    assert_redirected_to settings_organisation_path(acme, 'members')
+    assert_equal I18n.t('commands.refused.not_admin'), flash[:alert]
+  end
+
   test 'only admins may delete an organisation' do
     sign_in_as(users(:two))
     delete organisation_path(organisations(:acme))
@@ -70,13 +83,15 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # Opening workflows to every member does not let them close them again, or delete anything.
-  test 'a member who is not an admin has no workflows or delete section' do
+  test 'a member who is not an admin has only the list of members' do
     acme = organisations(:acme)
     acme.update!(members_manage_workflows: true)
     sign_in_as(users(:two))
 
     get edit_organisation_path(acme)
-    assert_equal [edit_organisation_path(acme), settings_organisation_path(acme, 'members')],
+    assert_redirected_to settings_organisation_path(acme, 'members')
+    follow_redirect!
+    assert_equal [settings_organisation_path(acme, 'members')],
                  css_select('main nav a').pluck('href')
     %w[workflows delete].each do |section|
       get settings_organisation_path(acme, section)

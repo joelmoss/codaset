@@ -70,6 +70,14 @@ class Projects::DestroyTest < ActiveSupport::TestCase
                    'to_project_id' => nil, 'to_project_name' => nil }, event.details)
   end
 
+  test 'refuses a member who is not an admin, even one who may manage workflows' do
+    @platform.organisation.update!(members_manage_workflows: true)
+
+    assert_equal :delete_project_needs_admin,
+                 Projects::Destroy.call(project: @platform, actor: users(:two)).reason
+    assert Project.exists?(@platform.id)
+  end
+
   test 'refuses an actor outside the project organisation, and deletes nothing' do
     stranger = User.create!(email_address: 'stranger@example.com')
     kept = card(status_named(@triage, 'Fixing'))
