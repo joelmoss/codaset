@@ -14,7 +14,8 @@ module Views
     def view_template
       render Components::SettingsPage.new(
         title: 'Organisation settings', name:, path: view_context.organisation_path(@organisation),
-        sections: SECTIONS, current: section_id, danger: section_id == 'delete' && admin?,
+        sections: SECTIONS.slice(*view_context.settings_sections), current: section_id,
+        danger: section_id == 'delete',
         section_path: ->(id) { section_path(id) }
       ) do
         case section_id
@@ -42,11 +43,8 @@ module Views
 
       # A rename that failed leaves the refused name on the record.
       def name = @organisation.name_in_database
-      def admin? = @organisation.admin?(Current.user)
 
       def render_delete
-        return p { I18n.t('commands.refused.delete_needs_admin') } if !admin?
-
         p do
           <<~_
             Deleting this organisation also deletes all of its projects and cards.
@@ -79,7 +77,7 @@ module Views
       def render_members
         memberships = @organisation.organisation_memberships.includes(:user)
                                    .order('users.email_address').references(:users).to_a
-        admin = admin?
+        admin = @organisation.admin?(Current.user)
         only_admin = memberships.one?(&:admin?)
 
         p do
@@ -129,10 +127,9 @@ module Views
       end
 
       # Who manages the organisation's workflows: its admins, or every member. Only an admin may
-      # change it, so anybody else sees it as it stands, switched off.
+      # change it, so nobody else has this section (OrganisationsController#settings_sections).
       def render_workflow_setting
         on = @organisation.members_manage_workflows?
-        admin = admin?
         p do
           <<~_.squish
             Admins change this organisation's workflows and choose who holds each workflow's
@@ -145,15 +142,12 @@ module Views
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)
           input(type: 'hidden', name: 'members_manage_workflows', value: on ? '0' : '1')
-          button(type: 'submit', class: :@switch, role: 'switch', disabled: !admin,
-                 aria: { checked: on.to_s, describedby: admin ? nil : 'workflows-admin-only' }) do
+          button(type: 'submit', class: :@switch, role: 'switch',
+                 aria: { checked: on.to_s }) do
             span(class: :@track)
             plain 'Every member can manage workflows'
           end
         end
-        return if admin
-
-        p(id: 'workflows-admin-only', class: :@hint) { 'Only an admin can change this.' }
       end
   end
 end

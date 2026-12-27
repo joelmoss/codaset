@@ -9,7 +9,9 @@ class OrganisationWorkflowSettingsController < ApplicationController
     enabled = boolean_param(:members_manage_workflows)
     result = Organisations::SetMembersManageWorkflows.call(organisation:, actor: Current.user,
                                                            enabled:)
+    # Someone who may not change it has no such section to go back to.
     redirect_after_command(result, to: settings_organisation_path(organisation, 'workflows'),
+                                   refused_to: edit_organisation_path(organisation),
                                    status: :found) do
       t("flash.organisation_workflow_settings.update.#{enabled ? 'on' : 'off'}")
     end

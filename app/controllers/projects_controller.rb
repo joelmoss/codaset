@@ -4,6 +4,7 @@ class ProjectsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::CardTabs
   include ControllerConcerns::SyncFragment
+  include ControllerConcerns::SettingsSections
 
   syncs :show
 
@@ -30,6 +31,13 @@ class ProjectsController < ApplicationController
   private
 
     def set_resource = @project = super
+
+    # Any member may rename or delete a project. Its workflows are for those who manage them.
+    def settings_sections
+      return %w[name delete] if !organisation.manages_workflows?(Current.user)
+
+      %w[name workflows delete]
+    end
 
     # The page renders the project's cards and its name: the organisation's board stream
     # carries every card write, and the project's stream its renames and workflow changes. Named

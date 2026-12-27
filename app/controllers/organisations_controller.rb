@@ -4,6 +4,7 @@ class OrganisationsController < ApplicationController
   include ControllerConcerns::Crud
   include ControllerConcerns::CardTabs
   include ControllerConcerns::SyncFragment
+  include ControllerConcerns::SettingsSections
 
   syncs :show
 
@@ -22,7 +23,7 @@ class OrganisationsController < ApplicationController
   # Only its admins may (Organisations::Destroy). Anyone else goes back to its settings, told why.
   def destroy
     result = Organisations::Destroy.call(organisation: @organisation, actor: Current.user)
-    refused_to = settings_organisation_path(@organisation, 'delete')
+    refused_to = edit_organisation_path(@organisation)
     redirect_after_command(result, to: organisations_path, refused_to:) do
       t('flash.organisations.destroy.notice')
     end
@@ -31,6 +32,13 @@ class OrganisationsController < ApplicationController
   private
 
     def sync_stream_names = Sync::Streams.for_user(Current.user)
+
+    # Only an admin may change who manages the workflows, or delete the organisation.
+    def settings_sections
+      return %w[name members] if !@organisation.admin?(Current.user)
+
+      %w[name members workflows delete]
+    end
 
     def refuse_personal
       return if !action_name.in?(MANAGEMENT_ACTIONS)

@@ -412,31 +412,28 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert @platform.reload.uses?(workflows(:acme_editorial))
   end
 
-  test 'project settings show its workflows read-only, with why, to a member who is not an admin' do
+  test 'a member who may not manage workflows has no such section, and is told why if they try' do
+    settings = settings_organisation_project_path(@org, @platform, 'workflows')
+    first = edit_organisation_project_path(@org, @platform)
     sign_in_as(users(:two))
-    get settings_organisation_project_path(@org, @platform, 'workflows')
 
-    section = response.parsed_body.at_css('section#workflows')
-    assert section.at_css('fieldset[disabled]')
-    assert_equal I18n.t('projects.workflows_read_only'), section.at_css('[data-read-only]').text
-    assert_match(/Bug triage.*Default/m, section.text)
-    assert_empty section.css('form, a[href*=removal]')
+    get first
+    assert_select 'main nav a', count: 2
+    assert_select 'main nav a[href=?]', settings, count: 0
+    get settings
+    assert_response :not_found
 
     get removal_organisation_project_workflow_path(@org, @platform, @delivery)
-    assert_redirected_to settings_organisation_project_path(@org, @platform, 'workflows')
+    assert_redirected_to first
     assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
 
     patch default_organisation_project_workflow_path(@org, @platform, @delivery)
+    assert_redirected_to first
     assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
-  end
 
-  test 'an admin gets working controls for the project workflows' do
-    get settings_organisation_project_path(@org, @platform, 'workflows')
-
-    section = response.parsed_body.at_css('section#workflows')
-    assert_nil section.at_css('fieldset[disabled]')
-    assert_nil section.at_css('[data-read-only]')
-    assert section.at_css('a[href*=removal]')
+    @org.update!(members_manage_workflows: true)
+    get settings
+    assert_select '#workflows a[href*=removal]'
   end
 
   test 'makes another workflow the default' do

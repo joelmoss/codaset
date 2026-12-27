@@ -54,15 +54,20 @@ class ProjectWorkflowsController < ApplicationController
     def refuse_unless_manager
       return if @organisation.manages_workflows?(Current.user)
 
-      redirect_to workflows_path_in_settings,
+      redirect_to settings_path,
                   alert: t('commands.refused.not_project_workflow_manager')
     end
 
-    def workflows_path_in_settings
-      settings_organisation_project_path(@organisation, @project, 'workflows')
+    # The workflows section, or the first for someone who may not manage them, who has none.
+    def settings_path
+      if @organisation.manages_workflows?(Current.user)
+        settings_organisation_project_path(@organisation, @project, 'workflows')
+      else
+        edit_organisation_project_path(@organisation, @project)
+      end
     end
 
     def respond_to_command(result, &)
-      redirect_after_command(result, to: workflows_path_in_settings, &)
+      redirect_after_command(result, to: settings_path, &)
     end
 end

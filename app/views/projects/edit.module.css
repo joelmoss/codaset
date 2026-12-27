@@ -1,17 +1,3 @@
-.read_only {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-}
-
-.editable {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 .workflow_name {
   font-weight: 600;
 }
