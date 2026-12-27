@@ -4,8 +4,10 @@ module Components
   class SiteHeader < Application
     include Phlexible::Rails::ControllerVariables
 
+    # Only a board sets `card_filters`.
     controller_variable organisation: { allow_undefined: true },
-                        project: { allow_undefined: true }
+                        project: { allow_undefined: true },
+                        card_filters: { allow_undefined: true }
 
     def view_template
       header class: :@base do
@@ -67,13 +69,22 @@ module Components
             a(href: view_context.organisation_project_path(@organisation, selected),
               class: :@split_link) { span { selected.name } }
             render SiteHeader::ProjectDropdown.new(
-              organisation: @organisation, selected:, projects:
+              organisation: @organisation, selected:, projects:, path: project_path
             )
           end
         else
           render SiteHeader::ProjectDropdown.new(
-            organisation: @organisation, selected: nil, projects:
+            organisation: @organisation, selected: nil, projects:, path: project_path
           )
+        end
+      end
+
+      # On a board, choosing another project opens its board, with the same filters.
+      def project_path
+        if @card_filters
+          ->(project) { view_context.cards_path(project_id: project.id, **@card_filters) }
+        else
+          ->(project) { view_context.organisation_project_path(@organisation, project) }
         end
       end
   end

@@ -40,6 +40,7 @@ class CardsController < ApplicationController
     return head(:not_found) if sync_fragment? && !refetched_board_resolved?
     return render_project_picker if @project.nil?
 
+    @organisation = @project.organisation
     session[:board_project_id] = @project.id
     @workflows = @project.workflows.active.order(:name).to_a
     @workflow = @workflows.find { it.id == params[:workflow_id] }
@@ -347,7 +348,7 @@ class CardsController < ApplicationController
         # `selecting_current_state` last, and only on the fetch: a relation carrying a custom
         # SELECT cannot be counted in SQL, and the total below counts this same scope.
         cards = scope.selecting_current_state.in_board_order
-                     .with_number.includes(:parent).limit(PER_COLUMN_LIMIT).to_a
+                     .with_number.includes(:parent, :assignee).limit(PER_COLUMN_LIMIT).to_a
 
         shown = cards.size < PER_COLUMN_LIMIT ? cards.size : scope.count
 
@@ -398,6 +399,7 @@ class CardsController < ApplicationController
     def load_organisation_board
       @organisation_wide = true
       @workflow = organisation_board_workflow
+      @organisation = @workflow.organisation
       @board_projects = organisation_board_projects
       @kanban_columns = kanban_columns_for(@workflow)
       @rules = Workflow::Rules.new(@workflow, actor: Current.user)

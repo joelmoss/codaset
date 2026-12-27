@@ -5,6 +5,8 @@ module Components
     prop :organisation, ::Organisation
     prop :selected, _Nilable(::Project)
     prop :projects, _Array(::Project)
+    # Where choosing a project goes.
+    prop :path, Proc
 
     def trigger_template
       super do
@@ -43,7 +45,7 @@ module Components
       def render_option(project)
         current = project == @selected
         li(role: 'none', data_row: true) do
-          a(href: view_context.organisation_project_path(@organisation, project),
+          a(href: @path.call(project),
             role: 'menuitem',
             aria_current: ('page' if current),
             data_link: true) { project.name }

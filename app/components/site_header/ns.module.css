@@ -135,6 +135,7 @@
  * end up with a border-inside-a-border.
  */
 .split {
+  min-width: 0;
   display: inline-flex;
   align-items: stretch;
   line-height: 1.2;
@@ -151,6 +152,8 @@
   }
 
   > .split_link {
+    /* The name gives way on a narrow screen, never the menu beside it. */
+    min-width: 0;
     display: inline-flex;
     align-items: center;
     padding: 3px 0 3px 5px;

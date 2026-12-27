@@ -7,8 +7,8 @@ module Views
   # lists the projects using the workflow, each linking to that project's board of it.
   class Cards::Index < Application
     controller_variable :workflow, :kanban_columns, :rules
-    controller_variable project: { allow_undefined: true }, projects: { allow_undefined: true },
-                        workflows: { allow_undefined: true },
+    controller_variable :organisation
+    controller_variable project: { allow_undefined: true }, workflows: { allow_undefined: true },
                         board_projects: { allow_undefined: true },
                         organisation_wide: { allow_undefined: true }
     controller_variable :card_filters
@@ -21,8 +21,10 @@ module Views
 
       main(data: { board_page: true }) do
         render_board
-        # A drop answers with its undo bar, which needs its stylesheet and script on the page.
+        # A drop answers with its undo bar, which needs its stylesheet and script on the page. So
+        # does the first avatar to arrive live on an empty board.
         render Components::Card::UndoBar.new
+        render Components::Card::Person.new
       end
     end
 
@@ -34,35 +36,37 @@ module Views
       # workflow over the new one's columns, with "Edit workflow" opening the wrong one.
       def render_header
         header(class: :@header) do
-          h1 { title }
-          a(href: view_context.workflow_path(@workflow), class: :@edit_workflow) { 'Edit workflow' }
-          # Names this board, which `/cards` alone does not: the session's last board may have
-          # changed in another tab.
-          here = @organisation_wide ? { across: 'organisation' } : { project_id: @project.id }
-          path = ->(filter) { view_context.cards_path(workflow_id: @workflow.id, **here, **filter) }
-          render Components::Card::Filters.new(@card_filters, path:)
+          h1 { render_title }
+          render_switcher
+          div(class: :@tools) do
+            render_filters
+            a(href: view_context.workflow_path(@workflow), class: :@tool) { 'Edit workflow' }
+          end
         end
       end
 
-      def title
-        return "#{@workflow.name} — every project" if @organisation_wide
+      def render_title
+        return plain("#{@workflow.name} — every project") if @organisation_wide
 
-        "#{@project.name} — #{@workflow.name}"
+        a(href: view_context.organisation_project_path(@organisation, @project)) { @project.name }
+        plain " — #{@workflow.name}"
       end
 
-      # Links rather than a <select>, because it needs no JavaScript to navigate. No "All
-      # projects": a board is one project's workflow, so there is no set of columns an unscoped
-      # board could draw. The organisation-wide board of a workflow is in the switcher below.
-      def render_project_filter
-        return if @projects.one?
-
-        nav(class: :@projects, aria: { label: 'Project' }) do
-          @projects.each do |project|
-            current = project.id == @project.id ? 'page' : nil
-            a(href: board_path(project_id: project.id), aria: { current: }) do
-              project.name
+      # Behind a button, as on the dashboard, so a phone keeps its height for the columns.
+      def render_filters
+        # Names this board, which `/cards` alone does not: the session's last board may have
+        # changed in another tab.
+        here = @organisation_wide ? { across: 'organisation' } : { project_id: @project.id }
+        path = ->(filter) { view_context.cards_path(workflow_id: @workflow.id, **here, **filter) }
+        details(class: :@filters, id: 'board-filters') do
+          summary(class: :@tool) do
+            svg(viewBox: '0 0 24 24', width: 17, height: 17, fill: 'none', stroke: 'currentColor',
+                stroke_width: 1.75, aria: { hidden: 'true' }) do |s|
+              s.path(d: CardWorkspace::ICONS.fetch('filter'), stroke_linejoin: 'round')
             end
+            plain @card_filters.empty? ? 'Filters' : "Filters (#{@card_filters.size})"
           end
+          div { render Components::Card::Filters.new(@card_filters, path:) }
         end
       end
 
@@ -80,8 +84,14 @@ module Views
       end
 
       # The project's workflows, one board each, then its page by category, then this workflow
-      # across every project.
+      # across every project. The heading already names the only workflow of a project with one.
       def render_project_switcher
+        render_workflow_tabs if @workflows.many?
+        a(href: board_path(workflow_id: @workflow.id, across: 'organisation'),
+          class: :@across) { "#{@workflow.name} in every project →" }
+      end
+
+      def render_workflow_tabs
         ul(class: :@tabs) do
           @workflows.each do |workflow|
             li do
@@ -98,19 +108,13 @@ module Views
             end
           end
           # The project's page gathers its cards from all its workflows by category. On one workflow
-          # that is this board again with its statuses merged, so it is only offered when there is
-          # more than one to gather.
-          if @workflows.size > 1
-            li do
-              href = view_context.organisation_project_path(
-                @project.organisation_id, @project, layout: 'board', **@card_filters
-              )
-              a(href:, class: :@tab) { 'By category' }
-            end
+          # that is this board again with its statuses merged.
+          li do
+            href = view_context.organisation_project_path(@organisation, @project, layout: 'board',
+                                                                                   **@card_filters)
+            a(href:, class: :@tab) { 'By category' }
           end
         end
-        a(href: board_path(workflow_id: @workflow.id, across: 'organisation'),
-          class: :@across) { "#{@workflow.name} in every project →" }
       end
 
       def render_organisation_switcher
@@ -131,10 +135,6 @@ module Views
           heads: controller.sync_heads
         ) do
           render_header
-          # In here only to keep its place between the header and the switcher; a morph of plain
-          # links loses no client state.
-          render_project_filter if !@organisation_wide
-          render_switcher
           render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns,
                                                rules: @rules,
                                                organisation_wide: @organisation_wide == true)

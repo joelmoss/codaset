@@ -269,14 +269,16 @@ class MultiplayerTest < ApplicationSystemTestCase
     child = create_card('Booking form', 'Backlog')
     sign_in(page, alice)
     visit board_path
+    find('#board-filters > summary').click
     click_on I18n.t('cards.child_filter.hide')
-    assert_link I18n.t('cards.child_filter.show')
+    assert_selector '#board-filters > summary', text: 'Filters (1)'
     assert_selector 'sync-stream[data-sync-status="live"]'
     assert_link 'Booking form'
 
     as_bob { Card::SetParent.call(card: child, actor: bob, parent:) }
     assert_no_link 'Booking form'
     assert_text I18n.t('cards.filters.hidden.one')
+    find('#board-filters > summary').click
     click_on I18n.t('cards.child_filter.show')
     assert_selector '[data-parent-link]', text: 'Improve booking'
     assert_selector 'sync-stream[data-sync-status="live"]'

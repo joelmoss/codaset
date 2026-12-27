@@ -138,16 +138,17 @@ module Components
         ) do
           div(class: :@card_head) do
             if card.type.present?
-              span(class: :@card_type_icon, data: { type: card.type },
+              span(class: :@card_type_icon, data: { type: card.type }, role: 'img',
                    aria: { label: "Type: #{card.type}" }, title: card.type)
             end
-            h4(class: :@card_title) do
-              a(href: view_context.card_path(card), class: :@card_link, draggable: 'false') do
-                card.title
-              end
+            render Components::Card::Number.new(card)
+            render Components::Card::Person.new(user: card.assignee, compact: true)
+          end
+          h4(class: :@card_title) do
+            a(href: view_context.card_path(card), class: :@card_link, draggable: 'false') do
+              card.title
             end
           end
-          render Components::Card::Number.new(card)
           render Components::Card::ParentLink.new(card)
           render Components::Card::BlockedBadge.new(card)
           p(class: :@card_project) { card.project&.name || 'No project' } if @organisation_wide

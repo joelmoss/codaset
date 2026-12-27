@@ -598,18 +598,31 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test 'the picker offers every project in the viewer organisations, and marks the current one' do
+  test "a board's header names its project, and opens the others' boards with the same filters" do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
-    Project.create!(name: 'Gemini', organisation: organisations(:acme))
+    gemini = Project.create!(name: 'Gemini', organisation: organisations(:acme))
     Project.create!(name: 'Theirs', organisation: organisations(:globex))
 
-    get cards_path(project_id: apollo.id)
+    get cards_path(project_id: apollo.id, blocked: 'yes')
 
     assert_response :success
-    assert_match 'Apollo', response.body
-    assert_no_match(/Theirs/, response.body, 'the picker listed a project from another org')
-    assert_match(%r{aria-current="page"[^>]*>Apollo</a>}, response.body,
-                 'the scoped project is not marked as current')
+    assert_no_match(/Theirs/, response.body, 'the header listed a project from another org')
+    assert_select 'a[role=menuitem][aria-current=page]', text: 'Apollo'
+    assert_select 'a[role=menuitem][href=?]', cards_path(project_id: gemini.id, blocked: 'yes'),
+                  text: 'Gemini'
+    assert_select 'h1 a[href=?]', organisation_project_path(organisations(:acme), apollo)
+
+    get organisation_project_path(organisations(:acme), apollo)
+    assert_select 'a[role=menuitem][href=?]',
+                  organisation_project_path(organisations(:acme), gemini), text: 'Gemini'
+  end
+
+  test "a board's cards show who has them" do
+    card = create_card_in('Mine', todo)
+    card.update!(assignee: users(:one))
+    get cards_path(project_id: board_project.id)
+
+    assert_select "#card-#{card.id} [title=?]", users(:one).email_address
   end
 
   test 'the project filter survives a sync refetch' do

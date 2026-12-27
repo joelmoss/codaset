@@ -14,6 +14,7 @@ body:has([data-board-page]) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2vw, 2rem) 1rem;
 }
 
 /* `<sync-stream>` has no layout of its own, so it has to pass the height through: without this the
@@ -25,51 +26,55 @@ body:has([data-board-page]) {
   min-height: 0;
 }
 
-.projects {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-xs, 0.5rem);
-  flex-wrap: wrap;
-
-  & a[aria-current='page'] {
-    font-weight: 600;
-  }
-}
-
+/* One row when it fits: what this is, the other boards beside it, then the tools, as the dashboard
+   sets out its heading, layouts and filters. */
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  font-variant-numeric: tabular-nums;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+
+  h1 a {
+    color: inherit;
+
+    &:hover {
+      color: var(--link);
+      text-decoration: underline;
+    }
+  }
 }
 
-.edit_workflow {
-  font-size: 0.85rem;
-}
-
-/* Which board: the project's workflows and its cards by category as tabs, and this workflow across
-   every project beside them. */
 .switcher {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: calc(var(--space) / 2) var(--space);
-  margin-block: calc(var(--space) / 2) var(--space);
-  border-bottom: 1px solid var(--line-1);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  min-inline-size: 0;
 }
 
 .switcher_label {
-  font-size: 0.8rem;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--line-3);
+  border-radius: var(--radius);
+  background: var(--bg-1);
 
   & > li {
     margin: 0;
@@ -79,36 +84,114 @@ body:has([data-board-page]) {
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.75rem;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
+  gap: 0.45rem;
+  min-block-size: calc(2.85rem - 2px);
+  padding-inline: 0.85rem;
+  border-radius: calc(var(--radius) - 1px);
   color: var(--text-2);
-  font-size: 0.9rem;
-  text-decoration: none;
-  transition: color 120ms ease, border-color 120ms ease;
+  font-weight: 500;
 
   &:hover {
+    background: var(--bg-3);
     color: var(--text-1);
   }
 
   &[aria-current='page'] {
-    color: var(--text-1);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px currentColor;
+    color: var(--accent);
+    font-weight: 650;
   }
 }
 
 .default_tag {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--bg-2);
-  color: var(--text-3);
-  font-size: 0.7rem;
-  font-weight: 500;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 450;
 }
 
 .across {
-  margin-left: auto;
-  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-inline-start: auto;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-block-size: 2.85rem;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--line-3);
+  border-radius: var(--radius);
+  color: var(--text-1);
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--bg-3);
+  }
+}
+
+.filters {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+
+  > summary {
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &[open] > summary {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  > div {
+    position: absolute;
+    z-index: 3;
+    inset-block-start: calc(100% + 0.5rem);
+    inset-inline-end: 0;
+    inline-size: 14rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line-3);
+    border-radius: 0.8rem;
+    background: var(--bg-2);
+    box-shadow: var(--shadow-dropdown);
+  }
+}
+
+@media (width < 560px) {
+  .tools {
+    margin-inline-start: 0;
+  }
+
+  /* The tools start at the left here, so the menu opens from there too. */
+  .filters > div {
+    inset-inline: 0 auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .tab,
+  .tool,
+  .across {
+    min-block-size: 44px;
+  }
+
+  .across {
+    display: inline-flex;
+    align-items: center;
+  }
 }

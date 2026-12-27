@@ -53,6 +53,11 @@ class NarrowScreensTest < ApplicationSystemTestCase
       assert_selector "#count-#{@doing.id}[data-over-limit]", text: '2 / 1'
       assert_selector 'article', text: 'Repair the printer'
       assert_board_fits 320, "board, #{scheme}"
+      find('#board-filters > summary').click
+      assert_link I18n.t('cards.blocked_filter.only_no')
+      assert_board_fits 320, "board filters, #{scheme}"
+      find('#board-filters > summary').send_keys(:escape)
+      assert_no_selector '#board-filters[open]'
     end
   end
 

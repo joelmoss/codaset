@@ -1,22 +1,32 @@
 .group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin: 0;
+  display: grid;
+  gap: 0;
+  margin: 0.5rem 0 0;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--line-2);
 }
 
 .link {
-  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-weight: 500;
+
+  &:hover {
+    background: var(--bg-3);
+    color: var(--text-1);
+  }
 
   &[aria-current="true"] {
-    color: var(--text-1);
-    font-weight: 600;
-    text-decoration: none;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 650;
   }
 
   @media (pointer: coarse) {
-    display: inline-flex;
-    align-items: center;
     min-height: 44px;
   }
 }
