@@ -123,6 +123,22 @@ describe('<sync-locks>', () => {
     expect(performed()).toEqual([{ field: 'description', action: 'claim' }])
   })
 
+  test('moving between the parts of a field keeps it, and leaving them releases it', async () => {
+    const host = render()
+    host.insertAdjacentHTML('beforeend', `
+      <div data-field-name="card[description]"><button id="bold"></button><button id="link"></button></div>`)
+    await tick()
+
+    document.getElementById('bold').focus()
+    document.getElementById('link').focus()
+    await tick()
+    expect(performed()).toEqual([{ field: 'description', action: 'claim' }])
+
+    document.getElementById('link').blur()
+    await tick()
+    expect(performed().at(-1)).toEqual({ field: 'description', action: 'release' })
+  })
+
   test('blurring releases it', async () => {
     const host = render()
     await tick(10)

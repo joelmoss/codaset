@@ -207,7 +207,8 @@
     }
 
     .actions,
-    [role="toolbar"] {
+    [role="toolbar"],
+    [data-target="link"] {
       display: none;
       transition: display 0s 250ms allow-discrete;
     }

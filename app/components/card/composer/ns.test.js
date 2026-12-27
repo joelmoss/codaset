@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import '/app/components/card/composer/ns.js'
 
 // The parts of Components::Card::Composer the script works on. Ada is in both organisations; the
-// Acme roadmap uses Delivery beside its default, Simple.
-const render = () => {
+// Acme roadmap uses Delivery beside its default, Simple, and the site the other way round. A child's
+// form names the workflow it starts with, its parent's.
+const render = ({ chosen } = {}) => {
   const page = document.createElement('template')
   page.innerHTML = `
     <card-composer>
       <form data-target="form">
         <select data-target="place" on-change="move">
           <option value="ACME:ROAD" data-organisation-id="ACME" data-project-id="ROAD" data-workflow-id="SIMPLE" selected>Roadmap</option>
+          <option value="ACME:SITE" data-organisation-id="ACME" data-project-id="SITE" data-workflow-id="DELIVERY">Site</option>
           <option value="ACME:" data-organisation-id="ACME" data-workflow-id="SIMPLE">Acme, no project</option>
           <option value="GLOBEX:" data-organisation-id="GLOBEX" data-workflow-id="KANBAN">Globex, no project</option>
         </select>
@@ -22,10 +24,10 @@ const render = () => {
           <option value="ADA" data-organisation-id="GLOBEX" hidden disabled>You</option>
         </select>
         <span data-target="workflowPill">
-          <select data-target="workflow" on-change="show">
+          <select data-target="workflow" on-change="choose" ${chosen ? `data-chosen="${chosen}"` : ''}>
             <option value="">Simple</option>
-            <option value="SIMPLE" data-organisation-id="ACME" data-project-ids="ROAD" data-status="To do" data-colour="blue" hidden disabled>Simple</option>
-            <option value="DELIVERY" data-organisation-id="ACME" data-project-ids="ROAD" data-status="Backlog" data-colour="grey">Delivery</option>
+            <option value="SIMPLE" data-organisation-id="ACME" data-project-ids="ROAD SITE" data-status="To do" data-colour="blue" hidden disabled>Simple</option>
+            <option value="DELIVERY" data-organisation-id="ACME" data-project-ids="ROAD SITE" data-status="Backlog" data-colour="grey">Delivery</option>
             <option value="BUGS" data-organisation-id="ACME" data-project-ids="" data-status="New" data-colour="red" hidden disabled>Bugs</option>
             <option value="KANBAN" data-organisation-id="GLOBEX" data-project-ids="" data-status="Ideas" data-colour="teal" hidden disabled>Kanban</option>
           </select>
@@ -48,7 +50,7 @@ const pick = (name, value) => {
 const offered = name => [...target(name).options].map(it => it.textContent)
 
 describe('card-composer', () => {
-  beforeEach(render)
+  beforeEach(() => render())
 
   test("a project offers its organisation's people and its own workflows, its default first", () => {
     expect(offered('assignee')).toEqual(['Unassigned', 'You', 'Grace'])
@@ -67,6 +69,25 @@ describe('card-composer', () => {
 
     expect(target('status').textContent).toBe('Backlog')
     expect(target('dot').dataset.colour).toBe('grey')
+  })
+
+  test("a new card follows each project's default until a workflow is picked", () => {
+    pick('place', 'ACME:SITE')
+    expect([target('workflow').value, target('status').textContent]).toEqual(['', 'Backlog'])
+
+    pick('workflow', 'SIMPLE')
+    pick('place', 'ACME:ROAD')
+    pick('place', 'ACME:SITE')
+    expect([target('workflow').value, target('status').textContent]).toEqual(['SIMPLE', 'To do'])
+  })
+
+  test("a child keeps its parent's workflow in every project that offers it", () => {
+    render({ chosen: 'SIMPLE' })
+    expect([target('workflow').value, target('status').textContent]).toEqual(['', 'To do'])
+
+    pick('place', 'ACME:SITE')
+
+    expect([target('workflow').value, target('status').textContent]).toEqual(['SIMPLE', 'To do'])
   })
 
   test('another organisation keeps a person in both, and drops what does not fit', () => {
@@ -88,11 +109,22 @@ describe('card-composer', () => {
     expect(target('assignee').value).toBe('')
   })
 
-  test('a title pasted over several lines is one', () => {
-    target('title').value = 'One \n two\nthree'
+  test('a title pasted over several lines is one, with the caret after what was pasted', () => {
+    target('title').value = 'One \n two\nthree and more'
+    target('title').setSelectionRange(15, 15)
     target('title').dispatchEvent(new Event('input', { bubbles: true }))
 
-    expect(target('title').value).toBe('One two three')
+    expect(target('title').value).toBe('One two three and more')
+    expect(target('title').selectionStart).toBe('One two three'.length)
+  })
+
+  test('Enter that accepts a conversion in Safari stays in the title', () => {
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter', keyCode: 229, bubbles: true, cancelable: true
+    })
+    target('title').dispatchEvent(enter)
+
+    expect(enter.defaultPrevented).toBe(false)
   })
 
   test('a form already sent is not sent again, until the browser brings the page back', () => {

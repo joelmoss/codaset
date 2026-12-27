@@ -29,6 +29,9 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
     # The project's default workflow is the blank option.
     assert_select 'select[name="card[starting_workflow_id]"] option[value=""]',
                   text: workflows(:acme_editorial).name
+    # The script keeps it, by name, in another project that offers it.
+    assert_select 'select[name="card[starting_workflow_id]"][data-chosen=?]',
+                  workflows(:acme_editorial).id
     assert_select 'select[name="card[assignee_id]"]', count: 0
     assert_select 'select[name="place"]', count: 0
     # Its parent's organisation is not a choice.

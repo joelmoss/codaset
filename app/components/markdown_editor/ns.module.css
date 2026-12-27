@@ -103,6 +103,11 @@
   input {
     flex: 1;
     min-inline-size: 0;
+
+    /* As the text below: iOS zooms the page into anything smaller. */
+    @media (pointer: coarse) {
+      font-size: max(1em, 16px);
+    }
   }
 }
 

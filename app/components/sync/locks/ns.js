@@ -77,6 +77,8 @@ WebComponent.register(
     onFocusOut = (event) => {
       const field = this.fieldOf(event.target)
       if (!field || field !== this.held) return
+      // On to another part of the same field, such as from the text to one of its buttons.
+      if (this.fieldOf(event.relatedTarget) === field) return
 
       clearInterval(this.refresh)
       this.held = null

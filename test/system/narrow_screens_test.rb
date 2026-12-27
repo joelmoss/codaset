@@ -62,6 +62,19 @@ class NarrowScreensTest < ApplicationSystemTestCase
     end
   end
 
+  test 'Expand gives the description more room on a small phone' do
+    sign_in(page, @ada)
+    at_each_scheme(320, 568) do
+      visit new_card_path(organisation_id: @organisation.id, project_id: @project.id)
+      assert_selector 'markdown-editor [contenteditable=true]'
+      height = 'document.querySelector("markdown-editor [data-target=text]").clientHeight'
+      before = page.evaluate_script(height)
+      click_button 'Expand'
+      assert_operator page.evaluate_script(height), :>, before
+      assert_fits 320, 'expanded new card'
+    end
+  end
+
   test 'a wide screen keeps the card table as a table, and a narrow one stacks it' do
     sign_in(page, @ada)
     visit organisation_path(@organisation, tab: 'created')
