@@ -6,9 +6,15 @@
 class CardChildrenController < ApplicationController
   include ControllerConcerns::OnCard
 
+  # As its parent, or as the child just created when another was asked for.
   def new
     @child = Card.new(organisation: @card.organisation, project: @card.project, type: @card.type,
                       starting_workflow_id: @card.workflow&.id)
+    return if params[:another].blank?
+
+    @child.project = @card.organisation.projects.find_by(id: params[:project_id])
+    @child.starting_workflow_id = params[:starting_workflow_id]
+    @child.type = params[:type] if Card.types.key?(params[:type])
   end
 
   def create
@@ -17,7 +23,7 @@ class CardChildrenController < ApplicationController
     return render_plex_view(action: 'new', status: :unprocessable_content) if result.refused?
 
     notice = [t('flash.cards.child_created', child: title(@child)), *result.warning_messages]
-    redirect_to card_path(@card), status: :see_other, notice: notice.join(' ')
+    redirect_to after_create, status: :see_other, notice: notice.join(' ')
   end
 
   def search
@@ -54,6 +60,13 @@ class CardChildrenController < ApplicationController
   end
 
   private
+
+    def after_create
+      return card_path(@card) if params[:another].blank?
+
+      kept = child_params.slice(:project_id, :starting_workflow_id, :type).to_h
+      new_card_child_path(@card, **kept.symbolize_keys, another: 1)
+    end
 
     # Some reasons say "this card", which on this page would read as the parent.
     def refusal(result, child)

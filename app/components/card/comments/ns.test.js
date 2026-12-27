@@ -1,23 +1,36 @@
-import { describe, test, expect, beforeEach, mock } from 'bun:test'
+import { describe, test, expect, beforeEach } from 'bun:test'
 import '/app/components/card/comments/ns.js'
 
+// Components::MarkdownEditor's parts, which it needs if another file has defined it.
+const editor = (id, value) => `
+  <markdown-editor data-lazy="true">
+    <div data-target="toolbar"></div>
+    <div data-target="link" hidden></div>
+    <div data-target="text" hidden></div>
+    <textarea id="${id}" name="comment[body]" data-target="field">${value}</textarea>
+    <p data-target="error" hidden></p>
+  </markdown-editor>
+`
+
 const render = () => {
-  document.body.innerHTML = `
+  const page = document.createElement('template')
+  page.innerHTML = `
     <card-comments>
       <details id="comment_1_edit">
         <summary>Edit</summary>
         <form id="comment_1_edit_form" action="/cards/1/comments/1" method="post">
-          <textarea id="comment_1_body" name="comment[body]" data-comment-field>Before</textarea>
+          ${editor('comment_1_body', 'Before')}
           <button type="submit">Save</button>
           <button type="reset">Cancel</button>
         </form>
       </details>
       <form id="new_comment" action="/cards/1/comments" method="post">
-        <textarea id="new_comment_body" name="comment[body]" data-comment-field></textarea>
+        ${editor('new_comment_body', '')}
         <button type="submit">Comment</button>
       </form>
     </card-comments>
   `
+  document.body.replaceChildren(page.content)
   return document.querySelector('card-comments')
 }
 
@@ -27,20 +40,6 @@ const key = (target, init) =>
 describe('card-comments', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
-  })
-
-  test('⌘ Enter and Ctrl Enter send the form being typed in; Enter alone does not', () => {
-    render()
-    const form = document.getElementById('new_comment')
-    form.requestSubmit = mock()
-    const field = document.getElementById('new_comment_body')
-
-    key(field, { key: 'Enter' })
-    expect(form.requestSubmit).not.toHaveBeenCalled()
-
-    key(field, { key: 'Enter', metaKey: true })
-    key(field, { key: 'Enter', ctrlKey: true })
-    expect(form.requestSubmit).toHaveBeenCalledTimes(2)
   })
 
   test('Escape in an edit puts the text back and closes it', () => {

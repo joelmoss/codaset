@@ -145,7 +145,11 @@
   }
 }
 
+/* The text grows with what is typed, from about three lines to about twenty, where it scrolls. */
 .form {
+  --editor-min: calc(3lh + 1.5rem);
+  --editor-max: calc(20lh + 1.5rem);
+
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -155,24 +159,6 @@
   &[data-sending] button {
     opacity: 0.6;
     pointer-events: none;
-  }
-}
-
-/* Grows with what is typed, from about three lines to about twenty, where it starts to scroll.
-   Browsers without field-sizing keep the least height and the theme's resize handle. */
-.field {
-  field-sizing: content;
-  min-height: 0;
-  min-block-size: calc(3lh + 1rem);
-  max-block-size: calc(20lh + 1rem);
-  margin: 0;
-  padding: 0.5rem 0.65rem;
-  font-size: 1.1rem;
-  line-height: 1.5;
-
-  /* iOS zooms the page into a field whose text is under 16px. */
-  @media (pointer: coarse) {
-    font-size: max(1.1rem, 16px);
   }
 }
 
@@ -192,33 +178,17 @@
   }
 }
 
-/* The box is the form, and the field inside it has none of its own, so the ring goes round the
+/* The box is the form, and the editor inside it has none of its own, so the ring goes round the
    form too. */
 .composer {
-  padding: 0.85rem 1rem;
+  padding: 0.35rem 1rem 0.85rem;
   background: var(--bg-1);
   border: 1px solid var(--line-3);
   border-radius: 0.7rem;
 
-  &:has(.field:focus-visible) {
+  &:has(textarea:focus-visible, [contenteditable]:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-
-  .field {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    min-block-size: 3lh;
-
-    &:focus-visible {
-      outline: none;
-    }
-
-    &::placeholder {
-      color: var(--text-2);
-    }
   }
 
   /* Send at the end, the shortcut beside it. */
@@ -229,14 +199,15 @@
   /* One line until it is focused or holds a draft. It closes a moment late: closing on the press
      that takes the focus would move whatever was pressed out from under the pointer, and lose
      the click. */
-  &:not(:focus-within):has(.field:placeholder-shown) {
-    .field {
-      min-block-size: 1lh;
-      resize: none;
+  &:not(:focus-within):has(textarea:not([hidden]):placeholder-shown, markdown-editor[data-empty]) {
+    --editor-min: calc(1lh + 1.5rem);
+
+    markdown-editor > :is(textarea, [data-target="text"]) {
       transition: min-block-size 0s 250ms;
     }
 
-    .actions {
+    .actions,
+    [role="toolbar"] {
       display: none;
       transition: display 0s 250ms allow-discrete;
     }

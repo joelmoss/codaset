@@ -111,6 +111,18 @@ describe('<sync-locks>', () => {
     expect(performed()).toContainEqual({ action: 'claim', field: 'title' })
   })
 
+  test('formatted text claims the field it is written to, and so do its buttons', async () => {
+    const host = render()
+    host.insertAdjacentHTML('beforeend', `
+      <div data-field-name="card[description]"><button id="bold"></button><p id="text" tabindex="0"></p></div>`)
+    await tick()
+
+    document.getElementById('text').dispatchEvent(new Event('focusin', { bubbles: true }))
+    document.getElementById('bold').dispatchEvent(new Event('focusin', { bubbles: true }))
+
+    expect(performed()).toEqual([{ field: 'description', action: 'claim' }])
+  })
+
   test('blurring releases it', async () => {
     const host = render()
     await tick(10)

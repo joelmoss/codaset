@@ -82,6 +82,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       @second_session ||= Capybara.using_session(:second_browser) { |session| session }
     end
 
+    # Types into a Components::MarkdownEditor, named by its textarea's id, as somebody would: a
+    # click starts one that waits to be focused, and Markdown typed in it turns into formatting.
+    def write_in(id, *keys, session: page)
+      session.find("##{id}_editor").click
+      session.find("##{id}_editor [contenteditable=true]").send_keys(*keys)
+    end
+
+    # What its form would post.
+    def written_in(id, session: page) = session.find("##{id}", visible: :all).value
+
     # Cuts a page off, for a test that has installed the browser's clock.
     def drop_socket(browser)
       browser.evaluate(<<~JS)

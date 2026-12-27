@@ -134,16 +134,22 @@ class CardsController < ApplicationController
   end
 
   # Crud's create, plus whatever the card's placement warned of — a card limit passed
-  # (Card#placement_warnings) — beside the notice, as a command's warnings are. A saved card has
-  # been redirected already, so the flash is for the next request, not `flash.now`.
+  # (Card#placement_warnings) — beside the notice, as a command's warnings are. The notice names the
+  # card when it is not the page that follows. A saved card has been redirected already, so the
+  # flash is for the next request, not `flash.now`.
   def create
     super
-    return if !@resource.persisted? || @resource.placement_warnings.empty?
+    return if !@resource.persisted?
 
+    notice = flash[:notice]
+    if params[:another].present?
+      title = @resource.title.truncate(Card::Family::TITLE_IN_MESSAGE)
+      notice = t('flash.cards.created', card: title)
+    end
     warnings = @resource.placement_warnings.map do |key, interpolations|
       t(key, scope: 'commands.warnings', **interpolations)
     end
-    flash[:notice] = [flash[:notice], *warnings].compact.join(' ') # rubocop:disable Rails/ActionControllerFlashBeforeRender
+    flash[:notice] = [notice, *warnings].compact.join(' ') # rubocop:disable Rails/ActionControllerFlashBeforeRender
   end
 
   # The card form's edit, through Card::Edit: title, type, description and assignee, filtered to
@@ -276,9 +282,10 @@ class CardsController < ApplicationController
     def resource_for_create = super.tap { it.creator = Current.user }
 
     # Seeds the new-card form from `?organisation_id=…&project_id=…`. The site header passes the
-    # currently scoped org/project so a freshly opened form already targets them. We only honour
-    # ids the user can actually pick, so a stale or hand-crafted query string can't slip a foreign
-    # org or project into the form.
+    # currently scoped org/project so a freshly opened form already targets them, and "Create
+    # another" what the last card had (`location_after_save`). We only honour ids the user can
+    # actually pick, so a stale or hand-crafted query string can't slip a foreign org, project or
+    # person into the form. A workflow the place doesn't offer is left out by the form.
     #
     # Opens on the viewer's personal organisation rather than on nothing. Every card has an
     # organisation, and the form's select has no blank option, so "nothing" would silently mean
@@ -301,10 +308,28 @@ class CardsController < ApplicationController
         end
       end
 
-      defaults
+      defaults.merge(another_card_defaults(defaults[:organisation_id]))
     end
 
-    def location_after_save = @resource
+    def another_card_defaults(organisation_id)
+      return {} if params[:another].blank?
+
+      assignee_id = params[:assignee_id].presence
+      member = assignee_id && OrganisationMembership.exists?(organisation_id:, user_id: assignee_id)
+      { type: (params[:type] if Card.types.key?(params[:type])),
+        assignee_id: (assignee_id if member),
+        starting_workflow_id: params[:starting_workflow_id].presence }.compact
+    end
+
+    # The card, or the form again with everything but the words kept.
+    def location_after_save
+      return @resource if action_name != 'create' || params[:another].blank?
+
+      new_card_path(another: 1, organisation_id: @resource.organisation_id,
+                    project_id: @resource.project_id, type: @resource.type,
+                    assignee_id: @resource.assignee_id,
+                    starting_workflow_id: @resource.starting_workflow_id.presence)
+    end
 
     # One column per live status of the workflow, in board order. Each carries up to
     # PER_COLUMN_LIMIT cards plus a total for the badge.
@@ -476,7 +501,18 @@ class CardsController < ApplicationController
 
     # A new card may also name the workflow it starts on (ADR 0004); the model checks it is one its
     # project uses.
-    def creatable_params = params.expect card: [*writable_attrs, :starting_workflow_id]
+    def creatable_params
+      params.expect(card: [*writable_attrs, :starting_workflow_id]).merge(place_params)
+    end
+
+    # The new card page asks where it goes as one choice, "organisation:project", with nothing after
+    # the colon for no project. The model checks both, as it does when they are sent apart.
+    def place_params
+      return {} if params[:place].blank?
+
+      organisation_id, project_id = params[:place].to_s.split(':', 2)
+      { organisation_id:, project_id: project_id.presence }
+    end
 
     # What Card::Edit writes, filtered against the values the form was rendered with, so
     # submitting an untouched field is not an instruction to write it. Without this, two people with

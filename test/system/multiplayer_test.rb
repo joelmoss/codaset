@@ -115,7 +115,7 @@ class MultiplayerTest < ApplicationSystemTestCase
         if (message?.stream) window.signalKeys = Object.keys(message).sort()
       })
     JS
-    second_session.fill_in 'Add a comment', with: 'Please take another look'
+    write_in 'new_comment_body', 'Please take another look', session: second_session
     second_session.click_button 'Comment'
     assert_selector 'details li:first-child a', text: other.title
     assert_equal %w[head stream], page.evaluate_script('window.signalKeys')

@@ -1,0 +1,207 @@
+/* The form sets how tall the text is, with --editor-min and --editor-max. Past the most it scrolls. */
+.base {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+
+  [hidden] {
+    display: none;
+  }
+}
+
+.boxed {
+  padding: 0.35rem 0.85rem 0;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+
+  &:has(.field:focus-visible, [contenteditable]:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  margin-inline-start: -0.5rem;
+  padding-block-end: 0.35rem;
+  border-block-end: 1px solid var(--line-2);
+
+  /* Nothing to press without the script. */
+  @media (scripting: none) {
+    display: none;
+  }
+}
+
+.toolbar .tool {
+  display: grid;
+  place-items: center;
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-2);
+
+  &:hover {
+    background: var(--line-1);
+    color: var(--text-1);
+    filter: none;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+.divider {
+  inline-size: 1px;
+  block-size: 1.4rem;
+  margin-inline: 0.4rem;
+  background: var(--line-2);
+
+  /* The buttons take two lines, and one could end a line. */
+  @media (width < 480px) {
+    display: none;
+  }
+}
+
+.link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--line-2);
+
+  input,
+  button {
+    min-block-size: 2.6rem;
+    margin: 0;
+
+    @media (pointer: coarse) {
+      min-block-size: 44px;
+    }
+  }
+
+  input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+/* The two are the same size in the same place, so nothing moves when one replaces the other. */
+.text,
+.field {
+  flex: 1 1 auto;
+  min-block-size: var(--editor-min, 8lh);
+  max-block-size: var(--editor-max, 24lh);
+  overflow-y: auto;
+  font-size: var(--editor-font-size, 1.1rem);
+  line-height: 1.6;
+
+  /* iOS zooms the page into a field whose text is under 16px. */
+  @media (pointer: coarse) {
+    font-size: max(var(--editor-font-size, 1.1rem), 16px);
+  }
+}
+
+.field {
+  field-sizing: content;
+  margin: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  resize: none;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--text-2);
+  }
+}
+
+.text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+
+  .base[data-empty] &::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    inset-block-start: 0.75rem;
+    color: var(--text-2);
+    pointer-events: none;
+  }
+
+  /* Milkdown's own wrapper: the whole of the box is the text's, to click in. */
+  > * {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  [contenteditable="true"] {
+    flex: 1;
+    padding-block: 0.75rem;
+    outline: none;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+  }
+
+  /* Every item holds paragraphs here. On the card page only a spaced out list's do. */
+  li p {
+    margin-block-end: 0;
+  }
+
+  /* The box hangs where the bullet was, as Components::Markdown has it. */
+  [contenteditable] li:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: baseline;
+
+    > input[type="checkbox"] {
+      margin-inline-start: -1.25em;
+    }
+
+    > div {
+      flex: 1;
+      min-inline-size: 0;
+    }
+  }
+
+  [data-image] {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    color: var(--text-2);
+  }
+
+  :global(.ProseMirror-selectednode) {
+    outline: 2px solid var(--accent);
+  }
+}
+
+.error {
+  margin: 0;
+  padding-block: 0.5rem;
+  color: var(--danger);
+}

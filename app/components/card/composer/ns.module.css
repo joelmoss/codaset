@@ -1,0 +1,352 @@
+.base {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.panel {
+  max-inline-size: 54rem;
+  margin: clamp(0rem, 7dvh, 5rem) auto var(--space);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-dropdown);
+
+  /* The caret marks the field being written in, and this the panel it is in. */
+  &:has(.writing :is(.title, textarea, [contenteditable]):focus-visible) {
+    border-color: var(--accent-line);
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.1rem 1.5rem 0;
+  color: var(--text-2);
+
+  h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: inherit;
+  }
+
+  /* The word between the heading and the project reads as one sentence with them. */
+  h1 + span {
+    margin-inline-start: -0.3rem;
+  }
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  max-inline-size: 100%;
+
+  &[hidden] {
+    display: none;
+  }
+
+  select {
+    appearance: none;
+    field-sizing: content;
+    inline-size: auto;
+    max-inline-size: 22rem;
+    min-block-size: 2.6rem;
+    margin: 0;
+    padding: 0.3rem 2.1rem 0.3rem 0.9rem;
+    border-radius: 999px;
+    background: transparent;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--line-1);
+      border-color: var(--line-3);
+    }
+
+    option,
+    optgroup {
+      background: var(--bg-2);
+      color: var(--text-1);
+    }
+  }
+
+  /* The arrow `appearance: none` took away. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(50% - 0.3rem);
+    inset-inline-end: 1rem;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border: solid var(--text-2);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+}
+
+.head .expand {
+  margin-inline-start: auto;
+  min-block-size: 2.6rem;
+  border-color: transparent;
+  color: var(--text-2);
+
+  /* Only a script can do it. */
+  @media (scripting: none) {
+    display: none;
+  }
+}
+
+.when_large,
+.panel[data-expanded] .when_small {
+  display: none;
+}
+
+.panel[data-expanded] .when_large {
+  display: inline;
+}
+
+.errors {
+  margin: 1rem 1.5rem 0;
+  padding: 0.6rem 0.9rem 0.6rem 2rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--danger);
+}
+
+.writing {
+  --editor-min: 12rem;
+  --editor-max: 45dvh;
+  --editor-font-size: 1.15rem;
+
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.1rem 1.5rem;
+
+  /* As the card page has a description's headings. */
+  [contenteditable] :is(h3, h4, h5, h6) {
+    padding: 0;
+    border: 0;
+  }
+
+  .title {
+    field-sizing: content;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    resize: none;
+    font-size: 1.75rem;
+    font-weight: 640;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+.properties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0 1.5rem 1.25rem;
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label:has(> input[type="radio"]) {
+    position: relative;
+    min-block-size: 2.6rem;
+    margin: 0;
+    padding: 0.3rem 0.9rem 0.3rem 0.75rem;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    font-weight: 500;
+
+    &:hover {
+      background: var(--line-1);
+      border-color: var(--line-3);
+    }
+
+    &:has(:checked) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  /* Over its whole pill, unseen, so a missing type is pointed at where it is picked. */
+  input[type="radio"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.type_icon {
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  mask: var(--glyph) center / contain no-repeat;
+
+  &[data-type="bug"] {
+    --glyph: var(--icon-card-type-bug);
+    background: var(--type-bug);
+  }
+
+  &[data-type="feature"] {
+    --glyph: var(--icon-card-type-feature);
+    background: var(--type-feature);
+  }
+
+  &[data-type="chore"] {
+    --glyph: var(--icon-card-type-chore);
+    background: var(--type-chore);
+  }
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.9rem 1.5rem;
+  border-block-start: 1px solid var(--line-1);
+
+  label:has(> input) {
+    min-block-size: 44px;
+    margin: 0;
+  }
+
+  button {
+    justify-content: center;
+    min-block-size: 2.8rem;
+    padding-inline: 1.1rem;
+    font-size: 1.05rem;
+  }
+
+  /* After a send, until the page comes back. */
+  .base[data-sending] & button {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--text-2);
+
+  /* Without the script it can't follow the project, and would name another's status. */
+  @media (scripting: none) {
+    visibility: hidden;
+  }
+
+  strong {
+    color: var(--text-1);
+  }
+}
+
+.dot {
+  flex: none;
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: 50%;
+  background: var(--status-colour, var(--text-3));
+}
+
+/* The same panel, as large as the page allows. The site header stays in view, so nothing is
+   covered and there is nothing to hold focus in. Only the description scrolls. */
+.panel[data-expanded] {
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 90rem;
+  block-size: calc(100dvh - 7.5rem);
+  min-block-size: 32rem;
+  margin-block-start: 0;
+
+  .writing {
+    --editor-min: 0;
+    --editor-max: none;
+
+    flex: 1;
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [contenteditable] {
+    max-inline-size: 80ch;
+  }
+}
+
+.visually_hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .pill select,
+  .properties label:has(> input[type="radio"]) {
+    min-block-size: 44px;
+  }
+}
+
+@media (width < 820px) {
+  .panel {
+    margin-block-start: 0;
+  }
+
+  .head,
+  .writing,
+  .properties,
+  .foot {
+    padding-inline: 1rem;
+  }
+
+  .errors {
+    margin-inline: 1rem;
+  }
+
+  .pill select {
+    max-inline-size: 15rem;
+  }
+
+  /* The icon alone, its name kept for a screen reader. */
+  .expand span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .foot button {
+    flex: 1 0 100%;
+  }
+}

@@ -9,6 +9,8 @@ Start with plain elements and variants from `lib/themes/elements.css`. Use the s
   with their respective foreground tokens.
 - Emphasise a destructive action where the user confirms it, not on every row. Focus the safe
   choice first in a native dialog. Aim for at least 44px touch targets.
+- Text kept as Markdown is written in `Components::MarkdownEditor`, and shown by
+  `Components::Markdown`. Change how one looks and the other should follow.
 - Say what happened and give the next step. Distinguish an action in progress from a saved change.
 - Edit `public/images/mark.svg`, then run `bin/dev favicons` to regenerate the derived assets.
   Check static errors, mail, theme metadata and icons when the palette changes.
