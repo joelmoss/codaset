@@ -6,7 +6,7 @@
 #
 # The controller answers `settings_sections`, the ids of the sections this viewer may use, in order.
 # `edit` names no section, and is where every link to the settings goes: it is the name section, or
-# for a viewer without that one, a redirect to the first they have.
+# for a viewer without that one, a redirect to the first they have. With none, it is not found.
 module ControllerConcerns::SettingsSections
   extend ActiveSupport::Concern
 
@@ -22,7 +22,7 @@ module ControllerConcerns::SettingsSections
 
       section = request.path_parameters[:section]
       return if (section || 'name').in?(settings_sections)
-      return redirect_to_first_section if section.nil?
+      return redirect_to_first_section if section.nil? && settings_sections.any?
 
       raise ActionController::RoutingError, 'Not Found'
     end

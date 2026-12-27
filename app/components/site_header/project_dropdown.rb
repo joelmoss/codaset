@@ -42,6 +42,14 @@ module Components
 
     private
 
+      # Someone who may not manage the workflows has no project settings to open
+      # (ProjectsController#settings_sections).
+      def settings?
+        return @settings if defined?(@settings)
+
+        @settings = @organisation.manages_workflows?(Current.user)
+      end
+
       def render_option(project)
         current = project == @selected
         li(role: 'none', data_row: true) do
@@ -49,6 +57,8 @@ module Components
             role: 'menuitem',
             aria_current: ('page' if current),
             data_link: true) { project.name }
+          next if !settings?
+
           a(href: view_context.edit_organisation_project_path(@organisation, project),
             role: 'menuitem',
             data_edit: true,

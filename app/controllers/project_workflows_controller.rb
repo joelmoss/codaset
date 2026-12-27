@@ -50,7 +50,7 @@ class ProjectWorkflowsController < ApplicationController
     end
 
     # The preview is of a change only someone who manages the organisation's workflows can make,
-    # so anyone else goes back to the project's settings with the reason the command would give.
+    # so anyone else goes back to the project with the reason the command would give.
     def refuse_unless_manager
       return if @organisation.manages_workflows?(Current.user)
 
@@ -58,12 +58,12 @@ class ProjectWorkflowsController < ApplicationController
                   alert: t('commands.refused.not_project_workflow_manager')
     end
 
-    # The workflows section, or the first for someone who may not manage them, who has none.
+    # The workflows section, or the project for someone who may not manage them and so has none.
     def settings_path
       if @organisation.manages_workflows?(Current.user)
         settings_organisation_project_path(@organisation, @project, 'workflows')
       else
-        edit_organisation_project_path(@organisation, @project)
+        organisation_project_path(@organisation, @project)
       end
     end
 

@@ -38,6 +38,8 @@ module Views
           rail_link(view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
                     'board', workflow.name, count: open.fetch(workflow.id, 0))
         end
+        return if !@organisation.manages_workflows?(Current.user)
+
         h3 { 'Manage' }
         rail_link(view_context.edit_organisation_project_path(@organisation, @project), 'filter',
                   'Project settings')

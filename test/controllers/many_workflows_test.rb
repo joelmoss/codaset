@@ -414,25 +414,25 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
 
   test 'a member who may not manage workflows has no such section, and is told why if they try' do
     settings = settings_organisation_project_path(@org, @platform, 'workflows')
-    first = edit_organisation_project_path(@org, @platform)
+    project = organisation_project_path(@org, @platform)
     sign_in_as(users(:two))
 
-    get first
-    assert_select 'main nav a', count: 1
-    assert_select 'main nav a[href=?]', settings, count: 0
     get settings
     assert_response :not_found
 
     get removal_organisation_project_workflow_path(@org, @platform, @delivery)
-    assert_redirected_to first
+    assert_redirected_to project
     assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
 
     patch default_organisation_project_workflow_path(@org, @platform, @delivery)
-    assert_redirected_to first
+    assert_redirected_to project
     assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
 
     @org.update!(members_manage_workflows: true)
-    get settings
+    get edit_organisation_project_path(@org, @platform)
+    assert_redirected_to settings
+    follow_redirect!
+    assert_select 'main nav a', count: 1
     assert_select '#workflows a[href*=removal]'
   end
 

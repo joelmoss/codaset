@@ -13,6 +13,13 @@ class ProjectsController < ApplicationController
     super
   end
 
+  # Its name and code, which only an admin of its organisation may change.
+  def update
+    return super if organisation.admin?(Current.user)
+
+    redirect_to [organisation, @project], status: :see_other, alert: t('commands.refused.not_admin')
+  end
+
   # The code a new project with this name would be given, for its form to offer.
   def suggested_code
     render plain: ProjectCode.suggest(params[:name].to_s, organisation:)
@@ -22,8 +29,7 @@ class ProjectsController < ApplicationController
   # refusing anyone but an admin of its organisation.
   def destroy
     result = Projects::Destroy.call(project: @project, actor: Current.user)
-    refused_to = edit_organisation_project_path(organisation, @project)
-    redirect_after_command(result, to: organisation, refused_to:) do
+    redirect_after_command(result, to: organisation, refused_to: [organisation, @project]) do
       t('flash.projects.destroy.notice')
     end
   end
@@ -32,11 +38,12 @@ class ProjectsController < ApplicationController
 
     def set_resource = @project = super
 
-    # Any member may rename a project. Its workflows are for those who manage them, and deleting
-    # it for admins.
+    # All for admins, but its workflows are for whoever manages them. Links to the settings are
+    # offered on the same terms: every admin manages the workflows, so anyone who may not has none.
     def settings_sections
-      ['name', ('workflows' if organisation.manages_workflows?(Current.user)),
-       ('delete' if organisation.admin?(Current.user))].compact
+      return %w[name workflows delete] if organisation.admin?(Current.user)
+
+      organisation.manages_workflows?(Current.user) ? %w[workflows] : []
     end
 
     # The page renders the project's cards and its name: the organisation's board stream

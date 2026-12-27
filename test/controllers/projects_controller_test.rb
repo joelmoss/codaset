@@ -97,18 +97,28 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_match @project.name, response.body
   end
 
-  test 'a member who is not an admin may rename a project, and neither see nor use its delete' do
+  test 'a member who is not an admin has no project settings, and is refused every change' do
     acme = organisations(:acme)
+    settings = edit_organisation_project_path(acme, @project)
+    get organisation_project_path(acme, @project)
+    assert_select 'a[href=?]', settings, count: 2
+
     sign_in_as(users(:two))
-    get settings_organisation_project_path(acme, @project, 'delete')
-    assert_response :not_found
+    get organisation_project_path(acme, @project)
+    assert_select 'a[href=?]', settings, count: 0
+    [settings, settings_organisation_project_path(acme, @project, 'delete')].each do |path|
+      get path
+      assert_response :not_found
+    end
+
+    patch organisation_project_path(acme, @project), params: { project: { name: 'X', code: 'X' } }
+    assert_redirected_to organisation_project_path(acme, @project)
+    assert_equal I18n.t('commands.refused.not_admin'), flash[:alert]
+    assert_equal 'Roadrunner', @project.reload.name
 
     delete organisation_project_path(acme, @project)
-    assert_redirected_to edit_organisation_project_path(acme, @project)
+    assert_redirected_to organisation_project_path(acme, @project)
     assert_equal I18n.t('commands.refused.delete_project_needs_admin'), flash[:alert]
-
-    patch organisation_project_path(acme, @project), params: { project: { name: 'Coyote' } }
-    assert_equal 'Coyote', @project.reload.name
   end
 
   test 'destroy deletes the project through its command, detaching its cards' do
