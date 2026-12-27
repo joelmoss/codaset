@@ -67,10 +67,11 @@ class MultiplayerTest < ApplicationSystemTestCase
     sign_in(second_session, alice)
     second_session.visit organisation_project_path(@organisation, @project, tab: 'created')
     viewers = [page, second_session]
-    viewers.each { it.assert_selector 'tbody tr:first-child a', text: 'Review' }
+    first = 'main li[id^=card_]:first-child a'
+    viewers.each { it.assert_selector first, text: 'Review' }
 
     assert_predicate Card::AddComment.call(card:, actor: bob, body: 'Update'), :ok?
-    viewers.each { it.assert_selector 'tbody tr:first-child a', text: card.title }
+    viewers.each { it.assert_selector first, text: card.title }
     assert_predicate Card::Assign.call(card:, actor: bob, assignee: alice), :ok?
     viewers.each { it.assert_selector 'nav[data-card-views] a', text: /Assigned to me\s*1/ }
   end

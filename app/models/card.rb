@@ -153,6 +153,12 @@ class Card < ApplicationRecord
                         .select(:stateable_id))
   }
 
+  # Joins each card's current status, to group by any of its columns.
+  scope :at_current_status, lambda {
+    joins(:transitions).merge(Transition.most_recent)
+                       .joins('JOIN statuses ON statuses.id::text = transitions.to_state')
+  }
+
   # The cards a card limit counts this one against: its project's open cards, or, for a card with
   # no project, its organisation's other unfiled ones (ADR 0004). Card::Move judges a limit
   # against this under its locks, and Card::Actions renders the same count into the card panel.

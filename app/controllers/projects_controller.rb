@@ -29,7 +29,7 @@ class ProjectsController < ApplicationController
   end
 
   def show
-    load_card_tabs(within: @project)
+    load_card_tabs(organisation:, project: @project, default: 'open')
     super
   end
 

@@ -14,10 +14,6 @@ class HomeController < ApplicationController
     end
 
     load_card_tabs
-    @cards = @cards.joins('LEFT JOIN workflows ON workflows.id = statuses.workflow_id')
-                   .select('workflows.name AS workflow_name').preload(:source)
-    Card.count_open_blockers(@cards)
-    @grouped = params[:group] == 'project'
     @imported_at = Dataset.current&.imported_at
   end
 

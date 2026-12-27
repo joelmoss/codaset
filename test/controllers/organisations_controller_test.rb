@@ -30,7 +30,7 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert response.parsed_body.at_css('#workflows button[role=switch]')['disabled']
   end
 
-  test 'show lists cards under the same tabs as home, scoped to the organisation' do
+  test 'show lists open cards under the same views as home, scoped to the organisation' do
     other_org = member_of('Beta Inc')
     here  = Card.create!(title: 'Acme assigned', type: :feature, creator: users(:one),
                          assignee: users(:one), organisation: organisations(:acme))
@@ -42,8 +42,36 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match here.title, response.body
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
-    # Tabs link back to this org rather than the home dashboard.
-    assert_match organisation_path(organisations(:acme), tab: 'triage'), response.body
+    # Views link back to this org rather than the home dashboard, and don't repeat it as a filter.
+    assert_select 'nav[data-card-views] a[href=?]',
+                  organisation_path(organisations(:acme), tab: 'triage')
+    assert_select 'select[name=organisation_id]', count: 0
+  end
+
+  test 'show sums up each project, busiest lately first, and links its cards with none' do
+    acme = organisations(:acme)
+    quiet = Project.create!(name: 'Quiet', organisation: acme)
+    busy = Project.create!(name: 'Roadrunner', organisation: acme)
+    2.times do |i|
+      Card.create!(title: "Open #{i}", type: :bug, creator: users(:one), organisation: acme,
+                   project: busy)
+    end
+    Card.create!(title: 'Closed', type: :bug, creator: users(:one), organisation: acme,
+                 project: busy, closed_at: Time.current)
+    Card.create!(title: 'Unfiled', type: :bug, creator: users(:one), organisation: acme)
+
+    get organisation_path(acme)
+
+    rows = css_select('#place-summary li').map { it.text.squish }
+    paths = css_select('#place-summary li a').pluck('href')
+    assert_operator paths.index(organisation_project_path(acme, busy)), :<,
+                    paths.index(organisation_project_path(acme, quiet))
+    assert_match(/Roadrunner.*2 open/, rows.find { it.include?('Roadrunner') })
+    assert_match(/No open cards.*0 open/, rows.find { it.include?('Quiet') })
+
+    get organisation_path(acme, project_id: 'none', tab: 'open')
+    assert_select 'main ul[role=list] > li', text: /Unfiled/
+    assert_select 'main ul[role=list] > li', text: /Open 0/, count: 0
   end
 
   test 'show triage tab scopes triage cards to the organisation' do

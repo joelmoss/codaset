@@ -1,0 +1,41 @@
+.base {
+  & + & { margin-block-start: 1.25rem; }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: .35rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li { margin: 0; }
+
+  li a {
+    display: grid;
+    align-content: start;
+    block-size: 100%;
+    padding: .55rem .7rem .65rem;
+    color: var(--text-2);
+    background: var(--bg-2);
+    border-block-start: .25rem solid var(--status-colour);
+  }
+
+  li a:hover { background: var(--bg-3); color: var(--text-1); }
+  strong { font-size: 1.4rem; line-height: 1.25; color: var(--text-1); }
+
+  [data-empty] a { background: transparent; border-block-start-color: var(--line-3); }
+  [data-empty] strong { color: var(--text-2); font-weight: 450; }
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block-end: .5rem;
+
+  h3 { font-size: 1.04rem; font-weight: 600; }
+  a { font-weight: 500; }
+}

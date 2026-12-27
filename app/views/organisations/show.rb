@@ -1,37 +1,51 @@
 # frozen_string_literal: true
 
 module Views
-  class Organisations::Show < Application
-    controller_variable resource: :organisation
-    controller_variable :cards, :active_tab, :tab_counts
-
-    def view_template
-      return render_synced if controller.sync_fragment?
-
-      main { render_synced }
-    end
+  # The dashboard's workspace, narrowed to one organisation, under how its projects stand.
+  class Organisations::Show < CardWorkspace
+    controller_variable :organisation
 
     private
 
-      def render_synced
-        render Components::Sync::Stream.new(subscription: { channel: 'Sync::BoardChannel' },
-                                            heads: controller.sync_heads) do
-          section do
-            ul do
-              @organisation.projects.order(:created_at).each do |project|
-                li do
-                  a(href: view_context.organisation_project_path(@organisation, project)) do
-                    project.name
-                  end
-                end
-              end
-            end
-          end
+      def page_path(query = {}) = view_context.organisation_path(@organisation, query)
+      def rail_label = @organisation.name
+      def search_label = "Search #{@organisation.name}"
+      def filter_names = %i[project_id blocked children]
+      def organisation_shown? = false
+      def new_card_path = view_context.new_card_path(organisation_id: @organisation.id)
 
-          section do
-            render Components::Card::Tabs.new(@cards, active: @active_tab, counts: @tab_counts)
-          end
+      def render_place
+        header(class: :@place) { h2 { @organisation.name } }
+      end
+
+      def render_rail_links
+        open = @organisation.cards.unclosed.group(:project_id).count
+        h3 { 'Projects' }
+        projects.each do |project|
+          rail_link(view_context.organisation_project_path(@organisation, project), 'project',
+                    project.name, count: open.fetch(project.id, 0))
+        end
+        if open.key?(nil)
+          rail_link(path(project_id: 'none', tab: 'open', q: nil), 'open', 'No project',
+                    count: open[nil])
+        end
+        rail_link(view_context.new_organisation_project_path(@organisation), 'add', 'New project')
+        # A personal organisation cannot be renamed or deleted, so it has no settings.
+        return if @organisation.personal?
+
+        h3 { 'Manage' }
+        rail_link(view_context.edit_organisation_path(@organisation), 'filter',
+                  'Members and settings')
+      end
+
+      def render_summary
+        return if projects.empty?
+
+        summary_panel('Projects') do
+          render Components::ProjectsSummary.new(organisation: @organisation, projects:)
         end
       end
+
+      def projects = @projects ||= @organisation.projects.order(:name).to_a
   end
 end

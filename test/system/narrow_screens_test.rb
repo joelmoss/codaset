@@ -37,8 +37,16 @@ class NarrowScreensTest < ApplicationSystemTestCase
     at_each_scheme(320, 568) do |scheme|
       TABS.each do |tab|
         visit organisation_path(@organisation, tab:)
-        assert_selector 'tbody tr'
-        assert_fits 320, "organisation #{tab} tab, #{scheme}"
+        assert_selector 'main li[id^=card_]'
+        assert_no_selector '#place-summary[open]'
+        assert_fits 320, "organisation #{tab} view, #{scheme}"
+      end
+      { organisation_path(@organisation) => @project.name,
+        organisation_project_path(@organisation, @project) => @doing.name }.each do |path, text|
+        visit path
+        find('#place-summary > summary').click
+        assert_selector('#place-summary li', text:)
+        assert_fits 320, "#{path} summary, #{scheme}"
       end
 
       visit cards_path(project_id: @project.id)
@@ -73,22 +81,6 @@ class NarrowScreensTest < ApplicationSystemTestCase
       assert_operator page.evaluate_script(height), :>, before
       assert_fits 320, 'expanded new card'
     end
-  end
-
-  test 'a wide screen keeps the card table as a table, and a narrow one stacks it' do
-    sign_in(page, @ada)
-    visit organisation_path(@organisation, tab: 'created')
-    original = page.driver.with_playwright_page(&:viewport_size)
-
-    resize(1440, 900)
-    assert_equal 'table-row', computed('thead tr', 'display')
-
-    resize(320, 568)
-    assert_equal 'none', computed('thead', 'display')
-    assert_equal 'Project: ', computed('td[data-label="Project"]', 'content', '::before')
-      .delete_prefix('"').delete_suffix('"')
-  ensure
-    resize(*original.symbolize_keys.values_at(:width, :height)) if original
   end
 
   private
@@ -142,15 +134,5 @@ class NarrowScreensTest < ApplicationSystemTestCase
           .map(el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : ''))
       JS
       assert_empty clipped, "#{message}: cut off at the screen's edge"
-    end
-
-    def resize(width, height)
-      page.driver.with_playwright_page { it.set_viewport_size(width:, height:) }
-    end
-
-    def computed(selector, property, pseudo = nil)
-      page.evaluate_script(<<~JS)
-        getComputedStyle(document.querySelector('#{selector}'), #{pseudo.to_json})['#{property}']
-      JS
     end
 end

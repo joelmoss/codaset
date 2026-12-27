@@ -15,7 +15,7 @@ class OrganisationsController < ApplicationController
   MANAGEMENT_ACTIONS = %w[edit update destroy].freeze
 
   def show
-    load_card_tabs(within: @organisation)
+    load_card_tabs(organisation: @organisation, default: 'open')
     super
   end
 

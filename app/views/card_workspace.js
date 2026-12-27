@@ -10,6 +10,7 @@ WebComponent.register(
       const { signal } = this.listeners
       this.views = this.querySelector('#card-views')
       this.filters = this.querySelector('#card-filters')
+      this.summary = this.querySelector('#place-summary')
       this.narrow = matchMedia('(width < 980px)')
       this.adapt()
       this.narrow.addEventListener('change', this.adapt, { signal })
@@ -25,6 +26,7 @@ WebComponent.register(
 
     adapt = () => {
       this.views.open = !this.narrow.matches
+      if (this.summary) this.summary.open = !this.narrow.matches
     }
 
     closeOutside = ({ target }) => {

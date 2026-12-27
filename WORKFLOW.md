@@ -2,9 +2,9 @@
 
 The [vocabulary](GLOSSARY.md) distinguishes position, ordering and closure. A workflow board
 shows one workflow in the team's chosen status order. A project's Overview combines its workflows
-by category. On the personal dashboard, Board groups the current results by category across
-projects and workflows, including cards without a project. Neither category order nor status
-names tell you which step comes next.
+by category. On the personal dashboard, and on an organisation's or project's page, Board groups
+the current results by category across projects and workflows, including cards without a project.
+Neither category order nor status names tell you which step comes next.
 
 ## What to offer
 

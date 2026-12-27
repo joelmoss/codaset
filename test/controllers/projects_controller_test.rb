@@ -25,7 +25,22 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'ROAD2', roads.reload.code
   end
 
-  test 'show lists cards under the same tabs as home, scoped to the project' do
+  test 'show ignores a filter naming another place, and opens the board at each status' do
+    acme = organisations(:acme)
+    card = Card.create!(title: 'In the project', type: :feature, creator: users(:one),
+                        organisation: acme, project: @project)
+    other = Project.create!(name: 'Other', organisation: acme)
+
+    get organisation_project_path(acme, @project, project_id: other.id)
+
+    assert_select 'main li', text: /In the project/
+    assert_select 'nav[data-card-views] a[href*=?]', "project_id=#{other.id}", count: 0
+    column = cards_path(project_id: @project.id, workflow_id: card.workflow.id,
+                        anchor: "column-#{card.status.id}")
+    assert_select '#place-summary li a[href=?] strong', column, text: '1'
+  end
+
+  test 'show lists open cards under the same views as home, scoped to the project' do
     here  = Card.create!(title: 'In the project', type: :feature, creator: users(:one),
                          assignee: users(:one), organisation: organisations(:acme),
                          project: @project)
@@ -37,7 +52,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match here.title, response.body
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
-    # Tabs link back to this project rather than the home dashboard.
+    # Views link back to this project rather than the home dashboard.
     assert_match organisation_project_path(organisations(:acme), @project, tab: 'triage'),
                  response.body
   end
