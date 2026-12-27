@@ -1,0 +1,65 @@
+.page {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 2.6vw, 3rem) clamp(1rem, 2vw, 2rem) 3rem;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.65rem, 2.8vw, 2.15rem);
+    letter-spacing: -0.035em;
+  }
+
+  p {
+    max-inline-size: 65ch;
+    margin: 0 0 1.25rem;
+    color: var(--text-2);
+  }
+
+  section {
+    margin-block: 2rem 0;
+  }
+
+  h2 {
+    margin: 0;
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--line-3);
+    font-size: 1.22rem;
+    letter-spacing: -0.02em;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    margin: 0;
+    border-block-end: 1px solid var(--line-2);
+  }
+
+  li a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-block-size: 44px;
+    padding: 0.5rem 0.4rem;
+    color: var(--text-1);
+    font-size: 1.04rem;
+    font-weight: 550;
+
+    &:hover {
+      background: var(--bg-1);
+      color: var(--link);
+    }
+  }
+
+  small {
+    flex: none;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-weight: 400;
+  }
+}

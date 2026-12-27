@@ -506,6 +506,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'Which board?', response.body
   end
 
+  test 'the picker lists projects under their organisations' do
+    beta = Organisation.create!(name: 'Beta Inc', creator: users(:one))
+    OrganisationMembership.create!(user: users(:one), organisation: beta)
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    gemini = Project.create!(name: 'Apollo', organisation: beta)
+
+    get cards_path
+
+    { organisations(:acme) => apollo, beta => gemini }.each do |organisation, project|
+      assert_select "section[aria-labelledby='projects-#{organisation.id}']" do
+        assert_select 'h2', text: organisation.name
+        assert_select 'li a', count: 1
+        assert_select 'li a[href=?]', cards_path(project_id: project.id)
+      end
+    end
+  end
+
   test 'index goes straight through when the viewer has exactly one project' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
     in_project('Scoped card', todo, apollo)
