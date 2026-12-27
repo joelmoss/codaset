@@ -212,6 +212,16 @@ describe('an address pasted', () => {
 })
 
 describe('the caret, given its place in the Markdown', () => {
+  test('is before the full stop after a link, not past the one in its address', async () => {
+    const markdown = '[Go](https://x.test).'
+    await open(markdown)
+    const offset = markdown.length - 1
+    editor.focusAt(markdown, offset, offset)
+    paste('X')
+
+    expect(root.textContent).toBe('GoX.')
+  })
+
   test.each([
     ['in a word', 'one t|wo', 'one tXwo'],
     ['after a mark', '**one** t|wo', '**one** tXwo'],
@@ -220,6 +230,11 @@ describe('the caret, given its place in the Markdown', () => {
     ['at the start of a line', 'one\n|two', 'one\nXtwo'],
     ['in a list', '- one\n- t|wo', '- one\n- tXwo'],
     ['after a named link', '[a](https://x.test/b) b|c', '[a](https://x.test/b) bXc'],
+    ['past letters its address has too', '[Go](https://x.test) te|st', '[Go](https://x.test) teXst'],
+    ['past an image named with the same letters', '![test](https://x.test/a) te|st', '![test](https://x.test/a) teXst'],
+    ['past a number the marker has too', '1. 1|0 apples', '1. 1X0 apples'],
+    ['past letters the language has too', '```ruby\nru|n\n```', '```ruby\nruXn\n```'],
+    ['past an email address', 'a@x.test [Go](https://x.test) te|st', 'a@x.test [Go](https://x.test) teXst'],
     ['at the end', 'one\n\ntwo|', 'one\n\ntwoX']
   ])('is %s', async (_, marked, written) => {
     const markdown = marked.replace('|', '')

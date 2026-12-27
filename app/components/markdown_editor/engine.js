@@ -1,7 +1,8 @@
 // Milkdown, set up to read and write Markdown the way Components::Markdown shows it. Loaded by
 // ns.js when an editor starts, so a page nobody writes on never fetches it.
 import {
-  Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkStringifyOptionsCtx, rootCtx
+  Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkCtx, remarkStringifyOptionsCtx,
+  rootCtx
 } from '@milkdown/kit/core'
 import {
   bulletListSchema, commonmark, createCodeBlockCommand, getCommonmarkFormat, hardbreakSchema,
@@ -217,9 +218,38 @@ function textSelection({ doc, selection }) {
   return TextSelection.between(doc.resolve(0), doc.resolve(doc.content.size))
 }
 
-// Where a place in the Markdown is in the text it makes. The text is the Markdown without its
-// marks, so its letters are found there in the same order.
-function placeOf(offset, markdown, doc) {
+// The Markdown with a blank for each letter that isn't shown, such as a link's address or a list's
+// marker, so that what is left keeps its place. `tree` is the Markdown parsed.
+function shownIn(markdown, tree) {
+  const letters = markdown.split('')
+  const hide = (from, to) => { if (to > from) letters.fill('\0', from, to) }
+  const visit = ({ type, children, position }) => {
+    if (!position) return
+
+    const [start, end] = [position.start.offset, position.end.offset]
+    if (children) {
+      // An address found in plain text has no position, nor has the text around it: all of it shows.
+      let shown = start
+      for (const child of children) {
+        if (child.position && shown != null) hide(shown, child.position.start.offset)
+        shown = child.position?.end.offset
+        visit(child)
+      }
+      if (shown != null) hide(shown, end)
+    } else if (type === 'code') {
+      const fence = /^(`{3,}|~{3,}).*\n?/.exec(markdown.slice(start, end))
+      if (fence) hide(start, start + fence[0].length)
+    } else if (type !== 'text' && type !== 'inlineCode') {
+      hide(start, end)
+    }
+  }
+  visit(tree)
+  return letters.join('')
+}
+
+// Where a place in the Markdown is in the text it makes. The text is what the Markdown shows, so its
+// letters are found there in the same order.
+function placeOf(offset, markdown, shown, doc) {
   let read = 0
   let before, after
   doc.descendants((node, pos) => {
@@ -227,7 +257,7 @@ function placeOf(offset, markdown, doc) {
     if (!node.isText) return true
 
     for (let index = 0; index < node.text.length; index++) {
-      const found = markdown.indexOf(node.text[index], read)
+      const found = shown.indexOf(node.text[index], read)
       if (found < 0) continue
       if (found >= offset) {
         after = pos + index
@@ -355,7 +385,8 @@ export async function createEditor({ root, markdown, attributes, onChange, onSel
       if (start >= markdown.length) return this.focus()
 
       const { doc, tr } = view().state
-      const [from, to] = [start, end].map(offset => doc.resolve(placeOf(offset, markdown, doc)))
+      const shown = shownIn(markdown, milkdown.action(ctx => ctx.get(remarkCtx).parse(markdown)))
+      const [from, to] = [start, end].map(offset => doc.resolve(placeOf(offset, markdown, shown, doc)))
       view().dispatch(tr.setSelection(TextSelection.between(from, to)).scrollIntoView())
       view().focus()
     },
