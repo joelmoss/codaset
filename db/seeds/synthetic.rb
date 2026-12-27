@@ -81,7 +81,7 @@ projects_by_org = project_names.each_with_object({}) do |(org, names), acc|
 end
 # A project uses one or more workflows (ADR 0004). Website Relaunch switches to Staged delivery, and
 # Billing Platform uses two — Bug triage, its default, and Delivery, which Mobile App also uses —
-# so the board switcher, the organisation-wide board and the Overview all have something to show.
+# so the board switcher, the organisation-wide board and By category all have something to show.
 def seed_workflow(organisation, name, statuses)
   Workflow.find_by(organisation:, name:) || Workflow.create!(organisation:, name:).tap do |workflow|
     statuses.each_with_index do |(status, category), index|

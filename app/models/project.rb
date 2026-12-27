@@ -47,7 +47,7 @@ class Project < ApplicationRecord
   # entry on the project's own stream covers all of them — see Sync::Streams.
   #
   # Boards render it too — the organisation-wide board on every card, a project's board and its
-  # Overview in their headings — but Sync::BoardChannel takes no parameters and streams only its
+  # own page in their headings — but Sync::BoardChannel takes no parameters and streams only its
   # viewer's organisation board streams, so a board never hears `project:<id>`. The rename signals
   # the organisation's board stream as well, as a workflow edit and Projects::Command do: one more
   # entry, and every board in the organisation refetches, which for something as rare as a rename

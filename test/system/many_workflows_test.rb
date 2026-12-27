@@ -2,9 +2,9 @@
 
 require 'application_system_test_case'
 
-# #87 end to end: a project using "Bug triage" and "Delivery" shows both boards and its Overview,
-# and a reorder on the organisation-wide board is the order on the project's board, because each
-# status has one card order shared by every board that shows it (ADR 0004).
+# #87 end to end: a project using "Bug triage" and "Delivery" shows both boards and its cards by
+# category, and a reorder on the organisation-wide board is the order on the project's board,
+# because each status has one card order shared by every board that shows it (ADR 0004).
 class ManyWorkflowsSystemTest < ApplicationSystemTestCase
   BUG_TRIAGE = [%w[New triage], %w[Confirmed not_started], %w[Fixing in_progress],
                 ['Waiting on reporter', 'waiting'], %w[Fixed done]].freeze
@@ -69,7 +69,7 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
     session.all("#dropzone-#{status.id} [data-card-id] h4").map { it.text.strip }
   end
 
-  test 'a project with Bug triage and Delivery shows both boards and the Overview' do
+  test 'a project with Bug triage and Delivery shows both boards and its cards by category' do
     card('Login loops', status(@triage, 'Fixing'), project: @platform, position: 1)
     card('Ship the API', status(@delivery, 'Building'), project: @platform, position: 1)
     sign_in(page, ada)
@@ -84,9 +84,9 @@ class ManyWorkflowsSystemTest < ApplicationSystemTestCase
     assert_equal %w[Backlog Building Shipped], column_titles
     assert_text 'Ship the API'
 
-    within('nav[aria-label="Board"]') { click_link 'Overview' }
-    assert_selector 'h1', text: 'Platform — Overview'
-    within('section[data-category="in_progress"]') do
+    within('nav[aria-label="Board"]') { click_link 'By category' }
+    assert_selector 'nav[aria-label=Layout] a[aria-current=page]', text: 'By category'
+    within('#category-in_progress') do
       assert_text 'Login loops'
       assert_text 'Ship the API'
     end

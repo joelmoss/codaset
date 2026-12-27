@@ -86,8 +86,11 @@ Rails.application.routes.draw do
 
   resources :organisations, only: %i[index new create show edit update destroy] do
     resources :projects, only: %i[new create show edit update destroy] do
-      # All of a project's cards in five columns, one per category (ADR 0004).
-      get :overview, on: :member
+      # The Overview is now the project page's By category layout. Old links keep their filters.
+      get :overview, on: :member, to: redirect { |path, request|
+        query = request.query_parameters.slice('children', 'blocked').merge(layout: 'board')
+        "/organisations/#{path[:organisation_id]}/projects/#{path[:id]}?#{query.to_query}"
+      }
       get 'suggested-code', on: :collection, action: :suggested_code, as: :suggested_code
 
       # Which workflows the project uses, each change a command (Projects::*). Removing one

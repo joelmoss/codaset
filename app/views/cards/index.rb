@@ -2,9 +2,9 @@
 
 module Views
   # A board: one workflow, for one project or across every project in the organisation that uses
-  # it (ADR 0004). The switcher moves between the project's workflows, its Overview, and the
-  # organisation-wide board of the workflow on screen; the organisation-wide board's switcher lists
-  # the projects using the workflow, each linking to that project's board of it.
+  # it (ADR 0004). The switcher moves between the project's workflows, its cards by category, and
+  # the organisation-wide board of the workflow on screen; the organisation-wide board's switcher
+  # lists the projects using the workflow, each linking to that project's board of it.
   class Cards::Index < Application
     controller_variable :workflow, :kanban_columns, :rules
     controller_variable project: { allow_undefined: true }, projects: { allow_undefined: true },
@@ -79,8 +79,8 @@ module Views
         end
       end
 
-      # The project's workflows, one board each, then the Overview, then this workflow across
-      # every project.
+      # The project's workflows, one board each, then its page by category, then this workflow
+      # across every project.
       def render_project_switcher
         ul(class: :@tabs) do
           @workflows.each do |workflow|
@@ -97,15 +97,15 @@ module Views
               end
             end
           end
-          # The Overview gathers the project's cards from all its workflows into five category
-          # columns. On one workflow that is this board again with its statuses merged, so it is
-          # only offered when there is more than one to gather.
+          # The project's page gathers its cards from all its workflows by category. On one workflow
+          # that is this board again with its statuses merged, so it is only offered when there is
+          # more than one to gather.
           if @workflows.size > 1
             li do
-              href = view_context.overview_organisation_project_path(
-                @project.organisation_id, @project, **@card_filters
+              href = view_context.organisation_project_path(
+                @project.organisation_id, @project, layout: 'board', **@card_filters
               )
-              a(href:, class: :@tab) { 'Overview' }
+              a(href:, class: :@tab) { 'By category' }
             end
           end
         end

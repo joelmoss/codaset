@@ -39,8 +39,9 @@ class Sync::ContainerSignalsTest < ActiveSupport::TestCase
   end
 
   # Every board renders project names — the organisation-wide one on each card, a project's board
-  # and Overview in their headings — and every board subscribes through Sync::BoardChannel, which
-  # streams only its viewer's organisation board streams. So the rename has to reach one of those.
+  # and its own page in their headings — and every board subscribes through Sync::BoardChannel,
+  # which streams only its viewer's organisation board streams. So the rename has to reach one of
+  # those.
   test 'renaming a project signals every board in its organisation' do
     connected = Sync::Streams.for_user(users(:one))
     before = Sync::Stream.head(connected)

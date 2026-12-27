@@ -3,9 +3,9 @@
 require 'test_helper'
 
 # The pages and endpoints of #87: a project's boards and switcher, the organisation-wide board, the
-# Overview, picking a workflow for a new card, relocating a card, and changing which workflows a
-# project uses or archiving one — each with its preview. What the commands decide is tested with
-# the commands; this tests the wiring.
+# cards by category, picking a workflow for a new card, relocating a card, and changing which
+# workflows a project uses or archiving one — each with its preview. What the commands decide is
+# tested with the commands; this tests the wiring.
 class ManyWorkflowsTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as(users(:one))
@@ -40,16 +40,16 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_select 'nav[aria-label="Board"] a[href=?]',
                   cards_path(project_id: @platform.id, workflow_id: @delivery.id), text: 'Delivery'
     assert_select 'nav[aria-label="Board"] a[href=?]',
-                  overview_organisation_project_path(@org, @platform)
+                  organisation_project_path(@org, @platform, layout: 'board'), text: 'By category'
   end
 
-  test 'a project on one workflow is not offered the Overview' do
+  test 'a project on one workflow is not offered its cards by category beside its board' do
     @platform.project_workflows.where(workflow: @delivery).delete_all
 
     get cards_path(project_id: @platform.id)
 
     assert_select 'nav[aria-label="Board"] a[href=?]',
-                  overview_organisation_project_path(@org, @platform), count: 0
+                  organisation_project_path(@org, @platform, layout: 'board'), count: 0
   end
 
   # The switcher renders from the project's workflows, which another person can change while the
@@ -143,20 +143,25 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_select "#count-#{building.id}", text: '1 / 2'
   end
 
-  # --- Overview ---------------------------------------------------------------------------------
+  # --- By category ------------------------------------------------------------------------------
 
-  test 'the Overview shows every card of the project in five category columns' do
+  test "a project's page gathers the cards of all its workflows by category" do
     card('Triage me', status_named(@triage, 'New'))
     card('Build me', status_named(@delivery, 'Building'))
     card('Fix me', status_named(@triage, 'Fixing'))
 
-    get overview_organisation_project_path(@org, @platform)
+    get organisation_project_path(@org, @platform, layout: 'board')
 
     assert_response :success
-    titles = css_select('section[data-category] h2').map { it.text.strip.sub(/\d+\z/, '').strip }
-    assert_equal ['Triage', 'Not started', 'In progress', 'Waiting', 'Done'], titles
-    assert_select 'section[data-category="in_progress"] article', count: 2
-    assert_select 'section[data-category="triage"] article', text: /Triage me/
+    assert_select 'nav[aria-label=Layout] a[aria-current=page]', text: 'By category'
+    assert_select '#category-in_progress li', count: 2
+    assert_select '#category-triage li', text: /Triage me/
+  end
+
+  test 'an old link to the Overview opens the project by category, with its filters' do
+    get "#{organisation_project_path(@org, @platform)}/overview?blocked=yes&other=1"
+
+    assert_redirected_to organisation_project_path(@org, @platform, blocked: 'yes', layout: 'board')
   end
 
   # A board opened without `workflow_id` shows the project's default, so when somebody changes the
@@ -179,25 +184,25 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_select 'sync-stream a[href=?]', workflow_path(@delivery), text: 'Edit workflow'
   end
 
-  test "the Overview's refetch carries the switcher with the project's current workflows" do
+  test "a project page's refetch carries the project's current workflows" do
     editorial = workflows(:acme_editorial)
     @platform.project_workflows.create!(workflow: editorial)
 
-    get overview_organisation_project_path(@org, @platform, sync_fragment: 1)
+    get organisation_project_path(@org, @platform, sync_fragment: 1)
 
-    assert_select 'sync-stream nav[aria-label="Board"] a[href=?]',
+    assert_select 'sync-stream nav[data-card-views] a[href=?]',
                   cards_path(project_id: @platform.id, workflow_id: editorial.id),
-                  text: editorial.name
+                  text: /#{editorial.name}/
   end
 
-  # A rename signals the open Overview, and the refetch is all it gets: a heading left outside the
+  # A rename signals the open page, and the refetch is all it gets: a heading left outside the
   # fragment would go on naming the project by its old name until a full reload.
-  test "the Overview's refetch names the project by its new name in its heading" do
+  test "a project page's refetch names the project by its new name in its heading" do
     @platform.update!(name: 'Renamed platform')
 
-    get overview_organisation_project_path(@org, @platform, sync_fragment: 1)
+    get organisation_project_path(@org, @platform, sync_fragment: 1)
 
-    assert_select 'sync-stream h1', text: 'Renamed platform — Overview'
+    assert_select 'sync-stream h2', text: 'Renamed platform'
   end
 
   # --- New card ---------------------------------------------------------------------------------

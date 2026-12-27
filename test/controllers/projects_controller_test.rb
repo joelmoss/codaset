@@ -70,7 +70,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(other.title)}/, response.body)
   end
 
-  test 'show triage tab leaves out closed cards, as the board and Overview do' do
+  test 'show triage tab leaves out closed cards, as the board does' do
     open = Card.create!(title: 'Open triage', type: :feature, creator: users(:one),
                         organisation: organisations(:acme), project: @project)
     closed = Card.create!(title: 'Closed triage', type: :feature, creator: users(:one),

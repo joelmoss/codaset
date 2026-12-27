@@ -26,12 +26,16 @@ class BlockedCardsInListsTest < ActionDispatch::IntegrationTest
 
   def block(card, blocker) = Card::AddBlocker.call(card:, actor: users(:one), blocker:)
   def board(**) = cards_path(project_id: @platform.id, workflow_id: @triage.id, **)
-  def overview(**) = overview_organisation_project_path(@platform.organisation, @platform, **)
+
+  def by_category(**)
+    organisation_project_path(@platform.organisation, @platform, layout: 'board', **)
+  end
+
   def link_to(card) = "a[href='#{card_path(card)}']"
 
   test 'every list says how many open cards a card waits for, in words' do
     block(@blocked, card('Calendar'))
-    [board, cards_path(workflow_id: @triage.id, across: 'organisation'), overview,
+    [board, cards_path(workflow_id: @triage.id, across: 'organisation'), by_category,
      root_path(tab: 'open'), root_path(q: 'form'),
      organisation_path(@platform.organisation, tab: 'created')].each do |path|
       get path
@@ -51,7 +55,7 @@ class BlockedCardsInListsTest < ActionDispatch::IntegrationTest
   end
 
   test 'filters to blocked cards or the others, and keeps the choice beside the child filter' do
-    [board(blocked: 'yes'), overview(blocked: 'yes'), root_path(tab: 'open', blocked: 'yes'),
+    [board(blocked: 'yes'), by_category(blocked: 'yes'), root_path(tab: 'open', blocked: 'yes'),
      root_path(q: 'i', blocked: 'yes')].each do |path|
       get path
       assert_select link_to(@blocked), { minimum: 1 }, path
@@ -75,7 +79,7 @@ class BlockedCardsInListsTest < ActionDispatch::IntegrationTest
   end
 
   test 'more blocked cards cost a list no more queries' do
-    paths = [board, board(blocked: 'yes'), overview, root_path(tab: 'open')]
+    paths = [board, board(blocked: 'yes'), by_category, root_path(tab: 'open')]
     paths.each { get it }
     before = paths.map { |path| count_queries { get path } }
     5.times { block(card("Waiting #{it}"), card("Blocker #{it}")) }

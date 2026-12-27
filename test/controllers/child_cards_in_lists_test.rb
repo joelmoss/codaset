@@ -29,11 +29,15 @@ class ChildCardsInListsTest < ActionDispatch::IntegrationTest
   end
 
   def board(**) = cards_path(project_id: @platform.id, workflow_id: @triage.id, **)
-  def overview(**) = overview_organisation_project_path(@platform.organisation, @platform, **)
+
+  def by_category(**)
+    organisation_project_path(@platform.organisation, @platform, layout: 'board', **)
+  end
+
   def link_to_child = "a[href='#{card_path(@child)}']"
 
   test 'every list links a child to its parent, and only a child' do
-    [board, cards_path(workflow_id: @triage.id, across: 'organisation'), overview,
+    [board, cards_path(workflow_id: @triage.id, across: 'organisation'), by_category,
      root_path(tab: 'open'), root_path(layout: 'board'), root_path(q: 'form'),
      organisation_path(@platform.organisation, tab: 'created'),
      organisation_project_path(@platform.organisation, @platform, tab: 'created')].each do |path|
@@ -45,7 +49,7 @@ class ChildCardsInListsTest < ActionDispatch::IntegrationTest
   end
 
   test 'boards and the dashboard hide children, and say so in the link that shows them again' do
-    [board, overview, root_path(tab: 'open'), root_path(q: 'booking', project_id: @platform.id)]
+    [board, by_category, root_path(tab: 'open'), root_path(q: 'booking', project_id: @platform.id)]
       .each do |path|
       get "#{path}#{path.include?('?') ? '&' : '?'}children=hidden"
       assert_response :ok
@@ -97,7 +101,7 @@ class ChildCardsInListsTest < ActionDispatch::IntegrationTest
   end
 
   test 'more children and parents cost a list no more queries' do
-    paths = [board, board(children: 'hidden'), overview, root_path(tab: 'open')]
+    paths = [board, board(children: 'hidden'), by_category, root_path(tab: 'open')]
     paths.each { get it }
     before = paths.map { |path| count_queries { get path } }
     5.times do |i|

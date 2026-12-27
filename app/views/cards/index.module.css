@@ -47,8 +47,8 @@ body:has([data-board-page]) {
   font-size: 0.85rem;
 }
 
-/* Which board: the project's workflows and its Overview as tabs, and this workflow across every
-   project beside them. */
+/* Which board: the project's workflows and its cards by category as tabs, and this workflow across
+   every project beside them. */
 .switcher {
   display: flex;
   flex-wrap: wrap;

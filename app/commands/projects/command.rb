@@ -10,8 +10,8 @@
 #   one lock order (LockOrder, ADR 0005). FOR NO KEY UPDATE on the project, which does not block
 #   a project_workflows insert's KEY SHARE on it;
 # - signals the project's stream and its organisation's board stream, because the boards, the
-#   switcher and the Overview all render from the project's workflows — and a ProjectWorkflow row
-#   is not Syncable, so writing one signals nothing by itself.
+#   switcher and the project's page all render from the project's workflows — and a ProjectWorkflow
+#   row is not Syncable, so writing one signals nothing by itself.
 module Projects
   class Command < ApplicationCommand
     prop :project, ::Project

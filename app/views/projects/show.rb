@@ -16,6 +16,9 @@ module Views
       def filter_names = %i[blocked children]
       def location_shown? = false
 
+      # A project has real boards, one per workflow, which this read-only layout is not.
+      def board_label = 'By category'
+
       def new_card_path
         view_context.new_card_path(organisation_id: @organisation.id, project_id: @project.id)
       end

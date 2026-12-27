@@ -65,6 +65,7 @@ module Views
       def location_shown? = true
       def organisation_shown? = true
       def new_card_path = view_context.new_card_path
+      def board_label = 'Board'
 
       def board? = @dashboard_params[:layout] == 'board'
       def searching? = @dashboard_params.key?(:q)
@@ -122,16 +123,16 @@ module Views
       # Changing the layout keeps the page. Choosing a different view or filter starts at page one.
       def render_layouts
         nav(class: :@layouts, aria: { label: 'Layout' }) do
-          layout_link('List', active: !board?)
-          layout_link('Board', active: board?, layout: 'board')
+          layout_link('List', 'list', active: !board?)
+          layout_link(board_label, 'board', active: board?, layout: 'board')
         end
       end
 
-      def layout_link(label, active:, layout: nil)
+      def layout_link(label, icon_name, active:, layout: nil)
         query = @dashboard_params.merge(layout:, page: (@page if @page > 1)).compact
         query.delete(:tab) if params[:tab].blank?
         a(href: page_path(query), aria: { current: ('page' if active) }) do
-          icon(label.downcase)
+          icon(icon_name)
           plain label
         end
       end

@@ -222,8 +222,8 @@ class SyncFragmentTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:two)) # acme + globex
     project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
 
-    [overview_organisation_project_path(organisations(:acme), project),
-     organisation_project_path(organisations(:acme), project)].each do |path|
+    [organisation_project_path(organisations(:acme), project),
+     organisation_project_path(organisations(:acme), project, layout: 'board')].each do |path|
       names = nil
       original = Sync::Stream.method(:head)
       Sync::Stream.define_singleton_method(:head) do |requested|

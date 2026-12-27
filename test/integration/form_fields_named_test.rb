@@ -23,6 +23,8 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
     '/.well-known/oauth-protected-resource' => 'MCP resource metadata, JSON',
     '/mcp' => 'MCP protocol endpoint, no HTML',
     '/organisations/:organisation_id/projects/suggested-code' => 'a code as plain text, no HTML',
+    '/organisations/:organisation_id/projects/:id/overview' =>
+      'redirects to the project page, renders no form',
     '/cli/install.sh' => 'redirects to the CLI installer on GitHub, renders no form',
     '/session/verify/link' => 'magic link: signs in and redirects, renders nothing'
   }.freeze
@@ -55,8 +57,6 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:id/edit' =>
         [edit_organisation_project_path(org, @project)],
-      '/organisations/:organisation_id/projects/:id/overview' =>
-        [overview_organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:project_id/workflows/:id/removal' =>
         [removal_organisation_project_workflow_path(org, @project, workflows(:acme_delivery))],
       '/cards/:id/relocation' => [relocation_card_path(@card)],

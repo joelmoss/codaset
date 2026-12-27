@@ -5,28 +5,7 @@ class ProjectsController < ApplicationController
   include ControllerConcerns::CardTabs
   include ControllerConcerns::SyncFragment
 
-  syncs :overview, :show
-
-  # Crud's own list, plus the Overview. Redeclaring a callback replaces it, so the list is whole.
-  before_action :set_resource, only: %i[new create show edit update destroy overview] # rubocop:disable Rails/LexicallyScopedActionFilter
-
-  # Every open card of the project in five columns, one per category, whatever workflow each is on
-  # (ADR 0004). Within a column, cards follow their workflows' board order, then each status's one
-  # card order. Read-only: moving a card is a board's job, where the statuses are.
-  def overview
-    @card_filters = card_filters
-    cards = filtered(@project.cards.where(closed_at: nil))
-            .with_current_status.with_number.includes(:assignee, :parent)
-            .reorder('statuses.position', :board_position, created_at: :desc).to_a
-    Card.count_open_blockers(cards)
-    @overview = Status.categories.keys.index_with { [] }
-    cards.each { (@overview[it.status_category] ||= []) << it }
-    @workflows = @project.workflows.active.order(:name).to_a
-    names = Workflow.where(id: Status.where(id: cards.map(&:current_state)).select(:workflow_id))
-                    .pluck(:id, :name).to_h
-    @workflow_names = Status.where(id: cards.map(&:current_state)).pluck(:id, :workflow_id)
-                            .to_h.transform_values { names[it] }
-  end
+  syncs :show
 
   def show
     load_card_tabs(organisation:, project: @project, default: 'open')
@@ -52,7 +31,7 @@ class ProjectsController < ApplicationController
 
     def set_resource = @project = super
 
-    # The Overview renders the project's cards and its name: the organisation's board stream
+    # The page renders the project's cards and its name: the organisation's board stream
     # carries every card write, and the project's stream its renames and workflow changes. Named
     # from the URL, before any data is read (ControllerConcerns::SyncFragment).
     #
