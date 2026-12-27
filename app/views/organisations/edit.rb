@@ -19,7 +19,10 @@ module Views
         page.section(:name) { render_name }
         page.section(:members) { render_members }
         page.section(:workflows) { render_workflow_setting }
-        page.section(:delete, danger: true) do
+        admin = @organisation.admin?(Current.user)
+        page.section(:delete, danger: admin) do
+          next p { I18n.t('commands.refused.delete_needs_admin') } if !admin
+
           p do
             <<~_
               Deleting this organisation also deletes all of its projects and cards.

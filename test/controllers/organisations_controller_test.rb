@@ -35,6 +35,20 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select 'main a[href=?]', organisation_path(organisations(:acme)), text: '← Acme'
     assert_select '#name [role=alert] li'
+    # Nor does the blank become what deleting it asks for.
+    assert_select 'confirm-delete[data-expected-name=Acme] label code', text: 'Acme'
+  end
+
+  test 'a member who is not an admin is told who can delete it, and refused if they try' do
+    sign_in_as(users(:two))
+    get edit_organisation_path(organisations(:acme))
+    assert_select '#delete p', text: I18n.t('commands.refused.delete_needs_admin')
+    assert_select 'confirm-delete', count: 0
+
+    delete organisation_path(organisations(:acme))
+    assert_redirected_to edit_organisation_path(organisations(:acme))
+    assert_equal I18n.t('commands.refused.delete_needs_admin'), flash[:alert]
+    assert Organisation.exists?(organisations(:acme).id)
   end
 
   test 'edit renders for a member of the organisation' do

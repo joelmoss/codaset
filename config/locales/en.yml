@@ -567,6 +567,7 @@ en:
       replacement_invalid: "Its cards must move to another live workflow of this organisation."
       holder_not_a_member: "Only members of this organisation can hold its roles."
       not_admin: "Only an admin of this organisation can change that."
+      delete_needs_admin: "Only an admin of this organisation can delete it."
       last_admin: "You're this organisation's only admin. Make someone else an admin first."
       member_missing: "That person isn't a member of this organisation."
       personal_organisation: "A personal organisation has no other members, and you're always its admin."

@@ -132,7 +132,8 @@ class Organisation < ApplicationRecord
     # being deleted is rare enough to accept it.
     def delete_projects
       projects.find_each do |project|
-        result = Projects::Destroy.call(project:, actor: nil)
+        # Its own ledger even inside a command (Organisations::Destroy), which has one open.
+        result = LockOrder.separately { Projects::Destroy.call(project:, actor: nil) }
         raise ActiveRecord::RecordNotDestroyed.new(result.message, self) if result.refused?
       end
     end

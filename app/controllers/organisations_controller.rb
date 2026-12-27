@@ -19,6 +19,15 @@ class OrganisationsController < ApplicationController
     super
   end
 
+  # Only its admins may (Organisations::Destroy). Anyone else goes back to its settings, told why.
+  def destroy
+    result = Organisations::Destroy.call(organisation: @organisation, actor: Current.user)
+    refused_to = edit_organisation_path(@organisation)
+    redirect_after_command(result, to: organisations_path, refused_to:) do
+      t('flash.organisations.destroy.notice')
+    end
+  end
+
   private
 
     def sync_stream_names = Sync::Streams.for_user(Current.user)

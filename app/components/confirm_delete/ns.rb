@@ -28,11 +28,14 @@ module Components
     FIELD_ID = 'confirm_delete_name'
 
     def view_template
-      confirm_delete(data: { expected_name: record.name }) do
+      # The saved name. A rename that was refused leaves the refused one, even a blank, on the
+      # record, and the page is rendered again with it.
+      name = record.name_in_database
+      confirm_delete(data: { expected_name: name }) do
         form_with model: @models, method: :delete do |form|
           label(for: FIELD_ID) do
             plain 'Type '
-            code { record.name }
+            code { name }
             plain ' to confirm'
           end
           input(type: 'text', id: FIELD_ID, autocomplete: 'off',
