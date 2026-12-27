@@ -1,25 +1,6 @@
-.danger {
-  margin-top: calc(var(--space) * 2);
-  padding: var(--space);
-  border: 4px solid var(--danger);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-}
-
-.workflows {
-  margin-top: calc(var(--space) * 2);
-}
-
-.hint {
-  color: var(--text-2);
-}
-
 .read_only {
-  margin: 0 0 var(--space);
   padding: 10px 14px;
   border-radius: 10px;
-  font-size: 0.85rem;
-  color: var(--text-2);
   background: var(--bg-2);
   border: 1px solid var(--line-2);
 }
@@ -31,61 +12,27 @@
   border: 0;
 }
 
-.workflow_list {
-  margin: 0 0 var(--space);
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line-1);
-  border-radius: var(--radius);
-}
-
-.workflow_row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--space) / 2);
-  min-height: 3rem;
-  margin: 0;
-  padding: calc(var(--space) / 3) calc(var(--space) / 1.5);
-
-  & + & {
-    border-top: 1px solid var(--line-1);
-  }
-}
-
 .workflow_name {
   font-weight: 600;
 }
 
-.default_tag {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--text-2);
-  font-size: 0.75rem;
-}
-
 .remove {
   margin-left: auto;
-  font-size: 0.85rem;
-}
-
-.inline_form {
-  display: inline;
-
-  & button {
-    margin: 0;
-  }
 }
 
 .add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(var(--space) / 2);
+  gap: 0.5rem 0.75rem;
+  padding-block-start: 1rem;
 
   & label {
-    font-weight: 600;
-    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  & select {
+    inline-size: auto;
+    margin: 0;
   }
 }

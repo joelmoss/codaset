@@ -13,6 +13,30 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert Organisation.find_by!(name: 'Initech').admin?(users(:one))
   end
 
+  test 'index sums up the open cards of each of your organisations, and no others' do
+    acme = organisations(:acme)
+    Project.create!(name: 'Roadrunner', organisation: acme)
+    Card.create!(title: 'Open', type: :bug, creator: users(:one), organisation: acme,
+                 assignee: users(:one))
+    Card.create!(title: 'Closed', type: :bug, creator: users(:one), organisation: acme,
+                 closed_at: Time.current)
+    count = acme.projects.count
+
+    get organisations_path
+
+    row = css_select('main li').find { it.at_css("a[href='#{organisation_path(acme)}']") }
+    assert_match(/Acme\s*#{count} projects?.*1 open/, row.text.squish)
+    assert row.at_css("[title='#{users(:one).email_address}']")
+    assert_select 'main a[href=?]', organisation_path(organisations(:globex)), count: 0
+  end
+
+  test 'a refused rename keeps the real name in the way back, and says what is wrong' do
+    patch organisation_path(organisations(:acme)), params: { organisation: { name: '' } }
+
+    assert_select 'main a[href=?]', organisation_path(organisations(:acme)), text: '← Acme'
+    assert_select '#name [role=alert] li'
+  end
+
   test 'edit renders for a member of the organisation' do
     get edit_organisation_path(organisations(:acme))
 

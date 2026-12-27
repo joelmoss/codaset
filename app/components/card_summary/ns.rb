@@ -1,22 +1,29 @@
 # frozen_string_literal: true
 
 module Components
-  # How an organisation's projects stand: each one's open cards by category, who has them and when
-  # it last changed. The most recently active come first, and the rest are behind "more".
-  class ProjectsSummary < Application
-    SHOWN = 5
+  # How the cards of several projects or organisations stand: each one's open cards by category, who
+  # has them and when it last changed. The most recently active come first, and any past `shown`
+  # are behind "more".
+  class CardSummary < Application
     PEOPLE = 4
 
-    prop :organisation, ::Organisation
-    prop :projects, _Array(::Project)
+    prop :records, _Array(::ApplicationRecord)
+    # Every card of theirs the viewer may see, and the column naming whose each is.
+    prop :cards, ::ActiveRecord::Relation
+    prop :by, _Union(:project_id, :organisation_id)
+    # Where each goes, and the few words under its name, which are a project's code or a count.
+    prop :path, Proc
+    prop :note, Proc
+    prop :shown, _Nilable(Integer), default: nil
 
     def view_template
       rows = ranked
-      render_rows(rows.first(SHOWN))
-      rest = rows.drop(SHOWN)
+      shown = @shown || rows.size
+      render_rows(rows.first(shown))
+      rest = rows.drop(shown)
       return if rest.empty?
 
-      details(class: :@more, id: 'more-projects') do
+      details(class: :@more, id: 'more-rows') do
         summary { "#{rest.size} more" }
         render_rows(rest)
       end
@@ -25,35 +32,35 @@ module Components
     private
 
       def ranked
-        quiet, active = @projects.partition { latest[it.id].nil? }
+        quiet, active = @records.partition { latest[it.id].nil? }
         active.sort_by { latest[it.id] }.reverse + quiet
       end
 
-      def render_rows(projects)
-        ul(class: :@base, role: 'list') { projects.each { render_project(it) } }
+      def render_rows(records)
+        ul(class: :@base, role: 'list') { records.each { render_row(it) } }
       end
 
-      def render_project(project)
+      def render_row(record)
         parts = ::Status.categories.filter_map do |name, value|
-          total = counts[[project.id, value]]
+          total = counts[[record.id, value]]
           [name, total] if total
         end
         total = parts.sum(&:last)
         li do
           div(class: :@name) do
-            a(href: view_context.organisation_project_path(@organisation, project)) { project.name }
-            small { project.code }
+            a(href: @path.call(record)) { record.name }
+            small(data: { code: @by == :project_id }) { @note.call(record) }
           end
           div(class: :@spread) do
             render_bar(parts, total)
             render_legend(parts)
           end
-          render_people(people.fetch(project.id, []))
+          render_people(people.fetch(record.id, []))
           span(class: :@total) do
             strong { view_context.number_with_delimiter(total) }
             plain ' open'
           end
-          render_latest(latest[project.id])
+          render_latest(latest[record.id])
         end
       end
 
@@ -98,23 +105,22 @@ module Components
       end
 
       def colour(category) = ::Status::DEFAULT_COLOURS.fetch(category.to_sym)
-      def open_cards = @organisation.cards.unclosed
+      def open_cards = @cards.unclosed
 
-      # Open cards per project and category.
+      # Open cards per record and category.
       def counts
-        @counts ||= open_cards.at_current_status.group('cards.project_id',
-                                                       'statuses.category').count
+        @counts ||= open_cards.at_current_status.group("cards.#{@by}", 'statuses.category').count
       end
 
-      def latest = @latest ||= @organisation.cards.group(:project_id).maximum(:activity_at)
+      def latest = @latest ||= @cards.group(@by).maximum(:activity_at)
 
-      # Whoever has a project's open cards, those with the most first.
+      # Whoever has each one's open cards, those with the most first.
       def people
         @people ||= begin
-          totals = open_cards.where.not(assignee_id: nil).group(:project_id, :assignee_id).count
+          totals = open_cards.where.not(assignee_id: nil).group(@by, :assignee_id).count
           users = ::User.where(id: totals.keys.map(&:last)).index_by(&:id)
           totals.sort_by { |(_, user_id), total| [-total, user_id] }
-                .group_by { |(project_id, _), _| project_id }
+                .group_by { |(record_id, _), _| record_id }
                 .transform_values { |rows| rows.map { |(_, user_id), _| users.fetch(user_id) } }
         end
       end

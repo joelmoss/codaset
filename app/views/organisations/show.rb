@@ -42,7 +42,11 @@ module Views
         return if projects.empty?
 
         summary_panel('Projects') do
-          render Components::ProjectsSummary.new(organisation: @organisation, projects:)
+          render Components::CardSummary.new(
+            records: projects, cards: @organisation.cards, by: :project_id, shown: 5,
+            path: ->(project) { view_context.organisation_project_path(@organisation, project) },
+            note: ->(project) { project.code }
+          )
         end
       end
 

@@ -1,13 +1,8 @@
 confirm-delete {
-  display: grid;
-  gap: var(--space);
-
-  form {
-    display: grid;
-    gap: var(--space);
-  }
+  display: block;
 
   input[type="submit"] {
     background: var(--danger);
+    color: var(--on-danger);
   }
 }

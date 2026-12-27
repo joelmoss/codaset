@@ -1,0 +1,156 @@
+/* The dashboard's measurements, so moving between a place and its settings holds still. */
+.base {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 46rem);
+  gap: 1rem 1.75rem;
+  max-inline-size: 128rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 2.6vw, 3rem) clamp(1rem, 2vw, 2rem) 3rem;
+  overflow-wrap: anywhere;
+}
+
+.rail {
+  position: sticky;
+  inset-block-start: 1rem;
+  align-self: start;
+  padding-inline-end: 0.75rem;
+  border-inline-end: 1px solid var(--line-2);
+
+  > a {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    font-weight: 500;
+  }
+
+  nav {
+    display: grid;
+    gap: 0;
+    margin-block-start: 0.75rem;
+  }
+
+  nav a {
+    padding: 0.75rem;
+    border-radius: var(--radius);
+    color: var(--text-2);
+    font-weight: 500;
+
+    &:hover {
+      background: var(--bg-3);
+      color: var(--text-1);
+    }
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+}
+
+.body {
+  h1 {
+    margin: 0 0 1.75rem;
+    font-size: clamp(1.65rem, 2.8vw, 2.15rem);
+    letter-spacing: -0.035em;
+  }
+
+  section {
+    margin: 0;
+    padding-block: 1.75rem;
+    border-block-start: 1px solid var(--line-3);
+    scroll-margin-block-start: 1rem;
+  }
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.22rem;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    max-inline-size: 65ch;
+    color: var(--text-2);
+  }
+
+  form {
+    margin: 0;
+  }
+
+  input[type="text"] {
+    max-inline-size: 28rem;
+    min-block-size: 2.85rem;
+  }
+
+  input[type="submit"] {
+    display: flex;
+    min-block-size: 2.6rem;
+    margin-block-start: 1rem;
+  }
+
+  ul[role="alert"] {
+    color: var(--danger);
+  }
+
+  ul[role="list"] {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--line-2);
+
+    > li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+      min-block-size: 3.4rem;
+      margin: 0;
+      padding: 0.5rem 0.4rem;
+    }
+
+    /* The section's own rule closes the list. */
+    > li + li {
+      border-block-start: 1px solid var(--line-2);
+    }
+  }
+
+  [data-tag] {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--bg-3);
+    color: var(--text-2);
+    font-size: 0.85rem;
+  }
+}
+
+.body .danger {
+  margin-block-start: 1rem;
+  padding: 1.25rem;
+  border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent);
+  border-radius: 0.8rem;
+}
+
+@media (width < 980px) {
+  .base {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: static;
+    padding: 0;
+    border: 0;
+
+    > a {
+      padding: 0;
+    }
+
+    nav {
+      display: none;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .rail > a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}

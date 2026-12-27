@@ -4,19 +4,21 @@ module Views
   class Projects::Edit < Application
     controller_variable :organisation, :project
 
-    def view_template
-      main do
-        h1 { 'Manage project' }
+    SECTIONS = {
+      name: 'Name and code', workflows: 'Workflows', delete: 'Delete project'
+    }.freeze
 
-        section do
-          h2 { 'Name and code' }
+    def view_template
+      # A rename that failed leaves the refused name on the record.
+      name = @project.name_in_database
+      path = view_context.organisation_project_path(@organisation, @project)
+      render Components::SettingsPage.new(title: 'Project settings', name:, path:,
+                                          sections: SECTIONS) do |page|
+        page.section(:name) do
           render Components::ProjectForm.new(project: @project, submit: 'Save changes')
         end
-
-        render_workflows
-
-        section(class: :@danger) do
-          h2 { 'Delete' }
+        page.section(:workflows) { render_workflows }
+        page.section(:delete, danger: true) do
           p do
             <<~_
               Deleting this project also unlinks all of its cards. This cannot be
@@ -43,31 +45,24 @@ module Views
         others = Workflow.active.where(organisation_id: @project.organisation_id)
                          .where.not(id: used.map(&:id)).order(:name).to_a
 
-        section(class: :@workflows, aria: { labelledby: 'project-workflows' }) do
-          h2(id: 'project-workflows') { 'Workflows' }
-          p(class: :@hint) do
-            'Cards in this project are each on one of these. New cards start on the default.'
+        p { 'Cards in this project are each on one of these. New cards start on the default.' }
+        if !manageable
+          p(class: :@read_only, data: { read_only: true }) do
+            I18n.t('projects.workflows_read_only')
           end
-          if !manageable
-            p(class: :@read_only, data: { read_only: true }) do
-              I18n.t('projects.workflows_read_only')
-            end
-          end
-          fieldset(class: :@editable, disabled: !manageable) do
-            ul(class: :@workflow_list) do
-              used.each { render_used(it, last: used.one?, manageable:) }
-            end
-            render_add(others) if manageable && others.any?
-          end
+        end
+        fieldset(class: :@editable, disabled: !manageable) do
+          ul(role: 'list') { used.each { render_used(it, last: used.one?, manageable:) } }
+          render_add(others) if manageable && others.any?
         end
       end
 
       def render_used(workflow, last:, manageable:)
-        li(class: :@workflow_row) do
+        li do
           a(href: view_context.cards_path(project_id: @project.id, workflow_id: workflow.id),
             class: :@workflow_name) { workflow.name }
           if workflow.id == @project.default_workflow_id
-            span(class: :@default_tag) { 'Default' }
+            span(data: { tag: true }) { 'Default' }
           elsif manageable
             path = view_context.default_organisation_project_workflow_path(@organisation, @project,
                                                                            workflow)
@@ -95,7 +90,7 @@ module Views
       end
 
       def command_button(action, label)
-        form(action:, method: 'post', class: :@inline_form) do
+        form(action:, method: 'post') do
           input(type: 'hidden', name: '_method', value: 'patch')
           input(type: 'hidden', name: 'authenticity_token',
                 value: view_context.form_authenticity_token)

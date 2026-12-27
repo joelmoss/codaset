@@ -49,6 +49,15 @@ class NarrowScreensTest < ApplicationSystemTestCase
         assert_fits 320, "#{path} summary, #{scheme}"
       end
 
+      { organisations_path => 'Create organisation',
+        edit_organisation_path(@organisation) => 'Delete organisation',
+        edit_organisation_project_path(@organisation, @project) => 'Delete project' }
+        .each do |path, text|
+        visit path
+        assert_selector('main', text:)
+        assert_fits 320, "#{path}, #{scheme}"
+      end
+
       visit cards_path(project_id: @project.id)
       assert_selector "#count-#{@doing.id}[data-over-limit]", text: '2 / 1'
       assert_selector 'article', text: 'Repair the printer'

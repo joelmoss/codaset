@@ -16,7 +16,7 @@ module Components
         form_with model: [@project.organisation, @project] do |form|
           render_errors
           form.label :name
-          form.text_field :name, required: true, autofocus: true, placeholder: ('Apollo' if new?),
+          form.text_field :name, required: true, autofocus: new?, placeholder: ('Apollo' if new?),
                                  data: { target: 'name' }, 'on-input': 'suggest'
           form.label :code
           div(class: :@code) do

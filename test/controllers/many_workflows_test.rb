@@ -416,7 +416,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:two))
     get edit_organisation_project_path(@org, @platform)
 
-    section = response.parsed_body.at_css('section[aria-labelledby=project-workflows]')
+    section = response.parsed_body.at_css('section#workflows')
     assert section.at_css('fieldset[disabled]')
     assert_equal I18n.t('projects.workflows_read_only'), section.at_css('[data-read-only]').text
     assert_match(/Bug triage.*Default/m, section.text)
@@ -433,7 +433,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
   test 'an admin gets working controls for the project workflows' do
     get edit_organisation_project_path(@org, @platform)
 
-    section = response.parsed_body.at_css('section[aria-labelledby=project-workflows]')
+    section = response.parsed_body.at_css('section#workflows')
     assert_nil section.at_css('fieldset[disabled]')
     assert_nil section.at_css('[data-read-only]')
     assert section.at_css('a[href*=removal]')
