@@ -113,7 +113,8 @@ module Components
 
       # Open cards per record and category.
       def counts
-        @counts ||= open_cards.at_current_status.group("cards.#{@by}", 'statuses.category').count
+        @counts ||= open_cards.at_current_status
+                              .group(::Card.arel_table[@by], 'statuses.category').count
       end
 
       def latest = @latest ||= @cards.group(@by).maximum(:activity_at)
