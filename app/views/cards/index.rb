@@ -129,10 +129,20 @@ module Views
         end
       end
 
+      # Refetches this project's board by name. `/cards` alone is the last board opened, which
+      # another tab may since have changed. The workflow is named only when the viewer picked it,
+      # so a board on the project's default still follows a new default.
+      def refetch_url
+        return if @organisation_wide
+
+        workflow_id = @workflow.id if params[:workflow_id] == @workflow.id
+        board_path(**{ project_id: @project.id, workflow_id: }.compact)
+      end
+
       def render_board
         render Components::Sync::Stream.new(
           subscription: { channel: 'Sync::BoardChannel' },
-          heads: controller.sync_heads
+          heads: controller.sync_heads, url: refetch_url
         ) do
           render_header
           render Components::Kanban::Board.new(workflow: @workflow, columns: @kanban_columns,

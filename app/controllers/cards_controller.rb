@@ -41,7 +41,8 @@ class CardsController < ApplicationController
     return render_project_picker if @project.nil?
 
     @organisation = @project.organisation
-    session[:board_project_id] = @project.id
+    # Opening a board remembers it. A live refetch of one left open in another tab does not.
+    session[:board_project_id] = @project.id if !sync_fragment?
     @workflows = @project.workflows.active.order(:name).to_a
     @workflow = @workflows.find { it.id == params[:workflow_id] }
     return head(:not_found) if @workflow.nil? && sync_fragment? && params[:workflow_id].present?

@@ -528,6 +528,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'Scoped card', response.body
   end
 
+  test 'a board opened by default refetches itself, whatever another tab has opened since' do
+    apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
+    gemini = Project.create!(name: 'Gemini', organisation: organisations(:acme))
+    get cards_path(project_id: apollo.id)
+    get cards_path(blocked: 'yes')
+    url = css_select('sync-stream').first['url']
+    # No workflow: the board follows the project's default.
+    assert_equal cards_path(project_id: apollo.id, blocked: 'yes'), url
+
+    get cards_path(project_id: gemini.id)
+    get "#{url}&sync_fragment=1"
+    assert_select 'h1', text: /Apollo/
+
+    get cards_path
+    assert_select 'h1', text: /Gemini/, count: 1
+  end
+
   test 'index honours ?project_id and renders only that project' do
     apollo = Project.create!(name: 'Apollo', organisation: organisations(:acme))
     in_project('Scoped card', todo, apollo)
