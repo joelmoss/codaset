@@ -113,29 +113,84 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test 'new form lists projects with organisation tags so the JS can filter them' do
-    project = Project.create!(name: 'Acme Roadmap', organisation: organisations(:acme))
+  test 'create takes the place the form posts, a project or none' do
+    acme = organisations(:acme)
+    project = Project.create!(name: 'Onboarding', organisation: acme)
 
-    get new_card_path
+    { "#{acme.id}:#{project.id}" => project, "#{acme.id}:" => nil }.each do |place, at|
+      post cards_path, params: { place:, card: { title: "In #{place}", type: 'feature' } }
 
-    assert_response :success
-    assert_select 'select#card_project_id option[value=?][data-organisation-id=?]',
-                  project.id, organisations(:acme).id
+      card = Card.find_by!(title: "In #{place}")
+      assert_equal [acme, at], [card.organisation, card.project]
+    end
   end
 
-  # One control, always enabled, always submitting — the blank option is what "no project" posts.
-  # A second hidden field used to sit in front of it for the disabled case; there is no disabled
-  # case any more, and a duplicate param is how a clear silently becomes a no-op.
-  #
-  # A saved card changes project on the relocation page (Card::Relocate), so only the new form has
-  # the select.
-  test 'new form posts project_id from one enabled select with a blank option' do
-    get new_card_path
+  test 'create rejects a place in an organisation the user is not a member of' do
+    assert_no_difference -> { Card.count } do
+      post cards_path, params: { place: "#{organisations(:globex).id}:",
+                                 card: { title: 'Cross-tenant card', type: 'feature' } }
+    end
+
+    assert_response :unprocessable_entity
+    assert_select '[role=alert] li'
+  end
+
+  test 'the new form offers only the people and workflows of the place it opens on' do
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+
+    get new_card_path(organisation_id: organisations(:acme).id, project_id: project.id)
+
+    assert_select '#card_place option[selected]', text: 'Onboarding'
+    assert_select '#card_assignee_id option:not([disabled]):not([value=""])' do |options|
+      assert_equal [organisations(:acme).id], options.pluck('data-organisation-id').uniq
+      assert_equal organisations(:acme).members.count, options.size
+      assert_equal 'You', options.first.text
+    end
+    # The default is the blank option, by name, and it is where the card starts.
+    assert_select '#card_starting_workflow_id option[value=""]', text: project.default_workflow.name
+    assert_select '[data-target=status]', text: project.default_workflow.entry_status.label
+  end
+
+  test 'an invalid card shows the form again with what was typed and where it was going' do
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+
+    post cards_path, params: { place: "#{organisations(:acme).id}:#{project.id}", another: '1',
+                               card: { title: ' ', type: 'bug', description: '**Half** written',
+                                       assignee_id: users(:two).id } }
+
+    assert_response :unprocessable_entity
+    assert_select '[role=alert] li', text: "Title can't be blank"
+    assert_select 'textarea#card_description', text: '**Half** written'
+    assert_select '#card_place option[selected]', text: 'Onboarding'
+    assert_select '#card_assignee_id option[selected][value=?]', users(:two).id
+    assert_select 'input[name="card[type]"][value=bug][checked]'
+    assert_select 'input[name=another][checked]'
+  end
+
+  test 'creating another opens the form again, keeping all but the words' do
+    project = Project.create!(name: 'Onboarding', organisation: organisations(:acme))
+
+    post cards_path, params: { place: "#{organisations(:acme).id}:#{project.id}", another: '1',
+                               card: { title: 'First', description: 'Words', type: 'chore',
+                                       assignee_id: users(:two).id } }
+    follow_redirect!
+
+    assert_equal new_card_path, path
+    assert_equal I18n.t('flash.cards.created', card: 'First'), flash[:notice]
+    assert_select '#card_place option[selected]', text: 'Onboarding'
+    assert_select '#card_assignee_id option[selected][value=?]', users(:two).id
+    assert_select 'input[name="card[type]"][value=chore][checked]'
+    assert_select 'input[name=another][checked]'
+    assert_select 'textarea#card_title', text: ''
+    assert_select 'textarea#card_description', text: ''
+  end
+
+  test 'another card is never assigned to somebody outside the organisation' do
+    get new_card_path(another: 1, organisation_id: users(:one).personal_organisation.id,
+                      assignee_id: users(:two).id)
 
     assert_response :success
-    assert_select 'input[type=hidden][name="card[project_id]"]', count: 0
-    assert_select 'select#card_project_id[disabled]', count: 0
-    assert_select 'select#card_project_id option[value=""]', count: 1
+    assert_select '#card_assignee_id option[selected]', count: 0
   end
 
   test 'update refuses to remove the organisation from a card that has one' do
@@ -173,9 +228,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get new_card_path
 
     assert_response :success
-    assert_select 'select#card_organisation_id[disabled]', count: 0
-    assert_select 'select#card_organisation_id option[selected][value=?]',
-                  users(:one).personal_organisation.id
+    assert_select 'select#card_place:not([disabled]) option[selected][value=?]',
+                  "#{users(:one).personal_organisation.id}:"
+    assert_select 'select#card_place option[value=?]', "#{organisations(:acme).id}:"
   end
 
   # A personal organisation has exactly one member, so nobody else reaches its cards — not even

@@ -8,7 +8,9 @@
     "playwright": "1.65.2"
   },
   "dependencies": {
+    "@milkdown/kit": "7.27.0",
     "@rails/actioncable": "8.1.401",
+    "mdast-util-to-markdown": "2.2.6",
     "morphlex": "2.0.0"
   }
 }

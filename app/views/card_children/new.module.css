@@ -1,7 +1,3 @@
-.page {
-  max-width: 44rem;
-}
-
 .back {
   display: inline-flex;
   align-items: center;
@@ -12,6 +8,7 @@
 }
 
 .notice {
+  max-width: 44rem;
   margin: calc(var(--space) * 1.5) 0 0;
   padding: var(--space);
   color: var(--text-2);

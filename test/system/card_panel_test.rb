@@ -178,7 +178,7 @@ class CardPanelTest < ApplicationSystemTestCase
     click_on I18n.t('cards.children.create')
     fill_in 'Title', with: 'Booking form'
     select 'No project', from: 'Project'
-    click_button 'Create Card'
+    click_button 'Create card'
     assert_text I18n.t('cards.children.progress', closed: 0, total: 1)
 
     click_on I18n.t('cards.children.add')

@@ -48,6 +48,20 @@ class NarrowScreensTest < ApplicationSystemTestCase
     end
   end
 
+  test 'the pages a card is written on fit a 320px screen' do
+    card = Card.find_by!(type: :bug)
+    card.update!(description: "| a | wide | table |\n| - | - | - |\n| #{'long' * 20} | b | c |")
+    sign_in(page, @ada)
+    at_each_scheme(320, 568) do |scheme|
+      { new: new_card_path(organisation_id: @organisation.id, project_id: @project.id),
+        edit: edit_card_path(card), child: new_card_child_path(card) }.each do |name, path|
+        visit path
+        assert_selector 'markdown-editor [contenteditable=true]'
+        assert_fits 320, "#{name} card, #{scheme}"
+      end
+    end
+  end
+
   test 'a wide screen keeps the card table as a table, and a narrow one stacks it' do
     sign_in(page, @ada)
     visit organisation_path(@organisation, tab: 'created')

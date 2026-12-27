@@ -138,7 +138,7 @@ class CardRelationshipsTest < ApplicationSystemTestCase
     blocker = create_card('Approve dates', 'Approvals')
     watch(page, @operator, card_path(@parent))
     check 'Open only'
-    fill_in 'Add a comment', with: 'Please check the dates'
+    write_in 'new_comment_body', 'Please check the dates'
     badge = "#child-#{@picker.id} [data-blocked]"
 
     act(Card::AddBlocker, @picker, blocker:)
@@ -150,7 +150,7 @@ class CardRelationshipsTest < ApplicationSystemTestCase
     act(Card::RemoveBlocker, @picker, blocker:)
     assert_no_selector badge
     assert_checked_field 'Open only'
-    assert_field 'Add a comment', with: 'Please check the dates'
+    assert_selector '#new_comment [contenteditable=true]', text: 'Please check the dates'
     assert_never_reloaded(page)
   end
 

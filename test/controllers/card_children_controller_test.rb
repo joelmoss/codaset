@@ -25,11 +25,39 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
     get new_card_child_path(@parent)
 
     assert_select 'select[name="card[project_id]"] option[selected]', text: 'Mag'
-    assert_select 'select[name="card[type]"] option[selected][value=chore]'
-    assert_select 'select[name="card[starting_workflow_id]"] option[selected]' \
-                  "[value='#{workflows(:acme_editorial).id}']"
+    assert_select 'input[name="card[type]"][checked][value=chore]'
+    # The project's default workflow is the blank option.
+    assert_select 'select[name="card[starting_workflow_id]"] option[value=""]',
+                  text: workflows(:acme_editorial).name
     assert_select 'select[name="card[assignee_id]"]', count: 0
-    assert_select 'select[name="card[organisation_id]"][disabled]'
+    assert_select 'select[name="place"]', count: 0
+    # Its parent's organisation is not a choice.
+    assert_select 'select[name="card[project_id]"] option' do |options|
+      assert_equal [organisations(:acme).id], options.pluck('data-organisation-id').uniq
+    end
+  end
+
+  test "the form keeps the parent's workflow when it is not the project's default" do
+    other = workflows(:acme_delivery)
+    ProjectWorkflow.create!(project: @project, workflow: other)
+    parent = card('On delivery', project: @project, starting_workflow_id: other.id)
+
+    get new_card_child_path(parent)
+
+    assert_select 'select[name="card[starting_workflow_id]"] option[selected][value=?]', other.id
+  end
+
+  test 'creating another goes back to the form, as the child just made' do
+    post card_children_path(@parent), params: { another: '1', card: {
+      title: 'Booking form', type: 'bug', project_id: ''
+    } }
+    follow_redirect!
+
+    assert_equal new_card_child_path(@parent), path
+    assert_equal I18n.t('flash.cards.child_created', child: 'Booking form'), flash[:notice]
+    assert_select 'select[name="card[project_id]"] option[selected]', text: 'No project'
+    assert_select 'input[name="card[type]"][checked][value=bug]'
+    assert_select 'input[name=another][checked]'
   end
 
   test 'creates the child, whatever organisation the post names' do
@@ -58,7 +86,7 @@ class CardChildrenControllerTest < ActionDispatch::IntegrationTest
     post card_children_path(@parent), params: { card: { title: 'Booking form', type: 'bug' } }
 
     assert_response :unprocessable_content
-    assert_select 'input[name="card[title]"][value="Booking form"]'
+    assert_select 'textarea[name="card[title]"]', text: 'Booking form'
     assert_select 'main ul li', text: I18n.t('commands.refused.parent_is_a_child',
                                              parent: 'Improve booking')
   end

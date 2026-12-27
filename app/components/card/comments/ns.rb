@@ -87,8 +87,9 @@ module Components
             label(for: "#{id}_body", class: :@visually_hidden) do
               I18n.t('cards.comments.edit_label')
             end
-            textarea(id: "#{id}_body", name: 'comment[body]', required: true, rows: 3,
-                     class: :@field, data: { comment_field: true }) { comment.body }
+            render Components::MarkdownEditor.new(id: "#{id}_body", name: 'comment[body]',
+                                                  value: comment.body, required: true, rows: 3,
+                                                  lazy: true)
             div(class: :@actions) do
               button(type: 'submit') { I18n.t('cards.comments.save') }
               button(type: 'reset', data: { variant: 'quiet' }) { I18n.t('cards.comments.cancel') }
@@ -112,9 +113,10 @@ module Components
           label(for: 'new_comment_body', class: :@visually_hidden) do
             I18n.t('cards.comments.new_label')
           end
-          textarea(id: 'new_comment_body', name: 'comment[body]', required: true, rows: 1,
-                   class: :@field, placeholder: I18n.t('cards.comments.placeholder'),
-                   data: { comment_field: true })
+          render Components::MarkdownEditor.new(
+            id: 'new_comment_body', name: 'comment[body]', required: true, rows: 1, bare: true,
+            placeholder: I18n.t('cards.comments.placeholder'), lazy: true
+          )
           div(class: :@actions) do
             # The Mac's shortcut, which the script swaps for Ctrl's on any other keyboard. Kept out
             # of the morph, which would otherwise put the Mac's back.

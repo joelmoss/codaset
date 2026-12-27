@@ -5,11 +5,7 @@ module Views
     controller_variable resource: :card
 
     def view_template
-      main do
-        h1 { 'Create a card' }
-
-        render Components::Card::Resource::Form.new(@card)
-      end
+      main { render Components::Card::Composer.new(@card) }
     end
   end
 end

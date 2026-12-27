@@ -92,8 +92,11 @@ WebComponent.register(
       )
     }
 
+    // Formatted text has no name of its own, so its editor says which field it writes
+    // (Components::MarkdownEditor). Its buttons count as being in the field.
     fieldOf(element) {
-      return element?.name?.match(FIELD)?.[1] ?? null
+      const name = element?.closest?.('[data-field-name]')?.dataset.fieldName ?? element?.name
+      return name?.match(FIELD)?.[1] ?? null
     }
 
     // Marks the *label* rather than the control: an attribute on the input invites styling that

@@ -69,7 +69,7 @@ class DashboardTest < ApplicationSystemTestCase
     sign_in(page, user)
     visit edit_card_path(card)
     fill_in 'Title', with: '   '
-    fill_in 'Description', with: 'Work in progress'
+    write_in 'card_description', 'Work in progress'
     click_button 'Update Card'
     assert_current_path card_path(card)
     assert_text "Title can't be blank"
@@ -80,7 +80,7 @@ class DashboardTest < ApplicationSystemTestCase
     assert_selector 'dialog strong', text: 'New saved name'
     click_button 'Cancel'
     assert_field 'Title', with: 'Unsaved draft'
-    assert_field 'Description', with: 'Work in progress'
+    assert_equal 'Work in progress', written_in('card_description')
     click_button 'Delete card'
     click_button 'Delete permanently'
     assert_current_path cards_path
