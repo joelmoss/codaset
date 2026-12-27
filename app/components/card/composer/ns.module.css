@@ -283,7 +283,6 @@
   flex-direction: column;
   max-inline-size: 90rem;
   block-size: calc(100dvh - 7.5rem);
-  min-block-size: 32rem;
   margin-block-start: 0;
 
   .writing {
@@ -297,6 +296,17 @@
 
   [contenteditable] {
     max-inline-size: 80ch;
+  }
+
+  /* A small screen has no room for the rest of the panel and a larger description, so there the
+     description takes most of the screen and the page scrolls to the rest. */
+  @media (width < 820px) or (height < 640px) {
+    block-size: auto;
+
+    .writing {
+      --editor-min: 60dvh;
+      --editor-max: 60dvh;
+    }
   }
 }
 
@@ -312,8 +322,14 @@
 
 @media (pointer: coarse) {
   .pill select,
-  .properties label:has(> input[type="radio"]) {
+  .properties label:has(> input[type="radio"]),
+  .head .expand,
+  .foot button {
     min-block-size: 44px;
+  }
+
+  .head .expand {
+    min-inline-size: 44px;
   }
 }
 

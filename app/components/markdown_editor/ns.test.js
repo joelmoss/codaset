@@ -67,6 +67,43 @@ describe('markdown-editor', () => {
     expect(element.hasAttribute('data-sync-preserve')).toBe(true)
   })
 
+  test('the caret keeps its place, and focus never leaves the field, as the editor takes over', async () => {
+    const element = render({ lazy: true, value: '**Before** after' })
+    const left = mock()
+    element.addEventListener('focusout', event => {
+      if (!element.contains(event.relatedTarget)) left()
+    })
+    field().focus()
+    field().setSelectionRange(11, 16)
+    await started()
+
+    expect(getSelection().toString()).toBe('after')
+    expect(left).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['codaset.app', 'https://codaset.app'],
+    ['codaset.app:8080/a', 'https://codaset.app:8080/a'],
+    ['localhost:3000/cards', 'http://localhost:3000/cards'],
+    ['ada@codaset.app', 'mailto:ada@codaset.app'],
+    ['mailto:ada@codaset.app', 'mailto:ada@codaset.app'],
+    ['tel:12345', 'tel:12345'],
+    ['/cards', '/cards']
+  ])('%s is a link to %s', async (typed, href) => {
+    const element = render({ value: '' })
+    await started()
+    element.querySelector('[data-command=link]').click()
+    const address = element.querySelector('[data-target=address]')
+    address.value = typed
+    // Accepting a conversion in Safari, which is not Apply.
+    key(address, { key: 'Enter', keyCode: 229 })
+    expect(text().querySelector('a')).toBeNull()
+
+    key(address, { key: 'Enter' })
+
+    expect(text().querySelector('a').getAttribute('href')).toBe(href)
+  })
+
   test('a reset goes back to the textarea as the server gave it', async () => {
     const element = render()
     await started()

@@ -77,7 +77,8 @@ module Components
 
       def render_tool(command, key, path)
         name = t("tools.#{command}")
-        button(type: 'button', class: :@tool, title: name, data: { command:, key: },
+        # As a string: Phlex writes a symbol's underscores as dashes.
+        button(type: 'button', class: :@tool, title: name, data: { command: command.name, key: },
                tabindex: command == TOOLS.dig(0, 0) ? 0 : -1,
                aria: { label: name, pressed: 'false' }) do
           svg(viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor',

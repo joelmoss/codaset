@@ -51,6 +51,30 @@ class MarkdownEditorTest < ApplicationSystemTestCase
     assert_checked_field 'Feature', visible: :all
   end
 
+  # Pressed on the page, because the engine's own test can't see a button that asks for the wrong
+  # command.
+  test 'every button on the toolbar formats the text' do
+    sign_in(page, @ada)
+    visit new_card_path
+    write_in 'card_description', 'word'
+    written = { heading: '## word', bold: 'word**x**', italic: 'word*x*', strike: 'word~~x~~',
+                bullets: '- word', numbers: '1. word', tasks: '- [ ] word', quote: '> word',
+                code: 'word`x`', code_block: "```\nword\n```" }
+    assert_equal Components::MarkdownEditor::TOOLS.filter_map { it&.first } - [:link], written.keys
+
+    written.each do |command, markdown|
+      button = find("button[aria-label='#{I18n.t(command, scope: 'markdown_editor.tools')}']")
+      button.click
+      assert_equal 'true', button['aria-pressed'], command
+      typed = markdown.include?('x')
+      page.driver.with_playwright_page { it.keyboard.type('x') } if typed
+      assert_equal markdown, written_in('card_description'), command
+      page.driver.with_playwright_page { it.keyboard.press('Backspace') } if typed
+      button.click if button['aria-pressed'] == 'true'
+      assert_equal 'word', written_in('card_description'), command
+    end
+  end
+
   test 'a description nobody changes is never rewritten' do
     sign_in(page, @ada)
     visit edit_card_path(@card)
@@ -67,16 +91,24 @@ class MarkdownEditorTest < ApplicationSystemTestCase
   end
 
   test 'somebody writing the description marks it for everybody else' do
-    [page, second_session].zip([@ada, @grace]) do |session, user|
+    # Moving from one field to another releases the first and claims the second, and the server may
+    # answer the two in either order. So she leaves the title, where the form starts, before
+    # anybody is watching, and later leaves the description for no field at all.
+    leave_the_form = lambda do
+      second_session.find(:element, text: 'Edit card', exact_text: true, match: :first).click
+    end
+    [[second_session, @grace], [page, @ada]].each do |session, user|
       sign_in(session, user)
       session.visit edit_card_path(@card)
       session.assert_selector EDITOR
+      session.assert_selector 'sync-stream[data-sync-status="live"]', visible: :all
+      leave_the_form.call if session == second_session
     end
 
     write_in 'card_description', ' more', session: second_session
 
     assert_selector 'label[for=card_description][data-sync-locked]'
-    second_session.find_field('Title').click
+    leave_the_form.call
     assert_no_selector 'label[for=card_description][data-sync-locked]'
   end
 

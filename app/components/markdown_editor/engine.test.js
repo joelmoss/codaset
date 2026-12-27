@@ -22,6 +22,20 @@ const rewritten = async markdown => {
   return latest.slice(0, -'\n\n## End'.length)
 }
 
+// As a browser does it, with `html` beside the plain text when what was copied had some.
+const paste = (text, html = '') => {
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  event.clipboardData = {
+    files: [], items: [], types: ['text/plain', 'text/html'],
+    getData: type => (type === 'text/html' ? html : text)
+  }
+  root.querySelector('[contenteditable=true]').dispatchEvent(event)
+}
+const select = (markdown, words) => {
+  const start = markdown.indexOf(words)
+  editor.focusAt(markdown, start, start + words.length)
+}
+
 afterEach(async () => {
   await editor?.destroy()
   editor = null
@@ -53,13 +67,39 @@ describe('the Markdown it writes', () => {
     ['a bare address', 'See https://x.test/_a_b*c?utm_source=z&d=1 for more'],
     ['an email address', 'Ask a.b@x.test today'],
     ['a site without its scheme', 'See www.x.test/a_b today'],
-    ['a named link', 'See [the plan](https://x.test/a_b)']
+    ['a named link', 'See [the plan](https://x.test/a_b)'],
+    ['an address with brackets of its own', 'See https://x.test/Plan_(old) today'],
+    ['a link shown as code', '[`https://x.test`](https://x.test)'],
+    ['an address with a space in it', '[https://x.test/my file](<https://x.test/my file>)'],
+    ['an address that ends in a full stop', '<https://x.test/Inc.>']
   ])('keeps %s', async (_, markdown) => {
     expect(await rewritten(markdown)).toBe(markdown)
   })
 
   test('a break typed with two spaces or a backslash becomes a plain new line', async () => {
     expect(await rewritten('one  \ntwo\\\nthree')).toBe('one\ntwo\nthree')
+  })
+
+  test('leaves out the spaces at the ends of a line, which would be written as codes', async () => {
+    await open('')
+    paste('', '<p>See <a href="https://x.test/a">https://x.test/a</a> </p><p> </p><p>one <br> two </p>')
+
+    expect(latest).toBe('See https://x.test/a\n\none\ntwo')
+  })
+
+  test("a break in a pasted table's cell doesn't split its row", async () => {
+    await open('')
+    paste('', '<table><tr><th>h</th><th>i</th></tr><tr><td>a <br>b</td><td>c<br><br>d</td></tr></table>')
+
+    expect(latest).toContain('| a b')
+    expect(latest.split('\n')).toHaveLength(3)
+  })
+
+  test('a break at the end of pasted bold text goes after it', async () => {
+    await open('')
+    paste('', '<p><b>One<br></b>Two <i><br>three</i></p>')
+
+    expect(latest).toBe('**One**\nTwo\n*three*')
   })
 
   test('is empty when there is nothing to read', async () => {
@@ -118,6 +158,22 @@ describe('the commands', () => {
     expect(editor.format()[command]).toBe(false)
   })
 
+  test.each(['bold', 'italic', 'strike', 'code'])('%s shows as on before anything is typed', command => {
+    editor.focus()
+    editor.run(command)
+    expect(editor.format()[command]).toBe(true)
+    editor.run(command)
+    expect(editor.format()[command]).toBe(false)
+  })
+
+  test('a list waiting for its first word is something, though there is nothing to read', () => {
+    editor.setMarkdown('')
+    expect(editor.isUntouched()).toBe(true)
+
+    editor.run('bullets')
+    expect([latest, editor.isUntouched()]).toEqual(['', false])
+  })
+
   test('a list changes kind where it stands', () => {
     editor.focus()
     editor.run('bullets')
@@ -132,5 +188,46 @@ describe('the commands', () => {
 
     expect(editor.run('link', 'javascript:alert(1)')).toBe(false)
     expect(latest).toBe('word')
+  })
+})
+
+describe('an address pasted', () => {
+  test.each([
+    ['over words links them', 'See the plan', 'the plan', 'See [the plan](https://new.test/b)'],
+    ['over another address takes its place', 'See https://old.test/a now', 'https://old.test/a',
+     'See https://new.test/b now'],
+    ['over a site without its scheme does too', 'See www.old.test now', 'www.old.test',
+     'See https://new.test/b now'],
+    ['over an address and the space after it keeps the space', 'See https://old.test/a now',
+     'https://old.test/a ', 'See https://new.test/b now'],
+    ['over code is code', '```\ncurl https://old.test/a\n```', 'https://old.test/a',
+     '```\ncurl https://new.test/b\n```']
+  ])('%s', async (_, markdown, words, written) => {
+    await open(markdown)
+    select(markdown, words)
+    paste('https://new.test/b')
+
+    expect(latest).toBe(written)
+  })
+})
+
+describe('the caret, given its place in the Markdown', () => {
+  test.each([
+    ['in a word', 'one t|wo', 'one tXwo'],
+    ['after a mark', '**one** t|wo', '**one** tXwo'],
+    ['at the end of a paragraph', 'one|\n\ntwo', 'oneX\n\ntwo'],
+    ['at the start of the next', 'one\n\n|two', 'one\n\nXtwo'],
+    ['at the start of a line', 'one\n|two', 'one\nXtwo'],
+    ['in a list', '- one\n- t|wo', '- one\n- tXwo'],
+    ['after a named link', '[a](https://x.test/b) b|c', '[a](https://x.test/b) bXc'],
+    ['at the end', 'one\n\ntwo|', 'one\n\ntwoX']
+  ])('is %s', async (_, marked, written) => {
+    const markdown = marked.replace('|', '')
+    await open(markdown)
+    const offset = marked.indexOf('|')
+    editor.focusAt(markdown, offset, offset)
+    paste('X')
+
+    expect(latest).toBe(written)
   })
 })

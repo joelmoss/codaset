@@ -141,8 +141,11 @@ module Components
       def render_workflow
         pill('card_starting_workflow_id', t('workflow'), hidden: workflows.none? { offered?(it) },
                                                          data: { target: 'workflowPill' }) do
+          # A child keeps its parent's workflow in any project that offers it (WORKFLOW.md), so the
+          # script is told which that is, even while it is the blank option.
           select(id: 'card_starting_workflow_id', name: 'card[starting_workflow_id]',
-                 data: { target: 'workflow' }, 'on-change': 'show') do
+                 data: { target: 'workflow', chosen: (starting_workflow&.id if @parent) },
+                 'on-change': 'choose') do
             option(value: '') { default_workflow&.name }
             workflows.each do |workflow|
               offered = offered?(workflow)

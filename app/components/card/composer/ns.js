@@ -1,7 +1,8 @@
 // The new card form (Components::Card::Composer). It posts without this; it only smooths it:
 //
 // - Changing the place offers that organisation's people and that project's workflows, keeps the
-//   ones picked if they still fit, and says where the card will start.
+//   ones picked if they still fit, and says where the card will start. A child's workflow counts as
+//   picked from the start, because it is its parent's (WORKFLOW.md).
 // - Enter in the title goes on to the description. ⌘ Enter, or Ctrl Enter, creates the card.
 // - Expand gives the description the whole page.
 // - A sent form's button stands down until the page comes back, so a second press creates nothing
@@ -11,7 +12,7 @@ import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_componen
 WebComponent.register(
   class extends WebComponent {
     static componentName = 'card-composer'
-    static actions = { change: ['move', 'show'], click: ['expand'], input: ['joinLines'] }
+    static actions = { change: ['move', 'choose'], click: ['expand'], input: ['joinLines'] }
 
     connectedCallback() {
       super.connectedCallback()
@@ -26,6 +27,7 @@ WebComponent.register(
       // Options are taken out rather than hidden: Safari lists a hidden one.
       this.people = [...this.$assigneeTarget?.options ?? []]
       this.workflows = [...this.$workflowTarget.options]
+      this.chosen = this.$workflowTarget.value || this.$workflowTarget.dataset.chosen
       this.move()
     }
 
@@ -46,8 +48,9 @@ WebComponent.register(
       const starts = others.find(({ value }) => value === workflowId)
       standard.textContent = starts?.textContent ?? ''
       Object.assign(standard.dataset, { status: '', colour: '' }, starts?.dataset)
-      this.offer(this.$workflowTarget, this.workflows, option => option !== starts &&
-        (projectId ? option.dataset.projectIds.split(' ').includes(projectId) : inPlace(option)))
+      const isUsed = option => option !== starts &&
+        (projectId ? option.dataset.projectIds.split(' ').includes(projectId) : inPlace(option))
+      this.offer(this.$workflowTarget, this.workflows, isUsed, this.chosen)
       this.$workflowPillTarget.hidden = this.$workflowTarget.options.length < 2
 
       this.show()
@@ -55,12 +58,17 @@ WebComponent.register(
 
     // The blank option, and those that fit. A person can be in two organisations, once in each, so
     // the one picked is found again by its value.
-    offer(select, [blank, ...options], fits) {
-      const { value } = select
+    offer(select, [blank, ...options], fits, value = select.value) {
       const offered = options.filter(fits)
       for (const option of offered) option.hidden = option.disabled = false
       select.replaceChildren(blank, ...offered)
       select.value = offered.some(option => option.value === value) ? value : ''
+    }
+
+    // The blank option is the project's default by name, so picking it picks that workflow.
+    choose() {
+      this.chosen = this.$workflowTarget.value || this.place.workflowId
+      this.show()
     }
 
     show() {
@@ -74,13 +82,20 @@ WebComponent.register(
       this.$formTarget.scrollIntoView({ block: 'nearest' })
     }
 
-    // Pasted lines. A title is one, however long it wraps.
+    // Pasted lines. A title is one, however long it wraps. The caret stays after what was pasted.
     joinLines({ target }) {
-      if (target.value.includes('\n')) target.value = target.value.replace(/\s*\n\s*/g, ' ')
+      const { value, selectionStart } = target
+      if (!value.includes('\n')) return
+
+      const join = text => text.replace(/\s*\n\s*/g, ' ')
+      const caret = join(value.slice(0, selectionStart)).length
+      target.value = join(value)
+      target.setSelectionRange(caret, caret)
     }
 
     onKeydown = event => {
-      if (event.key !== 'Enter' || event.isComposing) return
+      // keyCode 229 too: Safari has ended the composition by the time the key reaches here.
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return
 
       if (event.metaKey || event.ctrlKey) {
         event.preventDefault()

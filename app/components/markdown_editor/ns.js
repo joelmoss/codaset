@@ -93,13 +93,15 @@ WebComponent.register(
         return
       }
 
+      const { selectionStart, selectionEnd } = field
       const focused = document.activeElement === field
       this.store(field.value)
       this.press(this.editor.format())
       this.nameKeys()
-      field.hidden = true
       this.$textTarget.hidden = false
-      if (focused) this.editor.focus()
+      // Before the textarea goes, so focus never leaves the field.
+      if (focused) this.editor.focusAt(field.value, selectionStart, selectionEnd)
+      field.hidden = true
     }
 
     stop = () => {
@@ -117,7 +119,7 @@ WebComponent.register(
 
     store = markdown => {
       this.stored = this.$fieldTarget.value = markdown
-      this.toggleAttribute('data-empty', !markdown)
+      this.toggleAttribute('data-empty', this.editor.isUntouched())
       this.$errorTarget.hidden = true
     }
 
@@ -175,7 +177,8 @@ WebComponent.register(
     }
 
     onLinkKeydown(event) {
-      if (event.isComposing) return
+      // keyCode 229 too: Safari has ended the composition by the time the key reaches here.
+      if (event.isComposing || event.keyCode === 229) return
 
       if (event.key === 'Escape') {
         // Or it would cancel the comment being edited around it.
@@ -278,8 +281,13 @@ WebComponent.register(
   }
 )
 
-// "codaset.app" means the site, and "ada@codaset.app" the person.
+// "codaset.app" means the site, and "ada@codaset.app" the person. "codaset.app:8080" is a site too,
+// though it starts as "mailto:" does. One on this computer rarely has a certificate.
 function complete(address) {
-  if (/^([a-z][a-z\d+.-]*:|[/#?])/i.test(address)) return address
-  return /^[^\s/@]+@[^\s/@]+$/.test(address) ? `mailto:${address}` : `https://${address}`
+  const hasPort = /^(?!tel:)[^\s/:@?#]+:\d{1,5}(?=[/?#]|$)/i.test(address)
+  if (!hasPort && /^([a-z][a-z\d+.-]*:|[/#?])/i.test(address)) return address
+  if (/^[^\s/@]+@[^\s/@]+$/.test(address)) return `mailto:${address}`
+
+  const isLocal = /^(localhost|127\.0\.0\.1)(?=[:/?#]|$)/i.test(address)
+  return `${isLocal ? 'http' : 'https'}://${address}`
 }
