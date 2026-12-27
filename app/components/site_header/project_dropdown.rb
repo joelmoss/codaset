@@ -30,17 +30,21 @@ module Components
             @projects.each { |project| render_option(project) }
           end
 
-          li(role: 'separator', aria_hidden: 'true')
-
-          li(role: 'none') do
-            a(href: view_context.new_organisation_project_path(@organisation),
-              role: 'menuitem') { 'Create project...' }
-          end
+          render_create if @organisation.admin?(Current.user)
         end
       end
     end
 
     private
+
+      def render_create
+        li(role: 'separator', aria_hidden: 'true')
+
+        li(role: 'none') do
+          a(href: view_context.new_organisation_project_path(@organisation),
+            role: 'menuitem') { 'Create project...' }
+        end
+      end
 
       # Someone who may not manage the workflows has no project settings to open
       # (ProjectsController#settings_sections).

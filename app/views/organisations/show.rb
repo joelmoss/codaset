@@ -20,7 +20,8 @@ module Views
 
       def render_rail_links
         open = @organisation.cards.unclosed.group(:project_id).count
-        h3 { 'Projects' }
+        admin = @organisation.admin?(Current.user)
+        h3 { 'Projects' } if admin || projects.any? || open.key?(nil)
         projects.each do |project|
           rail_link(view_context.organisation_project_path(@organisation, project), 'project',
                     project.name, count: open.fetch(project.id, 0))
@@ -29,7 +30,9 @@ module Views
           rail_link(path(project_id: 'none', tab: 'open', q: nil), 'open', 'No project',
                     count: open[nil])
         end
-        rail_link(view_context.new_organisation_project_path(@organisation), 'add', 'New project')
+        if admin
+          rail_link(view_context.new_organisation_project_path(@organisation), 'add', 'New project')
+        end
         # A personal organisation cannot be renamed or deleted, so it has no settings.
         return if @organisation.personal?
 

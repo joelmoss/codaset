@@ -8,6 +8,10 @@ class ProjectsController < ApplicationController
 
   syncs :show
 
+  before_action :refuse_creating
+
+  CREATING_ACTIONS = %w[new create suggested_code].freeze
+
   def show
     load_card_tabs(organisation:, project: @project, default: 'open')
     super
@@ -37,6 +41,16 @@ class ProjectsController < ApplicationController
   private
 
     def set_resource = @project = super
+
+    # Only an admin of the organisation may create a project in it, and nobody else is offered the
+    # form. Named here rather than in `only:`, as they live in ControllerConcerns::Crud.
+    def refuse_creating
+      return if !action_name.in?(CREATING_ACTIONS) || organisation.admin?(Current.user)
+      raise ActionController::RoutingError, 'Not Found' if action_name != 'create'
+
+      redirect_to organisation, status: :see_other,
+                                alert: t('commands.refused.create_project_needs_admin')
+    end
 
     # All for admins, but its workflows are for whoever manages them. Links to the settings are
     # offered on the same terms: every admin manages the workflows, so anyone who may not has none.

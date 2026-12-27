@@ -25,6 +25,31 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'ROAD2', roads.reload.code
   end
 
+  test 'a member who is not an admin is not offered a new project, and is refused one' do
+    acme = organisations(:acme)
+    form = new_organisation_project_path(acme)
+    get organisation_path(acme)
+    assert_select 'a[href=?]', form, count: 2
+
+    sign_in_as(users(:two))
+    get organisation_path(acme)
+    assert_select 'a[href=?]', form, count: 0
+    [form, suggested_code_organisation_projects_path(acme, name: 'Roads')].each do |path|
+      get path
+      assert_response :not_found
+    end
+
+    assert_no_difference -> { Project.count } do
+      post organisation_projects_path(acme), params: { project: { name: 'Roads', code: '' } }
+    end
+    assert_redirected_to organisation_path(acme)
+    assert_equal I18n.t('commands.refused.create_project_needs_admin'), flash[:alert]
+
+    # Their own organisation is theirs to add to.
+    get new_organisation_project_path(users(:two).personal_organisation)
+    assert_response :success
+  end
+
   test 'show ignores a filter naming another place, and opens the board at each status' do
     acme = organisations(:acme)
     card = Card.create!(title: 'In the project', type: :feature, creator: users(:one),
