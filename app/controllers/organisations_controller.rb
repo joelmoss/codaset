@@ -6,7 +6,7 @@ class OrganisationsController < ApplicationController
   include ControllerConcerns::SyncFragment
   include ControllerConcerns::SettingsSections
 
-  syncs :show
+  syncs :index, :show
 
   # The model refuses the write either way; this turns a 422 nobody asked for into a 404 on a page
   # that should not be reachable. The actions are named in the method rather than in `only:`

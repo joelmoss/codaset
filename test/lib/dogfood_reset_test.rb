@@ -119,13 +119,17 @@ class DogfoodResetTest < ActiveSupport::TestCase
     Card::Destroy.call(card: four, actor: operator, title_digest: Card::Destroy.title_digest(four))
     Card.create!(title: 'private title', type: :bug, creator: operator,
                  organisation: one.organisation, project: one.project)
-    Project.create!(name: 'private project', organisation: operator.personal_organisation)
+    personal = operator.personal_organisation
+    project = Project.create!(name: 'private project', organisation: personal)
+    ProjectAdmin.create!(project:,
+                         organisation_membership: personal.organisation_memberships.sole)
     output = changes.call
     assert_match(%r{^WORK-1 joelmoss/workroom#1: commented on, .*add_related}, output)
     assert_match(%r{^WORK-3 joelmoss/workroom#3: saved$}, output)
     assert_match(/^WORK-5: created here/, output)
     assert_match(/^deleted: WORK-4$/, output)
     assert_match(/^projects added or changed: 1$/, output)
+    assert_match(/^project admins added or changed: 1$/, output)
     assert_match(/^5 cards changed/, output)
     assert_not_includes output, 'private'
   end

@@ -17,8 +17,10 @@
   }
 }
 
-.hint {
+/* Named with its row too, for the full width: that page keeps every paragraph to a measure. */
+[data-member] > .hint {
   flex-basis: 100%;
+  max-inline-size: none;
   margin: 0;
   text-align: right;
 }

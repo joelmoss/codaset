@@ -74,6 +74,39 @@ class NarrowScreensTest < ApplicationSystemTestCase
     end
   end
 
+  test 'a long name leaves the heading its room on a tablet' do
+    @project.update!(name: 'Customer onboarding and billing platform rebuild')
+    sign_in(page, @ada)
+    at_each_scheme(560, 800) do |scheme|
+      visit organisation_project_path(@organisation, @project)
+      assert_selector 'h1', text: 'All open'
+      lines = page.evaluate_script(<<~JS)
+        (() => {
+          const range = document.createRange()
+          range.selectNodeContents(document.querySelector('main h1'))
+          return new Set([...range.getClientRects()].map(box => Math.round(box.top))).size
+        })()
+      JS
+      assert_equal 1, lines, "the heading wraps, #{scheme}"
+      assert_fits 560, "long project name, #{scheme}"
+    end
+  end
+
+  test "a board's filters are all in reach on a phone held sideways" do
+    sign_in(page, @ada)
+    [[667, 331], [480, 320], [320, 480]].each do |width, height|
+      at_each_scheme(width, height) do
+        visit cards_path(project_id: @project.id)
+        find('#board-filters > summary').click
+        last = find_link(I18n.t('cards.blocked_filter.only_no'))
+        box = last.evaluate_script('this.getBoundingClientRect().toJSON()')
+        assert_operator box['bottom'], :<=, height
+        assert_operator box['left'], :>=, 0
+        assert_operator box['right'], :<=, width
+      end
+    end
+  end
+
   test 'the pages a card is written on fit a 320px screen' do
     card = Card.find_by!(type: :bug)
     card.update!(description: "| a | wide | table |\n| - | - | - |\n| #{'long' * 20} | b | c |")

@@ -164,6 +164,8 @@ body:has([data-board-page]) {
     inset-block-start: calc(100% + 0.5rem);
     inset-inline-end: 0;
     inline-size: 14rem;
+    max-block-size: 65dvh;
+    overflow-y: auto;
     padding: 0.5rem;
     border: 1px solid var(--line-3);
     border-radius: 0.8rem;
@@ -180,6 +182,25 @@ body:has([data-board-page]) {
   /* The tools start at the left here, so the menu opens from there too. */
   .filters > div {
     inset-inline: 0 auto;
+  }
+}
+
+/* A phone held sideways has no room under the button, and this page can't scroll to make some. So
+   the menu takes the screen's height, beside the button. */
+@media (height < 500px) {
+  .filters > div {
+    position: fixed;
+    inset: 0.5rem auto auto;
+    max-block-size: calc(100dvh - 1rem);
+    translate: calc(-100% - 0.5rem);
+  }
+}
+
+/* The tools aren't always at the right here, so the menu keeps to the screen's edge instead. */
+@media (height < 500px) and (width < 560px) {
+  .filters > div {
+    inset-inline: auto 0.5rem;
+    translate: none;
   }
 }
 

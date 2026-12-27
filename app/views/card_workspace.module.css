@@ -214,6 +214,7 @@
   }
   summary { font-weight: 450; }
 }
+.none { color: var(--text-2); }
 .empty { padding: 4rem 0; text-align: center; h2 { margin-block-end: 1rem; } }
 .identity {
   display: inline-flex;
@@ -350,7 +351,12 @@
     padding: 0;
     overflow: visible;
     border: none;
+    /* The button names the place, which can be any length, and the heading needs room beside it. */
+    min-inline-size: 0;
+    max-inline-size: 13rem;
     summary { display: flex; }
+    summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    summary svg { flex: none; }
     h2, .place { display: none; }
     .views {
       position: absolute;

@@ -41,15 +41,28 @@ module Views
                   'Members and settings')
       end
 
+      # Here even with no projects: the first may arrive live, which brings only markup, so the
+      # panel's stylesheet and the script that closes it on a narrow screen must already have it.
       def render_summary
-        return if projects.empty?
-
         summary_panel('Projects') do
+          render_no_projects if projects.empty?
           render Components::CardSummary.new(
             records: projects, cards: @organisation.cards, by: :project_id, shown: 5,
             path: ->(project) { view_context.organisation_project_path(@organisation, project) },
             note: ->(project) { project.code }
           )
+        end
+      end
+
+      def render_no_projects
+        p(class: :@none) do
+          plain 'No projects yet.'
+          next if !@organisation.admin?(Current.user)
+
+          whitespace
+          a(href: view_context.new_organisation_project_path(@organisation)) do
+            'Create the first one'
+          end
         end
       end
 

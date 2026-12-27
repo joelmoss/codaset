@@ -82,7 +82,7 @@ module Views
       def render_sidebar
         details(class: :@rail, id: 'card-views', open: true) do
           summary do
-            plain rail_label
+            span { rail_label }
             icon('down')
           end
           nav(class: :@views, aria: { label: 'Card views' }, data: { card_views: true }) do

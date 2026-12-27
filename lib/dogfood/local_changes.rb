@@ -53,7 +53,8 @@ module Dogfood
       # Personal organisations' too: everything goes.
       def others
         tables = { 'organisations' => Organisation.where(codaset: false), 'projects' => Project,
-                   'project workflows' => ProjectWorkflow, 'members' => OrganisationMembership }
+                   'project workflows' => ProjectWorkflow, 'members' => OrganisationMembership,
+                   'project admins' => ProjectAdmin }
         counts = tables.to_h do |what, rows|
           ["#{what} added or changed", rows.where('updated_at > ?', @since).count]
         end

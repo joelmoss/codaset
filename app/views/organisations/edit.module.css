@@ -9,6 +9,10 @@
   background: none;
   box-shadow: none;
   font-weight: 500;
+
+  @media (pointer: coarse) {
+    min-block-size: 44px;
+  }
 }
 
 .track {

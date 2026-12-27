@@ -86,11 +86,7 @@ Rails.application.routes.draw do
 
   resources :organisations, only: %i[index new create show edit update destroy] do
     resources :projects, only: %i[new create show edit update destroy] do
-      # The Overview is now the project page's By category layout. Old links keep their filters.
-      get :overview, on: :member, to: redirect { |path, request|
-        query = request.query_parameters.slice('children', 'blocked').merge(layout: 'board')
-        "/organisations/#{path[:organisation_id]}/projects/#{path[:id]}?#{query.to_query}"
-      }
+      get :overview, on: :member
       # Its settings, a page for each section. `edit` is the first, its name and code.
       get 'edit/:section', on: :member, action: :edit, as: :settings,
                            constraints: { section: /workflows|admins|delete/ }

@@ -17,6 +17,15 @@ class ProjectsController < ApplicationController
     super
   end
 
+  # The Overview is now the project page's By category layout. Old links keep their filters. An
+  # action rather than a redirect in the routes, so private access hides it like any other page.
+  def overview
+    filters = request.query_parameters.slice('children', 'blocked')
+    redirect_to organisation_project_path(params[:organisation_id], params[:id],
+                                          **filters.symbolize_keys, layout: 'board'),
+                status: :moved_permanently
+  end
+
   # Its name and code, which only its admins may change.
   def update
     return super if @project.admin?(Current.user)

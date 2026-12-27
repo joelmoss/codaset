@@ -92,6 +92,36 @@ class MultiplayerTest < ApplicationSystemTestCase
     end
   end
 
+  test 'the first project and assignee to arrive in a summary are styled' do
+    studio = Organisation.create!(name: 'Studio', creator: alice)
+    [alice, bob].each { OrganisationMembership.create!(user: it, organisation: studio) }
+    sign_in(page, alice)
+    visit organisation_path(studio, tab: 'assigned')
+    assert_text 'No projects yet'
+    assert_selector 'sync-stream[data-sync-status="live"]'
+
+    project = Project.create!(name: 'Site', organisation: studio)
+    Card.create!(title: 'First draft', type: :feature, creator: bob, assignee: bob, project:,
+                 organisation: studio)
+    within('#place-summary li', text: 'Site') do
+      assert_text '1 open'
+      assert_operator find('svg').evaluate_script('this.getBoundingClientRect().height'), :<, 20
+      avatar = find("[title='#{bob.email_address}'] [aria-hidden=true]")
+      assert_operator avatar.evaluate_script('this.offsetWidth'), :>,
+                      avatar.evaluate_script('this.nextElementSibling.offsetWidth')
+    end
+  end
+
+  test 'the list of organisations follows their cards' do
+    sign_in(page, alice)
+    visit organisations_path
+    assert_selector 'main li', text: /Acme.*0 open/m
+    assert_selector 'sync-stream[data-sync-status="live"]'
+
+    create_card('First draft', 'Backlog')
+    assert_selector 'main li', text: /Acme.*1 open/m
+  end
+
   test 'the grouped list follows assignments, comments, organisation names and closure' do
     card = create_card('First draft', 'Backlog')
     other = create_card('Review', 'Backlog')

@@ -168,4 +168,14 @@
     align-items: center;
     min-block-size: 44px;
   }
+
+  .body :is(input[type="text"], input[type="submit"]) {
+    min-block-size: 44px;
+  }
+
+  .body ul[role="list"] a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
 }

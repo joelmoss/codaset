@@ -30,6 +30,29 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'main a[href=?]', organisation_path(organisations(:globex)), count: 0
   end
 
+  test 'the list follows every organisation of yours, and refetches itself alone' do
+    get organisations_path
+    heads = JSON.parse(css_select('main sync-stream').first['heads'])
+    assert_equal Sync::Streams.for_user(users(:one)).sort, heads.keys.sort
+
+    get organisations_path(sync_fragment: 1)
+    assert_select 'sync-stream li a[href=?]', organisation_path(organisations(:acme))
+    assert_select 'h1', count: 0
+  end
+
+  test 'an organisation with no projects says so, and offers only its admins the first' do
+    empty = member_of('Beta Inc')
+    link = "#place-summary a[href='#{new_organisation_project_path(empty)}']"
+    get organisation_path(empty)
+    assert_select '#place-summary', text: /No projects yet/
+    assert_select link
+
+    empty.organisation_memberships.find_by!(user: users(:one)).update!(admin: false)
+    get organisation_path(empty)
+    assert_select '#place-summary', text: /No projects yet/
+    assert_select link, count: 0
+  end
+
   test 'a refused rename keeps the real name in the way back, and says what is wrong' do
     patch organisation_path(organisations(:acme)), params: { organisation: { name: '' } }
 

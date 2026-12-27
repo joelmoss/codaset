@@ -17,6 +17,10 @@ module Components
     prop :shown, _Nilable(Integer), default: nil
 
     def view_template
+      # The first assignee arriving live brings only markup, not the avatar's stylesheet.
+      render Card::Person.new
+      return if @records.empty?
+
       rows = ranked
       shown = @shown || rows.size
       render_rows(rows.first(shown))

@@ -72,6 +72,11 @@ class PrivateAccessTest < ActionDispatch::IntegrationTest
     env[key] = previous
   end
 
+  test 'an old Overview link reveals nothing to a signed-out visitor' do
+    get overview_organisation_project_path(SecureRandom.uuid, SecureRandom.uuid)
+    assert_response :not_found
+  end
+
   test 'signed-out fragment and JSON requests do not receive an HTML error page' do
     get cards_path(sync_fragment: 1)
     assert_response :not_found
