@@ -214,7 +214,13 @@
   }
   summary { font-weight: 450; }
 }
-.none { color: var(--text-2); }
+.none {
+  color: var(--text-2);
+
+  @media (pointer: coarse) {
+    a { display: inline-flex; align-items: center; min-block-size: 44px; }
+  }
+}
 .empty { padding: 4rem 0; text-align: center; h2 { margin-block-end: 1rem; } }
 .identity {
   display: inline-flex;
