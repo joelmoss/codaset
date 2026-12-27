@@ -32,4 +32,13 @@ class Components::ConfirmDeleteTest < ActiveSupport::TestCase
     assert_equal 'Delete project', html.at_css('input[type=submit]')['value']
     assert_equal 'disabled', html.at_css('input[type=submit]')['disabled']
   end
+
+  test 'a name that was never saved is not the one asked for' do
+    org = organisations(:acme)
+    org.name = ''
+    html = render_module(Components::ConfirmDelete.new([org], label: 'Delete organisation'))
+
+    assert_equal 'Acme', html.at_css('confirm-delete')['data-expected-name']
+    assert_equal 'Acme', html.at_css('label code').text
+  end
 end

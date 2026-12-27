@@ -7,34 +7,54 @@ module Views
     controller_variable resource: :organisation
 
     SECTIONS = {
-      name: 'Name', members: 'Members', workflows: 'Workflows', delete: 'Delete organisation'
+      'name' => 'Name', 'members' => 'Members', 'workflows' => 'Workflows',
+      'delete' => 'Delete organisation'
     }.freeze
 
     def view_template
-      # A rename that failed leaves the refused name on the record.
-      name = @organisation.name_in_database
-      path = view_context.organisation_path(@organisation)
-      render Components::SettingsPage.new(title: 'Organisation settings', name:, path:,
-                                          sections: SECTIONS) do |page|
-        page.section(:name) { render_name }
-        page.section(:members) { render_members }
-        page.section(:workflows) { render_workflow_setting }
-        admin = @organisation.admin?(Current.user)
-        page.section(:delete, danger: admin) do
-          next p { I18n.t('commands.refused.delete_needs_admin') } if !admin
-
-          p do
-            <<~_
-              Deleting this organisation also deletes all of its projects and cards.
-              This cannot be undone.
-            _
-          end
-          render Components::ConfirmDelete.new([@organisation], label: 'Delete organisation')
+      render Components::SettingsPage.new(
+        title: 'Organisation settings', name:, path: view_context.organisation_path(@organisation),
+        sections: SECTIONS, current: section_id, danger: section_id == 'delete' && admin?,
+        section_path: ->(id) { section_path(id) }
+      ) do
+        case section_id
+        when 'members' then render_members
+        when 'workflows' then render_workflow_setting
+        when 'delete' then render_delete
+        else render_name
         end
       end
     end
 
+    def page_title = "#{SECTIONS.fetch(section_id)} · #{name} settings"
+
     private
+
+      # From the path alone: a rename that is refused renders this page from its own path, where
+      # the name is what needs correcting.
+      def section_id = request.path_parameters.fetch(:section, 'name')
+
+      def section_path(id)
+        return view_context.edit_organisation_path(@organisation) if id == 'name'
+
+        view_context.settings_organisation_path(@organisation, id)
+      end
+
+      # A rename that failed leaves the refused name on the record.
+      def name = @organisation.name_in_database
+      def admin? = @organisation.admin?(Current.user)
+
+      def render_delete
+        return p { I18n.t('commands.refused.delete_needs_admin') } if !admin?
+
+        p do
+          <<~_
+            Deleting this organisation also deletes all of its projects and cards.
+            This cannot be undone.
+          _
+        end
+        render Components::ConfirmDelete.new([@organisation], label: 'Delete organisation')
+      end
 
       def render_name
         form_with model: @organisation do |form|
@@ -59,7 +79,7 @@ module Views
       def render_members
         memberships = @organisation.organisation_memberships.includes(:user)
                                    .order('users.email_address').references(:users).to_a
-        admin = @organisation.admin?(Current.user)
+        admin = admin?
         only_admin = memberships.one?(&:admin?)
 
         p do
@@ -112,7 +132,7 @@ module Views
       # change it, so anybody else sees it as it stands, switched off.
       def render_workflow_setting
         on = @organisation.members_manage_workflows?
-        admin = @organisation.admin?(Current.user)
+        admin = admin?
         p do
           <<~_.squish
             Admins change this organisation's workflows and choose who holds each workflow's

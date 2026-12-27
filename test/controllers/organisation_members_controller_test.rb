@@ -15,7 +15,7 @@ class OrganisationMembersControllerTest < ActionDispatch::IntegrationTest
 
   test 'an admin sees every member, who is an admin, and a button to promote or demote each' do
     sign_in_as(users(:one))
-    get edit_organisation_path(@acme)
+    get settings_organisation_path(@acme, 'members')
 
     assert_match(/Admin/, row(users(:one)).text)
     assert_equal 'Make admin', row(users(:two)).at_css('button').text.strip
@@ -24,7 +24,7 @@ class OrganisationMembersControllerTest < ActionDispatch::IntegrationTest
 
   test 'a member who is not an admin sees the list without its buttons' do
     sign_in_as(users(:two))
-    get edit_organisation_path(@acme)
+    get settings_organisation_path(@acme, 'members')
 
     assert row(users(:one))
     assert_empty members.css('button')
@@ -32,7 +32,7 @@ class OrganisationMembersControllerTest < ActionDispatch::IntegrationTest
 
   test 'a personal organisation lists nobody to promote' do
     sign_in_as(users(:one))
-    get edit_organisation_path(organisations(:personal_one))
+    get settings_organisation_path(organisations(:personal_one), 'members')
 
     assert_nil members
   end
@@ -42,7 +42,7 @@ class OrganisationMembersControllerTest < ActionDispatch::IntegrationTest
 
     patch organisation_member_path(@acme, users(:two)), params: { admin: '1' }
 
-    assert_redirected_to edit_organisation_path(@acme, anchor: 'members')
+    assert_redirected_to settings_organisation_path(@acme, 'members')
     assert_equal I18n.t('flash.organisation_members.update.on',
                         person: users(:two).email_address), flash[:notice]
     assert @acme.reload.admin?(users(:two))
@@ -53,7 +53,7 @@ class OrganisationMembersControllerTest < ActionDispatch::IntegrationTest
 
     patch organisation_member_path(@acme, users(:one)), params: { admin: '0' }
 
-    assert_redirected_to edit_organisation_path(@acme, anchor: 'members')
+    assert_redirected_to settings_organisation_path(@acme, 'members')
     assert_equal I18n.t('commands.refused.last_admin'), flash[:alert]
     assert @acme.reload.admin?(users(:one))
   end

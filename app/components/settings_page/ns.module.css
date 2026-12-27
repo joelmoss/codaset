@@ -22,10 +22,17 @@
     font-weight: 500;
   }
 
+  h2 {
+    margin: 0;
+    padding: 0.25rem 0.75rem 1.1rem;
+    font-size: 1.22rem;
+    letter-spacing: -0.02em;
+  }
+
   nav {
     display: grid;
     gap: 0;
-    margin-block-start: 0.75rem;
+    margin: 0;
   }
 
   nav a {
@@ -42,27 +49,22 @@
     &:focus-visible {
       outline-offset: -3px;
     }
+
+    &[aria-current="page"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
   }
 }
 
 .body {
+  margin: 0;
+
   h1 {
-    margin: 0 0 1.75rem;
+    margin: 0 0 1.25rem;
     font-size: clamp(1.65rem, 2.8vw, 2.15rem);
     letter-spacing: -0.035em;
-  }
-
-  section {
-    margin: 0;
-    padding-block: 1.75rem;
-    border-block-start: 1px solid var(--line-3);
-    scroll-margin-block-start: 1rem;
-  }
-
-  h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.22rem;
-    letter-spacing: -0.02em;
   }
 
   p {
@@ -93,7 +95,7 @@
     margin: 1rem 0 0;
     padding: 0;
     list-style: none;
-    border-block-start: 1px solid var(--line-2);
+    border-block: 1px solid var(--line-2);
 
     > li {
       display: flex;
@@ -105,7 +107,6 @@
       padding: 0.5rem 0.4rem;
     }
 
-    /* The section's own rule closes the list. */
     > li + li {
       border-block-start: 1px solid var(--line-2);
     }
@@ -120,8 +121,7 @@
   }
 }
 
-.body .danger {
-  margin-block-start: 1rem;
+.danger {
   padding: 1.25rem;
   border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent);
   border-radius: 0.8rem;
@@ -141,14 +141,29 @@
       padding: 0;
     }
 
-    nav {
+    h2 {
       display: none;
+    }
+
+    /* Every section in reach, joined up as the dashboard's layouts are. */
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      inline-size: fit-content;
+      margin-block-start: 0.75rem;
+      border: 1px solid var(--line-3);
+      border-radius: var(--radius);
+      background: var(--bg-1);
+    }
+
+    nav a {
+      padding: 0.6rem 0.85rem;
     }
   }
 }
 
 @media (pointer: coarse) {
-  .rail > a {
+  .rail a {
     display: flex;
     align-items: center;
     min-block-size: 44px;

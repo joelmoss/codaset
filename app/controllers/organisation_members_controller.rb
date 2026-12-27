@@ -9,7 +9,7 @@ class OrganisationMembersController < ApplicationController
     admin = boolean_param(:admin)
     result = Organisations::SetAdmin.call(organisation:, actor: Current.user,
                                           user_id: params[:id].to_s, admin:)
-    to = edit_organisation_path(organisation, anchor: 'members')
+    to = settings_organisation_path(organisation, 'members')
     redirect_after_command(result, to:) do |member|
       t("flash.organisation_members.update.#{admin ? 'on' : 'off'}",
         person: member.user.email_address)

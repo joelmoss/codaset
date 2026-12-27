@@ -91,6 +91,9 @@ Rails.application.routes.draw do
         query = request.query_parameters.slice('children', 'blocked').merge(layout: 'board')
         "/organisations/#{path[:organisation_id]}/projects/#{path[:id]}?#{query.to_query}"
       }
+      # Its settings, a page for each section. `edit` is the first, its name and code.
+      get 'edit/:section', on: :member, action: :edit, as: :settings,
+                           constraints: { section: /workflows|delete/ }
       get 'suggested-code', on: :collection, action: :suggested_code, as: :suggested_code
 
       # Which workflows the project uses, each change a command (Projects::*). Removing one
@@ -102,6 +105,9 @@ Rails.application.routes.draw do
         end
       end
     end
+    # Its settings, a page for each section. `edit` is the first, its name.
+    get 'edit/:section', on: :member, action: :edit, as: :settings,
+                         constraints: { section: /members|workflows|delete/ }
     # Whether every member may manage the organisation's workflows. A command, like every write.
     resource :workflow_setting, only: :update, controller: 'organisation_workflow_settings'
     # Making a member an admin, or not (Organisations::SetAdmin). `:id` is the member's user id.

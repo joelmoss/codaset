@@ -35,36 +35,46 @@ class OrganisationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select 'main a[href=?]', organisation_path(organisations(:acme)), text: '← Acme'
     assert_select '#name [role=alert] li'
-    # Nor does the blank become what deleting it asks for.
-    assert_select 'confirm-delete[data-expected-name=Acme] label code', text: 'Acme'
   end
 
   test 'a member who is not an admin is told who can delete it, and refused if they try' do
     sign_in_as(users(:two))
-    get edit_organisation_path(organisations(:acme))
+    get settings_organisation_path(organisations(:acme), 'delete')
     assert_select '#delete p', text: I18n.t('commands.refused.delete_needs_admin')
     assert_select 'confirm-delete', count: 0
 
     delete organisation_path(organisations(:acme))
-    assert_redirected_to edit_organisation_path(organisations(:acme))
+    assert_redirected_to settings_organisation_path(organisations(:acme), 'delete')
     assert_equal I18n.t('commands.refused.delete_needs_admin'), flash[:alert]
     assert Organisation.exists?(organisations(:acme).id)
   end
 
-  test 'edit renders for a member of the organisation' do
-    get edit_organisation_path(organisations(:acme))
+  test 'each section of the settings is a page, linked from the others' do
+    acme = organisations(:acme)
+    pages = { 'name' => edit_organisation_path(acme) }
+    %w[members workflows delete].each { pages[it] = settings_organisation_path(acme, it) }
 
-    assert_response :success
+    pages.each do |id, path|
+      get path
+      assert_response :success
+      assert_select 'main > section', count: 1
+      assert_select "main > section##{id}"
+      assert_equal pages.values, css_select('main nav a').pluck('href')
+      assert_select 'main nav a[aria-current=page][href=?]', path, count: 1
+    end
+
+    get "#{edit_organisation_path(acme)}/bogus"
+    assert_response :not_found
   end
 
   test 'edit offers an admin the switch for who manages workflows, and shows others it read-only' do
-    get edit_organisation_path(organisations(:acme))
+    get settings_organisation_path(organisations(:acme), 'workflows')
     switch = response.parsed_body.at_css('#workflows button[role=switch]')
     assert_equal 'false', switch['aria-checked']
     assert_nil switch['disabled']
 
     sign_in_as(users(:two))
-    get edit_organisation_path(organisations(:acme))
+    get settings_organisation_path(organisations(:acme), 'workflows')
     assert response.parsed_body.at_css('#workflows button[role=switch]')['disabled']
   end
 

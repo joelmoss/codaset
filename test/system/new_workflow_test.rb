@@ -31,7 +31,7 @@ class NewWorkflowTest < ApplicationSystemTestCase
     assert_text I18n.t('workflow_events.rename_status', from: 'In progress', to: 'Interviewing')
     assert_selector '[data-flow-node]', text: 'Interviewing'
 
-    visit edit_organisation_project_path(@acme, @project)
+    visit settings_organisation_project_path(@acme, @project, 'workflows')
     select workflow.name, from: 'Also use'
     click_on 'Add workflow'
     visit cards_path(project_id: @project.id, workflow_id: workflow.id)

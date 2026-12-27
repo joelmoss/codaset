@@ -402,19 +402,19 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
   # --- A project's workflows --------------------------------------------------------------------
 
   test 'project settings list its workflows and add another' do
-    get edit_organisation_project_path(@org, @platform)
+    get settings_organisation_project_path(@org, @platform, 'workflows')
     assert_select 'li', text: /Bug triage.*Default/m
 
     post organisation_project_workflows_path(@org, @platform),
          params: { workflow_id: workflows(:acme_editorial).id }
 
-    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert_redirected_to settings_organisation_project_path(@org, @platform, 'workflows')
     assert @platform.reload.uses?(workflows(:acme_editorial))
   end
 
   test 'project settings show its workflows read-only, with why, to a member who is not an admin' do
     sign_in_as(users(:two))
-    get edit_organisation_project_path(@org, @platform)
+    get settings_organisation_project_path(@org, @platform, 'workflows')
 
     section = response.parsed_body.at_css('section#workflows')
     assert section.at_css('fieldset[disabled]')
@@ -423,7 +423,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     assert_empty section.css('form, a[href*=removal]')
 
     get removal_organisation_project_workflow_path(@org, @platform, @delivery)
-    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert_redirected_to settings_organisation_project_path(@org, @platform, 'workflows')
     assert_equal I18n.t('commands.refused.not_project_workflow_manager'), flash[:alert]
 
     patch default_organisation_project_workflow_path(@org, @platform, @delivery)
@@ -431,7 +431,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test 'an admin gets working controls for the project workflows' do
-    get edit_organisation_project_path(@org, @platform)
+    get settings_organisation_project_path(@org, @platform, 'workflows')
 
     section = response.parsed_body.at_css('section#workflows')
     assert_nil section.at_css('fieldset[disabled]')
@@ -456,7 +456,7 @@ class ManyWorkflowsTest < ActionDispatch::IntegrationTest
     delete organisation_project_workflow_path(@org, @platform, @delivery),
            params: { replacement_id: @triage.id }
 
-    assert_redirected_to edit_organisation_project_path(@org, @platform)
+    assert_redirected_to settings_organisation_project_path(@org, @platform, 'workflows')
     assert_equal 'Fixing', building.reload.status.name
     assert_not @platform.reload.uses?(@delivery)
   end

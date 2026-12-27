@@ -53,10 +53,14 @@ class FormFieldsNamedTest < ActionDispatch::IntegrationTest
       '/organisations/new' => [new_organisation_path],
       '/organisations/:id' => [organisation_path(org)],
       '/organisations/:id/edit' => [edit_organisation_path(org)],
+      '/organisations/:id/edit/:section' =>
+        %w[members workflows delete].map { settings_organisation_path(org, it) },
       '/organisations/:organisation_id/projects/new' => [new_organisation_project_path(org)],
       '/organisations/:organisation_id/projects/:id' => [organisation_project_path(org, @project)],
       '/organisations/:organisation_id/projects/:id/edit' =>
         [edit_organisation_project_path(org, @project)],
+      '/organisations/:organisation_id/projects/:id/edit/:section' =>
+        %w[workflows delete].map { settings_organisation_project_path(org, @project, it) },
       '/organisations/:organisation_id/projects/:project_id/workflows/:id/removal' =>
         [removal_organisation_project_workflow_path(org, @project, workflows(:acme_delivery))],
       '/cards/:id/relocation' => [relocation_card_path(@card)],

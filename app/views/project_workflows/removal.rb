@@ -10,10 +10,8 @@ module Views
 
     def view_template
       main(class: :@page) do
-        a(href: view_context.edit_organisation_project_path(@organisation, @project),
-          class: :@back) do
-          "← #{@project.name}"
-        end
+        back = view_context.settings_organisation_project_path(@organisation, @project, 'workflows')
+        a(href: back, class: :@back) { "← #{@project.name}" }
         h1 { "Stop using #{@workflow.name} in #{@project.name}?" }
 
         if @replacement.nil?

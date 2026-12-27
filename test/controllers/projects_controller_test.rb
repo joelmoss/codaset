@@ -88,10 +88,11 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   # This page renders ConfirmDelete and had no test behind it, so a render error reached the
   # browser before anything else noticed. Organisations already covered its own edit render;
   # projects did not, and now do.
-  test 'edit renders the confirm-to-delete form' do
-    get edit_organisation_project_path(organisations(:acme), @project)
+  test 'settings render the confirm-to-delete form' do
+    get settings_organisation_project_path(organisations(:acme), @project, 'delete')
 
     assert_response :success
+    assert_select 'main nav a[aria-current=page]', text: 'Delete project'
     assert_match 'confirm-delete', response.body
     assert_match @project.name, response.body
   end

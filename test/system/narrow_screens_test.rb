@@ -50,8 +50,11 @@ class NarrowScreensTest < ApplicationSystemTestCase
       end
 
       { organisations_path => 'Create organisation',
-        edit_organisation_path(@organisation) => 'Delete organisation',
-        edit_organisation_project_path(@organisation, @project) => 'Delete project' }
+        edit_organisation_path(@organisation) => 'Name',
+        settings_organisation_path(@organisation, 'members') => @grace.email_address,
+        settings_organisation_path(@organisation, 'delete') => 'Type',
+        edit_organisation_project_path(@organisation, @project) => 'Code',
+        settings_organisation_project_path(@organisation, @project, 'workflows') => 'Delivery' }
         .each do |path, text|
         visit path
         assert_selector('main', text:)

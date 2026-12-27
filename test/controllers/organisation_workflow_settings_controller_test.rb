@@ -14,7 +14,7 @@ class OrganisationWorkflowSettingsControllerTest < ActionDispatch::IntegrationTe
 
     patch organisation_workflow_setting_path(@acme), params: { members_manage_workflows: '1' }
 
-    assert_redirected_to edit_organisation_path(@acme, anchor: 'workflows')
+    assert_redirected_to settings_organisation_path(@acme, 'workflows')
     assert_equal I18n.t('flash.organisation_workflow_settings.update.on'), flash[:notice]
     assert_predicate @acme.reload, :members_manage_workflows?
   end
@@ -24,7 +24,7 @@ class OrganisationWorkflowSettingsControllerTest < ActionDispatch::IntegrationTe
 
     patch organisation_workflow_setting_path(@acme), params: { members_manage_workflows: '1' }
 
-    assert_redirected_to edit_organisation_path(@acme, anchor: 'workflows')
+    assert_redirected_to settings_organisation_path(@acme, 'workflows')
     assert_equal I18n.t('commands.refused.not_admin'), flash[:alert]
     assert_not_predicate @acme.reload, :members_manage_workflows?
   end

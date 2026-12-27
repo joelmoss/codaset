@@ -5,32 +5,45 @@ module Views
     controller_variable :organisation, :project
 
     SECTIONS = {
-      name: 'Name and code', workflows: 'Workflows', delete: 'Delete project'
+      'name' => 'Name and code', 'workflows' => 'Workflows', 'delete' => 'Delete project'
     }.freeze
 
     def view_template
-      # A rename that failed leaves the refused name on the record.
-      name = @project.name_in_database
-      path = view_context.organisation_project_path(@organisation, @project)
-      render Components::SettingsPage.new(title: 'Project settings', name:, path:,
-                                          sections: SECTIONS) do |page|
-        page.section(:name) do
-          render Components::ProjectForm.new(project: @project, submit: 'Save changes')
-        end
-        page.section(:workflows) { render_workflows }
-        page.section(:delete, danger: true) do
-          p do
-            <<~_
-              Deleting this project also unlinks all of its cards. This cannot be
-              undone.
-            _
-          end
-          render Components::ConfirmDelete.new([@organisation, @project], label: 'Delete project')
+      render Components::SettingsPage.new(
+        title: 'Project settings', name:, sections: SECTIONS, current: section_id,
+        path: view_context.organisation_project_path(@organisation, @project),
+        danger: section_id == 'delete',
+        section_path: ->(id) { section_path(id) }
+      ) do
+        case section_id
+        when 'workflows' then render_workflows
+        when 'delete' then render_delete
+        else render Components::ProjectForm.new(project: @project, submit: 'Save changes')
         end
       end
     end
 
+    def page_title = "#{SECTIONS.fetch(section_id)} · #{name} settings"
+
     private
+
+      # From the path alone: a rename that is refused renders this page from its own path, where
+      # the name is what needs correcting.
+      def section_id = request.path_parameters.fetch(:section, 'name')
+
+      def section_path(id)
+        return view_context.edit_organisation_project_path(@organisation, @project) if id == 'name'
+
+        view_context.settings_organisation_project_path(@organisation, @project, id)
+      end
+
+      # A rename that failed leaves the refused name on the record.
+      def name = @project.name_in_database
+
+      def render_delete
+        p { 'Deleting this project also unlinks all of its cards. This cannot be undone.' }
+        render Components::ConfirmDelete.new([@organisation, @project], label: 'Delete project')
+      end
 
       # The workflows the project uses (ADR 0004): one or more, a default among them. Each change is
       # a command (ProjectWorkflowsController). Stopping using one goes through a preview of where

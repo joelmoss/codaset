@@ -21,7 +21,7 @@ class ProjectsController < ApplicationController
   # who can reach it here — any member of its organisation — may.
   def destroy
     result = Projects::Destroy.call(project: @project, actor: Current.user)
-    refused_to = edit_organisation_project_path(organisation, @project)
+    refused_to = settings_organisation_project_path(organisation, @project, 'delete')
     redirect_after_command(result, to: organisation, refused_to:) do
       t('flash.projects.destroy.notice')
     end

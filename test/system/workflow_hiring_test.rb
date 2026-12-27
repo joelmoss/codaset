@@ -84,7 +84,7 @@ class WorkflowHiringTest < ApplicationSystemTestCase
     assert_selector 'fieldset[data-editable][disabled]'
 
     sign_in(second_session, priya)
-    second_session.visit edit_organisation_path(@organisation)
+    second_session.visit settings_organisation_path(@organisation, 'workflows')
     second_session.click_on 'Every member can manage workflows'
     second_session.assert_text I18n.t('flash.organisation_workflow_settings.update.on')
 
@@ -101,7 +101,7 @@ class WorkflowHiringTest < ApplicationSystemTestCase
     assert_selector 'fieldset[data-editable][disabled]'
 
     sign_in(second_session, priya)
-    second_session.visit edit_organisation_path(@organisation)
+    second_session.visit settings_organisation_path(@organisation, 'members')
     second_session.within("[data-member='#{ana.id}']") { second_session.click_on 'Make admin' }
     second_session.assert_text I18n.t('flash.organisation_members.update.on',
                                       person: ana.email_address)

@@ -22,7 +22,7 @@ class OrganisationsController < ApplicationController
   # Only its admins may (Organisations::Destroy). Anyone else goes back to its settings, told why.
   def destroy
     result = Organisations::Destroy.call(organisation: @organisation, actor: Current.user)
-    refused_to = edit_organisation_path(@organisation)
+    refused_to = settings_organisation_path(@organisation, 'delete')
     redirect_after_command(result, to: organisations_path, refused_to:) do
       t('flash.organisations.destroy.notice')
     end
