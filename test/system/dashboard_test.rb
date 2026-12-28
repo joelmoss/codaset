@@ -261,6 +261,8 @@ class DashboardTest < ApplicationSystemTestCase
 
     def check_layout
       page.driver.with_playwright_page do |browser|
+        # The text a test waited for can be there before the stylesheets are.
+        browser.wait_for_load_state(state: 'load')
         original = browser.viewport_size
         themes = %w[light dark]
         [[320, 568], [1920, 1080]].each do |width, height|
