@@ -58,7 +58,8 @@ module Views
             end
             render_unblocked
           end
-          form(id: 'confirm-delete', method: 'post', action: view_context.card_path(@card)) do
+          form(id: 'confirm-delete', method: 'post', action: view_context.card_path(@card),
+               data: { discards: true }) do
             input(type: 'hidden', name: '_method', value: 'delete')
             input(type: 'hidden', name: 'title_digest', value: ::Card::Destroy.title_digest(@card))
             input(type: 'hidden', name: 'unblocked_digest',

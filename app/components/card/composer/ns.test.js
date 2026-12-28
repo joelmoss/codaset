@@ -4,10 +4,10 @@ import '/app/components/card/composer/ns.js'
 // The parts of Components::Card::Composer the script works on. Ada is in both organisations; the
 // Acme roadmap uses Delivery beside its default, Simple, and the site the other way round. A child's
 // form names the workflow it starts with, its parent's.
-const render = ({ chosen } = {}) => {
+const render = ({ chosen, unsaved } = {}) => {
   const page = document.createElement('template')
   page.innerHTML = `
-    <card-composer>
+    <card-composer ${unsaved ? 'data-unsaved' : ''}>
       <form data-target="form">
         <select data-target="place" on-change="move">
           <option value="ACME:ROAD" data-organisation-id="ACME" data-project-id="ROAD" data-workflow-id="SIMPLE" selected>Roadmap</option>
@@ -16,7 +16,8 @@ const render = ({ chosen } = {}) => {
           <option value="GLOBEX:" data-organisation-id="GLOBEX" data-workflow-id="KANBAN">Globex, no project</option>
         </select>
         <button type="button" data-target="expand" on-click="expand"></button>
-        <textarea data-target="title" on-input="joinLines"></textarea>
+        <textarea name="card[title]" data-target="title" on-input="joinLines"></textarea>
+        <input type="checkbox" name="another" value="1">
         <select data-target="assignee">
           <option value="">Unassigned</option>
           <option value="ADA" data-organisation-id="ACME">You</option>
@@ -36,6 +37,7 @@ const render = ({ chosen } = {}) => {
         <button type="submit" data-target="submit">Create card</button>
       </form>
     </card-composer>
+    <form id="discard" data-discards></form>
   `
   // happy-dom doesn't read `selected`.
   page.content.querySelector('[data-target="place"]').value = 'ACME:ROAD'
@@ -137,5 +139,52 @@ describe('card-composer', () => {
     expect([send(), send()]).toEqual([true, false])
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
     expect(send()).toBe(true)
+  })
+
+  describe('leaving', () => {
+    const asks = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const submit = form => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    }
+
+    test('asks only while something is changed', () => {
+      expect(asks()).toBe(false)
+      document.querySelector('[name="another"]').checked = true
+      expect(asks()).toBe(false)
+
+      target('title').value = 'Order paper'
+      expect(asks()).toBe(true)
+
+      target('title').value = ''
+      expect(asks()).toBe(false)
+    })
+
+    test('does not ask as the form is sent, nor when the browser brings it back', () => {
+      target('title').value = 'Order paper'
+      submit(target('form'))
+      expect(asks()).toBe(false)
+
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+      expect(asks()).toBe(false)
+      target('title').value = 'Order envelopes'
+      expect(asks()).toBe(true)
+    })
+
+    test('does not ask when the card is being deleted', () => {
+      target('title').value = 'Order paper'
+      submit(document.getElementById('discard'))
+
+      expect(asks()).toBe(false)
+    })
+
+    test('asks about what a refused save gave back, changed again or not', () => {
+      render({ unsaved: true })
+
+      expect(asks()).toBe(true)
+    })
   })
 })

@@ -8,6 +8,9 @@
 // - Expand gives the description the whole page.
 // - A sent form's button stands down until the page comes back, so a second press creates nothing
 //   twice.
+// - Leaving with something changed and not sent asks first, in the browser's own words: nothing
+//   else can hold a closing tab. What a refused save gave back (`data-unsaved`) is still not saved.
+//   A form marked `data-discards`, as the one that deletes the card is, has been confirmed already.
 import WebComponent from '@rubygems/proscenium-ui/lib/proscenium/ui/web_component'
 
 WebComponent.register(
@@ -24,8 +27,13 @@ WebComponent.register(
       // Pressing Expand leaves the caret where it is.
       this.$expandTarget.addEventListener('mousedown', event => event.preventDefault(), { signal })
       window.addEventListener('pageshow', this.onPageshow, { signal })
-      if (!this.$placeTarget) return
+      window.addEventListener('beforeunload', this.onBeforeunload, { signal })
+      document.addEventListener('submit', this.onDiscard, { signal })
+      if (this.$placeTarget) this.startMoving()
+      this.saved = this.written()
+    }
 
+    startMoving() {
       // Options are taken out rather than hidden: Safari lists a hidden one.
       this.people = [...this.$assigneeTarget?.options ?? []]
       this.workflows = [...this.$workflowTarget.options]
@@ -113,8 +121,32 @@ WebComponent.register(
       else this.dataset.sending = ''
     }
 
+    // Brought back by the browser with what was sent still in it, which is saved by now.
     onPageshow = ({ persisted }) => {
-      if (persisted) delete this.dataset.sending
+      if (!persisted) return
+
+      if ('sending' in this.dataset) {
+        delete this.dataset.sending
+        delete this.dataset.unsaved
+        this.saved = this.written()
+      }
+      this.discarded = false
+    }
+
+    onDiscard = ({ target }) => {
+      if ('discards' in target.dataset) this.discarded = true
+    }
+
+    onBeforeunload = event => {
+      if ('sending' in this.dataset || this.discarded) return
+      if ('unsaved' in this.dataset || this.written() !== this.saved) event.preventDefault()
+    }
+
+    // Everything the form would post about the card. "Create another" is not about the card.
+    written() {
+      const fields = new FormData(this.$formTarget)
+      fields.delete('another')
+      return JSON.stringify([...fields])
     }
   }
 )

@@ -90,6 +90,48 @@ class MarkdownEditorTest < ApplicationSystemTestCase
     assert_equal @by_hand, @card.reload.description
   end
 
+  # The browser asks, so only a browser can show that staying keeps the text, and that a form that
+  # is sent, or a card that is deleted, goes without asking.
+  test 'leaving a card with something unsaved asks first' do
+    asked = []
+    sign_in(page, @ada)
+    # Counted here and answered by the driver, which leaves unless told to stay.
+    page.driver.with_playwright_page do |browser|
+      browser.on('dialog', ->(dialog) { asked << dialog.type })
+    end
+
+    visit edit_card_path(@card)
+    assert_selector "#{EDITOR} strong", text: 'bold'
+    click_link 'Cancel'
+    assert_current_path card_path(@card)
+    assert_empty asked
+
+    visit edit_card_path(@card)
+    assert_selector "#{EDITOR} strong", text: 'bold'
+    write_in 'card_description', ' and more'
+    dismiss_confirm { click_link 'Cancel' }
+    assert_equal ['beforeunload'], asked
+    assert_current_path edit_card_path(@card)
+    assert_selector EDITOR, text: 'and more'
+
+    click_button 'Save changes'
+    assert_current_path card_path(@card)
+    assert_equal 1, asked.size
+
+    visit edit_card_path(@card)
+    fill_in 'Title', with: 'Never saved'
+    click_button 'Delete card'
+    click_button 'Delete permanently'
+    assert_current_path cards_path
+    assert_equal 1, asked.size
+
+    visit new_card_path
+    fill_in 'Title', with: 'Half an idea'
+    page.driver.with_playwright_page(&:reload)
+    assert_field 'Title', with: ''
+    assert_equal 2, asked.size
+  end
+
   test 'somebody writing the description marks it for everybody else' do
     # Moving from one field to another releases the first and claims the second, and the server may
     # answer the two in either order. So she leaves the title, where the form starts, before

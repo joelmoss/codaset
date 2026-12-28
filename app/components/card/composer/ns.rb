@@ -30,7 +30,7 @@ module Components
     prop :parent, _Nilable(::Card), default: nil
 
     def view_template
-      card_composer(class: :@base) do
+      card_composer(class: :@base, data: { unsaved: @card.errors.any? }) do
         form_with(model: @card, url: form_url, scope: :card, class: css_module(:panel),
                   data: { target: 'form' }, aria: { labelledby: 'composer_title' }) do
           render_head
