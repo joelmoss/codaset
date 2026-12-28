@@ -310,6 +310,36 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[Fixed chore Draft], @card.reload.values_at(:title, :type, :description)
   end
 
+  test 'a refused save keeps the assignee picked, or none, for the retry' do
+    [[nil, users(:two).id], [users(:two), '']].each do |assignee, picked|
+      @card.update!(assignee:)
+      patch card_path(@card),
+            params: { card: { title: '', assignee_id: picked,
+                              _baseline: { title: @card.title, assignee_id: assignee&.id.to_s } } }
+
+      assert_response :unprocessable_entity
+      assert_select '#card_assignee_id option[selected]', picked.present? ? 1 : 0
+      assert_select '#card_assignee_id option[selected][value=?]', picked if picked.present?
+      assert_select 'input[name="card[_baseline][assignee_id]"][value=?]', assignee&.id.to_s
+      assert_equal [assignee], [@card.reload.assignee]
+    end
+  end
+
+  # Whoever was picked is not in the list, and a list showing nobody would unassign the card.
+  test 'a save refused for its assignee shows the one it has, and the retry keeps the rest' do
+    @card.update!(assignee: users(:two), description: 'Before')
+    patch card_path(@card),
+          params: { card: { title: @card.title, description: 'Draft',
+                            assignee_id: SecureRandom.uuid,
+                            _baseline: { title: @card.title, description: 'Before',
+                                         assignee_id: users(:two).id } } }
+
+    assert_response :unprocessable_entity
+    assert_select '#card_assignee_id option[selected][value=?]', users(:two).id
+    assert_select 'textarea#card_description', text: 'Draft'
+    assert_select 'input[name="card[_baseline][description]"][value=?]', 'Before'
+  end
+
   test 'update answers 204 with no body when X-Sync-Request is present' do
     patch card_path(@card),
           params: { card: { title: 'Renamed' } },

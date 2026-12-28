@@ -267,7 +267,15 @@ class CardsController < ApplicationController
         return false
       end
 
-      Card::Edit.call(card: @resource, actor: Current.user, **edit_params).ok?
+      fields = edit_params
+      return true if Card::Edit.call(card: @resource, actor: Current.user, **fields).ok?
+
+      # Card::Edit leaves the rest of the draft on the card, but assigns last. Back it goes for the
+      # form to show, unless it is what was refused: whoever that was is not in the form's list.
+      if fields.key?(:assignee) && @resource.errors.exclude?(:assignee)
+        @resource.assignee_id = fields[:assignee]
+      end
+      false
     end
 
     def organisation_changed_by_form?
