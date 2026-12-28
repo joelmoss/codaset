@@ -184,6 +184,20 @@ describe('<sync-locks>', () => {
     expect(label(host, 'card_title').hasAttribute('data-sync-locked')).toBe(false)
   })
 
+  test("marks a group of radios by its legend, not one choice's label", async () => {
+    const host = render()
+    const group = document.createElement('fieldset')
+    group.innerHTML = `<legend>Type</legend>
+      <label><input type="radio" name="card[type]" value="bug">Bug</label>`
+    host.append(group)
+    await tick(10)
+    deliver({ type: 'locks', fields: { type: THEM } })
+    await tick(10)
+
+    const marked = [...host.querySelectorAll('[data-sync-locked]')].map(it => it.localName)
+    expect(marked).toEqual(['legend'])
+  })
+
   test('marks the label, never the control', async () => {
     // An attribute on the input invites styling that reads as disabled, and the lock is advisory:
     // you may type in the field regardless. Implying otherwise would be a lie about what happens.

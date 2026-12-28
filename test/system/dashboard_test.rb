@@ -70,7 +70,7 @@ class DashboardTest < ApplicationSystemTestCase
     visit edit_card_path(card)
     fill_in 'Title', with: '   '
     write_in 'card_description', 'Work in progress'
-    click_button 'Update Card'
+    click_button 'Save changes'
     assert_current_path card_path(card)
     assert_text "Title can't be blank"
     fill_in 'Title', with: 'Unsaved draft'
@@ -156,7 +156,7 @@ class DashboardTest < ApplicationSystemTestCase
     find_link('Order paper').send_keys(:enter)
     click_link 'Edit card'
     fill_in 'Title', with: 'Order envelopes'
-    click_button 'Update Card'
+    click_button 'Save changes'
     click_button 'Advance to Done'
     within('card-undo') { click_on 'Undo' }
     assert_text I18n.t('cards.timeline.undo_move')
@@ -200,7 +200,7 @@ class DashboardTest < ApplicationSystemTestCase
     find_link('Repair printer').send_keys(:enter)
     click_link 'Edit card'
     fill_in 'Title', with: 'Replace printer'
-    click_button 'Update Card'
+    click_button 'Save changes'
     assert_text 'Replace printer'
     visit root_path
     assert_link 'Replace printer', href: card_path(card)

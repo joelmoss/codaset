@@ -4,7 +4,7 @@
  * the field regardless — so anything that reads as "disabled" would be a lie about what happens
  * next. A note beside the name is the whole message.
  */
-sync-locks label[data-sync-locked]::after {
+sync-locks :is(label, legend)[data-sync-locked]::after {
   content: ' — someone else is editing this';
   color: var(--text-2);
   font-size: 0.85em;

@@ -84,7 +84,7 @@ class MarkdownEditorTest < ApplicationSystemTestCase
     assert_equal @by_hand, written_in('card_description')
 
     fill_in 'Title', with: 'Print the proofs'
-    click_button 'Update Card'
+    click_button 'Save changes'
 
     assert_selector 'h1', text: 'Print the proofs'
     assert_equal @by_hand, @card.reload.description

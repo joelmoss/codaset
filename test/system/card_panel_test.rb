@@ -164,7 +164,7 @@ class CardPanelTest < ApplicationSystemTestCase
 
     second_session.click_link 'Edit card'
     second_session.fill_in 'Title', with: 'Rework booking'
-    second_session.click_button 'Update Card'
+    second_session.click_button 'Save changes'
     assert_selector 'main header p', text: "#{I18n.t('cards.parent.child_of')} Rework booking"
   end
 

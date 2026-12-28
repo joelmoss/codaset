@@ -202,6 +202,13 @@ en:
       starts_in: "Starts in"
       another: "Create another"
       create: "Create card"
+      edit_title: "Edit card"
+      back: "Back to card"
+      move: "Move"
+      move_label: "Move to another project or workflow"
+      cancel: "Cancel"
+      save: "Save changes"
+      delete: "Delete card"
     panel:
       title: "Workflow"
       advance: "Advance to %{status}"

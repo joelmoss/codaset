@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
 module Components
-  # The form a saved card is edited with. A new one has a form of its own (Components::Card::Composer).
-  class Card::Resource::Form < Application
-    include Phlex::Rails::Helpers::FormWith
-
-    prop :card, ::Card, :positional
-
+  # The form a saved card is edited with: the new card's panel (Components::Card::Composer), whose
+  # styles and script it shares. Where the card is and who can have it are settled, so it names the
+  # place rather than asking for it.
+  class Card::Resource::Form < Card::Composer
     # Every field this form renders. The values are embedded as they were rendered, so the write
     # can tell an edit from an untouched field — see ControllerConcerns::FieldLevelWrites for why
     # that distinction is the whole point.
@@ -15,49 +13,23 @@ module Components
     # value this form never showed, and drop the write silently — see FieldLevelWrites.
     BASELINE_ATTRIBUTES = ::Card::EDITABLE_ATTRIBUTES
 
-    def view_template
-      form_with model: @card, url: view_context.card_path(@card) do |form|
-        render_baseline
-        if @card.errors.any?
-          ul do
-            @card.errors.full_messages.each { |msg| li { msg } }
-          end
-        end
-
-        form.label :title
-        form.text_field :title, required: true, autofocus: true
-
-        form.label :type
-        form.select :type, ::Card.types.keys, { prompt: 'Select a type' },
-                    { required: true }
-
-        form.label :description
-        div(class: :@description) do
-          render Components::MarkdownEditor.new(
-            id: 'card_description', name: 'card[description]', value: @card.description,
-            placeholder: I18n.t('cards.composer.description_placeholder')
-          )
-        end
-
-        # Disabled because Card fixes the organisation at creation. A disabled select submits
-        # nothing, so an edit never carries the value at all — the model validation is there for
-        # hand-crafted posts, not for this form. It is the only control here that is ever disabled.
-        form.label :organisation_id, 'Organisation'
-        form.collection_select :organisation_id, [@card.organisation], :id, :name, {},
-                               { disabled: true }
-
-        render_project_link
-
-        form.label :assignee_id, 'Assignee'
-        form.select :assignee_id, assignee_options, { include_blank: 'Unassigned' }
-
-        hr
-
-        form.submit
-      end
-    end
-
     private
+
+      def form_url = view_context.card_path(@card)
+
+      def render_head
+        render_baseline
+        div(class: :@head) do
+          a(href: view_context.card_path(@card), class: :@back) do
+            span(aria: { hidden: 'true' }) { '←' }
+            span { @card.number || t('back') }
+          end
+          span(aria: { hidden: 'true' }) { '/' }
+          h1(id: 'composer_title') { t('edit_title') }
+          render_place_link
+          render_expand
+        end
+      end
 
       # Rendered values, verbatim, under a key nothing permits — the controller reads it
       # out-of-band with `params.dig`, so it can never be assigned to the record by accident.
@@ -75,21 +47,39 @@ module Components
       # A saved card changes project on the relocation page, through Card::Relocate: a project that
       # does not use the card's workflow means picking one of its workflows and a status there
       # (ADR 0004), which a select on this form could not ask.
-      def render_project_link
-        p(class: :@project) do
-          span(class: :@project_label) { 'Project' }
-          plain @card.project&.name || 'No project'
-          plain ' · '
-          a(href: view_context.relocation_card_path(@card)) do
-            'Move to another project or workflow'
+      def render_place_link
+        project = @card.project&.name || t('no_project_in', organisation: @card.organisation.name)
+        p(class: :@place) do
+          plain "#{t('in')} "
+          strong { "#{project} · #{@card.workflow.name}" }
+          whitespace
+          a(href: view_context.relocation_card_path(@card), aria: { label: t('move_label') }) do
+            t('move')
           end
         end
       end
 
-      # The members of the card's organisation. A personal one has exactly one, so its cards offer
-      # only their owner.
-      def assignee_options
-        @card.organisation.members.order(:email_address).pluck(:email_address, :id)
+      def render_properties
+        div(class: :@properties) do
+          render_type
+          render_assignee
+        end
       end
+
+      # The dialog Delete opens is the page's (Views::Cards::Edit), since it has forms of its own.
+      def render_foot
+        div(class: :@foot) do
+          button(type: 'button', command: 'show-modal', commandfor: 'delete-card',
+                 class: :@delete, data: { variant: 'quiet' }) { t('delete') }
+          a(href: view_context.card_path(@card),
+            data: { variant_button: true, variant: 'quiet' }) { t('cancel') }
+          button(type: 'submit', data: { target: 'submit' }) { t('save') }
+        end
+      end
+
+      # The members of the card's organisation, which is fixed when it is created. A personal one
+      # has exactly one, so its cards offer only their owner.
+      def organisations = [@card.organisation]
+      def place = @place ||= Place.new(organisation: @card.organisation, project: @card.project)
   end
 end

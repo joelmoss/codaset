@@ -121,6 +121,8 @@ WebComponent.register(
 
     labelFor(field) {
       const control = this.querySelector(`[name="card[${CSS.escape(field)}]"]`)
+      // Each radio's label names a choice. The field's name is the group's.
+      if (control?.type === 'radio') return control.closest('fieldset')?.querySelector('legend')
       if (!control?.id) return null
 
       return this.querySelector(`label[for="${CSS.escape(control.id)}"]`)

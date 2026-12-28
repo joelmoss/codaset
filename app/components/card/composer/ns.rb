@@ -58,16 +58,20 @@ module Components
             select(id: 'card_place', name: @parent ? 'card[project_id]' : 'place',
                    data: { target: 'place' }, 'on-change': 'move') { render_places }
           end
-          button(type: 'button', class: :@expand, data: { variant: 'quiet', target: 'expand' },
-                 'on-click': 'expand') do
-            svg(viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
-                stroke_width: 1.8, aria: { hidden: 'true' }) do |s|
-              s.path(d: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', stroke_linecap: 'round',
-                     stroke_linejoin: 'round')
-            end
-            span(class: :@when_small) { t('expand') }
-            span(class: :@when_large) { t('collapse') }
+          render_expand
+        end
+      end
+
+      def render_expand
+        button(type: 'button', class: :@expand, data: { variant: 'quiet', target: 'expand' },
+               'on-click': 'expand') do
+          svg(viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
+              stroke_width: 1.8, aria: { hidden: 'true' }) do |s|
+            s.path(d: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', stroke_linecap: 'round',
+                   stroke_linejoin: 'round')
           end
+          span(class: :@when_small) { t('expand') }
+          span(class: :@when_large) { t('collapse') }
         end
       end
 
@@ -98,19 +102,23 @@ module Components
 
       def render_properties
         div(class: :@properties) do
-          fieldset do
-            legend(class: :@visually_hidden) { t('type') }
-            ::Card.types.each_key do |type|
-              label do
-                input(type: 'radio', name: 'card[type]', value: type, required: true,
-                      checked: @card.type == type)
-                span(class: :@type_icon, data: { type: }, aria: { hidden: 'true' })
-                plain type.capitalize
-              end
-            end
-          end
+          render_type
           render_assignee if @parent.nil?
           render_workflow
+        end
+      end
+
+      def render_type
+        fieldset do
+          legend(class: :@visually_hidden) { t('type') }
+          ::Card.types.each_key do |type|
+            label do
+              input(type: 'radio', name: 'card[type]', value: type, required: true,
+                    checked: @card.type == type)
+              span(class: :@type_icon, data: { type: }, aria: { hidden: 'true' })
+              plain type.capitalize
+            end
+          end
         end
       end
 

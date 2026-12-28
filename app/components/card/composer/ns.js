@@ -1,9 +1,10 @@
-// The new card form (Components::Card::Composer). It posts without this; it only smooths it:
+// The new card form (Components::Card::Composer), and the edit form built on it, which has no place
+// or workflow to pick. It posts without this; it only smooths it:
 //
 // - Changing the place offers that organisation's people and that project's workflows, keeps the
 //   ones picked if they still fit, and says where the card will start. A child's workflow counts as
 //   picked from the start, because it is its parent's (WORKFLOW.md).
-// - Enter in the title goes on to the description. ⌘ Enter, or Ctrl Enter, creates the card.
+// - Enter in the title goes on to the description. ⌘ Enter, or Ctrl Enter, sends the form.
 // - Expand gives the description the whole page.
 // - A sent form's button stands down until the page comes back, so a second press creates nothing
 //   twice.
@@ -23,6 +24,7 @@ WebComponent.register(
       // Pressing Expand leaves the caret where it is.
       this.$expandTarget.addEventListener('mousedown', event => event.preventDefault(), { signal })
       window.addEventListener('pageshow', this.onPageshow, { signal })
+      if (!this.$placeTarget) return
 
       // Options are taken out rather than hidden: Safari lists a hidden one.
       this.people = [...this.$assigneeTarget?.options ?? []]

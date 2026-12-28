@@ -219,7 +219,8 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     get edit_card_path(@card)
 
     assert_response :success
-    assert_select 'select#card_organisation_id[disabled]'
+    assert_select 'form [name=?]', 'card[title]'
+    assert_select "[name='card[organisation_id]'], [name=place]", count: 0
   end
 
   # The new form is the one place the organisation is still a choice, and it opens on the viewer's

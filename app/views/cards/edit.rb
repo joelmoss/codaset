@@ -8,8 +8,6 @@ module Views
       return render_confirmation if controller.sync_fragment?
 
       main do
-        h1 { 'Edit card' }
-
         # Revealed by edit.js when the confirmation below finds the card gone. Empty until then,
         # so the alert is announced when its text arrives.
         p(id: 'card-gone', class: :@gone, role: 'alert', hidden: true,
@@ -21,21 +19,22 @@ module Views
         render Components::Sync::Locks.new(@card) do
           render Components::Card::Resource::Form.new(@card)
         end
-        render_delete
+        render_delete_dialog
       end
     end
 
     private
 
-      def render_delete
-        button(type: 'button', command: 'show-modal', commandfor: 'delete-card', class: :@trigger,
-               data: { variant: 'quiet' }) { 'Delete card' }
+      # The form's Delete button opens it.
+      def render_delete_dialog
         dialog(id: 'delete-card', class: :@dialog,
                aria: { labelledby: 'delete-title', describedby: 'delete-detail' }) do
           h2(id: 'delete-title') { 'Delete this card?' }
           render_confirmation
           div(class: :@actions) do
-            form(method: 'dialog') { button(type: 'submit', autofocus: true) { 'Cancel' } }
+            form(method: 'dialog') do
+              button(type: 'submit', autofocus: true, data: { variant: 'quiet' }) { 'Cancel' }
+            end
             button(type: 'submit', form: 'confirm-delete', data: { variant: 'danger' }) do
               'Delete permanently'
             end
