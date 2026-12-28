@@ -430,6 +430,28 @@ class MultiplayerTest < ApplicationSystemTestCase
     deploy.call(release)
   end
 
+  test 'a board reloaded after a deploy stays on its project, whatever another tab opened' do
+    release = Components::Sync::Stream.release
+    other = Project.create!(name: 'Other', organisation: @organisation)
+    card = create_card('Before', 'Backlog')
+    sign_in(page, alice)
+    visit board_path
+    visit cards_path
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    as_bob { card.update!(title: 'Connected') }
+    assert_selector column('Backlog'), text: 'Connected'
+    page.evaluate_async_script('fetch(arguments[0]).then(it => arguments[1](it.status))',
+                               cards_path(project_id: other.id))
+
+    Components::Sync::Stream.instance_variable_set(:@release, 'second')
+    as_bob { card.update!(title: 'After') }
+
+    assert_selector 'sync-stream[release=second]'
+    assert_selector column('Backlog'), text: 'After'
+  ensure
+    Components::Sync::Stream.instance_variable_set(:@release, release)
+  end
+
   test 'a tab that missed everything catches up on reconnect' do
     card = create_card('Before the drop', 'Backlog')
     sign_in(page, alice)

@@ -98,7 +98,7 @@ WebComponent.register(
           this.dispatch(':status', { detail: { status } })
         },
         onOutdated: () => {
-          if (!hasUnsent()) location.reload()
+          if (!hasUnsent()) this.reloadPage()
         },
         onError: (error) => console.warn('[sync-stream]', error)
       })
@@ -168,7 +168,15 @@ WebComponent.register(
     onRefresh = () => this.sequencer?.resync()
 
     onClick = (event) => {
-      if (event.target.closest('#sync-status-outdated button')) location.reload()
+      if (event.target.closest('#sync-status-outdated button')) this.reloadPage()
+    }
+
+    // At the address the page is refetched from, where that is not the one it is at: a bare /cards
+    // is whichever project was looked at last, in any tab, and a refused form's answers a POST.
+    reloadPage() {
+      const url = new URL(this.getAttribute('url') ?? location.href, location.href)
+      if (url.pathname + url.search === location.pathname + location.search) location.reload()
+      else location.replace(url)
     }
 
     onPageShow = (event) => {
