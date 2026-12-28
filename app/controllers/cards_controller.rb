@@ -271,9 +271,12 @@ class CardsController < ApplicationController
       return true if Card::Edit.call(card: @resource, actor: Current.user, **fields).ok?
 
       # Card::Edit leaves the rest of the draft on the card, but assigns last. Back it goes for the
-      # form to show, unless it is what was refused: whoever that was is not in the form's list.
-      if fields.key?(:assignee) && @resource.errors.exclude?(:assignee)
-        @resource.assignee_id = fields[:assignee]
+      # form to show, unless it is somebody no longer in the form's list, which would then show
+      # nobody, and the retry would unassign the card.
+      if fields.key?(:assignee)
+        picked = fields[:assignee]
+        listed = picked.nil? || @resource.organisation.members.exists?(id: picked)
+        @resource.assignee_id = picked if listed
       end
       false
     end

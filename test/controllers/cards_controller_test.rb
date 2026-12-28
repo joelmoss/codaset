@@ -325,19 +325,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Whoever was picked is not in the list, and a list showing nobody would unassign the card.
-  test 'a save refused for its assignee shows the one it has, and the retry keeps the rest' do
+  # Whoever was picked is not in the list, and a list showing nobody would unassign the card. With
+  # a blank title too, the title is all the refusal is about.
+  test 'a refused save that picked somebody who has left shows the assignee the card has' do
     @card.update!(assignee: users(:two), description: 'Before')
-    patch card_path(@card),
-          params: { card: { title: @card.title, description: 'Draft',
-                            assignee_id: SecureRandom.uuid,
-                            _baseline: { title: @card.title, description: 'Before',
-                                         assignee_id: users(:two).id } } }
+    gone = User.create!(email_address: 'gone@example.test')
 
-    assert_response :unprocessable_entity
-    assert_select '#card_assignee_id option[selected][value=?]', users(:two).id
-    assert_select 'textarea#card_description', text: 'Draft'
-    assert_select 'input[name="card[_baseline][description]"][value=?]', 'Before'
+    [@card.title, ''].each do |title|
+      patch card_path(@card),
+            params: { card: { title:, description: 'Draft', assignee_id: gone.id,
+                              _baseline: { title: @card.title, description: 'Before',
+                                           assignee_id: users(:two).id } } }
+
+      assert_response :unprocessable_entity
+      assert_select '#card_assignee_id option[selected][value=?]', users(:two).id
+      assert_select 'textarea#card_description', text: 'Draft'
+      assert_select 'input[name="card[_baseline][description]"][value=?]', 'Before'
+    end
   end
 
   test 'update answers 204 with no body when X-Sync-Request is present' do
