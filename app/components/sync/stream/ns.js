@@ -82,7 +82,9 @@ WebComponent.register(
           //
           // A no-op on a follower, since `publish` is. Carries the URL so a tab on a different
           // phase can tell it is not for them.
-          this.leader?.publish({ type: FRAGMENT, url: this.refetchUrl().href, heads, html })
+          this.leader?.publish({
+            type: FRAGMENT, url: this.refetchUrl().href, release: this.release, heads, html
+          })
         },
         onStatus: (status) => {
           this.dataset.syncStatus = status
@@ -94,6 +96,9 @@ WebComponent.register(
             if (notice) this.replaceChildren(notice)
           }
           this.dispatch(':status', { detail: { status } })
+        },
+        onOutdated: () => {
+          if (!hasUnsent()) location.reload()
         },
         onError: (error) => console.warn('[sync-stream]', error)
       })
@@ -127,6 +132,7 @@ WebComponent.register(
       window.addEventListener('pageshow', this.onPageShow)
       window.addEventListener('online', this.onOnline)
       this.addEventListener('sync:refresh', this.onRefresh)
+      this.addEventListener('click', this.onClick)
       document.addEventListener('visibilitychange', this.onVisibilityChange)
 
       // Periodic reconciliation. `ConnectionMonitor` already handles the transport half of OV4 —
@@ -151,6 +157,7 @@ WebComponent.register(
       window.removeEventListener('pageshow', this.onPageShow)
       window.removeEventListener('online', this.onOnline)
       this.removeEventListener('sync:refresh', this.onRefresh)
+      this.removeEventListener('click', this.onClick)
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       this.leader?.stop()
       this.subscription?.unsubscribe()
@@ -159,6 +166,10 @@ WebComponent.register(
     }
 
     onRefresh = () => this.sequencer?.resync()
+
+    onClick = (event) => {
+      if (event.target.closest('#sync-status-outdated button')) location.reload()
+    }
 
     onPageShow = (event) => {
       if (event.persisted) this.sequencer?.resync()
@@ -270,9 +281,14 @@ WebComponent.register(
     // have to come from the server, not from the leader.
     acceptPushedFragment(data) {
       if (data.url !== this.refetchUrl().href) return
+      // A tab opened since a deploy. This one fetches for itself, and finds that out.
+      if (data.release !== this.release) return
 
       this.pushed?.(data)
     }
+
+    // The build this page came from. A morph never touches the host, so it stays the page's own.
+    get release() { return this.getAttribute('release') }
 
     refetchUrl() {
       const url = new URL(this.getAttribute('url') ?? location.href, location.href)
@@ -356,6 +372,7 @@ WebComponent.register(
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
       const root = doc.querySelector(this.constructor.componentName)
       if (!root) throw new Error('sync refetch: response contained no <sync-stream>')
+      if (root.getAttribute('release') !== this.release) return { status: 'outdated' }
 
       // Heads come off the parsed response, not off the wire. The fragment and the ids it is
       // stamped with travel together, so the client can never hold an id newer than its own DOM.
@@ -367,3 +384,24 @@ WebComponent.register(
     }
   }
 )
+
+// Whether reloading the page would lose something: a field that is not as the server rendered it,
+// a form given back unsaved (Components::Card::Composer), or an open dialog, somebody's task. The
+// whole document, because a reload is of all of it. The Markdown editor writes to its textarea.
+function hasUnsent() {
+  if (document.querySelector('dialog[open], [data-unsaved]')) return true
+
+  return [...document.querySelectorAll('input, textarea, select')].some((field) => {
+    if (field.type === 'hidden') return false
+    if (field.type === 'checkbox' || field.type === 'radio') {
+      return field.checked !== field.defaultChecked
+    }
+    if (field.localName !== 'select') return field.value !== field.defaultValue
+
+    // With nothing marked selected, a list starts on its first option.
+    const options = [...field.options]
+    return options.some((option) => option.defaultSelected)
+      ? options.some((option) => option.selected !== option.defaultSelected)
+      : field.selectedIndex > 0
+  })
+}

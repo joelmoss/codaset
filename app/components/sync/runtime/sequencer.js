@@ -41,6 +41,7 @@
 //                morph, and only          gone             signed out
 //                then adopt heads      (terminal)            reload
 //                from the FRAGMENT
+//                (another release's is not applied: `onOutdated` reloads the page, or can't yet)
 //                      │
 //                 throw ⇒ backoff, 'offline' after 3, keep retrying
 //
@@ -63,6 +64,7 @@ export class Sequencer {
   //   { status: 'ok', heads: { stream: id }, html }  — the authoritative replacement
   //   { status: 'gone' }                             — 404; the thing this page shows is deleted
   //   { status: 'signed-out' }                       — the session ended mid-flight
+  //   { status: 'outdated' }                         — the answer is from another release
   // Anything thrown is treated as a transport failure and retried. Keeping HTTP knowledge out of
   // here is what lets the ordering logic be tested without a network.
   constructor({
@@ -71,6 +73,7 @@ export class Sequencer {
     onFragment,
     onStatus = () => {},
     onSignedOut = () => globalThis.location?.reload(),
+    onOutdated = () => globalThis.location?.reload(),
     onError = () => {},
     debounceMs = 60,
     minIntervalMs = 500,
@@ -83,6 +86,7 @@ export class Sequencer {
     this.onFragment = onFragment
     this.onStatus = onStatus
     this.onSignedOut = onSignedOut
+    this.onOutdated = onOutdated
     this.onError = onError
     this.debounceMs = debounceMs
     this.minIntervalMs = minIntervalMs
@@ -208,6 +212,15 @@ export class Sequencer {
       this.stop()
       this.#status = 'gone'
       this.onStatus('gone')
+      return
+    }
+
+    // Not terminal. The heads are left alone, so the next signal or reconcile asks again, and the
+    // page is reloaded once there is nothing on it to lose.
+    if (result?.status === 'outdated') {
+      this.#failures = 0
+      this.#setStatus('outdated')
+      this.onOutdated()
       return
     }
 

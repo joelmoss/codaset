@@ -20,6 +20,11 @@ module Components
   # The client adds `sync_fragment=1` to the current URL by default. Supply `url` when a GET
   # at that location would render a different page, as after an unsuccessful form submission.
   #
+  # `release` names the build that rendered the markup. A page outlives a deploy, and the next
+  # build's markup needs its own stylesheets and scripts, which a morph does not bring: every CSS
+  # module class is named after its file's absolute path, and each release is a new directory. So a
+  # fragment from another release is never morphed in; the client reloads the page instead.
+  #
   # A morph replaces this element's *children*, never the element, so the socket and sequencer
   # driving the morph survive it — enforced structurally by `morphStyle: 'innerHTML'` in
   # app/components/sync/runtime/morph.js.
@@ -30,8 +35,18 @@ module Components
     prop :heads, Hash, default: -> { {} }
     prop :url, _Nilable(String), default: nil
 
+    # The directory names the classes and the manifest the files, so between them they change
+    # whenever a page's assets would. A digest, because a path is nobody else's business.
+    def self.release
+      @release ||= begin
+        manifest = Proscenium.config.manifest_path
+        Digest::SHA256.hexdigest("#{Rails.root}\n#{manifest.read if manifest.exist?}")[..11]
+      end
+    end
+
     def view_template(&)
-      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json, url: @url) do
+      sync_stream(subscription: @subscription.to_json, heads: @heads.to_json, url: @url,
+                  release: self.class.release) do
         render_status
         yield
       end
@@ -73,6 +88,13 @@ module Components
         p(id: 'sync-status-gone', class: %i[@status @gone], role: 'alert') do
           span(class: :@dot)
           plain 'This page was deleted or you no longer have access.'
+        end
+
+        # Only for a page holding something unsent, which would otherwise have been reloaded.
+        div(id: 'sync-status-outdated', class: %i[@status @outdated], role: 'status') do
+          span(class: :@dot)
+          span { 'Codaset has been updated. Finish what you’re writing, then reload the page.' }
+          button(type: 'button', data: { variant: 'quiet' }) { 'Reload' }
         end
       end
   end

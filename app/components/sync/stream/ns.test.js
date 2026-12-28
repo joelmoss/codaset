@@ -113,6 +113,76 @@ describe('<sync-stream>', () => {
     expect(JSON.parse(host.getAttribute('heads'))).toEqual({ 'cards:org:a': '2-0' })
   })
 
+  describe('when the answer comes from another release', () => {
+    const { reload } = location
+    let reloads
+
+    beforeEach(() => {
+      reloads = 0
+      location.reload = () => { reloads += 1 }
+      respond = async () => ({
+        ok: true,
+        status: 200,
+        redirected: false,
+        text: async () => fragment({ 'cards:org:a': '2-0' }, '<article id="card-1">after</article>')
+          .replace('<sync-stream', '<sync-stream release="new"')
+      })
+    })
+    afterEach(() => { location.reload = reload })
+
+    const stale = () => {
+      const host = render({ 'cards:org:a': '1-0' })
+      host.setAttribute('release', 'old')
+      return host
+    }
+
+    test('reloads the page rather than morphing in markup its stylesheets do not know', async () => {
+      const host = stale()
+      host.dispatchEvent(new CustomEvent('sync:refresh'))
+      await tick(120)
+
+      expect(reloads).toBe(1)
+      expect(host.querySelector('#card-1').textContent).toBe('before')
+      expect(JSON.parse(host.getAttribute('heads'))).toEqual({ 'cards:org:a': '1-0' })
+    })
+
+    test('takes nothing from a leader opened since, and finds out for itself', async () => {
+      const host = stale()
+      Object.defineProperty(host.leader, 'isLeader', { value: false, configurable: true })
+      host.sequencer.observe({ 'cards:org:a': '2-0' })
+      await tick(80)
+      host.receiveFromLeader({
+        type: 'sync-fragment',
+        release: 'new',
+        url: host.refetchUrl().href,
+        heads: { 'cards:org:a': '2-0' },
+        html: '<article id="card-1">from the leader</article>'
+      })
+      await tick(250)
+
+      expect(host.querySelector('#card-1').textContent).toBe('before')
+      expect(reloads).toBe(1)
+    })
+
+    test('leaves a page with something unsent alone, and reloads it once there is not', async () => {
+      const host = stale()
+      document.body.insertAdjacentHTML('beforeend', '<textarea name="body"></textarea>')
+      const draft = document.querySelector('textarea')
+      draft.value = 'Half a comment'
+      host.dispatchEvent(new CustomEvent('sync:refresh'))
+      await tick(120)
+
+      expect(reloads).toBe(0)
+      expect(host.dataset.syncStatus).toBe('outdated')
+      expect(host.querySelector('#card-1').textContent).toBe('before')
+
+      draft.value = ''
+      host.dispatchEvent(new CustomEvent('sync:refresh'))
+      await tick(700)
+      expect(reloads).toBe(1)
+    })
+  })
+
   test('publishes its status attribute from the moment it connects', () => {
     const host = render({ 'cards:org:a': '1-0' })
 
@@ -641,6 +711,7 @@ describe('<sync-stream>', () => {
     await tick(80)
     host.receiveFromLeader({
       type: 'sync-fragment',
+      release: host.release,
       url: host.refetchUrl().href,
       heads: { 'cards:org:a': '2-0' },
       html: '<article id="card-1">from the leader</article>'
@@ -666,6 +737,7 @@ describe('<sync-stream>', () => {
     await tick(80)
     host.receiveFromLeader({
       type: 'sync-fragment',
+      release: host.release,
       url: 'https://example.test/cards?phase=qa&sync_fragment=1',
       heads: { 'cards:org:a': '9-9' },
       html: '<article id="card-1">the wrong board</article>'
@@ -747,6 +819,7 @@ describe('<sync-stream>', () => {
 
     host.receiveFromLeader({
       type: 'sync-fragment',
+      release: host.release,
       url: host.refetchUrl().href,
       heads: { 'cards:org:a': '2-0' },
       html: '<article id="card-1">stale, from before our write</article>'
@@ -795,6 +868,7 @@ describe('<sync-stream>', () => {
     await tick(5)
     host.receiveFromLeader({
       type: 'sync-fragment',
+      release: host.release,
       url: host.refetchUrl().href,
       heads: { 'cards:org:a': '9-9' },
       html: '<article id="card-1">from a tab that heard no more than we did</article>'
@@ -817,6 +891,7 @@ describe('<sync-stream>', () => {
     await tick(80)
     host.receiveFromLeader({
       type: 'sync-fragment',
+      release: host.release,
       url: host.refetchUrl().href,
       heads: { 'cards:org:a': '2-0' },
       html: '<article id="card-1">shared</article>'

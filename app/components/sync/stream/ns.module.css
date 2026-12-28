@@ -19,6 +19,13 @@
   color: var(--text-2);
 }
 
+.outdated {
+  flex-wrap: wrap;
+  background: var(--bg-3);
+  border: 1px solid var(--line-2);
+  color: var(--text);
+}
+
 .gone {
   background: var(--bg-3);
   border: 1px solid var(--danger);
@@ -42,6 +49,7 @@
    silent: a spinner on every keystroke-sized update is noise, and the whole point of the design is
    that a working connection is invisible. */
 sync-stream[data-sync-status='offline'] .offline,
+sync-stream[data-sync-status='outdated'] .outdated,
 sync-stream[data-sync-status='gone'] .gone {
   display: flex;
 }

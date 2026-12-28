@@ -397,6 +397,39 @@ class MultiplayerTest < ApplicationSystemTestCase
     assert_equal 'Ready', occupant.reload.status.name
   end
 
+  # A deploy, as an open page meets it: the next update is rendered by another release.
+  test 'a page open across a deploy reloads itself, but not over a comment being written' do
+    release = Components::Sync::Stream.release
+    deploy = ->(name) { Components::Sync::Stream.instance_variable_set(:@release, name) }
+    card = create_card('Before', 'Backlog')
+    sign_in(page, alice)
+    visit card_path(card)
+    assert_selector 'sync-stream[data-sync-status="live"]'
+    # Heard live once, so the socket is known to be open.
+    as_bob { card.update!(title: 'Connected') }
+    assert_selector 'h1', text: 'Connected'
+    page.execute_script('window.opened = true')
+
+    deploy.call('second')
+    as_bob { card.update!(title: 'After') }
+    assert_selector 'sync-stream[release=second][data-sync-status=live]'
+    assert_selector 'h1', text: 'After'
+    assert_nil page.evaluate_script('window.opened')
+
+    write_in 'new_comment_body', 'Half a comment'
+    deploy.call('third')
+    as_bob { card.update!(title: 'Later') }
+    assert_text 'Codaset has been updated.'
+    assert_selector 'h1', text: 'After'
+    assert_equal 'Half a comment', written_in('new_comment_body')
+
+    click_button 'Reload'
+    assert_selector 'h1', text: 'Later'
+    assert_no_text 'Codaset has been updated.'
+  ensure
+    deploy.call(release)
+  end
+
   test 'a tab that missed everything catches up on reconnect' do
     card = create_card('Before the drop', 'Backlog')
     sign_in(page, alice)
