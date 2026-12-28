@@ -34,13 +34,16 @@ module Components
       # Rendered values, verbatim, under a key nothing permits — the controller reads it
       # out-of-band with `params.dig`, so it can never be assigned to the record by accident.
       #
+      # The saved values, not the card's: after a refused save it holds the draft, which would then
+      # look untouched and be dropped when it is sent again.
+      #
       # `.to_s` on both sides of the comparison. A nil `assignee_id` has to render as "" because
       # that is what the select submits for "Unassigned"; rendering nil would make every unchanged
       # blank look like an edit and reintroduce the clobber it exists to stop.
       def render_baseline
         BASELINE_ATTRIBUTES.each do |attribute|
           input(type: 'hidden', name: "card[_baseline][#{attribute}]",
-                value: @card.public_send(attribute).to_s)
+                value: @card.attribute_in_database(attribute).to_s)
         end
       end
 

@@ -292,6 +292,24 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/card\[_baseline\]\[state\]/, response.body)
   end
 
+  # The retry posts what the refused form holds, so a baseline of the draft instead of the saved
+  # card would make the draft look untouched, and drop it.
+  test 'a retry after a refused save keeps everything the first try changed' do
+    @card.update!(type: :bug, description: 'Before')
+    originals = { title: @card.title, type: 'bug', description: 'Before' }
+    patch card_path(@card), params: { card: { title: '', type: 'chore', description: 'Draft',
+                                              _baseline: originals } }
+    assert_response :unprocessable_entity
+
+    baseline = css_select('input[name^="card[_baseline]"]').to_h do |input|
+      [input['name'][/\[(\w+)\]\z/, 1], input['value']]
+    end
+    patch card_path(@card), params: { card: { title: 'Fixed', type: 'chore', description: 'Draft',
+                                              _baseline: baseline } }
+
+    assert_equal %w[Fixed chore Draft], @card.reload.values_at(:title, :type, :description)
+  end
+
   test 'update answers 204 with no body when X-Sync-Request is present' do
     patch card_path(@card),
           params: { card: { title: 'Renamed' } },
