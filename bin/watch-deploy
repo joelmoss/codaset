@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Waits until production runs a commit, and reports how long a visitor would have waited for an
+# answer meanwhile. Fails if the commit is not live in 7 minutes.
+#
+#   bin/watch-deploy SHA [URL]
+#
+# Asks /up twice a second, without waiting for earlier answers: a check that waited its turn would
+# miss most of a stall, and could not say how long it was.
+set -euo pipefail
+
+sha=$1
+url=${2:-https://codaset.app}
+limit=${DEPLOY_TIMEOUT:-420}
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+# Each line: HTTP status (000 for no answer in 30s), seconds taken, commit.
+ask() {
+  curl -s --max-time 30 -o /dev/null -w '%{http_code} %{time_total} %header{x-revision}\n' \
+    "$url/up" >> "$log" || true
+}
+
+SECONDS=0
+live=
+while [[ -z "$live" ]] && ((SECONDS < limit)); do
+  ask &
+  sleep 0.5
+  if grep -q "^200 [0-9.]* $sha\$" "$log"; then live=$SECONDS; fi
+done
+wait
+
+report=$(awk '
+  $1 == 200 { if ($2 > longest) longest = $2 }
+  $1 != 200 { failed++ }
+  END { printf "Longest wait for an answer: %.1fs. Failed checks: %d of %d.", longest, failed, NR }
+' "$log")
+echo "$report"
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then echo "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+
+if [[ -z "$live" ]]; then
+  running=$(awk '$1 == 200 && $3 { commit = $3 } END { print commit ? commit : "unknown" }' "$log")
+  echo "::error::$sha is not live after ${limit}s. Running: $running. See its log in Hatchbox."
+  exit 1
+fi
+echo "$sha is live and healthy, ${live}s after it was asked for."
