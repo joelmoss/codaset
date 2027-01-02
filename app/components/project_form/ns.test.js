@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test'
 import '/app/components/project_form/ns.js'
+import { advance } from '/test/fake_clock.js'
 
-const pause = (ms = 300) => new Promise(resolve => setTimeout(resolve, ms))
+const pause = () => advance(300)
 const realFetch = globalThis.fetch
 
 const render = (code = '') => {
@@ -20,12 +21,16 @@ const type = (input, value) => {
 
 describe('project-form', () => {
   beforeEach(() => {
+    jest.useFakeTimers()
     globalThis.fetch = mock(async url => ({
       ok: true,
       text: async () => new URL(url, location.href).searchParams.get('name').slice(0, 4).toUpperCase()
     }))
   })
-  afterEach(() => { globalThis.fetch = realFetch })
+  afterEach(() => {
+    globalThis.fetch = realFetch
+    jest.useRealTimers()
+  })
 
   test('the code follows the name, asking once typing stops', async () => {
     const [name, code] = render()

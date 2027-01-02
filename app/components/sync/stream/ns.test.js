@@ -1,8 +1,9 @@
-import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
+import { describe, test, expect, beforeEach, afterEach, jest } from 'bun:test'
 import { adapters } from '@rails/actioncable'
 import { consumer, resetConsumer } from '/app/components/sync/runtime/socket.js'
 import { beginWrite } from '/app/components/sync/runtime/writes.js'
 import '/app/components/sync/stream/ns.js'
+import { advance as tick } from '/test/fake_clock.js'
 
 class FakeWebSocket {
   static instances = []
@@ -36,7 +37,6 @@ class FakeWebSocket {
 }
 
 const IDENTIFIER = JSON.stringify({ channel: 'Sync::BoardChannel' })
-const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // `document.visibilityState` is a getter with no setter, so it has to be redefined rather than
 // assigned. Configurable, so each test can put it back.
@@ -75,6 +75,7 @@ function render(heads) {
 }
 
 beforeEach(() => {
+  jest.useFakeTimers()
   delete globalThis[Symbol.for('codaset.sync.pendingWrites')]
   FakeWebSocket.instances = []
   adapters.WebSocket = FakeWebSocket
@@ -96,6 +97,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = ''
   resetConsumer()
+  jest.useRealTimers()
 })
 
 describe('<sync-stream>', () => {
