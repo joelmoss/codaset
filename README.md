@@ -73,7 +73,9 @@ once, by its own [runbook](docs/dogfooding.md#replace-production-once).
 
 ## Checks
 
-Run `bin/dev test`, `bun test`, `bin/rubocop` and, for browser flows, `bin/dev test:system`.
+Run `bin/check` before you commit. It runs RuboCop and Brakeman, then `bin/dev test`, `bun test` and
+`bin/dev test:system` in turn. While you work, run only the files you touch. A full suite waits for
+any other on the machine to finish.
 If the sandbox blocks worker sockets, use `PARALLEL_WORKERS=1 bin/dev test`. Bun's Proscenium
 daemon also needs sockets. If interrupted browser tests leave fixture foreign-key violations,
 check the database prefix, then run `RAILS_ENV=test bin/dev db:test:prepare` on the test DB.

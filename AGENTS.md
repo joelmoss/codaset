@@ -1,4 +1,5 @@
-Use `bin/dev` for Rails, including `bin/dev test`.
+Use `bin/dev` for Rails, including `bin/dev test`. Before you commit, run `bin/check` once: it runs
+every check and test suite in turn.
 Pass only changed Ruby files to `bin/rubocop -A`. Run `bun test` for the code you touch.
 System tests need Playwright's browser: `node_modules/.bin/playwright install chromium`.
 

@@ -1,0 +1,56 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Everything worth knowing before a commit, in about a minute: the static checks side by side, then
+# each test suite in turn. Stops at the first stage that fails, and prints only what failed.
+#
+#   bin/check
+require_relative '../scripts/lib/suite_lock'
+require 'tmpdir'
+
+Dir.chdir File.expand_path('..', __dir__)
+
+# omp preloads a file into every Bun process through BUN_OPTIONS, and Proscenium's plugin tries to
+# build it as one of the app's own modules, which fails every test.
+WITHOUT_PRELOAD = { 'BUN_OPTIONS' => nil }.freeze
+
+STAGES = [
+  { 'RuboCop' => ['bin/rubocop'],
+    'Brakeman' => %w[bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error] },
+  { 'Rails tests' => %w[bin/dev test] },
+  { 'JS tests' => [WITHOUT_PRELOAD, 'bun', 'test'] },
+  { 'System tests' => %w[bin/dev test:system] }
+].freeze
+
+def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+# Prints a line per check as it ends, and the output of one that failed.
+def passed?(name, command, log)
+  started = clock
+  status = SuiteLock.run(*command, %i[out err] => log)
+  puts format('%<mark>s %<name>s %<seconds>.1fs',
+              mark: status.zero? ? '✓' : '✗', name:, seconds: clock - started)
+  puts File.read(log) if !status.zero?
+  status.zero?
+end
+
+$stdout.sync = true
+started = clock
+
+ok = SuiteLock.hold do
+  Dir.mktmpdir do |dir|
+    STAGES.each_with_index.all? do |stage, index|
+      if stage.one?
+        passed?(*stage.first, "#{dir}/#{index}")
+      else
+        stage.each_with_index.map do |(name, command), n|
+          Thread.new { passed?(name, command, "#{dir}/#{index}-#{n}") }
+        end.map(&:value).all?
+      end
+    end
+  end
+end
+
+puts format('%<result>s in %<seconds>.1fs', result: ok ? 'All passed' : 'Failed',
+                                            seconds: clock - started)
+exit ok

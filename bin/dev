@@ -23,6 +23,7 @@
 # (see config/puma.rb). `bin/jobs` is for production, or for running a worker standalone.
 require 'dotenv'
 require 'fileutils'
+require_relative '../scripts/lib/suite_lock'
 
 env_files = %w[.env .env.local].select { File.file?(it) }
 
@@ -58,4 +59,17 @@ end
 # `bin/setup` and a bare `bin/dev` both mean "start the server".
 argv = ARGV.empty? ? ['server'] : ARGV
 
-exec 'bundle', 'exec', 'dotenv', '-f', env_files.join(','), './bin/rails', *argv
+command = ['bundle', 'exec', 'dotenv', '-f', env_files.join(','), './bin/rails', *argv]
+
+# A whole suite waits its turn, as does any directory or glob of tests. Named test files don't, so
+# they are kept to one process: workers would use the same databases as a running suite's.
+task, *args = argv
+named = task == 'test' && args.any? { it.match?(/\A[^*{]+_test\.rb(:\d+)*\z/) } &&
+        args.none? { it.match?(/[*{]/) || File.directory?(it) }
+suite = %w[test test:system test:all].include?(task) && !named
+
+exec({ 'PARALLEL_WORKERS' => '1' }, *command) if named
+exec(*command) if !suite
+
+status = SuiteLock.hold { SuiteLock.run(*command) }
+exit status
