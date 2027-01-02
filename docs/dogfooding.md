@@ -33,6 +33,7 @@ Keep Hatchbox auto-deploy on push off. Green master CI calls Hatchbox with the e
 the `HATCHBOX_DEPLOY_TOKEN` Actions secret, then waits until `/up` names that SHA in its
 `X-Revision` header. Keep
 `.hatchbox/pre-build` (frozen Bun install), asset compilation, `bin/rails db:migrate`,
+`.hatchbox/post-build` (boots the release once, so that the web process starts sooner),
 `.hatchbox/post-deploy` (`bin/rails workflows:sync_templates`: created, updated or unchanged per
 template) and restart web and worker. Never seed or reset on deploy. Between ordinary releases
 compare `dogfood:status`, a local edit and its card UUID: all must survive.

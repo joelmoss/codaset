@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Boots the whole app once in the new release, while the old one still serves. Nothing answers
+# between the old web process stopping and the new one being ready, and a release starts with an
+# empty Bootsnap cache that the build's own tasks only part fill, as they don't load the whole app.
+# This fills it. A release that cannot boot also fails here, before it replaces one that can.
+#
+# Through the runner, not config.ru, which would apply the private access rules. Needs no tables, so
+# it can run before the migrations.
+set -euo pipefail
+
+cd "${RELEASE_DIR:-$PWD}"
+bin/rails runner 'puts "Booted #{Rails.env} with eager_load=#{Rails.application.config.eager_load}"'

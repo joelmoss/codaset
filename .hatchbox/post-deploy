@@ -6,4 +6,20 @@
 set -euo pipefail
 
 cd "${RELEASE_DIR:-$PWD}"
+
+# The web process is still booting, and nobody is served until it has. Leave it the processor, for
+# up to a minute: the sync has to run either way.
+if [[ -n "${PORT:-}" && -n "${REVISION:-}" ]]; then
+  SECONDS=0
+  until headers=$(curl -fsS --max-time 5 -o /dev/null -D - "http://127.0.0.1:$PORT/up" 2>/dev/null) &&
+    grep -qi "^x-revision: $REVISION" <<< "$headers"; do
+    if ((SECONDS >= 60)); then
+      echo "The web process has not answered as $REVISION after a minute; syncing anyway."
+      break
+    fi
+    sleep 0.5
+  done
+  echo "Waited ${SECONDS}s for the web process."
+fi
+
 bin/rails workflows:sync_templates
