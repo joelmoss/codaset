@@ -1,7 +1,8 @@
 name: Seeds
 
-# Loads the seeds from scratch when they, or the models and commands they go through, change. It
-# takes minutes, so it is not in ci.yml: a deploy never loads seeds and need not wait for it.
+# Loads the seeds from scratch when they, or the models and commands they go through, change. Only
+# the synthetic ones: the real set is private, so not in the repository, and test/lib/seeds covers
+# the code that loads it. Not in ci.yml, as a deploy never loads seeds and need not wait for it.
 
 on:
   pull_request:
