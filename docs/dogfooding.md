@@ -30,7 +30,8 @@ of arguments, shell history, debug output, source control and client config file
 scoping is unavailable, supply provider secrets only inside the private operator session.
 
 Keep Hatchbox auto-deploy on push off. Green master CI calls Hatchbox with the exact SHA via
-the `HATCHBOX_DEPLOY_TOKEN` Actions secret. Verify the actual deployed SHA. Keep
+the `HATCHBOX_DEPLOY_TOKEN` Actions secret, then waits until `/up` names that SHA in its
+`X-Revision` header. Keep
 `.hatchbox/pre-build` (frozen Bun install), asset compilation, `bin/rails db:migrate`,
 `.hatchbox/post-deploy` (`bin/rails workflows:sync_templates`: created, updated or unchanged per
 template) and restart web and worker. Never seed or reset on deploy. Between ordinary releases

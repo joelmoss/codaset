@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Prints the commit production is running, as /up names it. Fails if the site is unhealthy, or
+# names none.
+#
+#   bin/live-revision [URL]
+set -euo pipefail
+
+headers=$(curl -fsS --max-time 10 -o /dev/null -D - "${1:-https://codaset.app}/up")
+revision=$(tr -d '\r' <<< "$headers" | awk 'tolower($1) == "x-revision:" { print $2 }')
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo "No revision in the response" >&2; exit 1; }
+echo "$revision"

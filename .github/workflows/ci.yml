@@ -42,11 +42,15 @@ jobs:
         run: bin/brakeman --no-pager
 
       # An advisory published today says nothing about a commit that leaves the gems alone, so it
-      # must not hold that commit up. audit.yml looks for those every day.
+      # must not hold that commit up. audit.yml looks for those every day. On master the comparison
+      # is with the commit that is live, not the one before: that may have failed this very scan.
       - name: Scan for known security vulnerabilities in gems used, if they changed
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          if [ -z "$BASE" ]; then
+            BASE=$(bin/live-revision || true)
+          fi
           # With no base to compare with, or one that is gone, scan.
           if [ -n "$BASE" ] && git fetch --quiet --depth=1 origin "$BASE" &&
             git diff --quiet "$BASE" HEAD -- Gemfile.lock config/bundler-audit.yml; then
@@ -234,7 +238,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
     needs: [scan_ruby, lint, js_test, test, system-test]
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     # HATCHBOX_DEPLOY_TOKEN stays a repository secret on purpose: with one maintainer, an
     # environment limited to master adds little. Naming production here means it can move
     # there later with no workflow change. No deployment record: Hatchbox records its own.
@@ -248,7 +252,13 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Deploy with Hatchbox
+        id: deploy
         env:
           TOKEN: ${{ secrets.HATCHBOX_DEPLOY_TOKEN }}
           SHA: ${{ github.sha }}
@@ -268,3 +278,23 @@ jobs:
             exit 0
           fi
           curl -fsS -X POST "https://app.hatchbox.io/webhooks/deployments/$TOKEN?sha=$SHA"
+          echo "requested=true" >> "$GITHUB_OUTPUT"
+
+      # Hatchbox takes the request and builds in its own time, usually in under a minute.
+      - name: Wait until it is live
+        if: ${{ steps.deploy.outputs.requested == 'true' }}
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          live=
+          SECONDS=0
+          while [ "$SECONDS" -lt 420 ]; do
+            live=$(bin/live-revision || true)
+            if [ "$live" = "$SHA" ]; then
+              echo "$SHA is live and healthy, ${SECONDS}s after it was asked for."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$SHA is not live after 7 minutes. Running: ${live:-unknown}. See its log in Hatchbox."
+          exit 1
