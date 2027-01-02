@@ -1,5 +1,7 @@
 Use `bin/dev` for Rails, including `bin/dev test`. Before you commit, run `bin/check` once: it runs
 every check and test suite in turn.
+To look at a page, use `bin/dev shot <path>`, which signs in and needs no server. Don't script a
+sign-in of your own.
 Pass only changed Ruby files to `bin/rubocop -A`. Run `bun test` for the code you touch.
 System tests need Playwright's browser: `node_modules/.bin/playwright install chromium`.
 

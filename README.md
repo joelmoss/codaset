@@ -76,6 +76,11 @@ once, by its own [runbook](docs/dogfooding.md#replace-production-once).
 Run `bin/check` before you commit. It runs RuboCop and Brakeman, then `bin/dev test`, `bun test` and
 `bin/dev test:system` in turn. While you work, run only the files you touch. A full suite waits for
 any other on the machine to finish.
+
+To look at a page, run `bin/dev shot /`. It saves screenshots at 320, 768 and 1440 pixels to
+`tmp/shots`, signed in as a seed user, with no server running. It also reports JavaScript errors
+and sideways scrolling. See `bin/dev shot --help` for dark mode, other users and widths.
+
 If the sandbox blocks worker sockets, use `PARALLEL_WORKERS=1 bin/dev test`. Bun's Proscenium
 daemon also needs sockets. If interrupted browser tests leave fixture foreign-key violations,
 check the database prefix, then run `RAILS_ENV=test bin/dev db:test:prepare` on the test DB.

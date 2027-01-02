@@ -8,6 +8,7 @@
 #   bin/dev test
 #   bin/dev runner '...'
 #   bin/dev db:migrate
+#   bin/dev shot /cards/1    # screenshots, signed in (see scripts/shot.rb)
 #
 # Two things it guarantees that `bin/rails` alone cannot:
 #
@@ -58,6 +59,9 @@ end
 
 # `bin/setup` and a bare `bin/dev` both mean "start the server".
 argv = ARGV.empty? ? ['server'] : ARGV
+
+# Outside the executor, which would hold off the code reloading its own server does.
+argv[0, 1] = %w[runner --skip-executor scripts/shot.rb] if argv.first == 'shot'
 
 command = ['bundle', 'exec', 'dotenv', '-f', env_files.join(','), './bin/rails', *argv]
 
