@@ -15,8 +15,9 @@ require 'test_helper'
 # and cannot see the test's open transaction, so anything created in `setup` would be invisible to
 # the page under test. Which means cleanup is ours — see `teardown`.
 #
-# **No parallelisation.** Two live browsers plus forked workers plus one shared Redis is a
-# flakiness generator, and `test/test_helper.rb` parallelises at a threshold of 1.
+# **Four workers, not one per core.** Each has its own database, server, browsers and in-memory sync
+# store, so they share nothing, but each also drives up to two browsers. On 18 cores four took the
+# suite from 82s to 29s, and eight put it back to 79s.
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Must be set before the driver boots, and the server boots with the first test.
   ENV['CABLE_ADAPTER'] ||= 'async'
@@ -29,7 +30,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   self.use_transactional_tests = false
 
-  parallelize(workers: 1)
+  parallelize(workers: 4)
 
   teardown do
     # No transaction to roll back, so anything a test made has to go. Ordered by dependency rather

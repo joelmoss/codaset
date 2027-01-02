@@ -20,7 +20,8 @@ module ActiveSupport
     include WorkflowsTestHelper
     include LockTestHelper
 
-    parallelize(workers: :number_of_processors, threshold: 1)
+    # Under Rails' threshold of 50 tests, starting the workers takes longer than the tests do.
+    parallelize(workers: :number_of_processors)
 
     fixtures :all
 
