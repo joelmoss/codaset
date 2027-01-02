@@ -5,12 +5,12 @@ require_relative 'store_contract'
 
 # Runs the same contract against real Redis. Skipped when REDIS_URL is unset so the suite never
 # requires a running container, but exercised in development and CI where one exists — the two
-# adapters diverging is the failure this guards.
+# adapters diverging is the failure this guards. CI fails without one, rather than passing untested.
 class Sync::StoreRedisTest < ActiveSupport::TestCase
   include Sync::StoreContract
 
   def build_store
-    skip('REDIS_URL not set') if ENV['REDIS_URL'].blank?
+    skip('REDIS_URL not set') if ENV['REDIS_URL'].blank? && ENV['GITHUB_ACTIONS'].blank?
 
     # Namespaced per process. Workers are forks sharing one Redis, and `clear!` deletes by
     # wildcard, so without this one worker's setup wipes another's stream mid-test.

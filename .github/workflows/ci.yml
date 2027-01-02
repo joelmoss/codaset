@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [master]
+  # dependabot-npm.yml starts a run on the commit it adds, which no push event announces.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,8 +41,19 @@ jobs:
       - name: Scan for common Rails security vulnerabilities using static analysis
         run: bin/brakeman --no-pager
 
-      - name: Scan for known security vulnerabilities in gems used
-        run: bin/bundler-audit
+      # An advisory published today says nothing about a commit that leaves the gems alone, so it
+      # must not hold that commit up. audit.yml looks for those every day.
+      - name: Scan for known security vulnerabilities in gems used, if they changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # With no base to compare with, or one that is gone, scan.
+          if [ -n "$BASE" ] && git fetch --quiet --depth=1 origin "$BASE" &&
+            git diff --quiet "$BASE" HEAD -- Gemfile.lock config/bundler-audit.yml; then
+            echo "Gemfile.lock is unchanged since $BASE."
+          else
+            bin/bundler-audit
+          fi
 
   lint:
     name: Lint
@@ -110,21 +123,18 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="pg_isready" --health-interval=2s --health-timeout=5s --health-retries=15
 
-      # redis:
-      #   image: valkey/valkey:8
-      #   ports:
-      #     - 6379:6379
-      #   options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+      # For Sync::StoreRedisTest, which checks the store production uses.
+      redis:
+        image: valkey/valkey:8.1.13@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+        ports:
+          - 6379:6379
+        options: --health-cmd="valkey-cli ping" --health-interval=2s --health-timeout=5s --health-retries=15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install packages
-        # $/ loads this repository's action from the commit being run, not the workspace.
-        uses: $/.github/actions/install-packages
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -136,13 +146,17 @@ jobs:
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          # REDIS_URL: redis://localhost:6379/0
+          REDIS_URL: redis://localhost:6379/0
         run: bin/rails db:test:prepare test
 
   system-test:
-    name: System tests
+    name: System tests ${{ matrix.shard }}/2
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     services:
       postgres:
@@ -152,21 +166,11 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
-
-      # redis:
-      #   image: valkey/valkey:8
-      #   ports:
-      #     - 6379:6379
-      #   options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+        options: --health-cmd="pg_isready" --health-interval=2s --health-timeout=5s --health-retries=15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install packages
-        # $/ loads this repository's action from the commit being run, not the workspace.
-        uses: $/.github/actions/install-packages
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -200,14 +204,26 @@ jobs:
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test:system
+          SHARD: ${{ matrix.shard }}
+        # Every other file, largest first, which shares the time out about evenly and needs no list
+        # kept up to date.
+        run: |
+          list=$(find test/system -name '*_test.rb' -printf '%s %p\n' | sort -rn |
+            awk -v shard="$SHARD" 'NR % 2 == shard % 2 { print $2 }')
+          # Given no files, `rails test` would run everything but the system tests, and pass.
+          if [ -z "$list" ]; then
+            echo "::error::No system tests found for shard $SHARD."
+            exit 1
+          fi
+          mapfile -t files <<< "$list"
+          bin/rails db:test:prepare
+          bin/rails test "${files[@]}"
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.shard }}
           path: ${{ github.workspace }}/tmp/screenshots
           if-no-files-found: ignore
 

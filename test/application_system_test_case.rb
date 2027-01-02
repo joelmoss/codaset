@@ -17,7 +17,8 @@ require 'test_helper'
 #
 # **Four workers, not one per core.** Each has its own database, server, browsers and in-memory sync
 # store, so they share nothing, but each also drives up to two browsers. On 18 cores four took the
-# suite from 82s to 29s, and eight put it back to 79s.
+# suite from 82s to 29s, and eight put it back to 79s. These tests are slow enough for workers to
+# pay off well below Rails' threshold of 50, which half the suite, as CI runs it, falls under.
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Must be set before the driver boots, and the server boots with the first test.
   ENV['CABLE_ADAPTER'] ||= 'async'
@@ -30,7 +31,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   self.use_transactional_tests = false
 
-  parallelize(workers: 4)
+  parallelize(workers: 4, threshold: 8)
 
   teardown do
     # No transaction to roll back, so anything a test made has to go. Ordered by dependency rather
