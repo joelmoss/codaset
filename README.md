@@ -74,8 +74,9 @@ once, by its own [runbook](docs/dogfooding.md#replace-production-once).
 ## Checks
 
 Run `bin/check` before you commit. It runs RuboCop and Brakeman, then `bin/dev test`, `bun test` and
-`bin/dev test:system` in turn. While you work, run only the files you touch. A full suite waits for
-any other on the machine to finish.
+`bin/dev test:system` in turn. While you work, run `bin/check --changed`: it corrects the style of
+the Ruby you changed and runs the tests most likely to notice. A full suite waits for any other on
+the machine to finish.
 
 To look at a page, run `bin/dev shot /`. It saves screenshots at 320, 768 and 1440 pixels to
 `tmp/shots`, signed in as a seed user, with no server running. It also reports JavaScript errors

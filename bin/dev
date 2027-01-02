@@ -66,10 +66,11 @@ argv[0, 1] = %w[runner --skip-executor scripts/shot.rb] if argv.first == 'shot'
 command = ['bundle', 'exec', 'dotenv', '-f', env_files.join(','), './bin/rails', *argv]
 
 # A whole suite waits its turn, as does any directory or glob of tests. Named test files don't, so
-# they are kept to one process: workers would use the same databases as a running suite's.
+# they are kept to one process: workers would use the same databases as a running suite's. bin/check
+# has made sure there is none.
 task, *args = argv
 named = task == 'test' && args.any? { it.match?(/\A[^*{]+_test\.rb(:\d+)*\z/) } &&
-        args.none? { it.match?(/[*{]/) || File.directory?(it) }
+        args.none? { it.match?(/[*{]/) || File.directory?(it) } && !ENV.key?(SuiteLock::HELD)
 suite = %w[test test:system test:all].include?(task) && !named
 
 exec({ 'PARALLEL_WORKERS' => '1' }, *command) if named

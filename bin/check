@@ -5,41 +5,84 @@
 # each test suite in turn. Stops at the first stage that fails, and prints only what failed.
 #
 #   bin/check
+#
+# While you work, corrects the style of the Ruby you changed and runs only the tests likely to
+# notice. Give it paths to leave somebody else's changes alone.
+#
+#   bin/check --changed [PATH...]
+require_relative '../config/boot'
 require_relative '../scripts/lib/suite_lock'
+require_relative '../scripts/lib/changed_files'
 require 'tmpdir'
 
 Dir.chdir File.expand_path('..', __dir__)
 
 # omp preloads a file into every Bun process through BUN_OPTIONS, and Proscenium's plugin tries to
 # build it as one of the app's own modules, which fails every test.
-WITHOUT_PRELOAD = { 'BUN_OPTIONS' => nil }.freeze
+JS_TESTS = [{ 'BUN_OPTIONS' => nil }, 'bun', 'test'].freeze
 
-STAGES = [
+EVERYTHING = [
   { 'RuboCop' => ['bin/rubocop'],
     'Brakeman' => %w[bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error] },
   { 'Rails tests' => %w[bin/dev test] },
-  { 'JS tests' => [WITHOUT_PRELOAD, 'bun', 'test'] },
+  { 'JS tests' => JS_TESTS },
   { 'System tests' => %w[bin/dev test:system] }
 ].freeze
 
+def stages_for(changed)
+  ruby = changed.ruby
+  stages = []
+  stages << { 'RuboCop' => ['bin/rubocop', '-A', '--force-exclusion', *ruby] } if ruby.any?
+
+  { 'Rails tests' => [%w[bin/dev test], changed.rails_tests],
+    'JS tests' => [JS_TESTS, changed.js_tests],
+    'System tests' => [%w[bin/dev test], changed.system_tests] }.each do |name, (command, tests)|
+    if tests == :all
+      stages << { name => command }
+    elsif tests.any?
+      stages << { "#{name} (#{tests.size} files)" => [*command, *tests] }
+    end
+  end
+  stages
+end
+
 def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-# Prints a line per check as it ends, and the output of one that failed.
+# Prints a line per check as it ends, with what it corrected, or all its output if it failed.
 def passed?(name, command, log)
   started = clock
   status = SuiteLock.run(*command, %i[out err] => log)
   puts format('%<mark>s %<name>s %<seconds>.1fs',
               mark: status.zero? ? '✓' : '✗', name:, seconds: clock - started)
-  puts File.read(log) if !status.zero?
+  puts(status.zero? ? File.readlines(log).grep(/\[Corrected\]/) : File.read(log))
   status.zero?
 end
 
 $stdout.sync = true
 started = clock
 
+case ARGV
+in []
+  stages = EVERYTHING
+in ['--changed', *paths]
+  missing = paths.reject { File.exist?(it) }
+  abort "No such path: #{missing.join(', ')}" if missing.any?
+
+  changed = ChangedFiles.new(paths)
+  abort 'Nothing has changed since the last commit.' if changed.none?
+
+  stages = stages_for(changed)
+  if stages.empty?
+    puts 'No tests or Ruby style to check in these changes.'
+    exit
+  end
+else
+  abort 'Usage: bin/check [--changed [PATH...]]'
+end
+
 ok = SuiteLock.hold do
   Dir.mktmpdir do |dir|
-    STAGES.each_with_index.all? do |stage, index|
+    stages.each_with_index.all? do |stage, index|
       if stage.one?
         passed?(*stage.first, "#{dir}/#{index}")
       else
